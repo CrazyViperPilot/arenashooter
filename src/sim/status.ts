@@ -1,6 +1,6 @@
-// Minimal status (T1.6): kill volume and respawn timers. Decay, pulse regen and spawn-protection bookkeeping
-// belong to T2.2 / T1.7.
-import { PLAYER_RESPAWN_MIN } from '../config/constants';
+// Status: kill volume (void credit via killActor), overcap decay and respawn timers. Pulse regen and spawn-protection
+// cancel-on-fire live in weapons.ts.
+import { ARMOR_SOFT_CAP, DECAY_PER_SEC, MAX_HEALTH, PLAYER_RESPAWN_MIN, SIM_DT } from '../config/constants';
 import { killActor } from './match';
 import { respawnActor } from './spawns';
 import type { World } from './World';
@@ -10,6 +10,12 @@ export function updateStatus(world: World, frozen: boolean): void {
   const time = world.time;
   for (const a of world.actors) {
     if (a.alive) {
+      // Overcap health / armor decays toward 100 (not while frozen: the sim is paused).
+      if (!frozen) {
+        const decay = DECAY_PER_SEC * SIM_DT;
+        if (a.health > MAX_HEALTH) a.health = Math.max(MAX_HEALTH, a.health - decay);
+        if (a.armor > ARMOR_SOFT_CAP) a.armor = Math.max(ARMOR_SOFT_CAP, a.armor - decay);
+      }
       if (a.pos.y < killY) killActor(world, a, -1, 'void');
       continue;
     }

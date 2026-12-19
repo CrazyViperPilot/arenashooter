@@ -112,3 +112,10 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `vignetteTarget(speed, moveSpeed, turnRate, airborne, level)` (levelMax low 0.35 / medium 0.55 / high 0.75, off 0). `new Vignette(settings.vignette)`: `mesh` (z −0.2, renderOrder 999, depthTest off), `attachTo(camera)`, `setLevel`, `snapTurnPulse()`, `damagePulse(intensity01)`, `update(dt, {speed, moveSpeed, turnRate, airborne})`, `dispose()`. Hidden when strength < 0.01; level off → only damage flashes.
 - `new Fader()`: `mesh`, `attachTo(camera)`, `fadeTo(color, opacity, seconds): Promise<void>` (newer call supersedes/resolves previous), `update(dt)`, `current`, `dispose()`. `FADE_BLACK`, `FADE_RED`. Usage: respawn `fadeTo(BLACK,1,0.15)` → `fadeTo(BLACK,0,0.25)`; death `fadeTo(RED,0.5,1)`; pause dim `fadeTo(BLACK,0.4,0.15)`.
 - Haptics additions: `damage(dmg)`, `pickup(offHand)`, `uiHover(hand)`. Call `vignette.snapTurnPulse()` when `InputActions.snapTurn !== 0`; on player damage `vignette.damagePulse(damageHapticIntensity(dmg))` + `haptics.damage(dmg)`.
+
+## T2.2 Pickups, status
+- `config/pickups.ts`: `PickupDef`, `PICKUPS` (§4.9), `PICKUP_FLOAT_HEIGHT = 0.6`, `PICKUP_TOUCH_RADIUS = 0.8`.
+- `createPickupStates(map)`: `pos` = item centre (floor spot + 0.6) → views use `pos` as-is. Initial-delay kinds (mega, armorHeavy: 20 s) start unavailable with `respawnAt = 20` (counts from world.time 0, i.e. includes the 3 s countdown).
+- `updatePickups(world)`: capsule-segment distance vs 0.8 m; skips dead + dummies; emits `pickup {actor,index,kind}` and `pickupRespawn {index,kind}`. `canTakePickup(actor, def)` exported for bot AI. Bots auto-switch with 'better' inside `give()`.
+- **Player auto-switch** (integration): on player `pickup` event, `w = PICKUPS[e.kind].weapon`; if defined → `autoSwitchOnPickup(player, w, settings.autoSwitch)`.
+- `status.ts`: health/armor > 100 decay 1/s toward 100 (paused while frozen).

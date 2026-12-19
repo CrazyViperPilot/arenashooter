@@ -36,3 +36,11 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `new LevelView(map, quality='balanced')`: `.group`, `.meshes`, `.triangleCount`, `dispose()` frees geometries only (materials/textures are shared caches — do not dispose per match).
 - `edgeGlow` strips only for box/obb. Stairs built as tread/riser/side quads.
 - Proto: 30×30 m, floor y=0, bounds y −1..8, killY −6. Ramp +x (x 0..6, z −10.5..−7.5) to 3 m platform (x 6..12, z −12..−6); 8-step stairs −x (x −8.5..−4.5, z −1.5..1.5) to 2 m ledge (x −14.5..−8.5, z −3..3); pillar at origin; crate (−9..−7, 7..9); 0.4/0.6 m step blocks at z 10..13. Spawns (±13, 0, ±13) facing centre; dummy spots (−3,0,−5), (4,0,5).
+
+## T1.4 Input adapters and command builder
+- Stick convention: x right, y UP. `applyRadialDeadzone(x, y, dz, out)`, `SnapTurnState.update(x,y)` / `FlickState.update(x,y)` → −1/0/1. `wheelSectorFromStick(x, y, count)`: sector 0 = up, clockwise, −1 inside 0.5.
+- `bindings.ts`: `xrBindingsFor(dominantHand)` (left-handed = hand swap), `XR_BUTTON`, `XR_AXIS`, `DESKTOP_KEYS`.
+- `new XRInput(renderer.xr, getSettings)`; `sample(frame|null, dt) → InputActions` (reused object); `gamepad(hand)`, `isConnected(hand)`, `handTrackingOnly`, `dispose()`. Hands detected from `connected` events on `getController(0/1)` objects — those must be in the rig hierarchy (PlayerRig does this). Wheel release writes `selectWeapon`; turn and flick-cycle suppressed while wheel held. Move basis = off-hand ray, or head if missing / `moveDirection === 'head'`.
+- `new DesktopInput(getSettings)`; `attach(el)`, `detach()`, `setCamera(cam)`, `sample()` (reused), `requestLock(el)`, `isLocked`, `currentPitch`, `onPointerLockLost` callback (App pauses on it). Desktop fire only while locked; unlocked click = `pointer.selectPressed`; App calls `requestLock` for in-match clicks. PlayerRig desktop pitch should use `DesktopInput.currentPitch` (same ±89° clamp).
+- `new Haptics(hand => xrInput.gamepad(hand), getSettings)`: `pulse(hand, intensity, ms)`, `pulseBoth`, `damageHapticIntensity(dmg)`. App must subscribe it to bus events (fire, damage, pickup).
+- `PlayerCommandBuilder`: `accumulate`, `writeTo`, `setSuppressed` (edges of a suppressed group dropped at accumulate time; turning never suppressed).

@@ -146,3 +146,10 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `new HitIndicators(camera, bus, ownerId=0)`: `update(dt)` per frame, `clear()` on respawn; camera-child ring, 1 draw call.
 - Reticle: `reticle.connect(bus, 0)` once (hit X 120 ms white, kill X 240 ms red); `showHit(kill)`; `dispose()` unsubscribes.
 - Hud/WeaponWheel use `sync(...)` (Panel.update(dt) is the redraw method).
+
+## T2.4 Projectile, pickup, pad views and effects
+- `FxDirector` now owns Particles (additive 512 / alpha 64), MuzzleFlash (8), Beams, ProjectileViews, PickupViews, JumpPadViews. M1 API kept: `new FxDirector(scene, camera, bus)`, `playerMuzzle`, `sync(world, alpha)`, `update(dt)`, `clear()`, `dispose()`. Handles `fire`, `hitscan`, `projectileHit`, `kill`, `pickup`, `pickupRespawn`, `jumpPad`.
+- Debug: bind `?debug=1` + key F → `fx.debugSpawnAll(playerPos, forwardDir)`.
+- PickupViews uses `PickupState.pos` as the item centre (coordinator fixed a double 0.6 m offset). Pad disc drawn 4 cm above `JumpPadState.pos` (floor point).
+- **`fx.clear()` should run only on the PLAYER's own spawn**, not every `spawn` event (it wipes live particles/beams).
+- Effects add ≤ 17 draw calls (smoke: 24 total, 5k tris, 20 programs). Imports `mergeGeometries` from `three/examples/jsm/utils/BufferGeometryUtils.js` (allowed).

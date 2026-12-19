@@ -64,3 +64,13 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - **Knockback (damage.ts)** must set `vel` AND `takeoffSpeed = |vel.xz|`, else the air speed clamp eats it.
 - Movement: grounded unless `vel.y > 1 && vel·normal > 1`; grounded velocity projected onto ground plane keeping speed; gravity uses averaged velocity (jump apex 0.81 m). Stop from 5 m/s: <1.5 m/s in ~0.11 s, zero in ~0.21 s (§11.1 "≤0.15 s" relaxed). Stuck recovery nudges 3 mm when exactly touching.
 - Test helper `tests/sim/testWorld.ts`: `makeMap`, `makeWorld`, `place`, `run`.
+
+## T1.8 Actor views, viewmodel, tracers, reticle
+- `interp.ts`: `lerpAngle`, `interpVec3` (snaps beyond `SNAP_DISTANCE` = 4 m).
+- `weaponModels.ts`: `buildViewmodel(id) → {id, root: Group, muzzle: Object3D}`, `buildPickupModel(id)` / `buildBotWeapon(id)` → single merged vertex-colour Mesh (shared geometry), `WEAPON_MUZZLE`, `weaponModelTriangles`, `disposeWeaponModels()` (page end only; module-level caches).
+- `new BotViews(parent, bus)`: instanced capsule body + visor + 5 instanced held weapons (7 draw calls), uses actor `viewYaw`/`viewPitch`, skips dead + player, 80 ms white flash on `damage`. `sync(world, alpha)`, `update(dt)`, `dispose()`. No limb animation in M1.
+- `new Viewmodel(bus)`: `attachToController(ray)` / `attachToCamera(cam)` / `detach()` (detach before switching), `setVisible`, `getMuzzleWorld(out): boolean`, `sync`, `update`, `dispose`. Lower/raise timed by render clock on `weaponPhase` change; model swaps when lowering ends.
+- `Beams`: 32-ribbon pool, one additive mesh; `spawn(ax..bz, style: BeamStyle)` with preallocated styles.
+- `new FxDirector(parent, camera, bus)`: tracer + impact flash on `hitscan`; `playerMuzzle` settable fn (set `fx.playerMuzzle = o => viewmodel.getMuzzleWorld(o)`), `sync`, `update`, `clear()` (on respawn/restart), `dispose`. Bot tracers start at event `from`. No muzzle flash/particles yet (T2.4).
+- `new Reticle(parent, camera)`: `update(world, origin, dir, ownerId)`; XR origin/dir = dominant controller ray world pos and −Z; desktop = camera.
+- Extra tests: `tests/render/interp.test.ts`, `tests/render/weaponModels.test.ts` (T2.5 may take the latter over).

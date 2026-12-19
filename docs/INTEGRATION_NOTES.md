@@ -44,3 +44,10 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `new DesktopInput(getSettings)`; `attach(el)`, `detach()`, `setCamera(cam)`, `sample()` (reused), `requestLock(el)`, `isLocked`, `currentPitch`, `onPointerLockLost` callback (App pauses on it). Desktop fire only while locked; unlocked click = `pointer.selectPressed`; App calls `requestLock` for in-match clicks. PlayerRig desktop pitch should use `DesktopInput.currentPitch` (same ±89° clamp).
 - `new Haptics(hand => xrInput.gamepad(hand), getSettings)`: `pulse(hand, intensity, ms)`, `pulseBoth`, `damageHapticIntensity(dmg)`. App must subscribe it to bus events (fire, damage, pickup).
 - `PlayerCommandBuilder`: `accumulate`, `writeTo`, `setSuppressed` (edges of a suppressed group dropped at accumulate time; turning never suppressed).
+
+## T1.2 Collision
+- `Brush.ts`: `Brush`, `RampDir` (re-export from MapDef), `brushFromBox`, `brushFromRamp`, `brushFromCylinder(base, radius, height, sides, surface)` (always 12 sides from colliders), `brushFromObb`, `pointInBrush`. Obb yaw = `Object3D.rotation.y` sense (local +x → (cos,0,−sin)); geometry.ts matches.
+- `trace.ts`: `TraceResult`, `createTrace()`, `TRACE_EPSILON = 0.001`. `CollisionWorld`: `traceBox`, `traceRay`, `testBox`, `traceBoxBruteForce` (test reference). `capsule.ts`: `rayCapsule` (0 if origin inside, −1 miss/beyond maxDist), `closestPointOnSegment`.
+- `buildColliders(map)`, `surfaceForMat(mat)`: stairs → ramp brush; `collide:false` skipped; `visible:false` clips included; grate→grate, pad→energy, else metal.
+- **startSolid**: `fraction=0`, `endPos=start`, brush set, **normal = (0,0,0)** → movement must handle startSolid explicitly (velocity clipping does nothing); stuck recovery keys off `testBox`/`startSolid`. `allSolid` when start and end inside the same brush. Miss: `fraction=1`, `endPos=end`, `brush=-1`, surface 'metal', zero normal.
+- Touching counts as overlap (`dist <= 0`); a box `TRACE_EPSILON` in front of a surface is not solid. Ties → lowest brush index.

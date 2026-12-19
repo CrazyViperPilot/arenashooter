@@ -209,3 +209,11 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 ## T3.3 SLAGWORKS (`foundry`)
 - Interior 40×40, roof 12, bounds y −3.5..13, killY −8, 180° symmetric. Levels: slag pit −2.5 (15×12), floor 0, catwalk ring 3.5, bridge 7 (E–W over pit, Mega on it). NW/SE ramps floor→catwalk, stairs pit→floor and catwalk→bridge. Invisible 1.1 m clips with glowing rails on catwalk/bridge edges, deliberate drop gaps.
 - 4 pads (pit → bridge ×2 apex 3, floor → catwalk corners ×2 apex 2.5), 10 spawns, 35 pickups, 17 bake lights, `nav.exclude` volumes on crate/canopy/roof tops, `recommendedBots` [3,6], 20k tris.
+
+## T3.6 Menus, pointer, UI manager, lobby
+- All menus implement `UiScreen` (per-frame hook `tick`, Panel.update = redraw). `new MainMenu({onStart(cfg), onSettings(), onSettingsChanged(s), onConfigChanged?(cfg)}, config, settings, {debug?, makeSeed?})` (`onStart` gets validated MatchConfig with fresh seed + `playerKnockbackScale` from Settings.knockback; `setConfig`, `setSettings`, `getConfig`). `new SettingsMenu({onSettingsChanged, onClose}, settings)` (`setSettings`, `setHeadHeight(actions.head.position.y|null)` each frame, `setTab`). `new PauseMenu({onResume, onSettings, onRestart, onQuit})`, `setInfo(text)` (Restart/Quit two-click confirm).
+- `new UiManager({onHaptic?(hand,'hover'|'click'), onSound?('ui_hover'|'ui_click'|'ui_back'), desktop?})`: `group`, `push/pop/replace/clear/top/active/back()/recenter()/setDesktop()/update(dt, actions, rig)/dispose()`. `scene.add(ui.group, lobby.group)` at scene root (world-space panels; not under rig). `ui.update` reads `actions.pointer`/`actions.head`; PlayerRig satisfies `UiSpace`. `ui.back()` on pausePressed (false on main menu). `ui.setDesktop()` + `ui.recenter()` on XR start/end.
+- Panels 1.9 m ahead, 0.1 m below eye (desktop 1.52 m); re-place after >100° away for 3 s. Analytic `rayPanelHit`.
+- `new LobbyView(mapId?)`: `group`, `setMap(id)`, `update(dt)`, `setVisible`, `dispose()`; `LOBBY_SPAWN` (0,0,0 yaw 0), ~12 draw calls. Menu state: `rig.setFree(origin, 0)`, `setEnvironment(THEMES.lobby)`.
+- `buildMinimap` (pure) / `getMinimapCanvas` (cached); skips ceiling slabs.
+- ResultsScreen (T3.7) is not a UiScreen: push as `{ panel: results }` and route callbacks.

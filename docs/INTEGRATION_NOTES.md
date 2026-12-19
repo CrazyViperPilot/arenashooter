@@ -217,3 +217,10 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `new LobbyView(mapId?)`: `group`, `setMap(id)`, `update(dt)`, `setVisible`, `dispose()`; `LOBBY_SPAWN` (0,0,0 yaw 0), ~12 draw calls. Menu state: `rig.setFree(origin, 0)`, `setEnvironment(THEMES.lobby)`.
 - `buildMinimap` (pure) / `getMinimapCanvas` (cached); skips ceiling slabs.
 - ResultsScreen (T3.7) is not a UiScreen: push as `{ panel: results }` and route callbacks.
+
+## T3.1 Navigation graph and A*
+- `generateNavGraph(map, col, {moveSpeed?, spacing?, maxNodes?}) → NavGraph` (default speed `NAV_SAFE_SPEED` = comfort × 0.85; `NODE_SOFT_MAX` 420; spacing auto-grows; warnings in `graph.stats.warnings`). Generate once per match load. Not yet imported by app code.
+- `NavGraph`: `nearest(p, maxDist=6, checkLos=true)`, `findPath(start, goal, outNodes, outLinks?)` (zero-alloc, cap 2000 expansions, `lastExpansions`), `searchPath` (cost or −1), `pathCost(a,b)` (cached Dijkstra, Infinity if unreachable), `costsFrom`, `linkBetween`, `sameComponent`, `inMain`; special-node maps `pickupNode`, `spawnNode`, `padNode`, `padTargetNode` (Int32Array); `mainScc`/`mainNodes`.
+- `NavNode`: `pos` (feet), `links`, `pickup`, `spawn`, `pad`, `padTarget`, tactical `cover` (8-dir bitmask), `exposure` (0..1), `ledge` (8-dir bitmask); dirs `NAV_DIRS`. `NavLink`: `kind` walk|drop|jump|pad, `cost`, `length`, `action`, `speed`, `hint`.
+- Traversal: walk → steer to `to`; drop → speed ≤ `link.speed`, push past `action`, ledge safety off; jump → speed ≤ `link.speed`, press jump within `JUMP_TAKEOFF_RADIUS` 0.25 m of `action` (or once past), steer to `to`; pad → walk onto pad node, zero input until grounded near `to`.
+- Per map nodes/gen ms: proto 245/12, foundry 414/54, reactor 387/46, spire 394/23. `navDebugLines`/`navDebugColors` for DebugDraw.

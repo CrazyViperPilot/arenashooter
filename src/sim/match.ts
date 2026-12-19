@@ -1,0 +1,105 @@
+// Minimal match rules (T1.6): countdown -> playing, kill bookkeeping, standings. Full rules (limits, overtime, lead,
+// frags-left, multi-kill / spree / first blood) arrive with T3.2.
+import { BOT_RESPAWN_DELAY, COUNTDOWN_SECONDS, DUMMY_RESPAWN_DELAY, PLAYER_RESPAWN_AUTO, SIM_DT, SIM_HZ, VOID_CREDIT_WINDOW } from '../config/constants';
+import type { MatchState } from '../config/match';
+import type { DamageCause } from '../core/types';
+import type { Actor } from './Actor';
+import type { World } from './World';
+
+export function createMatchState(): MatchState {
+  return {
+    phase: 'countdown',
+    phaseStart: 0,
+    playTime: 0,
+    leader: -1,
+    tied: true,
+    firstBlood: false,
+    winner: -1,
+    draw: false,
+    warnedMask: 0,
+    fragsLeftSent: 4,
+  };
+}
+
+/** Phase timers and countdown events. `start()` already emitted the `3`; this emits 2, 1, then 0 + `playing`. */
+export function updateMatch(world: World): void {
+  const m = world.match;
+  if (m.phase === 'countdown') {
+    const ticks = Math.round((world.time - m.phaseStart) / SIM_DT);
+    if (ticks > 0 && ticks % SIM_HZ === 0) {
+      const left = COUNTDOWN_SECONDS - ticks / SIM_HZ;
+      world.emit({ type: 'countdown', seconds: left });
+      if (left <= 0) {
+        m.phase = 'playing';
+        m.phaseStart = world.time;
+        m.playTime = 0;
+        world.emit({ type: 'matchPhase', phase: 'playing' });
+      }
+    }
+  } else if (m.phase === 'playing' || m.phase === 'overtime') {
+    m.playTime += SIM_DT;
+  }
+}
+
+/** Minimal: keeps `leader` / `tied` current (no events, no limits yet). */
+export function postStepMatch(world: World): void {
+  const m = world.match;
+  let best = -1;
+  let tied = true;
+  let bestFrags = -Infinity;
+  for (const a of world.actors) {
+    if (a.kind === 'dummy') continue;
+    if (a.frags > bestFrags) {
+      bestFrags = a.frags;
+      best = a.id;
+      tied = false;
+    } else if (a.frags === bestFrags) {
+      tied = true;
+    }
+  }
+  m.leader = best;
+  m.tied = tied;
+}
+
+/**
+ * Kill bookkeeping: victim dies (deaths +1, respawn timer set), killer +1 frag; a suicide or world death costs the
+ * victim a frag, except a `void` death within VOID_CREDIT_WINDOW of damage from another actor credits that actor.
+ * Emits `kill`. No-op if the victim is already dead.
+ */
+export function killActor(world: World, victim: Actor, killer: number, cause: DamageCause): void {
+  if (!victim.alive) return;
+  const time = world.time;
+  let k = killer;
+  if (
+    cause === 'void' && victim.lastAttacker >= 0 && victim.lastAttacker !== victim.id &&
+    time - victim.lastAttackerTime <= VOID_CREDIT_WINDOW
+  ) {
+    k = victim.lastAttacker;
+  }
+  const killerActor = k >= 0 && k !== victim.id ? world.actors[k] : undefined;
+  const suicide = killerActor === undefined;
+
+  victim.alive = false;
+  victim.deathTime = time;
+  victim.deaths++;
+  victim.spree = 0;
+  victim.multiKill = 0;
+  victim.weaponPhase = 'idle';
+  victim.pendingWeapon = null;
+  victim.respawnAt = time + (victim.kind === 'player' ? PLAYER_RESPAWN_AUTO : victim.kind === 'dummy' ? DUMMY_RESPAWN_DELAY : BOT_RESPAWN_DELAY);
+
+  if (killerActor !== undefined) {
+    killerActor.frags++;
+    killerActor.kills++;
+    killerActor.lastKillTime = time;
+  } else {
+    victim.frags--;
+    victim.suicides++;
+  }
+  world.emit({ type: 'kill', victim: victim.id, killer: killerActor !== undefined ? killerActor.id : -1, cause, suicide });
+}
+
+/** Non-dummy actors sorted by frags desc, deaths asc, id asc. Allocates (UI / end-of-match use only). */
+export function standings(world: World): Actor[] {
+  return world.actors.filter((a) => a.kind !== 'dummy').sort((a, b) => b.frags - a.frags || a.deaths - b.deaths || a.id - b.id);
+}

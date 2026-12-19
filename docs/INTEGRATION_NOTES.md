@@ -51,3 +51,16 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `buildColliders(map)`, `surfaceForMat(mat)`: stairs → ramp brush; `collide:false` skipped; `visible:false` clips included; grate→grate, pad→energy, else metal.
 - **startSolid**: `fraction=0`, `endPos=start`, brush set, **normal = (0,0,0)** → movement must handle startSolid explicitly (velocity clipping does nothing); stuck recovery keys off `testBox`/`startSolid`. `allSolid` when start and end inside the same brush. Miss: `fraction=1`, `endPos=end`, `brush=-1`, surface 'metal', zero normal.
 - Touching counts as overlap (`dist <= 0`); a box `TRACE_EPSILON` in front of a surface is not solid. Ties → lowest brush index.
+
+## T1.6 World, Actor, movement, tracking, match/status/spawns
+- `World(map, col, config)`; `step()` in exact §4.6 order; `frozen` = countdown or ended. `start()`: if `actors` empty creates player (id 0 unless spectate) + up to `min(config.dummies, dummySpots.length)` dummies; pre-added actors are kept (add player first). Respawns all, resolves view, emits `matchPhase` countdown + `countdown 3`.
+- `Projectile`, `PickupState`, `JumpPadState` are exported from `sim/World.ts`.
+- Stubs: `weapons.ts` (`updateWeapon`, `giveWeapon`, `giveAmmo` → false), `projectiles.ts` (`spawnProjectile` → null, `updateProjectiles`), `pickups.ts` (`createPickupStates` → [], `updatePickups`), `jumpPads.ts` (`createPadStates` → [], `updateJumpPads`; `computeLaunch` is already the real §4.12 formula).
+- tracking: `resolveView(world, actor, frozen)` (frozen unused: roomscale still applies during countdown), `followRig(actor, delta)`, `placeRigAtSpawn(actor, pos, yawRad)`. Player identified by `kind === 'player'`.
+- match: `createMatchState`, `updateMatch`, `postStepMatch` (only leader/tied; no limits/matchEnd yet → T3.2), `killActor` (frags, deaths, suicide, void credit, `kill` event; sets `respawnAt`: bot 2 s, dummy 2 s, player 5 s; multi-kill/spree/first blood → T3.2), `standings` (skips dummies). Player respawns on `cmd.firePressed` after 1.5 s.
+- spawns: `pickSpawn`, `respawnActor` (places 0.01 m above floor, `spawnProtectUntil = time + 1`). `updateStatus` per §4.
+- `validateMap(map, col?) → string[]` (empty = valid): killY < bounds.min.y, prims in bounds, spawn counts (proto ≥ 4, others ≥ 8), spawns/dummies free with floor ≤ 0.2 m below, pickups floor ≤ 1 m. Pad-landing sim → T2.3.
+- Actor extra fields: `lastFreePos`, `lastSpawn`, `moveSpeedScale` (default 1; AI sets from `DifficultyProfile.moveSpeedScale`).
+- **Knockback (damage.ts)** must set `vel` AND `takeoffSpeed = |vel.xz|`, else the air speed clamp eats it.
+- Movement: grounded unless `vel.y > 1 && vel·normal > 1`; grounded velocity projected onto ground plane keeping speed; gravity uses averaged velocity (jump apex 0.81 m). Stop from 5 m/s: <1.5 m/s in ~0.11 s, zero in ~0.21 s (§11.1 "≤0.15 s" relaxed). Stuck recovery nudges 3 mm when exactly touching.
+- Test helper `tests/sim/testWorld.ts`: `makeMap`, `makeWorld`, `place`, `run`.

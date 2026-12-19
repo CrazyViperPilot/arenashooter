@@ -1,0 +1,80 @@
+// Damage application (ARCHITECTURE §4.10): god, spawn protection, self scaling, armor, knockback, stats, kill.
+import { Vector3 } from 'three';
+import { ARMOR_ABSORB } from '../config/constants';
+import { WEAPONS } from '../config/weapons';
+import type { ActorId, DamageCause } from '../core/types';
+import type { Actor } from './Actor';
+import { killActor } from './match';
+import type { World } from './World';
+
+export interface DamageInfo {
+  attacker: ActorId; // -1 = world
+  cause: DamageCause;
+  amount: number; // raw damage before armor / self scaling
+  dir: Vector3 | null; // knockback direction (unit), null = none
+  knockback: number; // m/s at this amount (before receiver scaling)
+  point: Vector3 | null; // hit point (effects)
+  splash: boolean;
+}
+
+export function createDamageInfo(): DamageInfo {
+  return { attacker: -1, cause: 'world', amount: 0, dir: null, knockback: 0, point: null, splash: false };
+}
+
+/**
+ * Applies damage. Returns the health damage actually dealt (0 when ignored; never more than the victim's health).
+ * Emits `damage` (its `dir` is the knockback direction of the hit, i.e. the direction the damage travelled).
+ * Calls `killActor` on death. `damageDealt` counts health + armor absorbed (post-scaling, excluding overkill) and
+ * `shotsHit` is incremented once per call, both only for damage dealt to someone else.
+ */
+export function applyDamage(world: World, victim: Actor, info: DamageInfo): number {
+  if (!victim.alive || victim.god) return 0;
+  const self = info.attacker === victim.id;
+  const attacker = info.attacker >= 0 && !self ? world.actors[info.attacker] : undefined;
+  if (info.attacker >= 0 && !self && world.time < victim.spawnProtectUntil) return 0;
+
+  let amount = info.amount;
+  if (self && info.cause !== 'void' && info.cause !== 'world') amount *= WEAPONS[info.cause].selfDamageScale;
+  if (!(amount > 0)) return 0;
+
+  const armorTake = Math.min(victim.armor, Math.ceil(amount * ARMOR_ABSORB));
+  const healthBefore = victim.health;
+  const healthLoss = amount - armorTake;
+  victim.armor -= armorTake;
+  victim.health -= healthLoss;
+
+  if (info.dir !== null && info.knockback > 0) {
+    const scale = victim.kind === 'player' ? world.config.playerKnockbackScale : 1;
+    const k = info.knockback * scale;
+    if (k > 0) {
+      victim.vel.x += info.dir.x * k;
+      victim.vel.y += info.dir.y * k;
+      victim.vel.z += info.dir.z * k;
+      victim.takeoffSpeed = Math.hypot(victim.vel.x, victim.vel.z);
+    }
+  }
+
+  if (attacker !== undefined) {
+    victim.lastAttacker = attacker.id;
+    victim.lastAttackerTime = world.time;
+    attacker.shotsHit++;
+    attacker.damageDealt += armorTake + Math.min(healthLoss, healthBefore);
+  }
+
+  const dead = victim.health <= 0;
+  if (dead) victim.health = 0;
+  const d = info.dir;
+  const p = info.point;
+  world.emit({
+    type: 'damage',
+    victim: victim.id,
+    attacker: info.attacker,
+    cause: info.cause,
+    health: victim.health,
+    armor: victim.armor,
+    dir: d !== null ? [d.x, d.y, d.z] : null,
+    point: p !== null ? [p.x, p.y, p.z] : null,
+  });
+  if (dead) killActor(world, victim, info.attacker, info.cause);
+  return Math.min(healthLoss, healthBefore);
+}

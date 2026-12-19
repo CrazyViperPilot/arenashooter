@@ -342,12 +342,13 @@ describe('events and stubs', () => {
     w.drainEvents(out);
   });
 
-  it('stub subsystems exist with their final signatures and do nothing', () => {
+  it('subsystem entry points exist with their final signatures', () => {
     const { world, player } = makeWorld([], { dummies: 0 });
     expect(createPickupStates(world.map)).toEqual([]);
     expect(createPadStates(world.map)).toEqual([]);
-    expect(giveWeapon(player, 'rail', 5)).toBe(false);
-    expect(giveAmmo(player, 'rail', 5)).toBe(false);
+    // weapons.ts is real since T1.7: giving a new weapon / ammo changes state
+    expect(giveWeapon(player, 'rail', 5)).toBe(true);
+    expect(giveAmmo(player, 'rail', 5)).toBe(true);
     expect(world.projectiles).toHaveLength(64);
     expect(world.projectiles.every((p) => !p.active)).toBe(true);
     // computeLaunch is the real formula: lands at the target (analytic check)

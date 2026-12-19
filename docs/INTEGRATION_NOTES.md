@@ -74,3 +74,16 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `new FxDirector(parent, camera, bus)`: tracer + impact flash on `hitscan`; `playerMuzzle` settable fn (set `fx.playerMuzzle = o => viewmodel.getMuzzleWorld(o)`), `sync`, `update`, `clear()` (on respawn/restart), `dispose`. Bot tracers start at event `from`. No muzzle flash/particles yet (T2.4).
 - `new Reticle(parent, camera)`: `update(world, origin, dir, ownerId)`; XR origin/dir = dominant controller ray world pos and −Z; desktop = camera.
 - Extra tests: `tests/render/interp.test.ts`, `tests/render/weaponModels.test.ts` (T2.5 may take the latter over).
+
+## T1.7 Weapons, hitscan, damage
+- `weapons.ts`: `updateWeapon`, `giveWeapon`, `giveAmmo` (true only if state changed; ammo to reserve capped so mag+reserve ≤ maxAmmo; new magazine weapon fills mag from reserve; ammo for unowned weapon is stored), plus `requestWeaponSwitch(actor, id)`, `autoSwitchOnPickup(actor, id, 'never'|'better'|'always')`, `totalAmmo`, `WEAPON_ORDER`.
+- **Pulse regen already lives in `updateWeapon`** (+1 reserve / 0.5 s while total < 20) — T2.2 must not duplicate it.
+- World has no Settings: pickup code calls `giveWeapon(...)` then `autoSwitchOnPickup(actor, id, settings.autoSwitch)` (player) / `'better'` (bots).
+- Switch during cooldown/raising waits; during reload cancels the reload; during lowering retargets. Empty mag auto-reloads. Last round fired → queued auto-switch by `AUTO_SWITCH_PRIORITY`. Firing clears spawn protection.
+- Projectile weapons call `spawnProjectile(world, actor, def, aimOrigin, unitAimDir)`.
+- `hitscan.ts`: `fireHitscan(world, actor, def)`; one `hitscan` event per ray; damage aggregated per victim per shot (one `damage` event, one knockback). Rail pierce: damages all actors to the first wall; event `hitActor` = nearest. Non-pierce actor hit → `surface: null`. Spread = uniform disk via `world.rng`.
+- `damage.ts`: `applyDamage` (§4.10; returns health damage capped at remaining health), `createDamageInfo`, `DamageInfo`. Player knockback × `config.playerKnockbackScale`.
+- **`damage` event `dir` = direction the damage travelled** (knockback dir), not toward the attacker → HUD indicators invert it.
+- `damageDealt` = armor absorbed + health lost (no overkill, others only). Health may be fractional → round for display.
+- Hit capsule spans feet → 1.7 m (radius 0.32); eye height 1.6 sits in the top hemisphere → bots should aim at chest (~1.1 m), not eyes.
+- A shot whose aimOrigin is inside geometry hits nothing (trace starts solid).

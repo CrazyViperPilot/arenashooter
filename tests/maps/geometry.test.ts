@@ -118,12 +118,15 @@ describe('proto and registry', () => {
     for (const g of geos.values()) checkNormalsAndWinding(g);
   });
 
-  it('registry has all map ids; stubs are proto clones with own id and theme', () => {
+  it('registry has all map ids with their own theme; arenas are real maps (not proto clones)', () => {
     for (const id of MAP_IDS) {
       expect(MAPS[id].id).toBe(id);
       expect(MAPS[id].spawns.length).toBeGreaterThanOrEqual(4);
     }
-    expect(MAPS.foundry.prims).toBe(MAPS.proto.prims);
+    for (const id of ['foundry', 'reactor', 'spire'] as const) {
+      expect(MAPS[id].prims).not.toBe(MAPS.proto.prims);
+      expect(MAPS[id].theme).toBe(id);
+    }
     expect(MAPS.reactor.theme).toBe('reactor');
     expect(MAPS.proto.theme).toBe('grey');
     expect(MAPS.proto.dummySpots?.length).toBe(2);

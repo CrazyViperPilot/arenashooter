@@ -205,3 +205,7 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - 48×48, bounds y −10..14, killY −20, no clip brushes (void edges open). Four 14×14 islands (y 0) at (±16.5, ±16.5), four 7×7 landings, eight 3.2 m bridges, four 26.6° ramps to mid decks (y 3), 10×10 spire (y 6), 5×5 rail perch (y 11).
 - 6 pads: 4 mid-deck → spire (apex 2), 2 spire → perch (r 0.7, apex 4). 10 spawns, 40 pickups, 12k tris.
 - No `nav.links` hints: spire→mid-deck, perch→spire and mid-deck→landing drops rely on navgraph drop-link generation — verify in the navgraph test.
+
+## T3.3 SLAGWORKS (`foundry`)
+- Interior 40×40, roof 12, bounds y −3.5..13, killY −8, 180° symmetric. Levels: slag pit −2.5 (15×12), floor 0, catwalk ring 3.5, bridge 7 (E–W over pit, Mega on it). NW/SE ramps floor→catwalk, stairs pit→floor and catwalk→bridge. Invisible 1.1 m clips with glowing rails on catwalk/bridge edges, deliberate drop gaps.
+- 4 pads (pit → bridge ×2 apex 3, floor → catwalk corners ×2 apex 2.5), 10 spawns, 35 pickups, 17 bake lights, `nav.exclude` volumes on crate/canopy/roof tops, `recommendedBots` [3,6], 20k tris.

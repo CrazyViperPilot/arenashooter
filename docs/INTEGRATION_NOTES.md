@@ -195,3 +195,8 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - Walk cycle from smoothed horizontal speed; pitch split torso 25 % / head+arms; displayed yaw smoothed at 30/s (snaps on respawn).
 - `botViews.onDeath: ((info: {actor, pos, color}) => void) | null` fires once when a drawn-alive bot/dummy dies; `info` reused (copy it). Integration wires it to an FxDirector burst.
 - Note: debug `startMatch` with dummies > 2 only spawns `dummySpots.length` dummies (proto has 2).
+
+## T3.4 CRYO REACTOR (`reactor`)
+- Octagon ~43 m, roof 16 m, bounds y −3..17, killY −8. Levels: trench −1.5 ring around core, ground 0, continuous balcony ring 4 m, core cap 8 m (Mega). Pinwheel ground→balcony ramps (28°), N/S bridge-ramps balcony→cap (20.9°), trench exit ramps NE/SW.
+- 4 pads (two ground→cap, two trench→balcony), 10 spawns, 34 items, 23k tris. Balcony railings = invisible clips with glow bars.
+- `tests/maps/reactor.test.ts` has its own grid-walk connectivity check (spawns/pickups reachable both ways).

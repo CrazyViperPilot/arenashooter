@@ -125,3 +125,9 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `validateMap` also checks pads/targets grounded and simulates each pad with a real World (`PAD_LANDING_TOLERANCE` 1.0 m horizontal, 0.5 m vertical, land within 4 s).
 - Proto now: bounds.max.y 12; 7 m tower (x 9..13, z 6..10); 6 spawns (+ (13,0,0) yaw 90, (0,0,13) yaw 0); pad 0 (9,0,−2) → (9,3,−9); pad 1 (5,0,1) → (11,7,8) (radius 1.2, apex 1.5); 14 pickups, one per kind (shotgun at (−4,0,9), mega on the tower (12,7,9), rocket on 3 m platform (10.5,3,−10.5), rail on ledge (−12,2,0), …).
 - Arena stubs share proto prims/pickups/pads (6 spawns < 8 required) until M3 replaces them.
+
+## T2.5 Viewmodels
+- Five original procedural guns (pulse/Breacher shotgun/Ion plasma/Hammerhead rocket/Lancer rail) with identity-colour emissive accents; tris full/LOD: pulse 188/120, shotgun 200/132, plasma 356/204, rocket 388/168, rail 208/84.
+- Animations: shotgun pump on cooldown, pulse mag-drop reload, Lancer charge bar (time since own `fire`). On-gun ammo plate CanvasTexture 128×64, redraw on change only (skipped without `document`).
+- New exports: `CHARGE_PIVOT`, `WEAPON_DISPLAY`, `XR_PITCH` (0.1 rad nose-up, visual only — tune on headset), `weaponModelTriangles(id, 'full'?)` (no 2nd arg = LOD). `ViewmodelModel` optional `pump`, `mag`, `charge`.
+- Desktop: scale 0.62, offset (0.15,−0.15,−0.22), 0.05 rad yaw inward. XR: barrel along target ray, `XR_OFFSET = (0,−0.03,0.09)`.

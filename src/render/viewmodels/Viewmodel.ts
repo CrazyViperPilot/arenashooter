@@ -1,7 +1,17 @@
 // Viewmodel (ARCHITECTURE §6.6): the local player's weapon, attached to the dominant controller ray (XR) or the
 // camera (desktop). Shows the actor's current weapon; lower/raise animation follows the actor's weaponPhase;
 // recoil kicks on the player's own `fire` events. No per-frame allocations.
-import { Group, type Object3D, type Vector3 } from 'three';
+import {
+  CanvasTexture,
+  DoubleSide,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  SRGBColorSpace,
+  type Object3D,
+  type Vector3,
+} from 'three';
 import { WEAPON_LOWER_TIME, WEAPON_RAISE_TIME, WEAPONS } from '../../config/weapons';
 import type { EventBus } from '../../core/events';
 import { clamp, damp } from '../../core/math';
@@ -10,10 +20,17 @@ import { WEAPON_ORDER } from '../../core/types';
 import type { WeaponPhase } from '../../sim/Actor';
 import type { GameEvent } from '../../sim/events';
 import type { World } from '../../sim/World';
-import { buildViewmodel, type ViewmodelModel } from './weaponModels';
+import { buildViewmodel, WEAPON_DISPLAY, type ViewmodelModel } from './weaponModels';
 
-export const XR_OFFSET: readonly [number, number, number] = [0, -0.035, 0.07];
-export const DESKTOP_OFFSET: readonly [number, number, number] = [0.18, -0.16, -0.35];
+// XR: the model's barrel runs exactly along the controller target ray (so tracers/aim agree); the grip handle of every
+// model is raked back ~20° (RAKE in weaponModels) so the handle lines up with the Touch Plus handle, which leans back
+// and down relative to the forward-down ray. The origin (hand) sits 3 cm below and 9 cm behind the ray origin.
+// If it still looks nose-down on a headset, tune XR_PITCH (positive = nose up) — it only rotates the visual.
+export const XR_OFFSET: readonly [number, number, number] = [0, -0.03, 0.09];
+export const XR_PITCH = 0.1;
+export const DESKTOP_OFFSET: readonly [number, number, number] = [0.15, -0.15, -0.22];
+const DESKTOP_SCALE = 0.62;
+const DESKTOP_YAW = 0.05; // toes the muzzle slightly toward screen centre
 const LOWER_DROP = 0.22; // metres
 const LOWER_TILT = 0.7; // radians
 const RECOIL_BACK = 0.05; // metres per 1.0 recoil-amount
@@ -34,6 +51,15 @@ export class Viewmodel {
   private visibleWanted = true;
   private desktop = true;
   private readonly unsub: () => void;
+  private fireTime = 1e9; // seconds since the player's last shot (pump / charge animation)
+  // ammo plate (CanvasTexture 128x64, redrawn only when the shown numbers change)
+  private readonly display: Mesh | null = null;
+  private readonly displayCtx: CanvasRenderingContext2D | null = null;
+  private readonly displayTex: CanvasTexture | null = null;
+  private dispMag = -2;
+  private dispReserve = -2;
+  private dispReload = false;
+  private dispWeapon: WeaponId | null = null;
 
   constructor(bus: EventBus<GameEvent>) {
     this.root.name = 'viewmodel';
@@ -48,7 +74,25 @@ export class Viewmodel {
       if (e.actor !== this.playerId) return;
       this.recoilAmt = 1;
       this.recoilRad = WEAPONS[e.weapon].recoil;
+      this.fireTime = 0;
     });
+    if (typeof document !== 'undefined') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        this.displayCtx = ctx;
+        this.displayTex = new CanvasTexture(canvas);
+        this.displayTex.colorSpace = SRGBColorSpace;
+        const mat = new MeshBasicMaterial({ map: this.displayTex, transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false });
+        this.display = new Mesh(new PlaneGeometry(0.07, 0.035), mat);
+        this.display.name = 'ammoDisplay';
+        this.display.frustumCulled = false;
+        this.root.add(this.display);
+        this.placeDisplay();
+      }
+    }
     this.applyOffset();
   }
 
@@ -79,6 +123,53 @@ export class Viewmodel {
   private applyOffset(): void {
     const o = this.desktop ? DESKTOP_OFFSET : XR_OFFSET;
     this.root.position.set(o[0], o[1], o[2]);
+    this.root.scale.setScalar(this.desktop ? DESKTOP_SCALE : 1);
+    this.root.rotation.y = this.desktop ? DESKTOP_YAW : 0;
+  }
+
+  private placeDisplay(): void {
+    if (!this.display) return;
+    const d = WEAPON_DISPLAY[this.shown];
+    this.display.position.set(d.p[0], d.p[1], d.p[2]);
+    this.display.rotation.x = d.rx;
+  }
+
+  /** Redraw the ammo plate if (and only if) the numbers / weapon / reload state changed. */
+  private syncDisplay(mag: number, reserve: number, reloading: boolean): void {
+    const ctx = this.displayCtx;
+    if (!ctx || !this.displayTex) return;
+    if (mag === this.dispMag && reserve === this.dispReserve && reloading === this.dispReload && this.dispWeapon === this.shown) return;
+    this.dispMag = mag;
+    this.dispReserve = reserve;
+    this.dispReload = reloading;
+    this.dispWeapon = this.shown;
+    const def = WEAPONS[this.shown];
+    const col = '#' + def.color.toString(16).padStart(6, '0');
+    ctx.clearRect(0, 0, 128, 64);
+    ctx.fillStyle = 'rgba(8,12,18,0.78)';
+    ctx.fillRect(0, 0, 128, 64);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1.5, 1.5, 125, 61);
+    ctx.fillStyle = col;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    if (reloading) {
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText('RELOAD', 64, 32);
+    } else if (def.magSize > 0) {
+      ctx.font = 'bold 40px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(String(mag), 10, 34);
+      ctx.font = 'bold 22px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('/' + reserve, 120, 42);
+    } else {
+      ctx.font = 'bold 44px sans-serif';
+      ctx.fillStyle = reserve > 0 ? col : '#ff5050';
+      ctx.fillText(String(reserve), 64, 34);
+    }
+    this.displayTex.needsUpdate = true;
   }
 
   /** Per render frame: pick up the local actor's weapon state. */
@@ -98,12 +189,15 @@ export class Viewmodel {
     }
     if (a.weaponPhase !== 'lowering' && a.weapon !== this.shown) this.show(a.weapon);
     this.root.visible = this.visibleWanted && this.alive;
+    const slot = a.weapons[this.shown];
+    this.syncDisplay(slot.mag, slot.reserve, a.weaponPhase === 'reloading');
   }
 
   private show(id: WeaponId): void {
     this.models[this.shown].root.visible = false;
     this.shown = id;
     this.models[id].root.visible = true;
+    this.placeDisplay();
   }
 
   update(dt: number): void {
@@ -114,10 +208,28 @@ export class Viewmodel {
     this.lower = target;
     this.recoilAmt = damp(this.recoilAmt, 0, RECOIL_RATE, dt);
     if (this.recoilAmt < 0.001) this.recoilAmt = 0;
+    this.fireTime += dt;
     const o = this.desktop ? DESKTOP_OFFSET : XR_OFFSET;
     const l = this.lower * this.lower * (3 - 2 * this.lower); // smoothstep
     this.root.position.set(o[0], o[1] - LOWER_DROP * l, o[2] + RECOIL_BACK * this.recoilAmt);
-    this.root.rotation.x = -LOWER_TILT * l + this.recoilRad * this.recoilAmt * 4;
+    // reload: gun rolls/tips while the magazine drops out and slides back in
+    let reload = 0;
+    let magY = 0;
+    if (this.phase === 'reloading') {
+      const t = clamp(this.phaseTime / WEAPONS[this.shown].reloadTime, 0, 1);
+      reload = Math.sin(t * Math.PI);
+      const e = t < 0.45 ? t / 0.45 : t > 0.7 ? 1 - (t - 0.7) / 0.3 : 1;
+      magY = -0.14 * e;
+    }
+    this.root.rotation.x = (this.desktop ? 0 : XR_PITCH) - LOWER_TILT * l + this.recoilRad * this.recoilAmt * 4 + 0.25 * reload;
+    this.root.rotation.z = -0.4 * reload;
+    const m = this.models[this.shown];
+    if (m.mag) m.mag.position.y = magY;
+    if (m.pump) {
+      const t = this.fireTime / WEAPONS.shotgun.cooldown;
+      m.pump.position.z = 0.085 * Math.sin(clamp((t - 0.15) / 0.65, 0, 1) * Math.PI);
+    }
+    if (m.charge) m.charge.scale.z = Math.max(0.001, clamp(this.fireTime / WEAPONS.rail.cooldown, 0, 1));
   }
 
   /** Visual muzzle in world space (tracer origin). False when hidden / not attached. */
@@ -134,6 +246,11 @@ export class Viewmodel {
   dispose(): void {
     this.unsub();
     this.root.removeFromParent();
+    if (this.display) {
+      this.display.geometry.dispose();
+      (this.display.material as MeshBasicMaterial).dispose();
+    }
+    this.displayTex?.dispose();
     // Geometry/materials are shared caches owned by weaponModels (disposeWeaponModels()).
   }
 }

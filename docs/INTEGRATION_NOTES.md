@@ -26,3 +26,13 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `ControllerModels(rig, dominantHand)`: off-hand procedural controller; `setDominantHand`, `dispose`.
 - `DesktopOverlay(parent, title, {onEnterVR, onPlayDesktop})`: `setVRSupported`, `setVRLabel`, `showError`, `show`, `hide`, `dispose`.
 - `StatsPanel(parent)`: `setVisible`, `setSimMs`, `update(dt, renderStats)`.
+
+## T1.5 Proto map, helpers, level rendering
+- Helpers take tuple args + optional `PrimOpts`. `rotate180(prims, cx=0, cz=0)` / `mirrorX(prims, cx=0)` return only the transformed copies (write `[...a, ...rotate180(a)]`); they flip ramp/stairs `up` and adjust obb yaw. `ring8(cx, cz, r, make(x, z, angleDeg, i)) → Prim[]`.
+- `MAPS: Record<MapId, MapDef>`, `MENU_MAPS = ['foundry','reactor','spire']`. Arena stubs are `{...proto, id, name, theme}` (shared prims array) until M3.
+- `buildMapGeometry(map) → Map<MatSlot, BufferGeometry>` (position/normal/uv/color; includes a pedestal per pickup spot). `buildPrimGeometry(prims)`, `countTriangles(geos)`, `MAX_CELL = 2`. No culling/bake yet, no options arg.
+- `THEMES` (all 5 ids; `grey` complete, others placeholders). `getTexture(pattern)` / `disposeTextures()` (only `grid` real; others → `plain`; needs `document`, browser-only).
+- `getLevelMaterials(themeId, quality)`, `disposeLevelMaterials()`, `Quality`, `MAT_SLOTS`. `trim`/`pad` are MeshBasic; `performance` quality = Lambert, else Standard; all `vertexColors`.
+- `new LevelView(map, quality='balanced')`: `.group`, `.meshes`, `.triangleCount`, `dispose()` frees geometries only (materials/textures are shared caches — do not dispose per match).
+- `edgeGlow` strips only for box/obb. Stairs built as tread/riser/side quads.
+- Proto: 30×30 m, floor y=0, bounds y −1..8, killY −6. Ramp +x (x 0..6, z −10.5..−7.5) to 3 m platform (x 6..12, z −12..−6); 8-step stairs −x (x −8.5..−4.5, z −1.5..1.5) to 2 m ledge (x −14.5..−8.5, z −3..3); pillar at origin; crate (−9..−7, 7..9); 0.4/0.6 m step blocks at z 10..13. Spawns (±13, 0, ±13) facing centre; dummy spots (−3,0,−5), (4,0,5).

@@ -1,0 +1,11 @@
+// Map registry (ARCHITECTURE §3).
+import type { MapId } from '../core/types';
+import type { MapDef } from './MapDef';
+import { foundry } from './foundry';
+import { proto } from './proto';
+import { reactor } from './reactor';
+import { spire } from './spire';
+
+export const MAPS: Readonly<Record<MapId, MapDef>> = { proto, foundry, reactor, spire };
+/** Maps offered in the menu (proto only with ?debug=1, handled by the UI). */
+export const MENU_MAPS: readonly MapId[] = ['foundry', 'reactor', 'spire'];

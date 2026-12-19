@@ -168,7 +168,7 @@ describe('applyDamage: events, stats and kills', () => {
     const point = new Vector3(1, 1, 1);
     applyDamage(world, b, info({ attacker: a.id, cause: 'pulse', amount: 8, point, dir: new Vector3(0, 0, -1) }));
     expect(events(world)).toEqual([
-      { type: 'damage', victim: b.id, attacker: a.id, cause: 'pulse', health: 98, armor: 14, dir: [0, 0, -1], point: [1, 1, 1] },
+      { type: 'damage', victim: b.id, attacker: a.id, cause: 'pulse', amount: 8, health: 98, armor: 14, dir: [0, 0, -1], point: [1, 1, 1] },
     ]);
     expect(a.shotsHit).toBe(1);
     expect(a.damageDealt).toBe(8); // 6 armor + 2 health
@@ -186,7 +186,7 @@ describe('applyDamage: events, stats and kills', () => {
     expect(a.frags).toBe(1);
     expect(a.damageDealt).toBe(20);
     const ev = events(world);
-    expect(ev.map((e) => e.type)).toEqual(['damage', 'kill']);
+    expect(ev.map((e) => e.type)).toEqual(['damage', 'kill', 'firstBlood']);
     expect(ev[1]).toMatchObject({ victim: b.id, killer: a.id, cause: 'rail', suicide: false });
   });
 

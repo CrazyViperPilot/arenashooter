@@ -13,7 +13,7 @@ export type GameEvent =
   | { type: 'hitscan'; actor: ActorId; weapon: WeaponId; from: Vec3T; to: Vec3T; hitActor: ActorId; normal: Vec3T; surface: SurfaceKind | null }
   | { type: 'projectileFired'; id: number; weapon: WeaponId; owner: ActorId; pos: Vec3T }
   | { type: 'projectileHit'; id: number; weapon: WeaponId; owner: ActorId; pos: Vec3T; normal: Vec3T; hitActor: ActorId; radius: number }
-  | { type: 'damage'; victim: ActorId; attacker: ActorId; cause: DamageCause; health: number; armor: number; dir: Vec3T | null; point: Vec3T | null }
+  | { type: 'damage'; victim: ActorId; attacker: ActorId; cause: DamageCause; amount: number; health: number; armor: number; dir: Vec3T | null; point: Vec3T | null }
   | { type: 'kill'; victim: ActorId; killer: ActorId; cause: DamageCause; suicide: boolean }
   | { type: 'firstBlood'; actor: ActorId }
   | { type: 'multiKill'; actor: ActorId; count: number } // 2, 3, 4, 5+

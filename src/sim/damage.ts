@@ -70,6 +70,7 @@ export function applyDamage(world: World, victim: Actor, info: DamageInfo): numb
     victim: victim.id,
     attacker: info.attacker,
     cause: info.cause,
+    amount: armorTake + Math.min(healthLoss, healthBefore),
     health: victim.health,
     armor: victim.armor,
     dir: d !== null ? [d.x, d.y, d.z] : null,

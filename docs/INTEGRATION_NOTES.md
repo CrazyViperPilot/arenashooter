@@ -175,3 +175,17 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - **UI depth**: desktop HUD (`attachToCamera`) sets `material.depthTest = false` (walls are ≥ 0.3 m away, the HUD sits at 0.5 m); `attachToGrip` restores `true`. The weapon wheel always ignores depth (transient modal).
 - **Fader**: `toneMapped: false`, no Color allocation in `fadeTo`. **JumpPadViews**: shader time wraps every 50 s (seamless).
 
+
+## T3.2 Match rules and spawns
+- Events: `matchPhase {phase: countdown|playing|overtime|ended}`, `countdown {seconds 3..0}`, `kill`, `firstBlood {actor}`, `multiKill {actor, count≥2}` (within `MULTIKILL_WINDOW`), `spree {actor, count 5|10|15}`, `leadChange {leader, tied}`, `fragsLeft {frags 3|2|1}`, `timeWarning {secondsLeft 300|60|10}`, `matchEnd {winner (−1 draw), draw}` (always preceded by `matchPhase ended`).
+- Frag limit ends the match; time limit with tie → overtime (sudden death), `OVERTIME_MAX` → draw. Dummies excluded from leader/limits but count for first blood/multi/spree.
+- Spawns: score = distance to nearest living non-dummy enemy + ≤4 m jitter, random among best 3, excludes occupied + previous spawn.
+- Rematch = new World (fresh `createMatchState`).
+- Coordinator added `amount` (health + armor actually removed) to the `damage` event.
+
+## T3.7 Scoreboard, kill feed, announcements, results
+- All Panel subclasses with `.mesh`; call `update(dt)` per frame (redraw only on change).
+- `new KillFeed()` 1024×256, 0.9 m: `pushKill(killEvent, world.actors, playerId)` / `push(...)` / `clear()`. Mount at 2.0 m, head −0.15 m + one row (above announcements).
+- `new Announcements()`: `show(text, 'big'|'small', seconds)`, `onEvent(gameEvent, nameOf, playerId)` (uses exported `announcementFor`), `clear()`. Mount 2.0 m, head −0.15 m.
+- `new Scoreboard()`: `sync(actors, playerId, {title, fragLimit, clock})` (call while visible), `setVisible(bool)` (starts hidden). 1.5 m ahead, world-locked while held.
+- `new ResultsScreen()`: `setResults(actors, playerId, winnerId, draw, subtitle?)`, callbacks `onRematch`, `onMenu`; feed `onPointer`/`hitTest` via the T3.6 Pointer like menus.

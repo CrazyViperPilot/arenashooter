@@ -185,7 +185,10 @@ describe('killActor and standings', () => {
     expect(b.alive).toBe(false);
     expect(b.respawnAt).toBeCloseTo(w.time + BOT_RESPAWN_DELAY, 9);
     const ev = drain(w);
-    expect(ev).toEqual([{ type: 'kill', victim: b.id, killer: a.id, cause: 'rocket', suicide: false }]);
+    expect(ev).toEqual([
+      { type: 'kill', victim: b.id, killer: a.id, cause: 'rocket', suicide: false },
+      { type: 'firstBlood', actor: a.id },
+    ]);
     killActor(w, b, a.id, 'rocket'); // already dead: ignored
     expect(a.frags).toBe(1);
     expect(b.deaths).toBe(1);

@@ -1,4 +1,4 @@
-// Spawn selection and (re)spawning (minimal, T1.6): random free spawn without immediate repeat; dummies return home.
+// Spawn selection and (re)spawning: far from enemies, never occupied, no immediate repeat; dummies return home.
 import { Vector3 } from 'three';
 import { HULL_HALF_WIDTH, SPAWN_PROTECTION } from '../config/constants';
 import type { SpawnDef } from '../maps/MapDef';
@@ -9,7 +9,11 @@ import type { World } from './World';
 const DEG = Math.PI / 180;
 const OCCUPIED_RADIUS = HULL_HALF_WIDTH * 2 + 1.0; // another living actor this close blocks a spawn
 const SPAWN_LIFT = 0.01; // spawn a hair above the floor so the first hull trace never starts touching
-const _candidates: number[] = [];
+const SPAWN_JITTER = 4; // m of random score noise
+const SPAWN_CHOICES = 3;
+const _eligible: number[] = [];
+const _top: number[] = [];
+const _topScore: number[] = [];
 const _pos = new Vector3();
 
 function occupied(world: World, actor: Actor, x: number, z: number): boolean {
@@ -21,7 +25,17 @@ function occupied(world: World, actor: Actor, x: number, z: number): boolean {
   return false;
 }
 
-/** Dummies: their own dummy spot. Others: random spawn that is unoccupied and not the previous one (falls back gracefully). */
+function enemyDistance(world: World, actor: Actor, x: number, z: number): number {
+  let best = 1000;
+  for (const o of world.actors) {
+    if (o === actor || !o.alive || o.kind === 'dummy') continue;
+    const d = Math.hypot(o.pos.x - x, o.pos.z - z);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/** Dummies: their own dummy spot. Others: best of 3 by distance to living enemies (+ jitter), unoccupied, not the previous spawn (falls back gracefully). */
 export function pickSpawn(world: World, actor: Actor): SpawnDef {
   const map = world.map;
   if (actor.kind === 'dummy' && map.dummySpots !== undefined) {
@@ -30,16 +44,31 @@ export function pickSpawn(world: World, actor: Actor): SpawnDef {
     }
   }
   const spawns = map.spawns;
-  _candidates.length = 0;
-  for (let i = 0; i < spawns.length; i++) {
+  const n = spawns.length;
+  _eligible.length = 0;
+  for (let i = 0; i < n; i++) {
     const s = spawns[i]!;
-    if (i !== actor.lastSpawn && !occupied(world, actor, s.pos[0], s.pos[2])) _candidates.push(i);
+    if (i !== actor.lastSpawn && !occupied(world, actor, s.pos[0], s.pos[2])) _eligible.push(i);
   }
-  if (_candidates.length === 0) {
-    for (let i = 0; i < spawns.length; i++) if (!occupied(world, actor, spawns[i]!.pos[0], spawns[i]!.pos[2])) _candidates.push(i);
+  if (_eligible.length === 0) {
+    for (let i = 0; i < n; i++) if (!occupied(world, actor, spawns[i]!.pos[0], spawns[i]!.pos[2])) _eligible.push(i);
   }
-  if (_candidates.length === 0) for (let i = 0; i < spawns.length; i++) _candidates.push(i);
-  const idx = _candidates[world.rng.int(_candidates.length)]!;
+  if (_eligible.length === 0) for (let i = 0; i < n; i++) _eligible.push(i);
+
+  // Score = distance to the nearest living enemy + jitter; choose randomly among the best 3.
+  _top.length = 0;
+  _topScore.length = 0;
+  for (let k = 0; k < _eligible.length; k++) {
+    const i = _eligible[k]!;
+    const sc = enemyDistance(world, actor, spawns[i]!.pos[0], spawns[i]!.pos[2]) + world.rng.float() * SPAWN_JITTER;
+    let at = _top.length;
+    while (at > 0 && _topScore[at - 1]! < sc) at--;
+    if (at >= SPAWN_CHOICES) continue;
+    _top.splice(at, 0, i);
+    _topScore.splice(at, 0, sc);
+    if (_top.length > SPAWN_CHOICES) { _top.pop(); _topScore.pop(); }
+  }
+  const idx = _top[world.rng.int(_top.length)]!;
   actor.lastSpawn = idx;
   return spawns[idx]!;
 }

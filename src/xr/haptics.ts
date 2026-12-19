@@ -46,6 +46,21 @@ export class Haptics {
     this.pulse('left', intensity, ms);
     this.pulse('right', intensity, ms);
   }
+
+  /** Taking damage: both hands, intensity from damage. */
+  damage(damage: number): void {
+    this.pulseBoth(damageHapticIntensity(damage), 80);
+  }
+
+  /** Pickup: off-hand 0.2 / 30 ms (§6.6). */
+  pickup(offHand: Hand): void {
+    this.pulse(offHand, 0.2, 30);
+  }
+
+  /** UI hover tick 0.1 / 10 ms. */
+  uiHover(hand: Hand): void {
+    this.pulse(hand, 0.1, 10);
+  }
 }
 
 function noop(): void {}

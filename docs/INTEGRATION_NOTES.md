@@ -153,3 +153,12 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - PickupViews uses `PickupState.pos` as the item centre (coordinator fixed a double 0.6 m offset). Pad disc drawn 4 cm above `JumpPadState.pos` (floor point).
 - **`fx.clear()` should run only on the PLAYER's own spawn**, not every `spawn` event (it wipes live particles/beams).
 - Effects add ≤ 17 draw calls (smoke: 24 total, 5k tris, 20 programs). Imports `mergeGeometries` from `three/examples/jsm/utils/BufferGeometryUtils.js` (allowed).
+
+## T2.8 M2 integration
+- GameSession wires Hud, WeaponWheel, HitIndicators, Vignette, Fader, reticle.connect, haptics, player auto-switch, knockback scale. `fx.clear()`/`hitIndicators.clear()` only on player spawn. Fader red on death, black in/out on respawn; `session.setPauseDim` in XR pause.
+- `updateViews(..., actions?)` 4th arg drives wheel + turn rate. `attachToRig(xr)` (renamed from `attachViewmodel`) re-mounts viewmodel, HUD (off-hand grip XR / camera desktop), wheel (scene XR / camera desktop); App calls it on XR start/end and controller connect.
+- `App.applySettings()` applies vignette level + knockback scale (no UI calls it yet → M3 menu). Desktop vignette forced off (damage flash only).
+- Debug hook adds `give`, `setGod`, `teleport`, `selectWeapon`, `setYaw`, `showWheel`, `spawnFx`. Version `0.2.0-m2`. Smoke asserts pickup/jumpPad/projectileHit ≥ 1, drawCalls/peak ≤ 120, no exhausted particle pool.
+- Desktop tuning: `HUD_DESKTOP_SCALE` 1.9 at (−0.51, −0.28, −0.5) bottom-left; viewmodel `DESKTOP_SCALE` 0.45, offset (0.17, −0.16, −0.22).
+- Smoke baseline (M2): drawCalls 29 (peak 31), tris 5.3k, programs 23, particle peak 81/512 additive.
+- Screenshot script: scratchpad `m2shot.cjs` (stubs rAF; run with `NODE_PATH=/opt/node22/lib/node_modules`).

@@ -28,8 +28,8 @@ import { buildViewmodel, WEAPON_DISPLAY, type ViewmodelModel } from './weaponMod
 // If it still looks nose-down on a headset, tune XR_PITCH (positive = nose up) — it only rotates the visual.
 export const XR_OFFSET: readonly [number, number, number] = [0, -0.03, 0.09];
 export const XR_PITCH = 0.1;
-export const DESKTOP_OFFSET: readonly [number, number, number] = [0.15, -0.15, -0.22];
-const DESKTOP_SCALE = 0.62;
+export const DESKTOP_OFFSET: readonly [number, number, number] = [0.17, -0.16, -0.22];
+const DESKTOP_SCALE = 0.45;
 const DESKTOP_YAW = 0.05; // toes the muzzle slightly toward screen centre
 const LOWER_DROP = 0.22; // metres
 const LOWER_TILT = 0.7; // radians

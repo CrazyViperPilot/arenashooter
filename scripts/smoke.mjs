@@ -34,6 +34,12 @@ function assertStats(stats) {
   const failures = [];
   if (!(stats.kills >= 1)) failures.push(`kills ${stats.kills} < 1`);
   if (stats.nan !== false) failures.push('nan !== false');
+  const ev = stats.eventCounts ?? {};
+  if (!((ev.pickup ?? 0) >= 1)) failures.push(`eventCounts.pickup ${ev.pickup ?? 0} < 1`);
+  if (!((ev.jumpPad ?? 0) >= 1)) failures.push(`eventCounts.jumpPad ${ev.jumpPad ?? 0} < 1`);
+  if (!((ev.projectileHit ?? 0) >= 1)) failures.push(`eventCounts.projectileHit ${ev.projectileHit ?? 0} < 1`);
+  if (!(stats.drawCallsPeak <= MAX_DRAW_CALLS)) failures.push(`drawCallsPeak ${stats.drawCallsPeak} > ${MAX_DRAW_CALLS}`);
+  if (!(stats.particlePeak.additive < 512 && stats.particlePeak.alpha < 64)) failures.push(`particle pool exhausted ${JSON.stringify(stats.particlePeak)}`);
   if (!(stats.drawCalls <= MAX_DRAW_CALLS)) failures.push(`drawCalls ${stats.drawCalls} > ${MAX_DRAW_CALLS}`);
   return failures;
 }

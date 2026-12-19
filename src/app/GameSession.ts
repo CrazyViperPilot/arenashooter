@@ -2,12 +2,14 @@
 // App owns the renderer, rig, input and the frame loop; the session owns the match and its presentation objects.
 import { Vector3, type Object3D } from 'three';
 import { MAX_STEPS_PER_FRAME, SIM_DT } from '../config/constants';
+import { PICKUPS } from '../config/pickups';
 import type { MatchConfig } from '../config/match';
 import type { Settings } from '../config/settings';
 import { WEAPONS } from '../config/weapons';
 import { EventBus } from '../core/events';
 import { FixedStepper } from '../core/loop';
 import type { Hand, Vec3T } from '../core/types';
+import type { InputActions } from '../input/InputActions';
 import { DebugDraw } from '../debug/DebugDraw';
 import { buildColliders } from '../maps/builders/colliders';
 import { MAPS } from '../maps/registry';
@@ -18,10 +20,16 @@ import type { GameRenderer } from '../render/Renderer';
 import { Reticle } from '../render/Reticle';
 import { THEMES } from '../render/themes';
 import { Viewmodel } from '../render/viewmodels/Viewmodel';
+import { Hud } from '../ui/Hud';
+import { HitIndicators } from '../ui/HitIndicators';
+import { WeaponWheel } from '../ui/WeaponWheel';
 import type { GameEvent } from '../sim/events';
 import { CollisionWorld } from '../sim/collision/CollisionWorld';
+import { autoSwitchOnPickup } from '../sim/weapons';
 import { World } from '../sim/World';
+import { FADE_BLACK, FADE_RED, Fader } from '../xr/Fader';
 import type { PlayerRig } from '../xr/PlayerRig';
+import { Vignette, type VignetteState } from '../xr/Vignette';
 import { damageHapticIntensity, type Haptics } from '../xr/haptics';
 import { PlayerCommandBuilder } from './playerCommand';
 
@@ -44,6 +52,22 @@ export interface SessionDeps {
   haptics: Haptics | null;
   /** The controller ray (three controller space) of the dominant hand; hands are assigned to indices at runtime. */
   getDominantRay: () => Object3D;
+  /** The grip space of the off hand (wrist HUD mount). */
+  getOffhandGrip: () => Object3D;
+}
+
+/** Debug override for the weapon wheel (desktop has no wheel input). */
+export interface WheelOverride {
+  held: boolean;
+  x: number;
+  y: number;
+}
+
+/** High-water marks of the effect pools (perf review). */
+export interface FxPeaks {
+  additive: number;
+  alpha: number;
+  beams: number;
 }
 
 export class GameSession {
@@ -54,11 +78,18 @@ export class GameSession {
   readonly viewmodel: Viewmodel;
   readonly reticle: Reticle;
   readonly fx: FxDirector;
+  readonly hud = new Hud();
+  readonly wheel = new WeaponWheel();
+  readonly hitIndicators: HitIndicators;
+  readonly vignette: Vignette;
+  readonly fader = new Fader();
   readonly debugDraw: DebugDraw;
   readonly builder: PlayerCommandBuilder;
   readonly stepper = new FixedStepper(SIM_DT, MAX_STEPS_PER_FRAME);
   readonly eventCounts: Record<string, number> = {};
   scripted: ScriptedInput | null = null;
+  wheelOverride: WheelOverride | null = null;
+  readonly peaks: FxPeaks = { additive: 0, alpha: 0, beams: 0 };
   /** Builder suppression is applied by the App (pause / menus). */
   xr = false;
 
@@ -72,6 +103,9 @@ export class GameSession {
 
   private readonly o = new Vector3();
   private readonly d = new Vector3();
+  private readonly head = new Vector3();
+  private readonly fwd = new Vector3();
+  private readonly vignetteState: VignetteState = { speed: 0, moveSpeed: 1, turnRate: 0, airborne: false };
 
   constructor(private readonly deps: SessionDeps, readonly config: MatchConfig) {
     const { gr, rig } = deps;
@@ -90,7 +124,12 @@ export class GameSession {
     this.reticle = new Reticle(gr.scene, gr.camera);
     this.fx = new FxDirector(gr.scene, gr.camera, this.bus);
     this.fx.playerMuzzle = (out): boolean => this.viewmodel.getMuzzleWorld(out);
-    this.attachViewmodel(false);
+    this.reticle.connect(this.bus, 0);
+    this.hitIndicators = new HitIndicators(gr.camera, this.bus, 0);
+    this.vignette = new Vignette(deps.getSettings().vignette);
+    this.vignette.attachTo(gr.camera);
+    this.fader.attachTo(gr.camera);
+    this.attachToRig(false);
 
     this.unsubs.push(this.bus.onAny((e) => this.record(e)));
     this.unsubs.push(
@@ -99,11 +138,33 @@ export class GameSession {
         if (p === null || e.actor !== p.id) return;
         // New body: drop effects, rig smoothing and the vertical spring.
         this.fx.clear();
+        this.hitIndicators.clear();
         rig.resetSmoothing();
         this.lastHealth = p.health;
+        // Respawn: snap to black, then fade the new body in.
+        void this.fader.fadeTo(FADE_BLACK, 1, 0).then(() => this.fader.fadeTo(FADE_BLACK, 0, 0.25));
+      }),
+      this.bus.on('kill', (e) => {
+        const p = this.world.player();
+        if (p !== null && e.victim === p.id) void this.fader.fadeTo(FADE_RED, 0.5, 1);
+      }),
+      this.bus.on('pickup', (e) => {
+        const p = this.world.player();
+        if (p === null || e.actor !== p.id) return;
+        const w = PICKUPS[e.kind].weapon;
+        if (w !== undefined) autoSwitchOnPickup(p, w, deps.getSettings().autoSwitch);
+      }),
+      this.bus.on('damage', (e) => {
+        const p = this.world.player();
+        if (p === null || e.victim !== p.id) return;
+        const lost = Math.max(10, this.lastHealth - e.health);
+        this.lastHealth = e.health;
+        this.vignette.damagePulse(damageHapticIntensity(lost));
+        this.deps.haptics?.damage(lost);
       }),
     );
     if (deps.haptics !== null) this.subscribeHaptics(deps.haptics);
+    this.applySettings();
   }
 
   /** Enter the countdown. Drains the start events (spawn, matchPhase, countdown) onto the bus. */
@@ -127,14 +188,8 @@ export class GameSession {
         const hp = WEAPONS[e.weapon].haptic;
         h.pulse(hand(), hp.intensity, hp.ms);
       }),
-      this.bus.on('damage', (e) => {
-        if (!isPlayer(e.victim)) return;
-        const lost = Math.max(10, this.lastHealth - e.health);
-        this.lastHealth = e.health;
-        h.pulseBoth(damageHapticIntensity(lost), 80);
-      }),
       this.bus.on('pickup', (e) => {
-        if (isPlayer(e.actor)) h.pulse(other(), 0.2, 30);
+        if (isPlayer(e.actor)) h.pickup(other());
       }),
     );
   }
@@ -214,12 +269,35 @@ export class GameSession {
     return n;
   }
 
-  /** Moves the viewmodel to the camera (desktop) or the dominant controller ray (XR). */
-  attachViewmodel(xr: boolean): void {
+  /**
+   * Re-mounts everything that depends on the presentation mode: viewmodel (camera / dominant controller), wrist HUD
+   * (camera / off-hand grip), weapon wheel (camera / scene) and the comfort vignette level.
+   */
+  attachToRig(xr: boolean): void {
     this.xr = xr;
     this.viewmodel.detach();
-    if (xr) this.viewmodel.attachToController(this.deps.getDominantRay());
-    else this.viewmodel.attachToCamera(this.deps.gr.camera);
+    if (xr) {
+      this.viewmodel.attachToController(this.deps.getDominantRay());
+      this.hud.attachToGrip(this.deps.getOffhandGrip());
+      this.wheel.attachToScene(this.deps.gr.scene);
+    } else {
+      this.viewmodel.attachToCamera(this.deps.gr.camera);
+      this.hud.attachToCamera(this.deps.gr.camera);
+      this.wheel.attachToCamera(this.deps.gr.camera);
+    }
+    this.applySettings();
+  }
+
+  /** Applies settings that can change at runtime: vignette level (XR only), player knockback scale. */
+  applySettings(): void {
+    const st = this.deps.getSettings();
+    this.vignette.setLevel(this.xr ? st.vignette : 'off');
+    this.world.config.playerKnockbackScale = st.knockback === 'full' ? 1 : st.knockback === 'reduced' ? 0.5 : 0;
+  }
+
+  /** Pause dim (XR: the overlay is a DOM element that headsets do not show). */
+  setPauseDim(paused: boolean): void {
+    void this.fader.fadeTo(FADE_BLACK, paused ? 0.4 : 0, 0.15);
   }
 
   /** Teleports the player's body and rig (debug). Keeps the head above the body. */
@@ -255,10 +333,11 @@ export class GameSession {
   }
 
   /**
-   * Per render frame, after the sim: rig follow, desktop pitch, view sync/update, reticle.
-   * `pitch` is the desktop camera pitch (ignored in XR). No allocations.
+   * Per render frame, after the sim: rig follow, desktop pitch, view sync/update, reticle, HUD, wheel, comfort.
+   * `pitch` is the desktop camera pitch (ignored in XR); `actions` the sampled input of this frame (null for forced
+   * renders). No allocations.
    */
-  updateViews(alpha: number, dt: number, pitch: number): void {
+  updateViews(alpha: number, dt: number, pitch: number, actions: InputActions | null = null): void {
     const { rig, gr } = this.deps;
     const world = this.world;
     const player = world.player();
@@ -274,7 +353,12 @@ export class GameSession {
     this.botViews.update(dt);
     this.viewmodel.update(dt);
     this.fx.update(dt);
+    const pk = this.peaks;
+    pk.additive = Math.max(pk.additive, this.fx.particles.additiveCount);
+    pk.alpha = Math.max(pk.alpha, this.fx.particles.alphaCount);
+    pk.beams = Math.max(pk.beams, this.fx.beams.activeCount);
 
+    gr.camera.getWorldPosition(this.head);
     if (player !== null) {
       if (this.xr) {
         const ray = this.deps.getDominantRay();
@@ -282,7 +366,7 @@ export class GameSession {
         ray.getWorldDirection(this.d);
         this.d.negate(); // three's getWorldDirection returns +Z; the controller ray points down −Z
       } else {
-        gr.camera.getWorldPosition(this.o);
+        this.o.copy(this.head);
         gr.camera.getWorldDirection(this.d);
       }
       const show = this.deps.getSettings().reticle !== 'off';
@@ -291,6 +375,32 @@ export class GameSession {
     } else {
       this.reticle.setVisible(false);
     }
+
+    // HUD / wheel / hit indicators. `this.d` holds the aim direction; the HUD look-to-expand needs the head forward.
+    if (this.xr) gr.camera.getWorldDirection(this.fwd);
+    this.hud.sync(dt, world, 0, this.xr ? this.fwd : null);
+    const wo = this.wheelOverride;
+    const held = wo !== null ? wo.held : actions !== null && actions.wheelHeld;
+    const sx = wo !== null ? wo.x : actions !== null ? actions.wheelStick.x : 0;
+    const sy = wo !== null ? wo.y : actions !== null ? actions.wheelStick.y : 0;
+    this.wheel.sync(dt, held, sx, sy, player ?? undefined, this.xr ? this.o : null, this.xr ? this.head : null);
+    this.hitIndicators.update(dt);
+
+    // Comfort: vignette from player horizontal speed / turn rate / airborne; fader.
+    if (player !== null) {
+      const speed = Math.hypot(player.vel.x, player.vel.z);
+      let turnRate = 0;
+      if (actions !== null && dt > 0) {
+        if (actions.snapTurn && actions.turnDelta !== 0) this.vignette.snapTurnPulse();
+        else turnRate = Math.abs(actions.turnDelta) / dt;
+      }
+      this.vignetteState.speed = speed;
+      this.vignetteState.moveSpeed = world.moveSpeed;
+      this.vignetteState.turnRate = turnRate;
+      this.vignetteState.airborne = !player.grounded;
+      this.vignette.update(dt, this.vignetteState);
+    }
+    this.fader.update(dt);
   }
 
   /** True if any actor / rig / camera value is NaN or infinite. */
@@ -314,6 +424,13 @@ export class GameSession {
     for (const u of this.unsubs) u();
     this.unsubs.length = 0;
     this.fx.dispose();
+    this.hud.dispose();
+    this.wheel.dispose();
+    this.hitIndicators.dispose();
+    this.vignette.mesh.removeFromParent();
+    this.vignette.dispose();
+    this.fader.mesh.removeFromParent();
+    this.fader.dispose();
     this.reticle.dispose();
     this.viewmodel.dispose();
     this.botViews.dispose();

@@ -15,7 +15,7 @@ export const HUD_MAX_HZ = 10;
 export const HUD_LOOK_START = -0.7;
 export const HUD_LOOK_FULL = -0.9;
 export const HUD_EXPAND_SCALE = 1.4;
-export const HUD_DESKTOP_SCALE = 2.4;
+export const HUD_DESKTOP_SCALE = 1.9;
 const DIM_OPACITY = 0.7;
 
 export interface HudSnapshot {
@@ -140,7 +140,7 @@ export class Hud extends Panel {
     this.mesh.removeFromParent();
     this.desktop = true;
     this.baseScale = HUD_DESKTOP_SCALE;
-    this.mesh.position.set(-0.2, -0.13, -0.5);
+    this.mesh.position.set(-0.51, -0.28, -0.5);
     this.mesh.rotation.set(0, 0, 0);
     this.expand = 1;
     camera.add(this.mesh);

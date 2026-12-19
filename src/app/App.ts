@@ -1,6 +1,6 @@
 // App: owns renderer, rig, input adapters, XR session and the frame loop (ARCHITECTURE §5, §5.1).
 // M1 scope: boot → proto match behind a DOM overlay (Enter VR / Play on desktop); no VR menu yet.
-import type { Object3D } from 'three';
+import { Vector3, type Object3D } from 'three';
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../config/match';
 import { loadSettings, type KeyValueStore, type Settings } from '../config/settings';
 import { FpsMeter, FrameClock } from '../core/time';
@@ -17,6 +17,10 @@ import { PlayerRig } from '../xr/PlayerRig';
 import { Haptics } from '../xr/haptics';
 import { XRSessionManager } from '../xr/XRSession';
 import { GameSession } from './GameSession';
+
+function knockbackScale(s: Settings): number {
+  return s.knockback === 'full' ? 1 : s.knockback === 'reduced' ? 0.5 : 0;
+}
 
 export type AppState = 'boot' | 'menu' | 'loading' | 'match' | 'results';
 
@@ -53,6 +57,8 @@ export class App {
   private readonly handIndex: (Hand | null)[] = [null, null];
   private readonly canvas: HTMLCanvasElement;
   private xrAutoPaused = false;
+  private readonly dbgPos = new Vector3();
+  private readonly dbgDir = new Vector3();
   private lastDt = 0;
 
   constructor(readonly container: HTMLElement, readonly params: Params) {
@@ -90,7 +96,7 @@ export class App {
       ray.addEventListener('connected' as never, ((e: { data?: XRInputSource }) => {
         const d = e.data;
         this.handIndex[i] = d && !d.hand && (d.handedness === 'left' || d.handedness === 'right') ? d.handedness : null;
-        this.session?.attachViewmodel(this.xr.presenting);
+        this.session?.attachToRig(this.xr.presenting);
       }) as never);
       ray.addEventListener('disconnected' as never, (() => {
         this.handIndex[i] = null;
@@ -102,6 +108,11 @@ export class App {
         this.desktopInput.requestLock(this.canvas);
       }
     });
+    if (params.debug) {
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'KeyF' && !e.repeat) this.debugSpawnFx();
+      });
+    }
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.state === 'match' && !this.xr.presenting && !this.params.autotest) this.setPaused(true);
     });
@@ -122,8 +133,13 @@ export class App {
       seed: p.seed ?? 1,
       dummies: p.dummies ?? 2,
       spectate: p.autotest && !p.player,
-      playerKnockbackScale: this.settings.knockback === 'full' ? 1 : this.settings.knockback === 'reduced' ? 0.5 : 0,
+      playerKnockbackScale: knockbackScale(this.settings),
     });
+  }
+
+  /** Re-applies runtime-changeable settings to the running match (vignette level, knockback). */
+  applySettings(): void {
+    this.session?.applySettings();
   }
 
   /** Boot: environment, a proto session behind the overlay (or straight into the match for ?autotest=1), loop. */
@@ -146,7 +162,7 @@ export class App {
     this.state = 'loading';
     this.session?.dispose();
     this.session = null;
-    const config = validateMatchConfig({ ...this.lastConfig, ...cfg });
+    const config = validateMatchConfig({ ...this.lastConfig, ...cfg, playerKnockbackScale: knockbackScale(this.settings) });
     this.lastConfig = config;
     const session = new GameSession(
       {
@@ -155,11 +171,12 @@ export class App {
         getSettings: () => this.settings,
         haptics: this.haptics,
         getDominantRay: () => this.dominantRay(),
+        getOffhandGrip: () => this.offhandGrip(),
       },
       config,
     );
     session.debugDraw.setVisible(this.params.debug);
-    session.attachViewmodel(this.xr.presenting);
+    session.attachToRig(this.xr.presenting);
     session.start();
     if (this.params.god) {
       const p = session.world.player();
@@ -205,6 +222,7 @@ export class App {
   setPaused(paused: boolean): void {
     if (this.state !== 'match' && this.state !== 'menu') return;
     this.paused = paused;
+    this.session?.setPauseDim(paused && this.xr.presenting);
     if (paused) {
       this.session?.builder.setSuppressed({ fire: true, move: true, weapons: true });
       if (!this.xr.presenting) this.overlay.show();
@@ -216,16 +234,23 @@ export class App {
     }
   }
 
+  private handSlot(hand: Hand): number {
+    const i = this.handIndex.indexOf(hand);
+    return i >= 0 ? i : hand === 'left' ? 0 : 1;
+  }
+
   private dominantRay(): Object3D {
-    const i = this.handIndex.indexOf(this.settings.dominantHand);
-    const idx = i >= 0 ? i : this.settings.dominantHand === 'left' ? 0 : 1;
-    return this.rig.controllerRay[idx]!;
+    return this.rig.controllerRay[this.handSlot(this.settings.dominantHand)]!;
+  }
+
+  private offhandGrip(): Object3D {
+    return this.rig.controllerGrip[this.handSlot(this.settings.dominantHand === 'left' ? 'right' : 'left')]!;
   }
 
   private onXRStart(): void {
     this.rig.setDesktopMode(false);
     this.controllerModels.setDominantHand(this.settings.dominantHand);
-    this.session?.attachViewmodel(true);
+    this.session?.attachToRig(true);
     this.overlay.hide();
     this.overlay.showError('');
     this.state = this.session === null ? 'menu' : 'match';
@@ -234,6 +259,7 @@ export class App {
       void this.loadMatch({}, true);
     } else {
       this.paused = false;
+      this.session.setPauseDim(false);
       this.session.builder.setSuppressed({ fire: false, move: false, weapons: false });
       this.session.stepper.reset();
     }
@@ -242,7 +268,7 @@ export class App {
 
   private onXREnd(): void {
     this.rig.setDesktopMode(true);
-    this.session?.attachViewmodel(false);
+    this.session?.attachToRig(false);
     this.rig.resetSmoothing();
     this.gr.resize();
     if (this.state === 'match') this.setPaused(true);
@@ -286,11 +312,20 @@ export class App {
           this.statsPanel.setSimMs(this.simMs);
         }
       }
-      session.updateViews(session.stepper.alpha, dt, this.desktopInput.currentPitch);
+      session.updateViews(session.stepper.alpha, dt, this.desktopInput.currentPitch, actions);
     }
 
     this.gr.render();
     this.statsPanel.update(dt, this.gr.stats());
+  }
+
+  /** ?debug=1, key F: every effect once in front of the camera. */
+  private debugSpawnFx(): void {
+    const s = this.session;
+    if (s === null) return;
+    this.gr.camera.getWorldPosition(this.dbgPos);
+    this.gr.camera.getWorldDirection(this.dbgDir);
+    s.fx.debugSpawnAll(this.dbgPos, this.dbgDir);
   }
 
   /** One immediate render with fresh views (debug hook / smoke test); updates render stats. */

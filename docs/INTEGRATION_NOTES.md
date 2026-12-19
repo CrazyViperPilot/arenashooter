@@ -189,3 +189,9 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `new Announcements()`: `show(text, 'big'|'small', seconds)`, `onEvent(gameEvent, nameOf, playerId)` (uses exported `announcementFor`), `clear()`. Mount 2.0 m, head −0.15 m.
 - `new Scoreboard()`: `sync(actors, playerId, {title, fragLimit, clock})` (call while visible), `setVisible(bool)` (starts hidden). 1.5 m ahead, world-locked while held.
 - `new ResultsScreen()`: `setResults(actors, playerId, winnerId, draw, subtitle?)`, callbacks `onRematch`, `onMenu`; feed `onPointer`/`hitTest` via the T3.6 Pointer like menus.
+
+## T3.8 Bot visuals
+- Segmented robot (~1.8 m), vertex-coloured dark base + identity trim from `actor.color` (fallback 8-colour palette by id when 0); emissive visor. 10 draw calls for any bot count (5 parts + 5 weapons); 468 tris/bot + weapon ≤ 600.
+- Walk cycle from smoothed horizontal speed; pitch split torso 25 % / head+arms; displayed yaw smoothed at 30/s (snaps on respawn).
+- `botViews.onDeath: ((info: {actor, pos, color}) => void) | null` fires once when a drawn-alive bot/dummy dies; `info` reused (copy it). Integration wires it to an FxDirector burst.
+- Note: debug `startMatch` with dummies > 2 only spawns `dummySpots.length` dummies (proto has 2).

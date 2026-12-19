@@ -1,9 +1,14 @@
-// BotViews (greybox, M1): every non-player actor is one instance of a capsule-robot body + visor + held weapon.
-// Instanced meshes are shared by all actors (draw calls: body, visor, 5 weapons). No per-frame allocations.
+// BotViews (M3, T3.8): sleek sci-fi combat robots (ARCHITECTURE §9.1). Every non-player actor is a set of instances of
+// 5 shared part meshes + the held weapon: torso, head, visor, arm (x2 per bot), leg (x2 per bot) and 5 weapon meshes
+// = 10 draw calls for any number of bots. Parts use vertex colours (dark base 0.3-0.5, identity "trim" 1.0) multiplied
+// by the per-instance identity colour; the white hit flash lerps the instance colour to white.
+// Animation is procedural: leg swing from smoothed horizontal speed, legs turn toward the movement direction, torso/head/
+// arms follow the aim pitch, displayed yaw is smoothed between ticks. No per-frame allocations.
 import {
-  CapsuleGeometry,
-  Color,
   BoxGeometry,
+  BufferGeometry,
+  Color,
+  Float32BufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
@@ -12,58 +17,216 @@ import {
   Vector3,
   type Object3D,
 } from 'three';
-import { BOT_EYE_HEIGHT, HIT_RADIUS, HULL_HEIGHT, MAX_ACTORS } from '../config/constants';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MAX_ACTORS } from '../config/constants';
+import { angleDiff } from '../core/math';
 import type { EventBus } from '../core/events';
 import type { WeaponId } from '../core/types';
 import { WEAPON_ORDER } from '../core/types';
 import type { GameEvent } from '../sim/events';
 import type { World } from '../sim/World';
-import { interpVec3 } from './interp';
+import { interpVec3, lerpAngle } from './interp';
 import { buildBotWeapon } from './viewmodels/weaponModels';
 
 export const HIT_FLASH_TIME = 0.08;
-const BODY_SHADE = 0.55;
+/** Per-actor animation state capacity (ids beyond are not drawn). */
+const STATE_CAP = 64;
+/** Yaw smoothing rate (1/s): ~95 % converged after 0.1 s. */
+export const YAW_RATE = 30;
+const SPEED_RATE = 12;
+const LEG_TURN_RATE = 14;
+/** Metres travelled per full stride cycle (both legs). */
+export const STRIDE_LENGTH = 1.6;
+const MAX_SWING = 0.8;
+const HIP_Y = 0.87;
+const TORSO_PITCH = 0.25;
+
 const AXIS_Y = new Vector3(0, 1, 0);
 const AXIS_X = new Vector3(1, 0, 0);
 const ONE = new Vector3(1, 1, 1);
+const TWO_PI = Math.PI * 2;
+/** Fallback identity colours when an actor has colour 0. */
+const PALETTE = [0xff4d4d, 0x4dd2ff, 0xffc83d, 0x7dff5a, 0xd36bff, 0xff8a3d, 0x3dffd0, 0xff5aa8];
+
+// ---- pure animation math (unit-tested) ----
+
+/** Exponential smoothing factor for a rate (1/s) and dt. */
+export function smoothFactor(rate: number, dt: number): number {
+  return 1 - Math.exp(-rate * dt);
+}
+
+/** Advance the stride phase (radians) by horizontal speed over dt; wrapped to [0, 2π). */
+export function advancePhase(phase: number, speed: number, dt: number): number {
+  const p = phase + (speed / STRIDE_LENGTH) * TWO_PI * dt;
+  return p - Math.floor(p / TWO_PI) * TWO_PI;
+}
+
+/** Leg swing amplitude (rad) for a horizontal speed: 0 when standing, saturates at ~4 m/s. */
+export function swingAmplitude(speed: number): number {
+  const k = speed / 4;
+  return MAX_SWING * (k > 1 ? 1 : k < 0 ? 0 : k);
+}
+
+/** Result holder for `legDirection` (no allocation). */
+export interface LegDir {
+  /** Leg yaw relative to the body yaw (|rel| <= π/2). */
+  rel: number;
+  /** +1 moving forward, -1 moving backward (walk cycle plays reversed). */
+  dir: number;
+}
+
+/** Leg orientation for a velocity (vx, vz) and body yaw (forward = -Z rotated by yaw). Idle -> rel 0. */
+export function legDirection(yaw: number, vx: number, vz: number, out: LegDir): LegDir {
+  if (vx * vx + vz * vz < 0.04) { out.rel = 0; out.dir = 1; return out; }
+  let rel = angleDiff(yaw, Math.atan2(-vx, -vz));
+  let dir = 1;
+  if (rel > Math.PI / 2) { rel -= Math.PI; dir = -1; }
+  else if (rel < -Math.PI / 2) { rel += Math.PI; dir = -1; }
+  out.rel = rel;
+  out.dir = dir;
+  return out;
+}
+
+/** Vertical torso bob (m) for a stride phase and swing amplitude. */
+export function bobHeight(phase: number, amp: number): number {
+  return Math.abs(Math.sin(phase)) * 0.045 * (amp / MAX_SWING);
+}
+
+// ---- part geometry ----
+
+type Box = readonly [w: number, h: number, d: number, x: number, y: number, z: number, shade: number];
+const TRIM = 1;
+
+function partGeometry(boxes: readonly Box[]): BufferGeometry {
+  const geos: BufferGeometry[] = [];
+  for (const [w, h, d, x, y, z, shade] of boxes) {
+    const g = new BoxGeometry(w, h, d);
+    g.translate(x, y, z);
+    g.deleteAttribute('uv');
+    const n = g.getAttribute('position').count;
+    const c = new Float32Array(n * 3).fill(shade < 1 ? shade * 0.6 : 1);
+    g.setAttribute('color', new Float32BufferAttribute(c, 3));
+    geos.push(g);
+  }
+  const merged = mergeGeometries(geos, false);
+  for (const g of geos) g.dispose();
+  return merged;
+}
+
+// torso: origin at the hip pivot
+const TORSO: Box[] = [
+  [0.3, 0.14, 0.2, 0, 0.07, 0, 0.4],
+  [0.2, 0.1, 0.16, 0, 0.19, 0, 0.25],
+  [0.48, 0.34, 0.28, 0, 0.41, 0, 0.45],
+  [0.36, 0.07, 0.3, 0, 0.47, 0, TRIM], // chest stripe
+  [0.16, 0.16, 0.29, 0, 0.3, 0, TRIM], // belly core
+  [0.28, 0.36, 0.14, 0, 0.42, 0.2, 0.3], // backpack
+  [0.07, 0.3, 0.15, 0, 0.42, 0.2, TRIM],
+  [0.03, 0.34, 0.03, 0.11, 0.74, 0.22, TRIM], // antenna
+  [0.09, 0.07, 0.09, 0, 0.62, 0, 0.25], // neck
+];
+// head: origin at the neck pivot
+const HEAD: Box[] = [
+  [0.24, 0.2, 0.26, 0, 0.1, 0, 0.5],
+  [0.07, 0.09, 0.28, 0, 0.245, 0, TRIM], // crest
+  [0.05, 0.11, 0.11, 0.145, 0.1, 0, TRIM], // ear pods
+  [0.05, 0.11, 0.11, -0.145, 0.1, 0, TRIM],
+];
+const VISOR: Box[] = [[0.2, 0.07, 0.05, 0, 0.115, -0.135, 1]];
+// arm: origin at the shoulder, extends along -Z (pointing where the bot aims)
+const ARM: Box[] = [
+  [0.17, 0.15, 0.17, 0, 0.02, 0.03, TRIM], // shoulder pad
+  [0.1, 0.1, 0.24, 0, 0, -0.1, 0.45],
+  [0.09, 0.09, 0.2, 0, 0, -0.32, 0.35],
+  [0.075, 0.075, 0.075, 0, 0, -0.44, TRIM], // hand
+];
+// leg: origin at the hip, hangs down
+const LEG: Box[] = [
+  [0.15, 0.4, 0.17, 0, -0.2, 0, 0.45],
+  [0.165, 0.06, 0.19, 0, -0.42, 0, TRIM], // knee
+  [0.13, 0.36, 0.15, 0, -0.62, 0.01, 0.35],
+  [0.15, 0.07, 0.28, 0, -0.835, -0.05, 0.3], // foot
+];
+
+/** Triangle counts per bot for tests/diagnostics (parts only, without the held weapon). */
+export function botPartTriangles(): number {
+  let t = 0;
+  for (const g of [TORSO, HEAD, VISOR, ARM, ARM, LEG, LEG]) t += g.length * 12;
+  return t;
+}
+
+export interface BotDeathInfo {
+  actor: number;
+  /** World position of the feet at the moment of death (scratch object: copy before keeping). */
+  pos: Vector3;
+  color: number;
+}
 
 export class BotViews {
+  /** Called once when a drawn bot/dummy dies (for FxDirector bursts). `info` is reused between calls. */
+  onDeath: ((info: BotDeathInfo) => void) | null = null;
+
   private readonly parent: Object3D;
-  private readonly body: InstancedMesh;
+  private readonly torso: InstancedMesh;
+  private readonly head: InstancedMesh;
   private readonly visor: InstancedMesh;
+  private readonly arms: InstancedMesh;
+  private readonly legs: InstancedMesh;
+  private readonly partMeshes: InstancedMesh[];
   private readonly weaponMeshes: Record<WeaponId, InstancedMesh>;
   private readonly weaponCounts: Record<WeaponId, number> = { pulse: 0, shotgun: 0, plasma: 0, rocket: 0, rail: 0 };
-  private readonly flash = new Float32Array(MAX_ACTORS * 4);
+  private readonly flash = new Float32Array(STATE_CAP);
   private readonly unsub: () => void;
-  private readonly ownGeometry: (CapsuleGeometry | BoxGeometry)[] = [];
+  private readonly ownGeometry: BufferGeometry[] = [];
   private readonly ownMaterial: (MeshLambertMaterial | MeshBasicMaterial)[] = [];
+
+  // per-actor animation state (indexed by actor id)
+  private readonly seen = new Uint8Array(STATE_CAP); // was drawn alive last sync
+  private readonly yawTarget = new Float32Array(STATE_CAP);
+  private readonly yawShown = new Float32Array(STATE_CAP);
+  private readonly speedTarget = new Float32Array(STATE_CAP);
+  private readonly speedShown = new Float32Array(STATE_CAP);
+  private readonly phase = new Float32Array(STATE_CAP);
+  private readonly legRelTarget = new Float32Array(STATE_CAP);
+  private readonly legRelShown = new Float32Array(STATE_CAP);
+  private readonly legDirTarget = new Float32Array(STATE_CAP);
+  private readonly lastPos = new Float32Array(STATE_CAP * 3);
+  private readonly lastColor = new Uint32Array(STATE_CAP);
+  private readonly seenNow = new Uint8Array(STATE_CAP);
 
   // scratch
   private readonly pos = new Vector3();
-  private readonly qYaw = new Quaternion();
-  private readonly qPitch = new Quaternion();
   private readonly tmp = new Vector3();
+  private readonly qYaw = new Quaternion();
+  private readonly qA = new Quaternion();
+  private readonly qB = new Quaternion();
   private readonly mBase = new Matrix4();
-  private readonly mHead = new Matrix4();
+  private readonly mLegBase = new Matrix4();
+  private readonly mTorso = new Matrix4();
+  private readonly mFrame = new Matrix4();
   private readonly mLocal = new Matrix4();
   private readonly mOut = new Matrix4();
   private readonly color = new Color();
   private readonly white = new Color(1, 1, 1);
+  private readonly legDir: LegDir = { rel: 0, dir: 1 };
+  private readonly death: BotDeathInfo = { actor: 0, pos: new Vector3(), color: 0 };
 
   constructor(parent: Object3D, bus: EventBus<GameEvent>) {
     this.parent = parent;
     const cap = MAX_ACTORS;
 
-    const bodyGeo = new CapsuleGeometry(HIT_RADIUS - 0.02, HULL_HEIGHT - 2 * (HIT_RADIUS - 0.02), 3, 10);
-    bodyGeo.translate(0, HULL_HEIGHT / 2, 0);
-    const visorGeo = new BoxGeometry(0.3, 0.09, 0.12);
-    const bodyMat = new MeshLambertMaterial({ color: 0xffffff });
-    const visorMat = new MeshBasicMaterial({ color: 0xffffff });
-    this.ownGeometry.push(bodyGeo, visorGeo);
-    this.ownMaterial.push(bodyMat, visorMat);
+    const lit = new MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
+    const glow = new MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
+    const geos = [partGeometry(TORSO), partGeometry(HEAD), partGeometry(VISOR), partGeometry(ARM), partGeometry(LEG)];
+    this.ownGeometry.push(...geos);
+    this.ownMaterial.push(lit, glow);
 
-    this.body = this.makeInstanced(bodyGeo, bodyMat, cap);
-    this.visor = this.makeInstanced(visorGeo, visorMat, cap);
+    this.torso = this.makeInstanced(geos[0]!, lit, cap);
+    this.head = this.makeInstanced(geos[1]!, lit, cap);
+    this.visor = this.makeInstanced(geos[2]!, glow, cap);
+    this.arms = this.makeInstanced(geos[3]!, lit, cap * 2);
+    this.legs = this.makeInstanced(geos[4]!, lit, cap * 2);
+    this.partMeshes = [this.torso, this.head, this.visor, this.arms, this.legs];
     this.weaponMeshes = {} as Record<WeaponId, InstancedMesh>;
     for (const id of WEAPON_ORDER) {
       const proto = buildBotWeapon(id);
@@ -71,7 +234,7 @@ export class BotViews {
     }
 
     this.unsub = bus.on('damage', (e) => {
-      if (e.victim >= 0 && e.victim < this.flash.length) this.flash[e.victim] = HIT_FLASH_TIME;
+      if (e.victim >= 0 && e.victim < STATE_CAP) this.flash[e.victim] = HIT_FLASH_TIME;
     });
   }
 
@@ -84,56 +247,126 @@ export class BotViews {
     return m;
   }
 
+  /** out = parent * T(x,y,z) * R(q) */
+  private place(out: Matrix4, parent: Matrix4, x: number, y: number, z: number, q: Quaternion): Matrix4 {
+    this.tmp.set(x, y, z);
+    this.mLocal.compose(this.tmp, q, ONE);
+    return out.multiplyMatrices(parent, this.mLocal);
+  }
+
   /** Per render frame: write interpolated transforms/colours for all live non-player actors. */
   sync(world: World, alpha: number): void {
     let n = 0;
     for (const id of WEAPON_ORDER) this.weaponCounts[id] = 0;
+    this.seenNow.fill(0);
     const actors = world.actors;
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i]!;
-      if (a.kind === 'player' || !a.alive || n >= MAX_ACTORS) continue;
+      if (a.kind === 'player' || !a.alive || n >= MAX_ACTORS || a.id < 0 || a.id >= STATE_CAP) continue;
+      const id = a.id;
+      this.seenNow[id] = 1;
       interpVec3(this.pos, a.prevPos, a.pos, alpha);
-      const yaw = a.viewYaw; // viewYaw has no prev value: shown as-is
-      const f = a.id < this.flash.length ? this.flash[a.id]! / HIT_FLASH_TIME : 0;
+      this.lastPos[id * 3] = this.pos.x;
+      this.lastPos[id * 3 + 1] = this.pos.y;
+      this.lastPos[id * 3 + 2] = this.pos.z;
+
+      // animation targets (smoothed in update())
+      const fresh = this.seen[id] === 0;
+      this.yawTarget[id] = a.viewYaw;
+      if (fresh) { // spawn / respawn: snap, restart the walk cycle
+        this.yawShown[id] = a.viewYaw;
+        this.speedShown[id] = 0;
+        this.legRelShown[id] = 0;
+        this.phase[id] = 0;
+        this.seen[id] = 1;
+      }
+      const vx = a.vel.x, vz = a.vel.z;
+      this.speedTarget[id] = Math.sqrt(vx * vx + vz * vz);
+      legDirection(this.yawShown[id]!, vx, vz, this.legDir);
+      this.legRelTarget[id] = this.legDir.rel;
+      this.legDirTarget[id] = this.legDir.dir;
+
+      const yaw = this.yawShown[id]!;
+      const speed = this.speedShown[id]!;
+      const amp = swingAmplitude(speed);
+      const ph = this.phase[id]!;
+      const bob = bobHeight(ph, amp);
+      const swing = Math.sin(ph) * amp * this.legDirTarget[id]!;
+      const f = this.flash[id]! / HIT_FLASH_TIME;
+      const pitch = a.viewPitch;
 
       this.qYaw.setFromAxisAngle(AXIS_Y, yaw);
       this.mBase.compose(this.pos, this.qYaw, ONE);
-      this.body.setMatrixAt(n, this.mBase);
 
-      const eye = a.eyeHeight > 0 ? a.eyeHeight : BOT_EYE_HEIGHT;
-      this.qPitch.setFromAxisAngle(AXIS_X, a.viewPitch);
-      // head frame: base * translate(0, eye - 0.05, 0) * rotX(pitch)
-      this.tmp.set(0, eye - 0.05, 0);
-      this.mLocal.compose(this.tmp, this.qPitch, ONE);
-      this.mHead.multiplyMatrices(this.mBase, this.mLocal);
-      // visor sits in front of the face
-      this.tmp.set(0, 0, -(HIT_RADIUS - 0.02) * 0.95);
-      this.qPitch.identity();
-      this.mLocal.compose(this.tmp, this.qPitch, ONE);
-      this.mOut.multiplyMatrices(this.mHead, this.mLocal);
-      this.visor.setMatrixAt(n, this.mOut);
+      // legs (face the movement direction, swing in anti-phase)
+      this.qA.setFromAxisAngle(AXIS_Y, this.legRelShown[id]!);
+      this.place(this.mLegBase, this.mBase, 0, 0, 0, this.qA);
+      this.qB.setFromAxisAngle(AXIS_X, swing);
+      this.place(this.mOut, this.mLegBase, 0.11, HIP_Y, 0, this.qB);
+      this.legs.setMatrixAt(n * 2, this.mOut);
+      this.qB.setFromAxisAngle(AXIS_X, -swing);
+      this.place(this.mOut, this.mLegBase, -0.11, HIP_Y, 0, this.qB);
+      this.legs.setMatrixAt(n * 2 + 1, this.mOut);
 
-      // held weapon: shoulder pivot follows pitch, hand offset to the right-front
-      this.tmp.set(0.24, -0.22, -0.18);
-      this.mLocal.compose(this.tmp, this.qPitch.identity(), ONE);
-      this.mOut.multiplyMatrices(this.mHead, this.mLocal);
+      // torso: bobs, tilts a little with the aim pitch
+      this.qA.setFromAxisAngle(AXIS_X, pitch * TORSO_PITCH);
+      this.place(this.mTorso, this.mBase, 0, HIP_Y + bob, 0, this.qA);
+      this.torso.setMatrixAt(n, this.mTorso);
+
+      // head + visor: the rest of the pitch
+      this.qA.setFromAxisAngle(AXIS_X, pitch * (1 - TORSO_PITCH));
+      this.place(this.mFrame, this.mTorso, 0, 0.62, 0, this.qA);
+      this.head.setMatrixAt(n, this.mFrame);
+      this.visor.setMatrixAt(n, this.mFrame);
+
+      // arms: weapon arm aims straight, support arm angled inward
+      this.qB.setFromAxisAngle(AXIS_Y, -0.5);
+      this.qA.setFromAxisAngle(AXIS_X, pitch * (1 - TORSO_PITCH));
+      this.place(this.mFrame, this.mTorso, 0.31, 0.5, 0, this.qA); // right (weapon) arm
+      this.arms.setMatrixAt(n * 2, this.mFrame);
+      // weapon sits in the right hand
+      this.place(this.mOut, this.mFrame, 0, -0.03, -0.42, this.qYaw.identity());
       const wm = this.weaponMeshes[a.weapon];
       const wi = this.weaponCounts[a.weapon]++;
       wm.setMatrixAt(wi, this.mOut);
+      this.qA.multiply(this.qB); // pitch then yaw-in: q = pitch * yaw
+      this.place(this.mFrame, this.mTorso, -0.31, 0.5, 0, this.qA);
+      this.arms.setMatrixAt(n * 2 + 1, this.mFrame);
 
-      // colours
-      this.color.setHex(a.color);
-      this.body.setColorAt(n, this.tintFlash(this.color.multiplyScalar(BODY_SHADE), f));
-      this.color.setHex(a.color);
-      this.visor.setColorAt(n, this.tintFlash(this.color, f));
+      // colours: identity (palette fallback), white hit flash
+      this.lastColor[id] = a.color !== 0 ? a.color : PALETTE[id % PALETTE.length]!;
+      this.color.setHex(this.lastColor[id]!);
+      if (f > 0) this.color.lerp(this.white, f);
+      this.torso.setColorAt(n, this.color);
+      this.head.setColorAt(n, this.color);
+      this.visor.setColorAt(n, this.color);
+      this.arms.setColorAt(n * 2, this.color);
+      this.arms.setColorAt(n * 2 + 1, this.color);
+      this.legs.setColorAt(n * 2, this.color);
+      this.legs.setColorAt(n * 2 + 1, this.color);
       n++;
     }
-    this.body.count = n;
-    this.visor.count = n;
-    this.body.instanceMatrix.needsUpdate = true;
-    this.visor.instanceMatrix.needsUpdate = true;
-    if (this.body.instanceColor) this.body.instanceColor.needsUpdate = true;
-    if (this.visor.instanceColor) this.visor.instanceColor.needsUpdate = true;
+
+    // deaths: drawn last sync, not now
+    for (let id = 0; id < STATE_CAP; id++) {
+      if (this.seen[id] === 1 && this.seenNow[id] === 0) {
+        this.seen[id] = 0;
+        const cb = this.onDeath;
+        if (cb) {
+          this.death.actor = id;
+          this.death.pos.set(this.lastPos[id * 3]!, this.lastPos[id * 3 + 1]!, this.lastPos[id * 3 + 2]!);
+          this.death.color = this.lastColor[id]!;
+          cb(this.death);
+        }
+      }
+    }
+
+    for (const m of this.partMeshes) {
+      const mult = m === this.arms || m === this.legs ? 2 : 1;
+      m.count = n * mult;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
     for (const id of WEAPON_ORDER) {
       const wm = this.weaponMeshes[id];
       wm.count = this.weaponCounts[id];
@@ -141,20 +374,29 @@ export class BotViews {
     }
   }
 
-  private tintFlash(c: Color, f: number): Color {
-    return f > 0 ? c.lerp(this.white, f) : c;
-  }
-
   update(dt: number): void {
     const fl = this.flash;
     for (let i = 0; i < fl.length; i++) if (fl[i]! > 0) fl[i] = Math.max(0, fl[i]! - dt);
+    if (dt <= 0) return;
+    const ky = smoothFactor(YAW_RATE, dt);
+    const ks = smoothFactor(SPEED_RATE, dt);
+    const kl = smoothFactor(LEG_TURN_RATE, dt);
+    for (let id = 0; id < STATE_CAP; id++) {
+      if (this.seen[id] === 0) continue;
+      this.yawShown[id] = lerpAngle(this.yawShown[id]!, this.yawTarget[id]!, ky);
+      this.speedShown[id] = this.speedShown[id]! + (this.speedTarget[id]! - this.speedShown[id]!) * ks;
+      this.legRelShown[id] = this.legRelShown[id]! + (this.legRelTarget[id]! - this.legRelShown[id]!) * kl;
+      this.phase[id] = advancePhase(this.phase[id]!, this.speedShown[id]!, dt);
+    }
   }
 
   dispose(): void {
     this.unsub();
-    this.parent.remove(this.body, this.visor);
-    this.body.dispose();
-    this.visor.dispose();
+    this.onDeath = null;
+    for (const m of this.partMeshes) {
+      this.parent.remove(m);
+      m.dispose();
+    }
     for (const id of WEAPON_ORDER) {
       this.parent.remove(this.weaponMeshes[id]);
       this.weaponMeshes[id].dispose(); // geometry/material are shared weaponModels caches (disposeWeaponModels())

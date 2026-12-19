@@ -33,6 +33,7 @@ function newHand(): HandState {
 }
 
 const FORWARD = new Vector3(0, 0, -1);
+const HANDS: readonly Hand[] = ['left', 'right'];
 
 export class XRInput {
   readonly actions: InputActions = createInputActions();
@@ -281,7 +282,8 @@ export class XRInput {
     const p = a.pointer;
     // The hand whose trigger was pulled last becomes the pointer; default to the dominant hand.
     let pulled: Hand | null = null;
-    for (const h of ['left', 'right'] as const) {
+    for (let hi = 0; hi < HANDS.length; hi++) {
+      const h = HANDS[hi]!;
       const st = this.hands[h];
       const down = btn(st.gamepad, 0);
       if (down && !st.prevPointerTrigger) pulled = h;

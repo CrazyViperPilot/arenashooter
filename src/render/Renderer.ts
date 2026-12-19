@@ -28,6 +28,8 @@ export class GameRenderer {
   readonly environment: Environment;
   private readonly _stats: RenderStats = { calls: 0, triangles: 0, programs: 0, geometries: 0, textures: 0 };
   private readonly onResize = (): void => this.resize();
+  /** three restores the pre-session canvas size on session end; re-fit in case the window changed meanwhile. */
+  private readonly onSessionEnd = (): void => this.resize();
 
   constructor(readonly container: HTMLElement) {
     this.renderer = new WebGLRenderer({
@@ -54,6 +56,7 @@ export class GameRenderer {
 
     this.resize();
     window.addEventListener('resize', this.onResize);
+    r.xr.addEventListener('sessionend', this.onSessionEnd);
   }
 
   setEnvironment(p: EnvironmentParams): void {
@@ -93,6 +96,7 @@ export class GameRenderer {
 
   dispose(): void {
     window.removeEventListener('resize', this.onResize);
+    this.renderer.xr.removeEventListener('sessionend', this.onSessionEnd);
     this.environment.dispose();
     this.renderer.setAnimationLoop(null);
     this.renderer.dispose();

@@ -6,14 +6,14 @@ import { SIM_DT } from '../config/constants';
 import {
   AUTO_SWITCH_PRIORITY, PULSE_REGEN_INTERVAL, PULSE_REGEN_THRESHOLD, WEAPON_LOWER_TIME, WEAPON_RAISE_TIME, WEAPONS,
 } from '../config/weapons';
-import type { WeaponId } from '../core/types';
+import { WEAPON_ORDER, type WeaponId } from '../core/types';
 import type { Actor } from './Actor';
 import { fireHitscan } from './hitscan';
 import { spawnProjectile } from './projectiles';
 import type { World } from './World';
 
-/** Weapons in slot order (cycling). */
-export const WEAPON_ORDER: readonly WeaponId[] = ['pulse', 'shotgun', 'plasma', 'rocket', 'rail'];
+/** Weapons in slot order (cycling); single source of truth is core/types (re-exported for existing importers). */
+export { WEAPON_ORDER };
 
 const _origin = new Vector3();
 const _dir = new Vector3();

@@ -27,9 +27,8 @@ export function otherHand(h: Hand): Hand {
   return h === 'left' ? 'right' : 'left';
 }
 
-/** Right-handed: jump A, wheel B, quick right grip, reload left grip, scoreboard X, pause Y. Left-handed mirrors all of it. */
-export function xrBindingsFor(dominant: Hand): XRBindings {
-  return {
+function makeBindings(dominant: Hand): Readonly<XRBindings> {
+  return Object.freeze({
     dominantHand: dominant,
     offhandHand: otherHand(dominant),
     moveHand: otherHand(dominant),
@@ -40,7 +39,16 @@ export function xrBindingsFor(dominant: Hand): XRBindings {
     reloadButton: XR_BUTTON.squeeze,
     scoreboardButton: XR_BUTTON.primary,
     pauseButton: XR_BUTTON.secondary,
-  };
+  });
+}
+const BINDINGS: Readonly<Record<Hand, Readonly<XRBindings>>> = { right: makeBindings('right'), left: makeBindings('left') };
+
+/**
+ * Right-handed: jump A, wheel B, quick right grip, reload left grip, scoreboard X, pause Y. Left-handed mirrors all of it.
+ * Returns a shared frozen table (called every XR frame: no allocation).
+ */
+export function xrBindingsFor(dominant: Hand): Readonly<XRBindings> {
+  return BINDINGS[dominant];
 }
 
 export const DESKTOP_KEYS = {

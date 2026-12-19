@@ -19,60 +19,60 @@ Read `ARCHITECTURE.md` first; its names, signatures and numbers are binding.
 Goal: walk around the greybox `proto` map on desktop and in VR (smooth locomotion, snap turn, jump, roomscale), shoot a target dummy with the Pulse Rifle, `?autotest=1` smoke test proves a kill.
 
 ### Wave A
-- [ ] **T1.1 Contracts and core** `[Sonnet-med]`
+- [x] **T1.1 Contracts and core** `[Sonnet-med]`
   - Owns: `src/core/{types,loop,events,pool,rng,math,time}.ts`, `src/config/{constants,weapons,match,settings}.ts`, `src/sim/{ActorCommand,events}.ts`, `src/input/InputActions.ts`, `src/maps/MapDef.ts`, `src/types/webxr-augment.d.ts`, `tests/core/*.test.ts`, `tests/config/settings.test.ts`, `tests/architecture.test.ts`.
   - Do: implement every type and constant exactly as in ARCHITECTURE §4.1–4.4, §4.8 (full `WEAPONS` table with all 5 weapons), §4.11, §4.12, §4.13 (config part), §4.15; `FixedStepper` (§5); `EventBus`; `Rng` (mulberry32: `float()`, `range(a, b)`, `int(n)`, `gaussian()`, `chance(p)`, `pick(arr)`, `fork(salt)`); math helpers; `webxr-augment.d.ts` (`XRSession.updateTargetFrameRate`, `supportedFrameRates`, `GamepadHapticActuator.pulse`) only where `@types/webxr` / lib.dom lack them.
   - `tests/architecture.test.ts`: scans `src/{core,config,sim,ai,maps}/**/*.ts` (excluding `maps/builders/geometry.ts`, `maps/builders/bake.ts`) for forbidden imports (`render/`, `xr/`, `input/`, `ui/`, `audio/`, `app/`, `debug/`) and forbidden globals (`window`, `document`, `localStorage`, `performance`, `Math.random`, `Date.`).
   - Done when: stepper tests (72 Hz and 90 Hz frame sequences give the right tick counts; max steps respected; 0 ≤ alpha < 1), Rng determinism, EventBus typing, settings validate/round-trip/corrupt-JSON tests pass.
 
 ### Wave B (parallel)
-- [ ] **T1.2 Collision** `[Sonnet-high]`
+- [x] **T1.2 Collision** `[Sonnet-high]`
   - Owns: `src/sim/collision/{Brush,trace,CollisionWorld,capsule}.ts`, `src/maps/builders/colliders.ts`, `tests/sim/collision.test.ts`, `tests/sim/capsule.test.ts`.
   - Do: ARCHITECTURE §4.7 and §7.1 — brush builders with axial bevels (box, ramp, 12-sided cylinder, obb), Quake-style box trace, ray trace, `testBox`, uniform XZ grid broadphase with stamp array and DDA for long rays, `rayCapsule`, `closestPointOnSegment`; `buildColliders(map)` (stairs → ramp, clip brushes included, `collide: false` skipped, surface mapping).
   - Done when: tests cover hit fraction/normal for each brush type, start-solid/all-solid, edge/corner cases, ramp normal, grid result == brute force for 500 seeded random box and ray traces, ray-capsule hits/misses/inside; zero allocations inside `traceBox`/`traceRay` (scratch objects only).
-- [ ] **T1.3 Renderer, XR session, rig (render side), desktop overlay** `[Sonnet-med]`
+- [x] **T1.3 Renderer, XR session, rig (render side), desktop overlay** `[Sonnet-med]`
   - Owns: `src/render/{Renderer,environment}.ts`, `src/xr/{XRSession,PlayerRig,ControllerModels}.ts`, `src/ui/DesktopOverlay.ts`, `src/debug/StatsPanel.ts`.
   - Do: `GameRenderer` (§2.1 context attributes, colour space, tone mapping, resize, `stats()`, `precompile()`), basic hemi + directional light + fog from a theme-like param object; `XRSessionManager` (§6.1, §6.9: support check, enter from user gesture, `local-floor`, optional `layers`, frame rate, foveation, framebuffer scale before session, visibility events, end handling); `PlayerRig` (§6.1–6.3 render side: root/offset groups, `followActor`, vertical smoothing, `setFree`/`applyFreeTurn`, `trackingToWorld`, `trackingDirToWorld`, desktop camera mode with pitch); `ControllerModels` (simple procedural off-hand controller); `DesktopOverlay` (Enter VR if supported, Play on desktop, error text); `StatsPanel` DOM overlay (fps, frame ms, draw calls, triangles).
   - Done when: typecheck passes; a temporary manual check from `main.ts` is NOT required (integration in T1.9). `PlayerRig.trackingToWorld` has a unit test (`tests/xr/playerRig.test.ts`, three objects work in Node).
-- [ ] **T1.4 Input adapters and command builder** `[Sonnet-med]`
+- [x] **T1.4 Input adapters and command builder** `[Sonnet-med]`
   - Owns: `src/input/{DesktopInput,bindings,stick,wheel}.ts`, `src/xr/{XRInput,haptics}.ts`, `src/app/playerCommand.ts`, `tests/input/*.test.ts`, `tests/app/playerCommand.test.ts`.
   - Do: §4.3, §6.4, §6.5 mapping table incl. left-handed mirroring; `stick.ts` (radial deadzone, `SnapTurnState`, `FlickState`), `wheel.ts` (`wheelSectorFromStick(x, y, count): number`, −1 inside 0.5); `XRInput` (controllers by handedness from `connected` events, head from `getViewerPose`, tracking-space poses, snap/smooth turn per settings, wheel mode suppresses turn/cycle, pointer hand = last trigger pulled, hand-tracking sources ignored); `DesktopInput` (pointer lock, WASD, mouse look → `turnDelta`/`pitchDelta` with sensitivity/invert, keys per table, mouse ray as pointer when unlocked); `haptics.ts`; `PlayerCommandBuilder` (§4.4: latching, first-tick edges, summed turnDelta, suppression).
   - Done when: tests for deadzone, snap-turn re-arm, flick zones, wheel sectors, mirrored mapping (fake gamepad objects), builder latching (an edge in a frame with 0 ticks reaches the next tick exactly once; with 2 ticks only the first).
-- [ ] **T1.5 Proto map, map helpers, level rendering (greybox)** `[Sonnet-med]`
+- [x] **T1.5 Proto map, map helpers, level rendering (greybox)** `[Sonnet-med]`
   - Owns: `src/maps/{helpers,proto,registry,foundry,reactor,spire}.ts`, `src/maps/builders/geometry.ts`, `src/render/{LevelView,materials,textures,themes}.ts`, `tests/maps/geometry.test.ts`.
   - Do: helpers (`box`, `ramp`, `stairs`, `cylinder`, `obb`, `platform(cx, cz, w, d, topY, thickness, mat)`, `rotate180(prims)`, `mirrorX(prims)`, `ring8(...)`); `proto` per ARCHITECTURE §9.6 (M1 part: no pads/pickups yet, 4 spawns, 2 dummy spots); `registry.ts` with all four MapIds; **stub** `foundry.ts` / `reactor.ts` / `spire.ts` = proto clones with their own id/name/theme (replaced in M3); `geometry.ts` (§9.1: per-prim faces with normals, box-projected UVs, vertex colours = 1, ≤ 2 m subdivision, stairs as visual steps, merged per MatSlot; no culling/bake yet); `themes.ts` with `grey` complete and placeholder entries for the other ThemeIds; `textures.ts` with `grid` and `plain`; `materials.ts` (one material per slot per theme, cached); `LevelView` (build/dispose meshes, `matrixAutoUpdate = false`).
   - Done when: geometry test checks vertex/index counts for a box, ramp, stairs and cylinder, normals unit length, total proto triangles < 10 k.
 
 ### Wave C
-- [ ] **T1.6 World, Actor, movement, tracking, minimal match/status/spawns** `[Sonnet-high]`
+- [x] **T1.6 World, Actor, movement, tracking, minimal match/status/spawns** `[Sonnet-high]`
   - Owns: `src/sim/{World,Actor,movement,tracking,status,spawns,match}.ts`, stubs `src/sim/{weapons,projectiles,pickups,jumpPads}.ts`, `src/maps/validate.ts`, `tests/sim/{movement,tracking,world}.test.ts`, `tests/maps/validate.test.ts`.
   - Do: `Actor` (§4.5), `World` (§4.6, exact step order; `start()` spawns player, bots placeholder none, dummies at `map.dummySpots` when `config.dummies > 0`), `movement.ts` (§7.2 complete: friction, accelerate, jump with buffer/coyote, air clamp, step-slide, ground snap, stuck recovery, footsteps, land/jump events, `followRig` call), `tracking.ts` (§6.3 complete), minimal `match.ts` (createMatchState, countdown → playing, `killActor` with frags/deaths, `kill` event, `standings`; full rules in T3.2), minimal `status.ts` (kill volume, respawn timers incl. player fire-to-respawn and dummy respawn at home), minimal `spawns.ts` (random free spawn, `respawnActor` → `resetLoadout`, `placeRigAtSpawn`, `spawn` event); stubs with exact signatures: `updateWeapon`, `updateProjectiles`, `spawnProjectile`, `updatePickups`, `createPickupStates`, `updateJumpPads`, `createPadStates`, `computeLaunch`; `validate.ts` (spawn/dummy spots free and grounded, prims in bounds, killY).
   - Done when: movement tests from ARCHITECTURE §11.1 (speed ramp, stop time, jump apex, step 0.4/0.6, ramp 30°/50°, stairs ground snap, no strafe-jump gain, stuck recovery), tracking tests (snap pivot, roomscale blocked by wall, >2 m head jump, aim transform), world test (1000 ticks with scripted commands: no NaN, deterministic positions for same seed), `validateMap(proto)` passes.
 
 ### Wave D (parallel)
-- [ ] **T1.7 Pulse Rifle, hitscan, damage** `[Sonnet-med]`
+- [x] **T1.7 Pulse Rifle, hitscan, damage** `[Sonnet-med]`
   - Owns: `src/sim/{weapons,hitscan,damage}.ts` (replaces the weapons stub), `tests/sim/{weapons,damage}.test.ts`.
   - Do: weapon state machine for all `WEAPONS` (switch lower/raise, cooldown, magazine/reload, auto-reload, dry fire, auto-switch priority, quick-switch, cycle, select, pulse regen, spawn protection cancel on fire, `fire`/`weaponSwitch`/`reload`/`dryFire`/`weaponReady` events); hitscan (spread with `world.rng`, pellets, range, pierce, world + actor capsules, one `hitscan` event per ray, damage aggregated per victim per shot); projectile weapons call the `spawnProjectile` stub; `damage.ts` §4.10 complete (armor, self scaling, knockback, spawn protection, god, stats, `damage` event, `killActor`).
   - Done when: rate-of-fire, ammo/reload timing, switch timing, auto-switch, pellet count/spread bounds, pierce, armor math, knockback and kill tests pass.
-- [ ] **T1.8 Actor views, viewmodel, tracers, reticle (greybox)** `[Sonnet-med]`
+- [x] **T1.8 Actor views, viewmodel, tracers, reticle (greybox)** `[Sonnet-med]`
   - Owns: `src/render/{interp,BotViews,Reticle}.ts`, `src/render/viewmodels/{Viewmodel,weaponModels}.ts`, `src/render/effects/{Beams,FxDirector}.ts`.
   - Do: `interp.ts`; `weaponModels.ts` exports `buildViewmodel(id)`, `buildPickupModel(id)`, `buildBotWeapon(id)` from the start (greybox versions; later tasks import them while T2.5/T4.3 improve them); `BotViews` M1 version (one instanced capsule-robot per non-player actor: body + visor, instance colour, interpolated, hidden when dead, white hit flash on `damage`); (Pulse Rifle greybox, other weapons simple coloured boxes); `Viewmodel` (§6.6 attach to dominant ray / desktop camera, switch lower/raise animation from actor weapon phase, recoil on own `fire`); `Beams` (tracer ribbon pool, 32 entries); `FxDirector` (subscribe to bus: `hitscan` → tracer from visual muzzle for the player / from eye for others + impact flash quad); `Reticle` (dot at first hit along the aim ray, red over actors).
   - Done when: typecheck/build pass; `FxDirector` and `BotViews` expose `sync(world, alpha)` / `update(dt)` / `dispose()`; no per-frame allocations (review).
 
 ### Wave E
-- [ ] **T1.9 App integration and debug hook** `[Sonnet-high]`
+- [x] **T1.9 App integration and debug hook** `[Sonnet-high]`
   - Owns: `src/main.ts`, `src/app/{App,GameSession}.ts`, `src/debug/{debugHook,params,DebugDraw}.ts`, `scripts/smoke.mjs`.
   - Do: App frame loop exactly as ARCHITECTURE §5 (boot → straight into a proto match in M1; DOM overlay start buttons; Enter VR; pause on pointer-lock loss / session blur); `GameSession` (create colliders, world with `dummies: 2`, level view, bot views, viewmodel, reticle, FxDirector; `stepSim`; `dispose`); `debugHook` (§4.19 — all methods; `runSmoke` M1 behaviour: proto, 1 dummy, scripted aim + fire 6 s, returns stats); `params.ts`; `DebugDraw` (collider wireframes, `?debug=1`); `smoke.mjs`: assert `stats.kills ≥ 1`, `stats.nan === false`, `stats.drawCalls ≤ 120`.
   - Done when: `npm run smoke` passes; on desktop you can walk, jump, climb stairs/ramp, shoot and kill the dummy; Enter VR path compiles and is wired (manual Quest check in review).
 
 ### M1 Review & test loop — T1.R `[Opus-high]` (fixes by `[Sonnet-med]`)
-- [ ] `npm run typecheck && npm test && npm run build && npm run smoke` green.
-- [ ] Contract review: code matches ARCHITECTURE §4 signatures; deviations either fixed or documented in ARCHITECTURE.md.
-- [ ] Hot-path allocation review (collision, movement, tracking, views); fix findings.
-- [ ] Perf check: proto draw calls ≤ 30, triangles ≤ 15 k (from `SmokeStats`).
-- [ ] Feel check: add `tests/sim/scenario.test.ts` (owned by the review) that drives the player on `proto` into a wall, up the ramp and stairs, and jumps onto the 0.6 m step — positions as expected.
-- [ ] Manual Quest checklist items 1–4 (ARCHITECTURE §11.3) if a headset is available; otherwise list them as pending for the user.
-- [ ] Record playtest notes and follow-ups at the end of this file.
+- [x] `npm run typecheck && npm test && npm run build && npm run smoke` green.
+- [x] Contract review: code matches ARCHITECTURE §4 signatures; deviations either fixed or documented in ARCHITECTURE.md.
+- [x] Hot-path allocation review (collision, movement, tracking, views); fix findings.
+- [x] Perf check: proto draw calls ≤ 30, triangles ≤ 15 k (from `SmokeStats`).
+- [x] Feel check: add `tests/sim/scenario.test.ts` (owned by the review) that drives the player on `proto` into a wall, up the ramp and stairs, and jumps onto the 0.6 m step — positions as expected.
+- [ ] Manual Quest checklist items 1–4 (ARCHITECTURE §11.3) if a headset is available; otherwise list them as pending for the user. **Pending — no headset; listed in Playtest notes (2026-12-19).**
+- [x] Record playtest notes and follow-ups at the end of this file.
 
 ---
 
@@ -246,6 +246,14 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 
 ## Playtest notes
 (Reviewers append dated notes here: findings, measured numbers, follow-up task ids.)
+
+### 2026-12-19 — M1 review (T1.R)
+- Green: typecheck, 287 unit tests, build, smoke. Smoke proto: 10 draw calls, 2.6 k tris, 12 programs, kills 2, ~2–2.5 ms per sim second (SwiftShader). Desktop screenshot (proto, 2 dummies): readable greybox, 14 calls / 3.2 k tris.
+- Feel: FRICTION raised 10 → 20 for VR comfort (stop 0.1 s, ~0.13 m slide); new `tests/sim/scenario.test.ts` drives the player through wall / ramp / stairs / steps / jump on proto. Walking off the 0.6 m block goes airborne (> GROUND_SNAP) — fine, the rig snaps rather than springs there.
+- Fixes: per-frame allocations in `xrBindingsFor` and `XRInput.samplePointer`; negative frame dt clamp; canvas re-fit on XR `sessionend`; duplicate `WEAPON_ORDER` removed. Details in docs/INTEGRATION_NOTES.md "M1 review".
+- **Pending (no headset)**: ARCHITECTURE §11.3 items 1–4 on a Quest 3 — (1) HTTPS load, Enter VR, steady 72 Hz, no stutter when firing; (2) floor height standing/seated, left-handed mirroring; (3) snap/smooth turn feel, no camera motion on death/respawn; (4) viewmodel aligned with the controller (target-ray offset `XR_OFFSET`), reticle on target, haptics on fire/damage.
+- Headset-only risks to watch in that check: controller target-ray vs grip angle makes the gun look tilted (tune `XR_OFFSET`/rotation in T2.5/M4); first spawn assumes head (0, 1.6, 0) and headYaw 0 until the first XR sample (spawn yaw can be off if the user is not facing the reference-space forward at Enter VR — re-place the rig on XR start in M2); XR blur auto-resumes without a Resume click; no in-VR pause indication yet (Y toggles pause silently); hand-tracking-only shows no "use controllers" message yet.
+- Follow-ups for M2: in-VR pause menu + explicit Resume after blur (T2 UI), re-prime the player command head on XR start and respawn the rig there, interpolate bot `viewYaw`, analog low-speed creep vs FRICTION (consider friction-only-when-no-wish if players notice), viewmodel looks oversized on desktop (offset/scale pass), pillar `dark` material reads as pure black under the grey theme.
 
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.

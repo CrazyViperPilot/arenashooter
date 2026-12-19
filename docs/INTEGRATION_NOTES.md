@@ -96,3 +96,14 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - XR start doesn't re-prime the command head; first spawn assumes head (0,1.6,0).
 - **Lighting**: `Environment.apply` multiplies hemi/sun intensities by π (three r187 physical lights). Theme intensities are albedo-like multipliers.
 - Smoke baseline (M1): drawCalls 10, triangles 2620, programs 12, ~2 ms per sim second.
+
+## M1 review (T1.R)
+- Verification: typecheck, 287 tests (27 files), build, smoke all green. Smoke (proto, 1 dummy): drawCalls 10, triangles 2620, programs 12, kills 2, no NaN; desktop gameplay view (2 dummies + viewmodel) 14 calls / 3.2 k tris → well inside the M1 budget (≤ 30 / ≤ 15 k).
+- **FRICTION 10 → 20** (`config/constants.ts`, deviation from §4.2, intentional): stop from 5 m/s in 6 ticks (0.1 s, ~0.13 m slide) instead of 0.21 s, matching §7.2 "stop within ~0.1 s" and §11.1 "≤ 0.15 s". Full speed is still reached in 3 ticks at every preset (friction drop < accel per tick). Trade-off: analog wish speeds below `STOP_SPEED·FRICTION/GROUND_ACCEL` = 1.0 m/s are not reached (they settle around half); only stick deflections < 0.2 at standard speed are affected. Ground knockback decays faster (most knockback launches the actor, so the air path is unaffected).
+- `sim/weapons.ts` now re-exports `WEAPON_ORDER` from `core/types` instead of re-declaring it (single source of truth).
+- `input/bindings.ts` `xrBindingsFor` returns shared frozen tables (was a new object every XR frame); `XRInput.samplePointer` no longer allocates an array per frame.
+- `App.frame`: frame dt clamped to ≥ 0 (XR / window rAF timelines can differ when presentation switches).
+- `GameRenderer` re-fits the canvas on `renderer.xr` `sessionend` (our session `end` listener runs before three restores the pre-session size, so `resize()` there is a no-op while `isPresenting` is still true). three r187 restores the desktop camera fov/projection itself.
+- Contract check: §4 signatures match (subsystem exports, InputActions, ActorCommand, Actor, World, collision, FixedStepper, debug hook). Additive extras already noted above (`MAX_FRAME_DT`, `requestWeaponSwitch`, `autoSwitchOnPickup`, `totalAmmo`, `clearPlayerCommand`, Actor `lastFreePos`/`lastSpawn`/`moveSpeedScale`).
+- Known simplifications kept for M2: XR blur auto-resumes on `visible` (§6.9 wants an explicit Resume once the pause menu exists); bots' `viewYaw` is not interpolated; hitscan origin uses the sim rig while the reticle uses the interpolated render rig (≤ 1 tick ≈ 8 cm apart at 5 m/s).
+- `tests/sim/scenario.test.ts` (review-owned): proto wall stop, ramp to 3 m platform without airborne ticks, stairs to the 2 m ledge, 0.4 m step-up / 0.6 m block, run-up jump onto the 0.6 m block; checks `rigOrigin.y === pos.y` every tick.

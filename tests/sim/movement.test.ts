@@ -29,19 +29,31 @@ describe('ground movement', () => {
     expect(Math.abs(player.vel.x)).toBeLessThan(1e-9);
   });
 
-  it('stops quickly: below STOP_SPEED within 0.15 s, at rest within 0.25 s (from move speed)', () => {
+  it('stops near-instantly (VR comfort): at rest within 0.1 s, slides < 0.2 m (from move speed)', () => {
     const { world, player } = makeWorld();
     place(player, 0, 0, 0);
     player.cmd.moveForward = 1;
     run(world, 30);
     expect(hSpeed(player)).toBeCloseTo(SPEED, 6);
     player.cmd.moveForward = 0;
-    let t150 = 0;
-    run(world, Math.round(0.25 * SIM_HZ), (i) => {
-      if (i === Math.round(0.15 * SIM_HZ)) t150 = hSpeed(player);
+    const z0 = player.pos.z;
+    let t50 = 0;
+    run(world, Math.round(0.1 * SIM_HZ), (i) => {
+      if (i === Math.round(0.05 * SIM_HZ)) t50 = hSpeed(player);
     });
-    expect(t150).toBeLessThan(1.5);
+    expect(t50).toBeLessThan(1.5);
     expect(hSpeed(player)).toBe(0);
+    expect(Math.abs(player.pos.z - z0)).toBeLessThan(0.2);
+  });
+
+  it('still reaches full speed at every move-speed preset (friction below acceleration)', () => {
+    for (const id of ['comfort', 'standard', 'fast'] as const) {
+      const { world, player } = makeWorld([], { moveSpeed: id });
+      place(player, 0, 0, 0);
+      player.cmd.moveForward = 1;
+      run(world, 10);
+      expect(hSpeed(player)).toBeCloseTo(MOVE_SPEED[id], 6);
+    }
   });
 
   it('wish direction follows rig yaw plus moveYaw (right strafe, world axes)', () => {

@@ -262,7 +262,8 @@ export class App {
   }
 
   private frame(time: number, xrFrame?: XRFrame): void {
-    const dt = Math.min(0.25, this.clock.tick(time));
+    // Clamp: the XR and window rAF timelines can differ slightly when presentation switches (no negative dt).
+    const dt = Math.max(0, Math.min(0.25, this.clock.tick(time)));
     this.lastDt = dt;
     this.fps.push(dt);
     const session = this.session;

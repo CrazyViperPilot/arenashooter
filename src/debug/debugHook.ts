@@ -18,6 +18,9 @@ export interface SmokeStats {
   map: MapId; simSeconds: number; ticks: number; msPerSimSecond: number;
   frags: number; kills: number; deaths: number; eventCounts: Record<string, number>;
   nan: boolean; drawCalls: number; triangles: number; programs: number; geometries: number; textures: number;
+  /** M3 arena smoke: bots in the match, nav graph generation time and the leak check (renderer.info after load #1 / #2). */
+  bots?: number; navMs?: number;
+  leak?: { geometries: [number, number]; textures: [number, number] };
   /** Highest draw-call count seen on any smoke render (incl. the effect-heavy ones). */
   drawCallsPeak: number;
   /** High-water marks of the effect pools (capacities: additive 512, alpha 64, beams 32). */
@@ -49,11 +52,21 @@ export interface GameDebugApi {
   step(seconds: number): void;
   renderFrame(): void;
   setPaused(paused: boolean): void;
+  /** Menus: `{ state, top }` (top = name of the screen on top of the UI stack). */
+  /** Scene root children and camera pose (diagnostics). */
+  sceneInfo(): { camera: number[]; pitch: number; children: string[] };
+  getUi(): { state: AppState; top: string | null; depth: number };
+  /** Presses a widget of the top screen (results: 'rematch' | 'menu'). Returns false when nothing handled it. */
+  uiClick(widget: string): boolean;
+  /** Forces the scoreboard on / off (null = follow the input). */
+  showScoreboard(on: boolean | null): void;
   setPlayerCommand(cmd: Partial<Pick<ActorCommand, 'moveForward' | 'moveRight' | 'fireHeld' | 'jumpHeld'>> & { aimAt?: Vec3T }): void;
   clearPlayerCommand(): void;
   runSmoke(opts?: { map?: MapId; bots?: number; seconds?: number }): Promise<SmokeStats>;
   recentEvents(n?: number): GameEvent[];
   give(weapon: WeaponId): void; setGod(on: boolean): void; teleport(x: number, y: number, z: number): void;
+  /** Moves any actor by id (bots included). */
+  teleportActor(id: ActorId, x: number, y: number, z: number): void;
   /** Extras for scripted screenshots: switch weapon, face a world yaw (rad, 0 = −Z), show the weapon wheel (null hides). */
   selectWeapon(weapon: WeaponId): void;
   setYaw(yawRad: number): void;
@@ -68,7 +81,7 @@ export interface GameDebugApi {
 }
 declare global { interface Window { __game?: GameDebugApi } }
 
-export const GAME_VERSION = '0.2.0-m2';
+export const GAME_VERSION = '0.3.0-m3';
 const CHEST_HEIGHT = 1.1; // hitscan rays from eye height graze the top of a capsule; aim at the chest instead
 const COUNTDOWN_MAX_TICKS = SIM_HZ * 5;
 const NAN_CHECK_EVERY = 6;
@@ -109,7 +122,7 @@ export function installDebugHook(app: App): GameDebugApi {
       };
     },
 
-    startMatch: (cfg) => app.loadMatch(cfg ?? {}, true),
+    startMatch: (cfg) => app.loadMatch(cfg ?? {}),
     endMatch: () => app.endMatch(),
 
     step(seconds: number): void {
@@ -118,6 +131,28 @@ export function installDebugHook(app: App): GameDebugApi {
 
     renderFrame: () => app.renderNow(),
     setPaused: (p) => app.setPaused(p),
+    sceneInfo() {
+      const c = app.gr.camera.getWorldPosition(new Vector3());
+      return {
+        camera: [c.x, c.y, c.z],
+        pitch: app.rig.pitch,
+        children: app.gr.scene.children.map((o) => `${o.name || o.type}${o.visible ? '' : '(hidden)'}`),
+      };
+    },
+    getUi: () => ({ state: app.state, top: app.ui.top === null ? null : (app.ui.top.panel.mesh.name || 'screen'), depth: app.ui.depth }),
+    uiClick(widget: string): boolean {
+      const s = app.session;
+      if (app.state === 'results' && s !== null) {
+        if (widget === 'rematch') { s.results.onRematch(); return true; }
+        if (widget === 'menu') { s.results.onMenu(); return true; }
+        return false;
+      }
+      const top = app.ui.top;
+      if (top === null || top.onClick === undefined) return false;
+      top.onClick(widget, 0, 0);
+      return true;
+    },
+    showScoreboard: (on) => { needSession().scoreboardOverride = on; },
 
     setPlayerCommand(cmd): void {
       const s = scripted();
@@ -142,6 +177,7 @@ export function installDebugHook(app: App): GameDebugApi {
       if (p !== null) p.god = on;
     },
     teleport: (x, y, z) => needSession().teleportPlayer(x, y, z),
+    teleportActor: (id, x, y, z) => needSession().teleportActor(id, x, y, z),
     selectWeapon(weapon: WeaponId): void {
       const p = needSession().world.player();
       if (p !== null) requestWeaponSwitch(p, weapon);
@@ -157,11 +193,30 @@ export function installDebugHook(app: App): GameDebugApi {
     },
 
     async runSmoke(opts = {}): Promise<SmokeStats> {
+      const map = opts.map ?? 'foundry';
+      app.holdSim = true; // the sim is stepped here, not by the frame loop
+      try {
+        return map === 'proto' ? await runProtoSmoke(opts) : await runArenaSmoke(opts);
+      } finally {
+        app.holdSim = false;
+      }
+    },
+
+    async runFirefight(opts = {}): Promise<FirefightStats> {
+      app.holdSim = true;
+      try {
+        return await runFirefightImpl(opts);
+      } finally {
+        app.holdSim = false;
+      }
+    },
+  };
+
+  /** M1-M2 behaviour: proto map, the player and one dummy, scripted aim + fire (pickup, jump pad, every weapon). */
+  const runProtoSmoke = async (opts: { map?: MapId; bots?: number; seconds?: number }): Promise<SmokeStats> => {
       const errors: string[] = [];
       const seconds = opts.seconds ?? 6;
-      // Proto map, the player and one dummy; the sim is stepped here, not by the frame loop.
-      await app.loadMatch({ mapId: 'proto', botCount: opts.bots ?? 0, dummies: 1, spectate: false, seed: app.params.seed ?? 1 }, true);
-      app.holdSim = true;
+      await app.loadMatch({ mapId: 'proto', botCount: opts.bots ?? 0, dummies: 1, spectate: false, seed: app.params.seed ?? 1 });
       const session = needSession();
       const world = session.world;
       const player = world.player();
@@ -271,15 +326,13 @@ export function installDebugHook(app: App): GameDebugApi {
         beamPeak: session.peaks.beams,
         errors,
       };
-      app.holdSim = false;
       return stats;
-    },
+  };
 
-    async runFirefight(opts = {}): Promise<FirefightStats> {
+  const runFirefightImpl = async (opts: { seconds?: number; bots?: number; viewHz?: number }): Promise<FirefightStats> => {
       const seconds = opts.seconds ?? 60;
       const viewHz = opts.viewHz ?? 90;
-      await app.loadMatch({ mapId: 'proto', botCount: 0, dummies: 0, spectate: false, seed: 7, fragLimit: 999, timeLimitMin: 0 }, true);
-      app.holdSim = true;
+      await app.loadMatch({ mapId: 'proto', botCount: 0, dummies: 0, spectate: false, seed: 7, fragLimit: 999, timeLimitMin: 0 });
       const session = needSession();
       const world = session.world;
       const player = world.player();
@@ -393,9 +446,89 @@ export function installDebugHook(app: App): GameDebugApi {
         beamPeak: session.peaks.beams, flashPeak, projectilePeak: projPeak,
         eventCounts: ev, nan,
       };
-      app.holdSim = false;
       return stats;
-    },
+  };
+
+  /**
+   * M3 behaviour: `map` (default foundry), `bots` (default 3), `seconds` (default 90) of spectated sim (no player).
+   * The map is loaded twice (leak check: renderer.info geometries / textures after each load), then simulated with the
+   * real BotManager; views update at 15 Hz of sim time, a real render every 5 s of sim time.
+   */
+  const runArenaSmoke = async (opts: { map?: MapId; bots?: number; seconds?: number }): Promise<SmokeStats> => {
+    const errors: string[] = [];
+    const map = opts.map ?? 'foundry';
+    const bots = opts.bots ?? 3;
+    const seconds = opts.seconds ?? 90;
+    const cfg: Partial<MatchConfig> = {
+      mapId: map, botCount: bots, difficulty: 'medium', spectate: true, dummies: 0, seed: app.params.seed ?? 1,
+      fragLimit: 0, timeLimitMin: 20,
+    };
+    const leakGeo: number[] = [], leakTex: number[] = [];
+    for (let i = 0; i < 2; i++) {
+      await app.loadMatch(cfg);
+      for (let k = 0; k < 3; k++) app.renderNow();
+      const r0 = app.gr.stats();
+      leakGeo.push(r0.geometries);
+      leakTex.push(r0.textures);
+    }
+    const session = needSession();
+    const world = session.world;
+    let ticks = 0;
+    let nan = false;
+    let drawCallsPeak = 0;
+    let guard = 0;
+    while (world.match.phase === 'countdown' && guard++ < COUNTDOWN_MAX_TICKS) {
+      session.stepSim(1);
+      ticks++;
+    }
+    const t0 = performance.now();
+    const total = Math.round(seconds * SIM_HZ);
+    const viewEvery = 4;
+    const renderEvery = 5 * SIM_HZ;
+    for (let i = 0; i < total; i++) {
+      session.stepSim(1);
+      ticks++;
+      if (i % viewEvery === 0) {
+        session.updateViews(1, viewEvery * SIM_DT, 0);
+        if (session.hasNaN()) nan = true;
+      }
+      if (i % renderEvery === renderEvery - 1) {
+        app.renderNow();
+        drawCallsPeak = Math.max(drawCallsPeak, app.gr.stats().calls);
+      }
+    }
+    const elapsed = performance.now() - t0;
+    for (let i = 0; i < 3; i++) app.renderNow();
+    const r = app.gr.stats();
+    drawCallsPeak = Math.max(drawCallsPeak, r.calls);
+    for (const v of [r.calls, r.triangles]) if (!finite(v)) nan = true;
+    if (session.hasNaN()) nan = true;
+    let deaths = 0;
+    for (const a of world.actors) deaths += a.deaths;
+    const simSeconds = total * SIM_DT;
+    return {
+      map: world.map.id,
+      simSeconds,
+      ticks,
+      msPerSimSecond: elapsed / simSeconds,
+      frags: session.killCount - session.suicideCount,
+      kills: session.killCount,
+      deaths,
+      eventCounts: { ...session.eventCounts },
+      nan,
+      drawCalls: r.calls,
+      triangles: r.triangles,
+      programs: r.programs,
+      geometries: r.geometries,
+      textures: r.textures,
+      drawCallsPeak,
+      particlePeak: { additive: session.peaks.additive, alpha: session.peaks.alpha },
+      beamPeak: session.peaks.beams,
+      bots,
+      navMs: app.mapAssets?.navMs ?? 0,
+      leak: { geometries: [leakGeo[0]!, leakGeo[1]!], textures: [leakTex[0]!, leakTex[1]!] },
+      errors,
+    };
   };
 
   window.__game = api;

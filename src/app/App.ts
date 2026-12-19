@@ -1,28 +1,49 @@
-// App: owns renderer, rig, input adapters, XR session and the frame loop (ARCHITECTURE §5, §5.1).
-// M1 scope: boot → proto match behind a DOM overlay (Enter VR / Play on desktop); no VR menu yet.
-import { Vector3, type Object3D } from 'three';
+// App: owns renderer, rig, input adapters, XR session, the menus and the frame loop (ARCHITECTURE §5, §5.1).
+//
+// State machine:
+//   boot ──► menu (lobby + main menu; desktop: DOM overlay "Enter VR / Play on desktop" on top)
+//   menu ──Start──► loading (fade to black, dispose old session, colliders + nav, build session, precompile) ──► match
+//   match ──pause──► match[paused] (pause menu: Resume / Settings / Restart / Quit) ──quit──► menu | ──restart──► loading
+//   match ──matchEnd + RESULTS_DELAY──► results (world frozen, results panel) ──Rematch (seed+1)──► loading | ──Menu──► menu
+// Menus are world-space panels (UiManager) in both XR and desktop mode; the DOM overlay only gates the first entry.
+import { Vector3, type MeshBasicMaterial, type Object3D } from 'three';
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../config/match';
-import { loadSettings, type KeyValueStore, type Settings } from '../config/settings';
+import { loadLastMatch, loadSettings, saveLastMatch, saveSettings, type KeyValueStore, type Settings } from '../config/settings';
 import { FpsMeter, FrameClock } from '../core/time';
 import { GAME_TITLE, type Hand } from '../core/types';
 import type { Params } from '../debug/params';
 import { StatsPanel } from '../debug/StatsPanel';
 import { DesktopInput } from '../input/DesktopInput';
 import type { InputActions } from '../input/InputActions';
-import { XRInput } from '../xr/XRInput';
+import { LOBBY_SPAWN, LobbyView } from '../render/LobbyView';
 import { GameRenderer } from '../render/Renderer';
+import { THEMES } from '../render/themes';
 import { DesktopOverlay } from '../ui/DesktopOverlay';
+import { MainMenu } from '../ui/MainMenu';
+import { PauseMenu } from '../ui/PauseMenu';
+import { SettingsMenu } from '../ui/SettingsMenu';
+import { UiManager, type UiScreen } from '../ui/UiManager';
 import { ControllerModels } from '../xr/ControllerModels';
+import { Fader, FADE_BLACK } from '../xr/Fader';
 import { PlayerRig } from '../xr/PlayerRig';
 import { Haptics } from '../xr/haptics';
+import { XRInput } from '../xr/XRInput';
 import { XRSessionManager } from '../xr/XRSession';
-import { GameSession } from './GameSession';
+import { ControllerNotice } from './ControllerNotice';
+import { buildMapAssets, GameSession, RESULTS_DELAY, type MapAssets } from './GameSession';
 
 function knockbackScale(s: Settings): number {
   return s.knockback === 'full' ? 1 : s.knockback === 'reduced' ? 0.5 : 0;
 }
 
 export type AppState = 'boot' | 'menu' | 'loading' | 'match' | 'results';
+
+/** Seconds without a controller (hand tracking only / none connected) before the notice appears. */
+const NOTICE_DELAY = 3;
+const FADE_OUT = 0.2;
+const FADE_IN = 0.35;
+/** Upper bound for a frame wait: headless / hidden tabs may not run requestAnimationFrame. */
+const FRAME_FALLBACK_MS = 60;
 
 function getStore(): KeyValueStore | null {
   try {
@@ -32,6 +53,8 @@ function getStore(): KeyValueStore | null {
   }
 }
 
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
 export class App {
   state: AppState = 'boot';
   paused = false;
@@ -40,8 +63,12 @@ export class App {
   session: GameSession | null = null;
   lastConfig: MatchConfig;
   simMs = 0;
+  settings: Settings;
+  /** UI sound hook (M4 wires the audio engine here). */
+  onUiSound: ((id: 'ui_hover' | 'ui_click' | 'ui_back') => void) | null = null;
+  /** Last map assets (colliders + nav graph): reused by rematches / restarts of the same map. */
+  mapAssets: MapAssets | null = null;
 
-  readonly settings: Settings;
   readonly gr: GameRenderer;
   readonly rig: PlayerRig;
   readonly xr: XRSessionManager;
@@ -49,6 +76,11 @@ export class App {
   readonly desktopInput: DesktopInput;
   readonly haptics: Haptics;
   readonly fps = new FpsMeter(0.5);
+  readonly ui: UiManager;
+  readonly lobby: LobbyView;
+  readonly mainMenu: MainMenu;
+  readonly settingsMenu: SettingsMenu;
+  readonly pauseMenu: PauseMenu;
 
   private readonly controllerModels: ControllerModels;
   private readonly overlay: DesktopOverlay;
@@ -56,13 +88,23 @@ export class App {
   private readonly clock = new FrameClock();
   private readonly handIndex: (Hand | null)[] = [null, null];
   private readonly canvas: HTMLCanvasElement;
-  private xrAutoPaused = false;
+  private readonly store: KeyValueStore | null;
+  private readonly appFader = new Fader();
+  private readonly notice = new ControllerNotice();
+  private readonly frameWaiters: (() => void)[] = [];
   private readonly dbgPos = new Vector3();
   private readonly dbgDir = new Vector3();
+  private readonly lobbyPos = new Vector3(LOBBY_SPAWN.x, LOBBY_SPAWN.y, LOBBY_SPAWN.z);
+  private busy = false;
   private lastDt = 0;
+  private endTimer = 0;
+  private noControllerFor = 0;
+  private lockHintAt = 0;
+  private time = 0;
 
   constructor(readonly container: HTMLElement, readonly params: Params) {
-    this.settings = loadSettings(params.autotest ? null : getStore());
+    this.store = params.autotest ? null : getStore();
+    this.settings = loadSettings(this.store);
     this.gr = new GameRenderer(container);
     this.canvas = this.gr.renderer.domElement;
     this.rig = new PlayerRig(this.gr.camera, this.gr.renderer.xr);
@@ -75,7 +117,7 @@ export class App {
     this.desktopInput.setCamera(this.gr.camera);
     this.desktopInput.attach(this.canvas);
     this.desktopInput.onPointerLockLost = (): void => {
-      if (this.state === 'match' && !this.xr.presenting) this.setPaused(true);
+      if (this.state === 'match' && !this.paused && !this.xr.presenting && !this.params.autotest) this.setPaused(true);
     };
     this.statsPanel = new StatsPanel(container);
     this.statsPanel.setVisible(params.stats || params.debug || this.settings.showStats);
@@ -87,9 +129,53 @@ export class App {
           this.overlay.showError(err instanceof Error ? err.message : String(err));
         });
       },
-      onPlayDesktop: (): void => this.play(),
+      onPlayDesktop: (): void => this.overlay.hide(),
     });
     this.lastConfig = this.defaultConfig();
+
+    // World-space UI (menus, lobby) and app-level fader / notice.
+    this.ui = new UiManager({
+      desktop: true,
+      onHaptic: (hand, kind): void => {
+        if (kind === 'hover') this.haptics.uiHover(hand);
+        else this.haptics.pulse(hand, 0.3, 25);
+      },
+      onSound: (id): void => this.onUiSound?.(id),
+    });
+    this.lobby = new LobbyView(this.lastConfig.mapId);
+    this.gr.scene.add(this.ui.group, this.lobby.group);
+    this.appFader.attachTo(this.gr.camera);
+    this.notice.attachTo(this.gr.camera);
+    this.mainMenu = new MainMenu(
+      {
+        onStart: (cfg): void => {
+          void this.loadMatch(cfg);
+        },
+        onSettings: (): void => this.openSettings(),
+        onSettingsChanged: (s): void => this.changeSettings(s, 'main'),
+        onConfigChanged: (cfg): void => {
+          this.lastConfig = cfg;
+          saveLastMatch(cfg, this.store);
+          this.lobby.setMap(cfg.mapId);
+        },
+      },
+      this.lastConfig,
+      this.settings,
+      { debug: params.debug },
+    );
+    this.settingsMenu = new SettingsMenu(
+      { onSettingsChanged: (s): void => this.changeSettings(s, 'settings'), onClose: (): void => void this.ui.pop() },
+      this.settings,
+    );
+    this.pauseMenu = new PauseMenu({
+      onResume: (): void => this.setPaused(false),
+      onSettings: (): void => this.openSettings(),
+      onRestart: (): void => void this.loadMatch({}),
+      onQuit: (): void => void this.goMenu(),
+    });
+
+    // Modal panels draw over everything else (announcements, HUD) and are never hidden by nearby walls.
+    this.makeModal(this.pauseMenu.mesh);
 
     for (let i = 0; i < 2; i++) {
       const ray = this.rig.controllerRay[i]!;
@@ -123,116 +209,280 @@ export class App {
     });
   }
 
+  private makeModal(mesh: Object3D & { material?: unknown }): void {
+    mesh.renderOrder = 100;
+    (mesh.material as MeshBasicMaterial).depthTest = false;
+  }
+
   private defaultConfig(): MatchConfig {
     const p = this.params;
+    const base = p.autotest ? DEFAULT_MATCH : loadLastMatch(this.store);
     return validateMatchConfig({
-      ...DEFAULT_MATCH,
-      mapId: p.map ?? 'proto', // M1: only the proto map is playable
-      botCount: p.bots ?? 0,
-      difficulty: p.difficulty ?? DEFAULT_MATCH.difficulty,
-      seed: p.seed ?? 1,
-      dummies: p.dummies ?? 2,
+      ...base,
+      mapId: p.map ?? base.mapId,
+      botCount: p.bots ?? (p.autotest ? 3 : base.botCount),
+      difficulty: p.difficulty ?? base.difficulty,
+      seed: p.seed ?? (p.autotest ? 1 : base.seed),
+      dummies: p.dummies ?? (p.autotest ? 0 : base.dummies),
       spectate: p.autotest && !p.player,
       playerKnockbackScale: knockbackScale(this.settings),
     });
   }
 
-  /** Re-applies runtime-changeable settings to the running match (vignette level, knockback). */
-  applySettings(): void {
-    this.session?.applySettings();
+  // ---------------------------------------------------------------------------------------------------------------
+  // Settings
+
+  /** Persists and applies a settings object coming from one of the menus; mirrors it into the other menu. */
+  changeSettings(s: Settings, from: 'main' | 'settings' | 'script'): void {
+    this.settings = s;
+    saveSettings(s, this.store);
+    if (from !== 'main') this.mainMenu.setSettings(s);
+    if (from !== 'settings') this.settingsMenu.setSettings(s);
+    this.applySettings();
   }
 
-  /** Boot: environment, a proto session behind the overlay (or straight into the match for ?autotest=1), loop. */
+  /** Re-applies runtime-changeable settings (vignette level, knockback, dominant hand, stats panel, seated height). */
+  applySettings(): void {
+    this.session?.applySettings();
+    this.controllerModels.setDominantHand(this.settings.dominantHand);
+    this.statsPanel.setVisible(this.params.stats || this.params.debug || this.settings.showStats);
+    if (this.state === 'menu') this.rig.setHeightOffset(this.settings.heightOffset);
+  }
+
+  private openSettings(): void {
+    this.settingsMenu.setSettings(this.settings);
+    this.ui.push(this.settingsMenu);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Boot, menu, loading
+
+  /** Boot: lobby + main menu behind the DOM overlay (or straight into the match for ?autotest=1), then the loop. */
   async boot(): Promise<void> {
     this.xr.isSupported().then((ok) => this.overlay.setVRSupported(ok), () => undefined);
-    if (this.params.autotest) {
-      await this.loadMatch({}, true);
-    } else {
-      await this.loadMatch({}, false);
-      this.overlay.show();
-    }
     this.gr.renderer.setAnimationLoop((time, frame) => this.frame(time, frame));
+    if (this.params.autotest) {
+      this.overlay.hide();
+      await this.loadMatch({});
+    } else {
+      this.enterMenu();
+      try {
+        await this.gr.precompile();
+      } catch {
+        // precompile is an optimisation only
+      }
+      this.overlay.show();
+      this.clock.reset();
+    }
+  }
+
+  /** Lobby + main menu (no session). */
+  private enterMenu(): void {
+    this.state = 'menu';
+    this.paused = false;
+    this.endTimer = 0;
+    const presenting = this.xr.presenting;
+    this.gr.setEnvironment(THEMES.lobby);
+    this.lobby.setMap(this.lastConfig.mapId);
+    this.lobby.setVisible(true);
+    this.rig.setDesktopMode(!presenting);
+    this.rig.setFree(this.lobbyPos, LOBBY_SPAWN.yaw);
+    this.rig.setHeightOffset(this.settings.heightOffset);
+    this.desktopInput.resetLook();
+    this.rig.setPitch(0);
+    document.exitPointerLock?.();
+    this.ui.clear();
+    this.mainMenu.setSettings(this.settings);
+    this.mainMenu.setConfig(this.lastConfig);
+    this.ui.setDesktop(!presenting);
+    this.ui.push(this.mainMenu);
+    this.ui.recenter();
+  }
+
+  /** Resolves after the next rendered frame (or a short timeout when no frames run). */
+  nextFrame(): Promise<void> {
+    return new Promise((res) => {
+      let done = false;
+      const f = (): void => {
+        if (!done) {
+          done = true;
+          res();
+        }
+      };
+      this.frameWaiters.push(f);
+      setTimeout(f, FRAME_FALLBACK_MS);
+    });
+  }
+
+  private fade(opacity: number, seconds: number): Promise<void> {
+    if (this.params.autotest || seconds <= 0) {
+      void this.appFader.fadeTo(FADE_BLACK, opacity, 0);
+      return Promise.resolve();
+    }
+    return Promise.race([this.appFader.fadeTo(FADE_BLACK, opacity, seconds), sleep(seconds * 1000 + 400)]);
+  }
+
+  private async waitIdle(): Promise<void> {
+    while (this.busy) await sleep(10);
+  }
+
+  private disposeSession(): void {
+    this.ui.clear();
+    this.session?.dispose();
+    this.session = null;
   }
 
   /**
-   * Builds a new match (replacing the current one). `run` = false leaves it in the menu state (overlay up, sim idle).
-   * `cfg` overrides the last used config.
+   * Builds a new match (replacing the current one) and starts its countdown. `cfg` overrides the last used config.
+   * Steps run behind the fader: fade out, drop the old session, colliders + nav graph, build the session, shader
+   * precompile, start, fade in. Safe to call while a load is running (waits for it).
    */
-  async loadMatch(cfg: Partial<MatchConfig>, run: boolean): Promise<void> {
-    this.state = 'loading';
-    this.session?.dispose();
-    this.session = null;
-    const config = validateMatchConfig({ ...this.lastConfig, ...cfg, playerKnockbackScale: knockbackScale(this.settings) });
-    this.lastConfig = config;
-    const session = new GameSession(
-      {
-        gr: this.gr,
-        rig: this.rig,
-        getSettings: () => this.settings,
-        haptics: this.haptics,
-        getDominantRay: () => this.dominantRay(),
-        getOffhandGrip: () => this.offhandGrip(),
-      },
-      config,
-    );
-    session.debugDraw.setVisible(this.params.debug);
-    session.attachToRig(this.xr.presenting);
-    session.start();
-    if (this.params.god) {
-      const p = session.world.player();
-      if (p !== null) p.god = true;
-    }
-    this.session = session;
-    this.rig.setDesktopMode(!this.xr.presenting);
-    this.rig.resetSmoothing();
-    session.updateViews(0, 0, 0);
+  async loadMatch(cfg: Partial<MatchConfig> = {}): Promise<void> {
+    await this.waitIdle();
+    this.busy = true;
     try {
-      await this.gr.precompile();
-    } catch {
-      // precompile is an optimisation only
+      const config = validateMatchConfig({ ...this.lastConfig, ...cfg, playerKnockbackScale: knockbackScale(this.settings) });
+      this.lastConfig = config;
+      saveLastMatch(config, this.store);
+      this.state = 'loading';
+      this.paused = false;
+      this.ui.clear();
+      await this.fade(1, FADE_OUT);
+      await this.nextFrame();
+      this.disposeSession();
+      this.lobby.setVisible(false);
+      await this.nextFrame();
+      if (this.mapAssets === null || this.mapAssets.mapId !== config.mapId) {
+        this.mapAssets = null; // free the previous graph first
+        this.mapAssets = buildMapAssets(config.mapId);
+      }
+      await this.nextFrame();
+      const session = new GameSession(
+        {
+          gr: this.gr,
+          rig: this.rig,
+          getSettings: () => this.settings,
+          haptics: this.haptics,
+          getDominantRay: () => this.dominantRay(),
+          getOffhandGrip: () => this.offhandGrip(),
+        },
+        config,
+        this.mapAssets,
+      );
+      session.debugDraw.setVisible(this.params.debug);
+      session.debugDraw.setNavVisible(this.params.debug || this.params.nav);
+      session.attachToRig(this.xr.presenting);
+      this.session = session;
+      this.rig.setDesktopMode(!this.xr.presenting);
+      this.rig.setHeightOffset(0);
+      this.rig.resetSmoothing();
+      await this.nextFrame();
+      try {
+        await this.gr.precompile();
+      } catch {
+        // precompile is an optimisation only
+      }
+      session.start();
+      if (this.params.god) {
+        const p = session.world.player();
+        if (p !== null) p.god = true;
+      }
+      session.updateViews(0, 0, 0);
+      this.clock.reset();
+      this.endTimer = 0;
+      this.state = 'match';
+      this.paused = false;
+      this.busy = false;
+      void this.fade(0, FADE_IN);
+      if (!this.xr.presenting && !this.params.autotest) this.desktopInput.requestLock(this.canvas);
+    } catch (err) {
+      console.error('match load failed', err);
+      this.busy = false;
+      this.disposeSession();
+      this.enterMenu();
+      void this.fade(0, FADE_IN);
+      this.overlay.showError(err instanceof Error ? err.message : String(err));
+    } finally {
+      this.busy = false;
     }
-    this.clock.reset();
-    this.state = run ? 'match' : 'menu';
-    this.paused = !run;
-    if (run) this.overlay.hide();
+  }
+
+  /** Leaves the match (or the results) and returns to the lobby menu. */
+  async goMenu(): Promise<void> {
+    await this.waitIdle();
+    this.busy = true;
+    try {
+      this.state = 'loading';
+      this.ui.clear();
+      await this.fade(1, FADE_OUT);
+      await this.nextFrame();
+      this.disposeSession();
+      this.enterMenu();
+      await this.nextFrame();
+      void this.fade(0, FADE_IN);
+    } finally {
+      this.busy = false;
+    }
   }
 
   endMatch(): void {
-    this.session?.dispose();
-    this.session = null;
-    this.state = 'menu';
-    this.paused = true;
-    this.overlay.show();
+    void this.goMenu();
   }
 
-  /** Overlay "Play on desktop" (also resume): runs the match and grabs the pointer. */
-  private play(): void {
-    if (this.session === null) {
-      void this.loadMatch({}, true).then(() => this.desktopInput.requestLock(this.canvas));
-      return;
-    }
-    this.state = 'match';
-    this.paused = false;
-    this.session.stepper.reset();
-    this.clock.reset();
-    this.overlay.hide();
-    this.desktopInput.requestLock(this.canvas);
+  /** Same map and settings, seed + 1. */
+  rematch(): Promise<void> {
+    return this.loadMatch({ seed: (this.lastConfig.seed + 1) >>> 0 });
   }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Pause / results
 
   setPaused(paused: boolean): void {
-    if (this.state !== 'match' && this.state !== 'menu') return;
+    const s = this.session;
+    if (this.state !== 'match' || s === null || paused === this.paused) return;
+    const presenting = this.xr.presenting;
     this.paused = paused;
-    this.session?.setPauseDim(paused && this.xr.presenting);
     if (paused) {
-      this.session?.builder.setSuppressed({ fire: true, move: true, weapons: true });
-      if (!this.xr.presenting) this.overlay.show();
+      s.builder.setSuppressed({ fire: true, move: true, weapons: true });
+      s.setMenuOpen(true);
+      const m = s.config;
+      this.pauseMenu.setInfo(`${s.world.map.name}  -  ${m.botCount} ${m.botCount === 1 ? 'bot' : 'bots'}  -  ${m.difficulty}`);
+      this.ui.clear();
+      this.ui.setDesktop(!presenting);
+      this.ui.push(this.pauseMenu);
+      this.ui.recenter();
+      if (!presenting) document.exitPointerLock?.();
     } else {
-      this.session?.builder.setSuppressed({ fire: false, move: false, weapons: false });
-      this.session?.stepper.reset();
+      this.ui.clear();
+      s.setMenuOpen(false);
+      s.builder.setSuppressed({ fire: false, move: false, weapons: false });
+      s.stepper.reset();
       this.clock.reset();
-      if (this.state === 'match') this.overlay.hide();
+      if (!presenting && !this.params.autotest) this.desktopInput.requestLock(this.canvas);
     }
   }
+
+  private showResults(): void {
+    const s = this.session;
+    if (s === null) return;
+    this.state = 'results';
+    this.paused = false;
+    s.builder.setSuppressed({ fire: true, move: true, weapons: true });
+    s.fillResults();
+    s.setMenuOpen(true);
+    this.makeModal(s.results.mesh);
+    s.results.onRematch = (): void => void this.rematch();
+    s.results.onMenu = (): void => void this.goMenu();
+    document.exitPointerLock?.();
+    this.ui.clear();
+    this.ui.setDesktop(!this.xr.presenting);
+    const screen: UiScreen = { panel: s.results };
+    this.ui.push(screen);
+    this.ui.recenter();
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // XR
 
   private handSlot(hand: Hand): number {
     const i = this.handIndex.indexOf(hand);
@@ -253,44 +503,49 @@ export class App {
     this.session?.attachToRig(true);
     this.overlay.hide();
     this.overlay.showError('');
-    this.state = this.session === null ? 'menu' : 'match';
-    this.xrAutoPaused = false;
-    if (this.session === null) {
-      void this.loadMatch({}, true);
-    } else {
-      this.paused = false;
-      this.session.setPauseDim(false);
-      this.session.builder.setSuppressed({ fire: false, move: false, weapons: false });
-      this.session.stepper.reset();
+    this.noControllerFor = 0;
+    this.ui.setDesktop(false);
+    this.ui.recenter();
+    if (this.state === 'menu') {
+      this.rig.setFree(this.lobbyPos, LOBBY_SPAWN.yaw);
+      this.rig.setHeightOffset(this.settings.heightOffset);
+    } else if (this.state === 'match' && this.session !== null) {
+      // Entering VR mid-match (from the desktop pause menu): stay paused until the player presses Resume.
+      this.setPaused(true);
     }
     this.clock.reset();
   }
 
   private onXREnd(): void {
     this.rig.setDesktopMode(true);
+    this.ui.setDesktop(true);
+    this.ui.recenter();
     this.session?.attachToRig(false);
+    this.notice.setVisible(false);
     this.rig.resetSmoothing();
     this.gr.resize();
-    if (this.state === 'match') this.setPaused(true);
-    else this.overlay.show();
+    if (this.state === 'match') {
+      this.setPaused(true);
+    }
+    if (!this.params.autotest) {
+      this.overlay.setVRLabel(this.session !== null ? 'Resume in VR' : 'Enter VR');
+      this.overlay.show();
+    }
   }
 
   private onXRVisibility(state: XRVisibilityState): void {
-    if (state !== 'visible') {
-      if (this.state === 'match' && !this.paused) {
-        this.xrAutoPaused = true;
-        this.setPaused(true);
-      }
-    } else if (this.xrAutoPaused) {
-      this.xrAutoPaused = false;
-      this.setPaused(false);
-    }
+    // System menu / headset off: pause. Resuming needs an explicit click on Resume in the pause menu (ARCHITECTURE §6.9).
+    if (state !== 'visible' && this.state === 'match' && !this.paused) this.setPaused(true);
   }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Frame loop
 
   private frame(time: number, xrFrame?: XRFrame): void {
     // Clamp: the XR and window rAF timelines can differ slightly when presentation switches (no negative dt).
     const dt = Math.max(0, Math.min(0.25, this.clock.tick(time)));
     this.lastDt = dt;
+    this.time += dt;
     this.fps.push(dt);
     const session = this.session;
     const presenting = this.xr.presenting;
@@ -298,25 +553,63 @@ export class App {
     if (presenting) actions = this.xrInput.sample(xrFrame ?? null, dt);
     else actions = this.desktopInput.sample();
 
+    this.appFader.update(dt);
+
+    // Pause / back (Y, Esc): toggles the pause menu in a match, otherwise goes one screen back.
+    if (actions.pausePressed) {
+      if (this.state === 'match') {
+        if (!this.paused) this.setPaused(true);
+        else this.ui.back();
+      } else if (this.state === 'menu' || this.state === 'results') {
+        this.ui.back();
+      }
+    }
+
+    if (this.state === 'menu') {
+      if (presenting) this.rig.applyFreeTurn(actions.turnDelta);
+      this.lobby.update(dt);
+      if (this.ui.top === this.settingsMenu) this.settingsMenu.setHeadHeight(actions.head.valid ? actions.head.position.y : null);
+    }
+
+    // Menus (main / settings / pause / results).
+    if (this.ui.active) this.ui.update(dt, actions, this.rig);
+
     if (session !== null) {
       if (this.state === 'match') {
-        if (actions.pausePressed) {
-          if (presenting) this.setPaused(!this.paused);
-          else if (!this.paused) this.setPaused(true);
-        }
         if (!this.paused && !this.holdSim) {
           session.builder.accumulate(actions);
           const t0 = performance.now();
           session.advance(dt);
           this.simMs = performance.now() - t0;
           this.statsPanel.setSimMs(this.simMs);
+          if (session.matchEnded !== null) {
+            this.endTimer += dt;
+            if (this.endTimer >= RESULTS_DELAY) this.showResults();
+          }
+        }
+        // Desktop: pointer lock could not be taken (no user gesture): tell the player.
+        if (!this.paused && !presenting && !this.params.autotest && !this.desktopInput.isLocked && session.matchEnded === null && this.time - this.lockHintAt > 4) {
+          this.lockHintAt = this.time;
+          session.announcements.show('CLICK TO CAPTURE MOUSE', 'small', 2.5);
         }
       }
-      session.updateViews(session.stepper.alpha, dt, this.desktopInput.currentPitch, actions);
+      session.updateViews(session.stepper.alpha, dt, this.desktopInput.currentPitch, this.state === 'match' && !this.paused ? actions : null);
+    }
+
+    // "Please use your controllers": a session with hand tracking only (or no controller) for a few seconds.
+    if (presenting) {
+      this.noControllerFor = this.xrInput.handTrackingOnly || (this.handIndex[0] === null && this.handIndex[1] === null) ? this.noControllerFor + dt : 0;
+      this.notice.setVisible(this.noControllerFor > NOTICE_DELAY);
+      this.notice.update(dt);
     }
 
     this.gr.render();
     this.statsPanel.update(dt, this.gr.stats());
+
+    if (this.frameWaiters.length > 0) {
+      const w = this.frameWaiters.splice(0);
+      for (const f of w) f();
+    }
   }
 
   /** ?debug=1, key F: every effect once in front of the camera. */
@@ -341,8 +634,15 @@ export class App {
 
   dispose(): void {
     this.gr.renderer.setAnimationLoop(null);
-    this.session?.dispose();
-    this.session = null;
+    this.disposeSession();
+    this.ui.dispose();
+    this.lobby.dispose();
+    this.mainMenu.dispose();
+    this.settingsMenu.dispose();
+    this.pauseMenu.dispose();
+    this.notice.dispose();
+    this.appFader.mesh.removeFromParent();
+    this.appFader.dispose();
     this.desktopInput.detach();
     this.xrInput.dispose();
     this.controllerModels.dispose();

@@ -1,5 +1,6 @@
-// Debug line rendering (?debug=1): collider bounding boxes (one LineSegments, one draw call).
+// Debug line rendering (?debug=1): collider bounding boxes and the bot navigation graph (one LineSegments each, one draw call each).
 import { BufferAttribute, BufferGeometry, LineBasicMaterial, LineSegments, type Object3D } from 'three';
+import { navDebugColors, navDebugLines, type NavGraph } from '../ai/navgraph/NavGraph';
 import { buildColliders } from '../maps/builders/colliders';
 import type { MapDef } from '../maps/MapDef';
 
@@ -9,7 +10,10 @@ const EDGES: readonly (readonly [number, number])[] = [
 
 export class DebugDraw {
   private lines: LineSegments | null = null;
+  private navLines: LineSegments | null = null;
   private visible = false;
+  private navVisible = false;
+  private readonly navMaterial = new LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.85 });
   private readonly material = new LineBasicMaterial({ color: 0xff40ff, depthTest: false, transparent: true, opacity: 0.6 });
 
   constructor(private readonly parent: Object3D) {}
@@ -41,9 +45,29 @@ export class DebugDraw {
     this.lines = lines;
   }
 
+  /** Builds the nav graph lines (walk green, drop amber, jump cyan, pad magenta; the `to` end is dimmed). */
+  setNav(graph: NavGraph): void {
+    this.clearNav();
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(navDebugLines(graph), 3));
+    geo.setAttribute('color', new BufferAttribute(navDebugColors(graph), 3));
+    const lines = new LineSegments(geo, this.navMaterial);
+    lines.name = 'debug.nav';
+    lines.frustumCulled = false;
+    lines.renderOrder = 21;
+    lines.visible = this.navVisible;
+    this.parent.add(lines);
+    this.navLines = lines;
+  }
+
   setVisible(v: boolean): void {
     this.visible = v;
     if (this.lines) this.lines.visible = v;
+  }
+
+  setNavVisible(v: boolean): void {
+    this.navVisible = v;
+    if (this.navLines) this.navLines.visible = v;
   }
 
   get isVisible(): boolean {
@@ -57,8 +81,17 @@ export class DebugDraw {
     this.lines = null;
   }
 
+  private clearNav(): void {
+    if (!this.navLines) return;
+    this.navLines.removeFromParent();
+    this.navLines.geometry.dispose();
+    this.navLines = null;
+  }
+
   dispose(): void {
     this.clear();
+    this.clearNav();
     this.material.dispose();
+    this.navMaterial.dispose();
   }
 }

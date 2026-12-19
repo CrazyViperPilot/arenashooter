@@ -232,3 +232,11 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `config/difficulty.ts`: §8.6 values + aim/flinch fields (VR accuracy caps: pulse@15 m ~11/25/40/50 %, rail@25 m ~5/9/20/27 % easy→nightmare). `config/botNames.ts`: original names (Kerf, Gloam, Patina, Shim, Ostra-9, Halcyon, Lichen, Scoria), `PLAYER_COLOR`.
 - Perf: bots+world ≤ 0.042 ms/tick for 7 nightmare bots (desktop Node). Medium 4 bots 120 s: 18–23 kills/arena, 365–441 m travel/bot, max stuck 1.7 s.
 - Known: in 7-bot nightmare bots live ~8 s, pulse gets ~90 % of kills (balance → M5). No rocket jumps.
+
+## T3.10 Full match flow
+- App states: boot, menu, loading, match (+paused flag), results. Boot = lobby + main menu behind DOM overlay ("Play on desktop" hides overlay; Enter VR starts XR; on XR end overlay shows "Resume in VR"). Start/Restart/Rematch → loading (fade, drop old session, colliders + nav (cached per map), session build, precompile, start, fade in; each step `await nextFrame()` with 60 ms timeout fallback). Rematch = seed + 1.
+- Pause (Esc, Y, pointer-lock loss, tab hidden, XR visibility) → PauseMenu with explicit Resume (XR + desktop). `matchEnd` → results after 2.5 s. Last match config + settings persisted.
+- Panels: desktop = camera children; XR = lazily follow head yaw; scoreboard world-locked while held (X / Tab). Announcements/scoreboard hide while a modal (pause/results, renderOrder 100, no depth test) is open. Spectate = chase cam behind first bot, HUD hidden.
+- `src/app/ControllerNotice.ts`: "use your controllers" after 3 s of no controller / hand tracking only. `DesktopInput.resetLook()` added. `App.onUiSound` no-op hook (M4 wires audio). `botViews.onDeath` → small feet flash (deathBurst already on `kill`). `GameSession.setPauseDim` unused.
+- `?debug=1` / `?nav=1` → nav graph lines.
+- Smoke M3 (3 bots, spectate 90 s, each arena loaded twice): frags 8–15, draw calls 28–29 (peak 32), 2.3–3.1 ms/sim-s, no geometry/texture growth. `runSmoke({map:'proto'})` keeps the M2 scripted run.

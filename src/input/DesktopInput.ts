@@ -57,6 +57,12 @@ export class DesktopInput {
   get currentPitch(): number {
     return this.pitch;
   }
+  /** Level the view (menus open straight ahead, not at the floor the last match ended on). */
+  resetLook(): void {
+    this.pitch = 0;
+    this.pPitch = 0;
+    this.pTurn = 0;
+  }
 
   /** Wire DOM listeners. `element` receives mouse input and pointer lock. */
   attach(element: HTMLElement): void {

@@ -11,8 +11,13 @@ const PORT = 4173;
 const URL = `http://localhost:${PORT}/?autotest=1`;
 const READY_TIMEOUT_MS = 20_000;
 
-// SmokeStats limits (ARCHITECTURE §11.4, M1/M2).
-const MAX_DRAW_CALLS = 120;
+// SmokeStats limits (ARCHITECTURE §11.2, M1-M3).
+const MAX_DRAW_CALLS = 120; // proto scripted run (every effect live, no bots)
+const ARENAS = ['foundry', 'reactor', 'spire'];
+const ARENA_MAX_DRAW_CALLS = 80; // arena with 3 bots + effects (TASKS T3.R budget)
+const ARENA_MAX_TRIANGLES = 250_000;
+const ARENA_MAX_PROGRAMS = 32;
+const LEAK_TOLERANCE = 1.1; // geometries / textures after load #2 vs load #1
 // `npm run smoke -- --firefight`: additionally runs the 60 s scripted firefight (M2 review perf soak, ~30 s wall time).
 const FIREFIGHT = process.argv.includes('--firefight');
 const FIREFIGHT_MAX_DRAW_CALLS = 60; // proto with every effect live (TASKS T2.R)
@@ -44,6 +49,21 @@ function assertStats(stats) {
   if (!(stats.drawCallsPeak <= MAX_DRAW_CALLS)) failures.push(`drawCallsPeak ${stats.drawCallsPeak} > ${MAX_DRAW_CALLS}`);
   if (!(stats.particlePeak.additive < 512 && stats.particlePeak.alpha < 64)) failures.push(`particle pool exhausted ${JSON.stringify(stats.particlePeak)}`);
   if (!(stats.drawCalls <= MAX_DRAW_CALLS)) failures.push(`drawCalls ${stats.drawCalls} > ${MAX_DRAW_CALLS}`);
+  return failures;
+}
+
+function assertArena(stats) {
+  const failures = [];
+  if (!(stats.frags >= 1)) failures.push(`${stats.map}: frags ${stats.frags} < 1`);
+  if (stats.nan !== false) failures.push(`${stats.map}: nan !== false`);
+  if (!(stats.drawCallsPeak <= ARENA_MAX_DRAW_CALLS)) failures.push(`${stats.map}: drawCallsPeak ${stats.drawCallsPeak} > ${ARENA_MAX_DRAW_CALLS}`);
+  if (!(stats.drawCalls <= ARENA_MAX_DRAW_CALLS)) failures.push(`${stats.map}: drawCalls ${stats.drawCalls} > ${ARENA_MAX_DRAW_CALLS}`);
+  if (!(stats.triangles <= ARENA_MAX_TRIANGLES)) failures.push(`${stats.map}: triangles ${stats.triangles} > ${ARENA_MAX_TRIANGLES}`);
+  if (!(stats.programs <= ARENA_MAX_PROGRAMS)) failures.push(`${stats.map}: programs ${stats.programs} > ${ARENA_MAX_PROGRAMS}`);
+  if (!(stats.particlePeak.additive < 512 && stats.particlePeak.alpha < 64)) failures.push(`${stats.map}: particle pool exhausted ${JSON.stringify(stats.particlePeak)}`);
+  const { geometries: g, textures: t } = stats.leak;
+  if (!(g[1] <= Math.ceil(g[0] * LEAK_TOLERANCE))) failures.push(`${stats.map}: geometry leak ${g[0]} -> ${g[1]}`);
+  if (!(t[1] <= Math.ceil(t[0] * LEAK_TOLERANCE))) failures.push(`${stats.map}: texture leak ${t[0]} -> ${t[1]}`);
   return failures;
 }
 
@@ -99,10 +119,25 @@ async function main() {
 
     const hasRunSmoke = await page.evaluate(() => typeof window.__game.runSmoke === 'function');
     if (!hasRunSmoke) throw new Error('window.__game.runSmoke is missing');
-    const stats = await page.evaluate(() => window.__game.runSmoke());
+    // M1-M2 scripted run on the proto map (pickup, jump pad, every weapon, dummy kill).
+    const stats = await page.evaluate(() => window.__game.runSmoke({ map: 'proto' }));
     console.log(JSON.stringify(stats, null, 2));
     for (const e of assertStats(stats)) pageErrors.push(`stats: ${e}`);
     for (const e of stats.errors ?? []) pageErrors.push(`runSmoke: ${e}`);
+
+    // M3: every arena with 3 bots, spectated for 90 s of sim time, loaded twice (leak check).
+    for (const map of ARENAS) {
+      log(`Arena ${map}: 3 bots, 90 s...`);
+      const a = await page.evaluate((m) => window.__game.runSmoke({ map: m, bots: 3, seconds: 90 }), map);
+      log(
+        `${a.map}: frags ${a.frags} deaths ${a.deaths} drawCalls ${a.drawCalls} (peak ${a.drawCallsPeak}) tris ${a.triangles} ` +
+          `programs ${a.programs} ${a.msPerSimSecond.toFixed(1)} ms/sim-s nav ${a.navMs.toFixed(0)} ms ` +
+          `geo ${a.leak.geometries.join('->')} tex ${a.leak.textures.join('->')}`,
+      );
+      console.log(JSON.stringify(a));
+      for (const e of assertArena(a)) pageErrors.push(`stats: ${e}`);
+      for (const e of a.errors ?? []) pageErrors.push(`runSmoke(${map}): ${e}`);
+    }
 
     if (FIREFIGHT) {
       log('Running the 60 s scripted firefight...');

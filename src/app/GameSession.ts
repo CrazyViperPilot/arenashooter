@@ -1,17 +1,22 @@
 // GameSession: everything that lives for one match (ARCHITECTURE §5): collision, world, event bus, views, fx.
 // App owns the renderer, rig, input and the frame loop; the session owns the match and its presentation objects.
-import { Vector3, type Object3D } from 'three';
-import { MAX_STEPS_PER_FRAME, SIM_DT } from '../config/constants';
+import { Color, Vector3, type MeshBasicMaterial, type Object3D } from 'three';
+import { MAX_ACTORS, MAX_STEPS_PER_FRAME, SIM_DT } from '../config/constants';
+import { BotManager } from '../ai/BotManager';
+import { generateNavGraph } from '../ai/navgraph/generate';
+import type { NavGraph } from '../ai/navgraph/NavGraph';
+import { PLAYER_COLOR } from '../config/botNames';
 import { PICKUPS } from '../config/pickups';
 import type { MatchConfig } from '../config/match';
 import type { Settings } from '../config/settings';
 import { WEAPONS } from '../config/weapons';
 import { EventBus } from '../core/events';
 import { FixedStepper } from '../core/loop';
-import type { Hand, Vec3T } from '../core/types';
+import type { Hand, MapId, Vec3T } from '../core/types';
 import type { InputActions } from '../input/InputActions';
 import { DebugDraw } from '../debug/DebugDraw';
 import { buildColliders } from '../maps/builders/colliders';
+import type { BotDeathInfo } from '../render/BotViews';
 import { MAPS } from '../maps/registry';
 import { BotViews } from '../render/BotViews';
 import { FxDirector } from '../render/effects/FxDirector';
@@ -20,7 +25,12 @@ import type { GameRenderer } from '../render/Renderer';
 import { Reticle } from '../render/Reticle';
 import { THEMES } from '../render/themes';
 import { Viewmodel } from '../render/viewmodels/Viewmodel';
+import { Announcements } from '../ui/Announcements';
 import { Hud } from '../ui/Hud';
+import { KillFeed } from '../ui/KillFeed';
+import { ResultsScreen } from '../ui/ResultsScreen';
+import { Scoreboard } from '../ui/Scoreboard';
+import { yawOfForward } from '../ui/Pointer';
 import { HitIndicators } from '../ui/HitIndicators';
 import { WeaponWheel } from '../ui/WeaponWheel';
 import type { GameEvent } from '../sim/events';
@@ -56,6 +66,31 @@ export interface SessionDeps {
   getOffhandGrip: () => Object3D;
 }
 
+/** Per-map data that survives rematches: static collision and the bot navigation graph (generated once per map load). */
+export interface MapAssets {
+  mapId: MapId;
+  col: CollisionWorld;
+  nav: NavGraph;
+  /** Wall-clock cost of the nav generation in ms (diagnostics). */
+  navMs: number;
+}
+
+export function buildMapAssets(mapId: MapId): MapAssets {
+  const map = MAPS[mapId];
+  const col = new CollisionWorld(buildColliders(map));
+  const t0 = performance.now();
+  const nav = generateNavGraph(map, col);
+  return { mapId, col, nav, navMs: performance.now() - t0 };
+}
+
+const DEG = Math.PI / 180;
+const DUMMY_COLOR = 0xff8a3d;
+/** Seconds the finished match stays on screen (announcement, last kill) before the results screen opens. */
+export const RESULTS_DELAY = 2.5;
+const FOLLOW_SNAP = (35 * Math.PI) / 180;
+const FOLLOW_RATE = 8;
+const PANEL_ORDER = 50;
+
 /** Debug override for the weapon wheel (desktop has no wheel input). */
 export interface WheelOverride {
   held: boolean;
@@ -78,8 +113,13 @@ export class GameSession {
   readonly viewmodel: Viewmodel;
   readonly reticle: Reticle;
   readonly fx: FxDirector;
+  readonly bots: BotManager;
   readonly hud = new Hud();
   readonly wheel = new WeaponWheel();
+  readonly killFeed = new KillFeed();
+  readonly announcements = new Announcements();
+  readonly scoreboard = new Scoreboard();
+  readonly results = new ResultsScreen();
   readonly hitIndicators: HitIndicators;
   readonly vignette: Vignette;
   readonly fader = new Fader();
@@ -89,6 +129,13 @@ export class GameSession {
   readonly eventCounts: Record<string, number> = {};
   scripted: ScriptedInput | null = null;
   wheelOverride: WheelOverride | null = null;
+  /** Debug: force the scoreboard on / off (null = follow the input). */
+  scoreboardOverride: boolean | null = null;
+  /** Set by the `matchEnd` event; the App opens the results screen RESULTS_DELAY seconds later. */
+  matchEnded: { winner: number; draw: boolean } | null = null;
+  /** Kill events / suicides seen on the bus (smoke test). */
+  killCount = 0;
+  suicideCount = 0;
   readonly peaks: FxPeaks = { additive: 0, alpha: 0, beams: 0 };
   /** Builder suppression is applied by the App (pause / menus). */
   xr = false;
@@ -101,26 +148,48 @@ export class GameSession {
   private lastHealth = 100;
   private lastArmor = 0;
   private disposed = false;
+  private followYaw = 0;
+  private followActive = false;
+  private followInit = false;
+  private scoreboardShown = false;
+  private menuOpen = false;
+  private readonly deathColor = new Color();
 
   private readonly o = new Vector3();
   private readonly d = new Vector3();
   private readonly head = new Vector3();
   private readonly fwd = new Vector3();
+  private readonly scoreHeader = { title: '', fragLimit: 0, clock: 0 };
   private readonly vignetteState: VignetteState = { speed: 0, moveSpeed: 1, turnRate: 0, airborne: false };
 
-  constructor(private readonly deps: SessionDeps, readonly config: MatchConfig) {
+  constructor(private readonly deps: SessionDeps, readonly config: MatchConfig, assets: MapAssets) {
     const { gr, rig } = deps;
     const map = MAPS[config.mapId];
-    const col = new CollisionWorld(buildColliders(map));
-    this.world = new World(map, col, config);
+    this.world = new World(map, assets.col, config);
     this.builder = new PlayerCommandBuilder(deps.getSettings);
+
+    // Actors in id order: player (0), bots, dummies. BotManager before world.start() (T3.9 wiring notes).
+    const world = this.world;
+    if (!config.spectate) world.addActor('player', 'YOU', PLAYER_COLOR);
+    this.bots = new BotManager(world, assets.nav, config.difficulty, config.seed);
+    this.bots.addBots(config.botCount);
+    const spots = map.dummySpots ?? [];
+    const nd = Math.min(config.dummies, spots.length, Math.max(0, MAX_ACTORS - world.actors.length));
+    for (let i = 0; i < nd; i++) {
+      const spot = spots[i]!;
+      const d = world.addActor('dummy', `DUMMY ${i + 1}`, DUMMY_COLOR);
+      d.home.set(spot.pos[0], spot.pos[1], spot.pos[2]);
+      d.homeYaw = spot.yawDeg * DEG;
+    }
 
     gr.setEnvironment(THEMES[map.theme]);
     this.level = new LevelView(map, deps.getSettings().quality);
     gr.scene.add(this.level.group);
     this.debugDraw = new DebugDraw(gr.scene);
     this.debugDraw.setMap(map);
+    this.debugDraw.setNav(assets.nav);
     this.botViews = new BotViews(gr.scene, this.bus);
+    this.botViews.onDeath = (info): void => this.onBotDeath(info);
     this.viewmodel = new Viewmodel(this.bus);
     this.reticle = new Reticle(gr.scene, gr.camera);
     this.fx = new FxDirector(gr.scene, gr.camera, this.bus);
@@ -130,9 +199,23 @@ export class GameSession {
     this.vignette = new Vignette(deps.getSettings().vignette);
     this.vignette.attachTo(gr.camera);
     this.fader.attachTo(gr.camera);
+    this.hud.setVisible(!config.spectate);
+    for (const p of [this.killFeed, this.announcements, this.scoreboard]) {
+      p.mesh.renderOrder = PANEL_ORDER;
+      (p.mesh.material as MeshBasicMaterial).depthTest = false;
+    }
+    this.scoreboard.mesh.renderOrder = PANEL_ORDER + 5;
     this.attachToRig(false);
 
     this.unsubs.push(this.bus.onAny((e) => this.record(e)));
+    const nameOf = (id: number): string => this.world.actors[id]?.name ?? '?';
+    this.unsubs.push(
+      this.bus.onAny((e) => this.announcements.onEvent(e, nameOf, this.world.player()?.id ?? -1)),
+      this.bus.on('kill', (e) => this.killFeed.pushKill(e, this.world.actors, this.world.player()?.id ?? -1)),
+      this.bus.on('matchEnd', (e) => {
+        this.matchEnded = { winner: e.winner, draw: e.draw };
+      }),
+    );
     this.unsubs.push(
       this.bus.on('spawn', (e) => {
         const p = this.world.player();
@@ -201,6 +284,10 @@ export class GameSession {
 
   private record(e: GameEvent): void {
     this.eventCounts[e.type] = (this.eventCounts[e.type] ?? 0) + 1;
+    if (e.type === 'kill') {
+      this.killCount++;
+      if (e.suicide || e.killer === e.victim || e.killer < 0) this.suicideCount++;
+    }
     this.recent[this.recentHead] = e;
     this.recentHead = (this.recentHead + 1) % EVENT_RING;
     if (this.recentCount < EVENT_RING) this.recentCount++;
@@ -222,6 +309,7 @@ export class GameSession {
     ev.length = 0;
     this.world.drainEvents(ev);
     for (let i = 0; i < ev.length; i++) this.bus.emit(ev[i]!);
+    this.bots.onEvents(ev); // hearing, damage, deaths, spawns: every tick
     ev.length = 0;
   }
 
@@ -262,6 +350,7 @@ export class GameSession {
     const world = this.world;
     for (let i = 0; i < n; i++) {
       this.writePlayerCommand();
+      this.bots.update();
       world.step();
       this.drain();
     }
@@ -290,7 +379,115 @@ export class GameSession {
       this.hud.attachToCamera(this.deps.gr.camera);
       this.wheel.attachToCamera(this.deps.gr.camera);
     }
+    this.mountPanels(xr);
     this.applySettings();
+  }
+
+  /**
+   * Kill feed, announcements and scoreboard: desktop = camera children at fixed screen positions (set per frame from the
+   * aspect), XR = world-space panels placed by `updatePanels` (lazy yaw follow, scoreboard world-locked while held).
+   */
+  private mountPanels(xr: boolean): void {
+    const { gr } = this.deps;
+    for (const p of [this.killFeed, this.announcements, this.scoreboard]) {
+      p.mesh.removeFromParent();
+      if (xr) gr.scene.add(p.mesh);
+      else gr.camera.add(p.mesh);
+      p.mesh.rotation.set(0, 0, 0);
+    }
+    this.followInit = false;
+    this.scoreboardShown = false;
+    this.scoreboard.setVisible(false);
+  }
+
+  /** Per frame: panel placement, scoreboard hold, redraws. */
+  private updatePanels(dt: number, actions: InputActions | null): void {
+    const { gr } = this.deps;
+    const cam = gr.camera;
+    if (this.xr) {
+      cam.getWorldPosition(this.head);
+      cam.getWorldDirection(this.fwd);
+      const yaw = yawOfForward(this.fwd);
+      if (!this.followInit) {
+        this.followInit = true;
+        this.followYaw = Number.isNaN(yaw) ? 0 : yaw;
+        this.followActive = false;
+      } else if (!Number.isNaN(yaw)) {
+        let diff = yaw - this.followYaw;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        if (Math.abs(diff) > FOLLOW_SNAP) this.followActive = true;
+        if (this.followActive) {
+          this.followYaw += diff * Math.min(1, dt * FOLLOW_RATE);
+          if (Math.abs(diff) < 0.03) this.followActive = false;
+        }
+      }
+      this.placeFollowed(this.announcements.mesh, 2.0, this.head.y - 0.15);
+      this.placeFollowed(this.killFeed.mesh, 2.0, this.head.y - 0.15 + 0.23);
+    } else {
+      const half = Math.tan((cam.fov * Math.PI) / 360);
+      const halfW = half * cam.aspect;
+      this.announcements.mesh.position.set(0, half * 0.45, -1);
+      this.killFeed.mesh.position.set(halfW - 0.5, half * 0.8, -1);
+      this.scoreboard.mesh.position.set(0, 0, -1.05);
+    }
+
+    const held = !this.menuOpen && (this.scoreboardOverride ?? (actions !== null && actions.scoreboardHeld));
+    if (held !== this.scoreboardShown) {
+      this.scoreboardShown = held;
+      this.scoreboard.setVisible(held);
+      if (held && this.xr) {
+        // World-locked 1.5 m ahead of the head, facing it.
+        cam.getWorldPosition(this.head);
+        cam.getWorldDirection(this.fwd);
+        const yaw = yawOfForward(this.fwd);
+        const y = Number.isNaN(yaw) ? this.followYaw : yaw;
+        const m = this.scoreboard.mesh;
+        m.position.set(this.head.x - Math.sin(y) * 1.5, this.head.y - 0.05, this.head.z - Math.cos(y) * 1.5);
+        m.rotation.set(0, y, 0);
+      }
+    }
+    if (held) {
+      const world = this.world;
+      const m = world.match;
+      const limit = this.config.timeLimitMin * 60;
+      this.scoreHeader.title = MAPS[this.config.mapId].name;
+      this.scoreHeader.fragLimit = this.config.fragLimit;
+      this.scoreHeader.clock = limit > 0 ? Math.max(0, Math.ceil(limit - m.playTime)) : Math.floor(m.playTime);
+      this.scoreboard.sync(world.actors, world.player()?.id ?? -1, this.scoreHeader);
+      this.scoreboard.update(dt);
+    }
+    this.killFeed.update(dt);
+    this.announcements.update(dt);
+  }
+
+  /** A modal menu (pause / results) is up: announcements and scoreboard step aside, the kill feed stays. */
+  setMenuOpen(open: boolean): void {
+    this.menuOpen = open;
+    this.announcements.mesh.visible = !open;
+    if (open) this.scoreboard.setVisible(false);
+    this.scoreboardShown = false;
+  }
+
+  private placeFollowed(m: Object3D, dist: number, y: number): void {
+    m.position.set(this.head.x - Math.sin(this.followYaw) * dist, y, this.head.z - Math.cos(this.followYaw) * dist);
+    m.rotation.y = this.followYaw;
+  }
+
+  /** Fills the results panel from the final standings. */
+  fillResults(): void {
+    const world = this.world;
+    const e = this.matchEnded;
+    const map = MAPS[this.config.mapId];
+    const bots = this.config.botCount;
+    const sub = `${map.name}  -  ${bots} ${bots === 1 ? 'bot' : 'bots'}  -  ${this.config.difficulty}`;
+    this.results.setResults(world.actors, world.player()?.id ?? -1, e?.winner ?? -1, e?.draw ?? true, sub);
+  }
+
+  /** `botViews.onDeath`: a quick flash at the feet of a falling bot (the chest burst comes from the kill event). */
+  private onBotDeath(info: BotDeathInfo): void {
+    this.deathColor.setHex(info.color);
+    const c = this.deathColor;
+    this.fx.particles.emitAdditive(info.pos.x, info.pos.y + 0.1, info.pos.z, 0, 0.4, 0, 0.35, 0.3, 1.6, c.r, c.g, c.b, 0.7);
   }
 
   /** Applies settings that can change at runtime: vignette level (XR only), player knockback scale. */
@@ -321,6 +518,20 @@ export class GameSession {
     this.deps.rig.resetSmoothing();
   }
 
+  /** Moves any actor (debug / screenshots): bots re-plan from the new spot. */
+  teleportActor(id: number, x: number, y: number, z: number): void {
+    const a = this.world.actors[id];
+    if (a === undefined) return;
+    if (a.kind === 'player') {
+      this.teleportPlayer(x, y, z);
+      return;
+    }
+    a.pos.set(x, y, z);
+    a.prevPos.copy(a.pos);
+    a.lastFreePos.copy(a.pos);
+    a.vel.set(0, 0, 0);
+  }
+
   /** Points the player at a world yaw (radians, 0 = −Z) by turning the rig; debug / smoke setup. */
   setPlayerYaw(yawRad: number): void {
     const p = this.world.player();
@@ -349,6 +560,8 @@ export class GameSession {
     if (player !== null) {
       rig.followActor(player, alpha, dt);
       if (!this.xr) rig.setPitch(pitch);
+    } else {
+      this.spectate(dt);
     }
     rig.root.updateMatrixWorld(true);
 
@@ -390,6 +603,7 @@ export class GameSession {
     const sy = wo !== null ? wo.y : actions !== null ? actions.wheelStick.y : 0;
     this.wheel.sync(dt, held, sx, sy, player ?? undefined, this.xr ? this.o : null, this.xr ? this.head : null);
     this.hitIndicators.update(dt);
+    this.updatePanels(dt, actions);
 
     // Comfort: vignette from player horizontal speed / turn rate / airborne; fader.
     if (player !== null) {
@@ -408,6 +622,24 @@ export class GameSession {
       this.lastArmor = player.armor;
     }
     this.fader.update(dt);
+  }
+
+  /** No player actor (autotest / smoke): chase camera behind the first living bot. */
+  private spectate(dt: number): void {
+    const { rig } = this.deps;
+    let target: (typeof this.world.actors)[number] | null = null;
+    for (const a of this.world.actors) {
+      if (a.alive && a.kind !== 'dummy') { target = a; break; }
+    }
+    if (target === null) return;
+    const k = Math.min(1, dt * 6);
+    const sy = Math.sin(target.viewYaw), cy = Math.cos(target.viewYaw);
+    const tx = target.pos.x + sy * 3.2, tz = target.pos.z + cy * 3.2, ty = target.pos.y + 0.9;
+    const p = rig.root.position;
+    if (k >= 1 || p.distanceToSquared(this.o.set(tx, ty, tz)) > 400) p.set(tx, ty, tz);
+    else p.lerp(this.o, k);
+    rig.root.rotation.y = target.viewYaw;
+    if (!this.xr) rig.setPitch(-0.12);
   }
 
   /** True if any actor / rig / camera value is NaN or infinite. */
@@ -430,7 +662,12 @@ export class GameSession {
     this.disposed = true;
     for (const u of this.unsubs) u();
     this.unsubs.length = 0;
+    this.botViews.onDeath = null;
     this.fx.dispose();
+    this.killFeed.dispose();
+    this.announcements.dispose();
+    this.scoreboard.dispose();
+    this.results.dispose();
     this.hud.dispose();
     this.wheel.dispose();
     this.hitIndicators.dispose();

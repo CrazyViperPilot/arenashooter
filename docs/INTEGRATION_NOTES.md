@@ -138,3 +138,11 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - Direct hit = `def.damage`, no splash to that actor; splash to others per §7.3 with LOS check, knockback dir `normalize(hull − explosion + (0,0.3,0))` (`KNOCKBACK_UP_BIAS`). All via `applyDamage`.
 - Views iterate `world.projectiles` where `active`, interpolate `prevPos`→`pos` (`prevPos = pos` at spawn).
 - Default player knockback 'reduced' (×0.5) → player rocket-jump apex ≈ 0.5 m; 'full' gives ≈ 2 m (comfort-first default, intentional).
+
+## T2.6 HUD, weapon wheel, hit indicators
+- `Panel` per §4.18 with pure `RedrawGate` (default 10 Hz); `widgets.ts` pure hit-test/slider/stepper helpers + canvas drawing.
+- `new Hud()` (512×256, 0.14 m): XR `hud.attachToGrip(rig.controllerGrip[offhandIndex])`, desktop `hud.attachToCamera(camera)` (2.4× scale, always expanded). Per frame `hud.sync(dt, world, 0, xrHeadForward | null)` (unit world-space head forward; null on desktop). Re-attach on XR start/end. Look-to-expand via scale/opacity only.
+- `new WeaponWheel()` (512×512, 0.25 m): XR `attachToScene(scene)` (scene root untransformed) + `wheel.sync(dt, a.wheelHeld, a.wheelStick.x, a.wheelStick.y, playerActor, controllerWorldPos, headWorldPos)`; desktop `attachToCamera(camera)` with nulls for the last two. Selection still via `InputActions.selectWeapon`; `wheel.highlighted` available.
+- `new HitIndicators(camera, bus, ownerId=0)`: `update(dt)` per frame, `clear()` on respawn; camera-child ring, 1 draw call.
+- Reticle: `reticle.connect(bus, 0)` once (hit X 120 ms white, kill X 240 ms red); `showHit(kill)`; `dispose()` unsubscribes.
+- Hud/WeaponWheel use `sync(...)` (Panel.update(dt) is the redraw method).

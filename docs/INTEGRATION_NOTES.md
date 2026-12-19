@@ -131,3 +131,10 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - Animations: shotgun pump on cooldown, pulse mag-drop reload, Lancer charge bar (time since own `fire`). On-gun ammo plate CanvasTexture 128×64, redraw on change only (skipped without `document`).
 - New exports: `CHARGE_PIVOT`, `WEAPON_DISPLAY`, `XR_PITCH` (0.1 rad nose-up, visual only — tune on headset), `weaponModelTriangles(id, 'full'?)` (no 2nd arg = LOD). `ViewmodelModel` optional `pump`, `mag`, `charge`.
 - Desktop: scale 0.62, offset (0.15,−0.15,−0.22), 0.05 rad yaw inward. XR: barrel along target ray, `XR_OFFSET = (0,−0.03,0.09)`.
+
+## T2.1 Projectiles and splash
+- `spawnProjectile`: at `origin + dir·0.25` (or origin if blocked), null when the 64-pool is full (ammo still consumed), emits `projectileFired {id, weapon, owner, pos}`. Per-World id counter.
+- `updateProjectiles`: swept `traceBox(radius)` vs world, `rayCapsule(HIT_RADIUS + radius)` vs actors, owner skipped for `PROJECTILE_OWNER_GRACE` 0.1 s, nearest hit wins. Rocket expiry explodes; plasma expiry vanishes silently. Emits `projectileHit {id, weapon, owner, pos, normal, hitActor (−1 wall/expiry), radius (=splashRadius: rocket 3.2, plasma 0.8)}`.
+- Direct hit = `def.damage`, no splash to that actor; splash to others per §7.3 with LOS check, knockback dir `normalize(hull − explosion + (0,0.3,0))` (`KNOCKBACK_UP_BIAS`). All via `applyDamage`.
+- Views iterate `world.projectiles` where `active`, interpolate `prevPos`→`pos` (`prevPos = pos` at spawn).
+- Default player knockback 'reduced' (×0.5) → player rocket-jump apex ≈ 0.5 m; 'full' gives ≈ 2 m (comfort-first default, intentional).

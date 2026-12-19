@@ -119,3 +119,9 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `updatePickups(world)`: capsule-segment distance vs 0.8 m; skips dead + dummies; emits `pickup {actor,index,kind}` and `pickupRespawn {index,kind}`. `canTakePickup(actor, def)` exported for bot AI. Bots auto-switch with 'better' inside `give()`.
 - **Player auto-switch** (integration): on player `pickup` event, `w = PICKUPS[e.kind].weapon`; if defined → `autoSwitchOnPickup(player, w, settings.autoSwitch)`.
 - `status.ts`: health/armor > 100 decay 1/s toward 100 (paused while frozen).
+
+## T2.3 Jump pads, proto extension
+- `createPadStates` precomputes `launch`; `updateJumpPads`: alive, off cooldown, within radius horizontally and −0.1..+`PAD_TRIGGER_HEIGHT`(0.6) vertically, grounded or falling. Sets vel, grounded=false, `padLockUntil`, `padCooldownUntil`, `takeoffSpeed`; emits `jumpPad {actor, index}`. World already wires both.
+- `validateMap` also checks pads/targets grounded and simulates each pad with a real World (`PAD_LANDING_TOLERANCE` 1.0 m horizontal, 0.5 m vertical, land within 4 s).
+- Proto now: bounds.max.y 12; 7 m tower (x 9..13, z 6..10); 6 spawns (+ (13,0,0) yaw 90, (0,0,13) yaw 0); pad 0 (9,0,−2) → (9,3,−9); pad 1 (5,0,1) → (11,7,8) (radius 1.2, apex 1.5); 14 pickups, one per kind (shotgun at (−4,0,9), mega on the tower (12,7,9), rocket on 3 m platform (10.5,3,−10.5), rail on ledge (−12,2,0), …).
+- Arena stubs share proto prims/pickups/pads (6 spawns < 8 required) until M3 replaces them.

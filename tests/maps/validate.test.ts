@@ -16,7 +16,7 @@ describe('validateMap', () => {
 
   it('flags too few spawns (proto 4, arenas 8)', () => {
     expect(validateMap(makeMap()).join('\n')).toMatch(/1 spawns, needs at least 4/);
-    const arena = makeMap([], { id: 'foundry', spawns: MAPS.proto.spawns });
+    const arena = makeMap([], { id: 'foundry', spawns: MAPS.proto.spawns.slice(0, 4) });
     expect(validateMap(arena).join('\n')).toMatch(/4 spawns, needs at least 8/);
   });
 
@@ -62,5 +62,30 @@ describe('validateMap', () => {
     expect(problems).toMatch(/prim 3 \(cylinder\) leaves the bounds on axis x/);
     expect(problems).toMatch(/prim 4 \(obb\) leaves the bounds on axis x/);
     expect(problems).not.toMatch(/prim 0 /);
+  });
+
+  it('proto has 6 spawns, one pickup of every kind and 2 pads', () => {
+    expect(MAPS.proto.spawns.length).toBe(6);
+    expect(new Set(MAPS.proto.pickups.map((p) => p.kind)).size).toBe(14);
+    expect(MAPS.proto.jumpPads).toHaveLength(2);
+  });
+
+  it('flags a jump pad that misses its target (simulated landing)', () => {
+    const map = makeMap([box([8, 0, -12], [12, 3, -6], 'floor')], {
+      spawns: MAPS.proto.spawns.map((s) => ({ ...s, pos: [s.pos[0] / 10, 0, s.pos[2] / 10] as const })),
+      jumpPads: [{ pos: [0, 0, 5], radius: 1.2, target: [10, 3, -9], apex: 1.5 }],
+    });
+    expect(validateMap(map)).toEqual([]);
+    const bad = { ...map, jumpPads: [{ ...map.jumpPads[0]!, target: [10, 3, -9] as const, apex: 1.5 }], prims: [map.prims[0]!] };
+    // No platform under the target: reported as a pad target without floor, no simulation attempted.
+    expect(validateMap(bad).join('\n')).toMatch(/jump pad 0 target/);
+  });
+
+  it('flags a pad whose launch is blocked (lands short of the target)', () => {
+    const map = makeMap([box([8, 0, -12], [12, 3, -6], 'floor'), box([0, 0, 1], [3, 12, 3], 'wall')], {
+      spawns: MAPS.proto.spawns.map((s) => ({ ...s, pos: [s.pos[0] / 10, 0, s.pos[2] / 10] as const })),
+      jumpPads: [{ pos: [1.5, 0, 6], radius: 1.2, target: [10, 3, -9], apex: 1.5 }],
+    });
+    expect(validateMap(map).join('\n')).toMatch(/jump pad 0 lands/);
   });
 });

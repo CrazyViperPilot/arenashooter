@@ -1,15 +1,20 @@
 // Structural map checks (ARCHITECTURE §9.2), used by tests and ?debug. Returns human-readable problems; empty = valid.
-// Simulated pad-landing and pickup checks arrive with T2.3.
+// Includes the simulated jump-pad landing check (a real World + moveActor + updateJumpPads).
 import { Vector3 } from 'three';
-import { HULL_HALF_WIDTH, HULL_HEIGHT } from '../config/constants';
+import { HULL_HALF_WIDTH, HULL_HEIGHT, SIM_DT } from '../config/constants';
+import { DEFAULT_MATCH, validateMatchConfig } from '../config/match';
 import type { Vec3T } from '../core/types';
 import { CollisionWorld } from '../sim/collision/CollisionWorld';
 import { createTrace } from '../sim/collision/trace';
+import { placeRigAtSpawn } from '../sim/tracking';
+import { World } from '../sim/World';
 import { buildColliders } from './builders/colliders';
 import type { MapDef, Prim } from './MapDef';
 
 export const SPAWN_GROUND_TOLERANCE = 0.2; // spawns / dummy spots must be within this height of the floor
 export const PICKUP_GROUND_TOLERANCE = 1.0;
+export const PAD_LANDING_TOLERANCE = 1.0; // horizontal distance between simulated landing and the pad target
+const PAD_SIM_MAX_SECONDS = 4;
 const BOUNDS_EPS = 1e-6;
 const HALF = new Vector3(HULL_HALF_WIDTH, HULL_HEIGHT / 2, HULL_HALF_WIDTH);
 const _tr = createTrace();
@@ -91,5 +96,53 @@ export function validateMap(map: MapDef, col: CollisionWorld = new CollisionWorl
     if (_tr.fraction >= 1) out.push(`pickup ${i} (${s.kind}) has no floor within ${PICKUP_GROUND_TOLERANCE} m`);
   });
 
+  checkJumpPads(map, col, out);
+
   return out;
+}
+
+/** Launches a simulated player from every pad centre and checks where it comes down. */
+function checkJumpPads(map: MapDef, col: CollisionWorld, out: string[]): void {
+  if (map.jumpPads.length === 0) return;
+  const before = out.length;
+  map.jumpPads.forEach((d, i) => {
+    checkSpot(col, d.pos, `jump pad ${i}`, SPAWN_GROUND_TOLERANCE, out);
+    checkSpot(col, d.target, `jump pad ${i} target`, SPAWN_GROUND_TOLERANCE, out);
+  });
+  if (out.length > before) return; // do not simulate from broken spots
+  const config = validateMatchConfig({ ...DEFAULT_MATCH, botCount: 0, dummies: 0 });
+  const world = new World(map, col, config);
+  world.start();
+  world.match.phase = 'playing';
+  const a = world.actors[0]!;
+  const maxTicks = Math.ceil(PAD_SIM_MAX_SECONDS / SIM_DT);
+  map.jumpPads.forEach((d, i) => {
+    a.pos.set(d.pos[0], d.pos[1], d.pos[2]);
+    placeRigAtSpawn(a, a.pos, 0);
+    a.prevPos.copy(a.pos);
+    a.lastFreePos.copy(a.pos);
+    a.vel.set(0, 0, 0);
+    a.grounded = false;
+    a.padLockUntil = -1;
+    a.padCooldownUntil = -1;
+    a.takeoffSpeed = 0;
+    let launched = false;
+    let landed = false;
+    for (let t = 0; t < maxTicks && a.alive; t++) {
+      world.step();
+      if (a.padCooldownUntil >= 0) launched = true;
+      if (launched && a.grounded && world.time >= a.padLockUntil) {
+        landed = true;
+        break;
+      }
+    }
+    if (!launched) out.push(`jump pad ${i} did not launch a simulated actor`);
+    else if (!landed) out.push(`jump pad ${i}: simulated actor did not land within ${PAD_SIM_MAX_SECONDS} s`);
+    else {
+      const dist = Math.hypot(a.pos.x - d.target[0], a.pos.z - d.target[2]);
+      if (dist > PAD_LANDING_TOLERANCE || Math.abs(a.pos.y - d.target[1]) > 0.5) {
+        out.push(`jump pad ${i} lands ${dist.toFixed(2)} m from its target at (${a.pos.x.toFixed(2)}, ${a.pos.y.toFixed(2)}, ${a.pos.z.toFixed(2)})`);
+      }
+    }
+  });
 }

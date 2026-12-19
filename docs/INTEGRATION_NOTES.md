@@ -200,3 +200,8 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - Octagon ~43 m, roof 16 m, bounds y −3..17, killY −8. Levels: trench −1.5 ring around core, ground 0, continuous balcony ring 4 m, core cap 8 m (Mega). Pinwheel ground→balcony ramps (28°), N/S bridge-ramps balcony→cap (20.9°), trench exit ramps NE/SW.
 - 4 pads (two ground→cap, two trench→balcony), 10 spawns, 34 items, 23k tris. Balcony railings = invisible clips with glow bars.
 - `tests/maps/reactor.test.ts` has its own grid-walk connectivity check (spawns/pickups reachable both ways).
+
+## T3.5 VOID SPIRE (`spire`)
+- 48×48, bounds y −10..14, killY −20, no clip brushes (void edges open). Four 14×14 islands (y 0) at (±16.5, ±16.5), four 7×7 landings, eight 3.2 m bridges, four 26.6° ramps to mid decks (y 3), 10×10 spire (y 6), 5×5 rail perch (y 11).
+- 6 pads: 4 mid-deck → spire (apex 2), 2 spire → perch (r 0.7, apex 4). 10 spawns, 40 pickups, 12k tris.
+- No `nav.links` hints: spire→mid-deck, perch→spire and mid-deck→landing drops rely on navgraph drop-link generation — verify in the navgraph test.

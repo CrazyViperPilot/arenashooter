@@ -16,3 +16,13 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `Pool<T>`: `acquire()`, `release()`, `items`, `activeCount`, `releaseAll()`. `EventBus.emit` allocation-free. `Rng.fork(salt)` derives from the seed, does not consume the parent stream.
 - `resetFrameEdges` also clears `snapTurn` and `pointer.selectPressed`.
 - `config/pickups.ts` and `config/difficulty.ts` do not exist yet (created by their owning tasks in M2/M3).
+
+## T1.3 Renderer, XR session, rig
+- `GameRenderer(container)`: `renderer`, `scene`, `camera` (near 0.05, far 150, already added to scene), `environment`, `resize()`, `render(cam?)`, `stats()` (reused object), async `precompile()`, `setEnvironment(p)`, `dispose()`. No animation-loop wrapper: call `gameRenderer.renderer.setAnimationLoop` directly.
+- `EnvironmentParams` is a structural subset of `Theme` → `setEnvironment(THEMES[id])` works. `DEFAULT_ENVIRONMENT` exported.
+- `XRSessionManager(renderer)`: `isSupported()`, `enter(settings)` (call directly from a click handler; rejects with Error → `DesktopOverlay.showError`), `end()`, `setRefreshRate(hz)`, `presenting`, `visibility`, `on(fn)` → unsubscribe. Events `{type:'start'|'end'}`, `{type:'visibility', state}`. Optional features `layers`, `bounded-floor`.
+- `PlayerRig(camera, renderer.xr | null)`: `root`, `offset`, `controllerRay[2]`, `controllerGrip[2]`, `addTo(scene)` (caller must call), `setDesktopMode(bool)` (call false on XR start, true on end), `setPitch`, `setHeightOffset`, `followActor(actorLike, alpha, dt)` with structural `RigActorLike` (`rigOrigin, prevRigOrigin, rigYaw, prevRigYaw, heightOffset, grounded`), `resetSmoothing()` (call after respawn/teleport), `setFree(pos, yaw)`, `applyFreeTurn(delta)`, `trackingToWorld`, `trackingDirToWorld`, `worldDirToTracking`.
+- Vertical smoothing: critically damped spring (0.06 s), only when grounded and step < 0.6 m, else snaps.
+- `ControllerModels(rig, dominantHand)`: off-hand procedural controller; `setDominantHand`, `dispose`.
+- `DesktopOverlay(parent, title, {onEnterVR, onPlayDesktop})`: `setVRSupported`, `setVRLabel`, `showError`, `show`, `hide`, `dispose`.
+- `StatsPanel(parent)`: `setVisible`, `setSimMs`, `update(dt, renderStats)`.

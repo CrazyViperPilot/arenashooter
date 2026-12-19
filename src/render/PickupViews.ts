@@ -78,6 +78,7 @@ export class PickupViews {
   private readonly p = new Vector3();
   private readonly s = new Vector3();
   private readonly q = new Quaternion();
+  private readonly cq = new Quaternion();
   private readonly tr = new Matrix4();
   private readonly c = new Color();
 
@@ -171,7 +172,7 @@ export class PickupViews {
     this.world = world;
     for (const g of GROUPS) this.slots[g].count = 0;
     let nh = 0;
-    const cq = this.camera.quaternion;
+    const cq = this.camera.getWorldQuaternion(this.cq); // world rotation (the camera lives inside the yawed rig)
     const spin = this.time * SPIN;
     const list = world.pickups;
     for (let i = 0; i < list.length && i < MAX_PICKUPS; i++) {

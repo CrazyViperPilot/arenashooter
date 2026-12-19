@@ -99,6 +99,7 @@ export class GameSession {
   private readonly tickEvents: GameEvent[] = [];
   private readonly unsubs: (() => void)[] = [];
   private lastHealth = 100;
+  private lastArmor = 0;
   private disposed = false;
 
   private readonly o = new Vector3();
@@ -141,6 +142,7 @@ export class GameSession {
         this.hitIndicators.clear();
         rig.resetSmoothing();
         this.lastHealth = p.health;
+        this.lastArmor = p.armor;
         // Respawn: snap to black, then fade the new body in.
         void this.fader.fadeTo(FADE_BLACK, 1, 0).then(() => this.fader.fadeTo(FADE_BLACK, 0, 0.25));
       }),
@@ -157,8 +159,11 @@ export class GameSession {
       this.bus.on('damage', (e) => {
         const p = this.world.player();
         if (p === null || e.victim !== p.id) return;
-        const lost = Math.max(10, this.lastHealth - e.health);
+        // Damage events carry no amount: use the health + armor actually lost since the last event / frame (armor
+        // absorbs part of every hit; pickups and overcap decay are re-synced each frame in updateViews).
+        const lost = Math.max(10, this.lastHealth + this.lastArmor - e.health - e.armor);
         this.lastHealth = e.health;
+        this.lastArmor = e.armor;
         this.vignette.damagePulse(damageHapticIntensity(lost));
         this.deps.haptics?.damage(lost);
       }),
@@ -172,7 +177,7 @@ export class GameSession {
     this.world.start();
     this.drain();
     const p = this.world.player();
-    if (p !== null) this.lastHealth = p.health;
+    if (p !== null) { this.lastHealth = p.health; this.lastArmor = p.armor; }
   }
 
   private subscribeHaptics(h: Haptics): void {
@@ -399,6 +404,8 @@ export class GameSession {
       this.vignetteState.turnRate = turnRate;
       this.vignetteState.airborne = !player.grounded;
       this.vignette.update(dt, this.vignetteState);
+      this.lastHealth = player.health;
+      this.lastArmor = player.armor;
     }
     this.fader.update(dt);
   }

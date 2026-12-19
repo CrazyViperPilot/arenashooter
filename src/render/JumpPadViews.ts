@@ -112,7 +112,8 @@ export class JumpPadViews {
   }
 
   update(dt: number): void {
-    this.time += dt;
+    // Wrap (50 s · 1.4 = 70 whole ring periods: seamless) so the shader never sees a large float on long sessions.
+    this.time = (this.time + dt) % 50;
     this.mat.uniforms.time!.value = this.time;
     const w = this.world;
     if (w === null) return;

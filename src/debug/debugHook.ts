@@ -8,8 +8,11 @@ import type { ActorId, MapId, MatchPhase, Vec3T, WeaponId } from '../core/types'
 import type { ActorKind } from '../sim/Actor';
 import type { ActorCommand } from '../sim/ActorCommand';
 import type { GameEvent } from '../sim/events';
-import { giveWeapon, requestWeaponSwitch } from '../sim/weapons';
-import { SIM_DT, SIM_HZ } from '../config/constants';
+import { giveWeapon, requestWeaponSwitch, totalAmmo } from '../sim/weapons';
+import { respawnActor } from '../sim/spawns';
+import { resolveView } from '../sim/tracking';
+import { MAX_ACTORS, SIM_DT, SIM_HZ } from '../config/constants';
+import { WEAPON_ORDER } from '../core/types';
 
 export interface SmokeStats {
   map: MapId; simSeconds: number; ticks: number; msPerSimSecond: number;
@@ -20,6 +23,17 @@ export interface SmokeStats {
   /** High-water marks of the effect pools (capacities: additive 512, alpha 64, beams 32). */
   particlePeak: { additive: number; alpha: number }; beamPeak: number;
   errors: string[];
+}
+/** 60 s scripted firefight on proto (M2 review perf check; `npm run smoke -- --firefight`). */
+export interface FirefightStats {
+  simSeconds: number; shooters: number; viewHz: number; renders: number;
+  msPerSimSecond: number; msPerViewUpdate: number;
+  drawCallsPeak: number; drawCallsAvg: number; trianglesPeak: number; programs: number;
+  particlePeak: { additive: number; alpha: number }; particleDropped: { additive: number; alpha: number };
+  /** Live particles recycled by high-priority emits (explosions) while a pool was full: graceful, not a failure. */
+  particleStolen: { additive: number; alpha: number };
+  beamPeak: number; flashPeak: number; projectilePeak: number;
+  eventCounts: Record<string, number>; nan: boolean;
 }
 export interface DebugSnapshot {
   appState: AppState; paused: boolean;
@@ -46,6 +60,11 @@ export interface GameDebugApi {
   showWheel(stick: { x: number; y: number } | null): void;
   /** Spawns every effect in front of the camera (same as ?debug=1 + F). */
   spawnFx(): void;
+  /**
+   * Perf soak: proto, the god-mode player plus `bots` scripted shooters (kind 'bot', no AI) strafing, jumping and firing
+   * every weapon at each other for `seconds` of sim time. Views run at `viewHz` (sim clock), a real render every 4 ticks.
+   */
+  runFirefight(opts?: { seconds?: number; bots?: number; viewHz?: number }): Promise<FirefightStats>;
 }
 declare global { interface Window { __game?: GameDebugApi } }
 
@@ -251,6 +270,128 @@ export function installDebugHook(app: App): GameDebugApi {
         particlePeak: { additive: session.peaks.additive, alpha: session.peaks.alpha },
         beamPeak: session.peaks.beams,
         errors,
+      };
+      app.holdSim = false;
+      return stats;
+    },
+
+    async runFirefight(opts = {}): Promise<FirefightStats> {
+      const seconds = opts.seconds ?? 60;
+      const viewHz = opts.viewHz ?? 90;
+      await app.loadMatch({ mapId: 'proto', botCount: 0, dummies: 0, spectate: false, seed: 7, fragLimit: 999, timeLimitMin: 0 }, true);
+      app.holdSim = true;
+      const session = needSession();
+      const world = session.world;
+      const player = world.player();
+      if (player === null) throw new Error('firefight: no player');
+      player.god = true;
+      const nBots = Math.max(1, Math.min(opts.bots ?? MAX_ACTORS - 1, MAX_ACTORS - 1));
+      const colors = [0xff5a5a, 0x5aff8a, 0x5a9aff, 0xffd25a, 0xd25aff, 0x5affff, 0xff9a5a];
+      for (let i = 0; i < nBots; i++) {
+        const b = world.addActor('bot', `FF${i + 1}`, colors[i % colors.length]!);
+        respawnActor(world, b);
+        resolveView(world, b, true);
+      }
+      let seed = 12345;
+      const rnd = (): number => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+      const aim: ScriptedInput = { moveForward: 0, moveRight: 0, fireHeld: true, jumpHeld: false, aimAt: null };
+      session.scripted = aim;
+
+      let guard = 0;
+      while (world.match.phase === 'countdown' && guard++ < COUNTDOWN_MAX_TICKS) session.stepSim(1);
+      // Reset the peaks (loading / countdown frames are not part of the firefight).
+      session.peaks.additive = session.peaks.alpha = session.peaks.beams = 0;
+      const fx = session.fx;
+      const drop0 = { additive: fx.particles.additiveDropped, alpha: fx.particles.alphaDropped };
+      const steal0 = { additive: fx.particles.additiveStolen, alpha: fx.particles.alphaStolen };
+      const counts0 = { ...session.eventCounts };
+
+      const ensure = (a: (typeof world.actors)[number], w: WeaponId): void => {
+        if (totalAmmo(a, w) < 10) giveWeapon(a, w, 40);
+        if (a.weapon !== w && a.pendingWeapon !== w) requestWeaponSwitch(a, w);
+      };
+      const ticks = Math.round(seconds * SIM_HZ);
+      const frameDt = 1 / viewHz;
+      let acc = 0, renders = 0, viewUpdates = 0, viewMs = 0, callsPeak = 0, callsSum = 0, trisPeak = 0;
+      let flashPeak = 0, projPeak = 0, nan = false;
+      const t0 = performance.now();
+      for (let tick = 0; tick < ticks; tick++) {
+        const t = tick * SIM_DT;
+        const actors = world.actors;
+        // Scripted shooters: rotate targets every 3 s, weapons every 5 s, strafe and hop.
+        for (let k = 1; k < actors.length; k++) {
+          const b = actors[k]!;
+          if (!b.alive) { b.cmd.fireHeld = false; continue; }
+          let tgt = actors[(k + 1 + Math.floor(t / 3)) % actors.length]!;
+          if (tgt === b || !tgt.alive) tgt = player;
+          ensure(b, WEAPON_ORDER[(k + Math.floor(t / 5)) % WEAPON_ORDER.length]!);
+          const c = b.cmd;
+          c.tracked = false;
+          const dx = tgt.pos.x + (rnd() - 0.5) * 1.2 - b.eyePos.x;
+          const dy = tgt.pos.y + CHEST_HEIGHT + (rnd() - 0.5) * 0.8 - b.eyePos.y;
+          const dz = tgt.pos.z + (rnd() - 0.5) * 1.2 - b.eyePos.z;
+          const l = Math.hypot(dx, dy, dz) || 1;
+          c.aimDir.set(dx / l, dy / l, dz / l);
+          c.moveYaw = Math.atan2(-dx, -dz);
+          c.moveForward = Math.sin(t * 0.7 + k) * 0.6;
+          c.moveRight = Math.cos(t * 1.3 + k * 2);
+          c.jumpHeld = (t + k * 0.7) % 4 < 0.05;
+          c.firePressed = !c.fireHeld;
+          c.fireHeld = true;
+        }
+        // Player: nearest living bot, own weapon cycle (6 s), circle-strafe.
+        let best = -1, bestD = 1e9;
+        for (let k = 1; k < actors.length; k++) {
+          const b = actors[k]!;
+          if (!b.alive) continue;
+          const d = b.pos.distanceToSquared(player.pos);
+          if (d < bestD) { bestD = d; best = k; }
+        }
+        ensure(player, WEAPON_ORDER[Math.floor(t / 6) % WEAPON_ORDER.length]!);
+        const tb = best >= 0 ? actors[best]! : null;
+        aim.aimAt = tb !== null ? [tb.pos.x, tb.pos.y + CHEST_HEIGHT, tb.pos.z] : null;
+        aim.fireHeld = tb !== null;
+        aim.moveForward = Math.sin(t * 0.5) * 0.5;
+        aim.moveRight = Math.cos(t * 0.9);
+        aim.jumpHeld = t % 5 < 0.05;
+
+        session.stepSim(1);
+        let active = 0;
+        for (const p of world.projectiles) if (p.active) active++;
+        projPeak = Math.max(projPeak, active);
+        acc += SIM_DT;
+        while (acc >= frameDt - 1e-9) {
+          acc -= frameDt;
+          const v0 = performance.now();
+          session.updateViews(1, frameDt, 0);
+          viewMs += performance.now() - v0;
+          viewUpdates++;
+          flashPeak = Math.max(flashPeak, fx.muzzleFlash.activeCount);
+        }
+        if (tick % 4 === 0) {
+          app.gr.render();
+          const r = app.gr.stats();
+          renders++;
+          callsPeak = Math.max(callsPeak, r.calls);
+          callsSum += r.calls;
+          trisPeak = Math.max(trisPeak, r.triangles);
+          if (session.hasNaN()) nan = true;
+        }
+      }
+      const elapsed = performance.now() - t0;
+      session.scripted = null;
+      const ev: Record<string, number> = {};
+      for (const [k, v] of Object.entries(session.eventCounts)) ev[k] = v - (counts0[k] ?? 0);
+      const stats: FirefightStats = {
+        simSeconds: ticks * SIM_DT, shooters: nBots + 1, viewHz, renders,
+        msPerSimSecond: elapsed / (ticks * SIM_DT), msPerViewUpdate: viewMs / Math.max(1, viewUpdates),
+        drawCallsPeak: callsPeak, drawCallsAvg: callsSum / Math.max(1, renders), trianglesPeak: trisPeak,
+        programs: app.gr.stats().programs,
+        particlePeak: { additive: session.peaks.additive, alpha: session.peaks.alpha },
+        particleDropped: { additive: fx.particles.additiveDropped - drop0.additive, alpha: fx.particles.alphaDropped - drop0.alpha },
+        particleStolen: { additive: fx.particles.additiveStolen - steal0.additive, alpha: fx.particles.alphaStolen - steal0.alpha },
+        beamPeak: session.peaks.beams, flashPeak, projectilePeak: projPeak,
+        eventCounts: ev, nan,
       };
       app.holdSim = false;
       return stats;

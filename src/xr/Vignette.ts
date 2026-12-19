@@ -10,6 +10,12 @@ export const VIGNETTE_RELEASE = 0.25;
 export const SNAP_PULSE_SECONDS = 0.12;
 export const DAMAGE_PULSE_SECONDS = 0.35;
 const HIDE_BELOW = 0.01;
+/**
+ * Inner edge of the radial ramp in quad units (r = 1 at the quad edge, 0.5 m from centre at 0.2 m distance, so
+ * off-axis angle = atan(r · 2.5)). 0.3 starts the darkening at ~37° and is fully dark from r 0.55 ≈ 54°: inside the
+ * Quest 3 per-eye field (~±50°). The M2 value 0.45 (48°..60°) sat almost entirely outside the visible field.
+ */
+export const VIGNETTE_INNER = 0.3;
 
 /** Target comfort strength 0..levelMax from locomotion state. Monotonic in speed/turnRate, capped by level. */
 export function vignetteTarget(speed: number, moveSpeed: number, turnRate: number, airborne: boolean, level: VignetteLevel): number {
@@ -61,7 +67,7 @@ export class Vignette {
       transparent: true,
       depthTest: false,
       depthWrite: false,
-      uniforms: { uColor: { value: new Color(0x000000) }, uStrength: { value: 0 }, uInner: { value: 0.45 } },
+      uniforms: { uColor: { value: new Color(0x000000) }, uStrength: { value: 0 }, uInner: { value: VIGNETTE_INNER } },
     });
     this.mesh = new Mesh(new PlaneGeometry(1, 1), this.material);
     this.mesh.name = 'comfort.vignette';

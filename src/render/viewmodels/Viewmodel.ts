@@ -27,7 +27,9 @@ import { buildViewmodel, WEAPON_DISPLAY, type ViewmodelModel } from './weaponMod
 // and down relative to the forward-down ray. The origin (hand) sits 3 cm below and 9 cm behind the ray origin.
 // If it still looks nose-down on a headset, tune XR_PITCH (positive = nose up) — it only rotates the visual.
 export const XR_OFFSET: readonly [number, number, number] = [0, -0.03, 0.09];
-export const XR_PITCH = 0.1;
+// M2 review: 0 keeps the binding §6.6 invariant "barrel = gameplay aim ray" (0.1 rad put the barrel 5.7° above the
+// true aim line, ~2 m high at 20 m). Change only after a headset check, and prefer tuning the grip rake.
+export const XR_PITCH = 0;
 export const DESKTOP_OFFSET: readonly [number, number, number] = [0.17, -0.16, -0.22];
 const DESKTOP_SCALE = 0.45;
 const DESKTOP_YAW = 0.05; // toes the muzzle slightly toward screen centre

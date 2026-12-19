@@ -13,6 +13,9 @@ const READY_TIMEOUT_MS = 20_000;
 
 // SmokeStats limits (ARCHITECTURE §11.4, M1/M2).
 const MAX_DRAW_CALLS = 120;
+// `npm run smoke -- --firefight`: additionally runs the 60 s scripted firefight (M2 review perf soak, ~30 s wall time).
+const FIREFIGHT = process.argv.includes('--firefight');
+const FIREFIGHT_MAX_DRAW_CALLS = 60; // proto with every effect live (TASKS T2.R)
 
 const log = (...args) => console.log('[smoke]', ...args);
 
@@ -100,6 +103,16 @@ async function main() {
     console.log(JSON.stringify(stats, null, 2));
     for (const e of assertStats(stats)) pageErrors.push(`stats: ${e}`);
     for (const e of stats.errors ?? []) pageErrors.push(`runSmoke: ${e}`);
+
+    if (FIREFIGHT) {
+      log('Running the 60 s scripted firefight...');
+      const ff = await page.evaluate(() => window.__game.runFirefight({ seconds: 60 }));
+      console.log(JSON.stringify(ff, null, 2));
+      if (ff.nan) pageErrors.push('firefight: NaN');
+      if (!(ff.drawCallsPeak <= FIREFIGHT_MAX_DRAW_CALLS)) pageErrors.push(`firefight: drawCallsPeak ${ff.drawCallsPeak} > ${FIREFIGHT_MAX_DRAW_CALLS}`);
+      if (ff.particleDropped.additive > 0 || ff.particleDropped.alpha > 0) pageErrors.push(`firefight: particle pool exhausted ${JSON.stringify(ff.particleDropped)}`);
+      if (!(ff.beamPeak < 32)) pageErrors.push(`firefight: beam pool exhausted (${ff.beamPeak})`);
+    }
 
     // Give the animation loop a few frames to surface late errors.
     await page.waitForTimeout(500);

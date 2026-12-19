@@ -127,15 +127,15 @@ export class FxDirector {
 
   private onFire(e: Extract<GameEvent, { type: 'fire' }>): void {
     const own = e.actor === this.playerId && this.playerMuzzle !== null && this.playerMuzzle(this.muzzle);
-    if (own) this.flash(this.muzzle.x, this.muzzle.y, this.muzzle.z, e.dir[0], e.dir[1], e.dir[2], e.weapon, PLAYER_FLASH_SCALE);
+    if (own) this.flash(this.muzzle.x, this.muzzle.y, this.muzzle.z, e.dir[0], e.dir[1], e.dir[2], e.weapon, PLAYER_FLASH_SCALE, true);
     else {
       // bots: the event origin is the eye; the held weapon sits ~0.5 m ahead and a little lower
       this.flash(e.origin[0] + e.dir[0] * 0.5, e.origin[1] + e.dir[1] * 0.5 - 0.15, e.origin[2] + e.dir[2] * 0.5, e.dir[0], e.dir[1], e.dir[2], e.weapon, 1);
     }
   }
 
-  private flash(x: number, y: number, z: number, dx: number, dy: number, dz: number, w: WeaponId, scale: number): void {
-    this.muzzleFlash.spawn(x, y, z, dx, dy, dz, WEAPONS[w].color, FLASH_SIZE[w] * scale);
+  private flash(x: number, y: number, z: number, dx: number, dy: number, dz: number, w: WeaponId, scale: number, own = false): void {
+    this.muzzleFlash.spawn(x, y, z, dx, dy, dz, WEAPONS[w].color, FLASH_SIZE[w] * scale, own);
   }
 
   private onHitscan(e: Extract<GameEvent, { type: 'hitscan' }>): void {
@@ -212,16 +212,17 @@ export class FxDirector {
   private explosion(x: number, y: number, z: number, nx: number, ny: number, nz: number, radius: number): void {
     const px = x + nx * 0.15, py = y + ny * 0.15, pz = z + nz * 0.15;
     const P = this.particles;
-    P.emitAdditive(px, py, pz, 0, 0, 0, 0.12, radius * 0.5, radius * 1.1, 1, 0.95, 0.8, 1);
-    P.emitAdditive(px, py, pz, 0, 0, 0, 0.45, radius * 0.45, radius * 2.0, 1, 0.5, 0.15, 0.9, 0, 0);
-    P.emitAdditive(px, py, pz, 0, 0.3, 0, 0.32, radius * 0.3, radius * 1.4, 1, 0.82, 0.45, 0.9);
+    // fireball cores and smoke may recycle live particles when a pool is full (trails yield first, see ProjectileViews)
+    P.emitAdditive(px, py, pz, 0, 0, 0, 0.12, radius * 0.5, radius * 1.1, 1, 0.95, 0.8, 1, 0, 0, true);
+    P.emitAdditive(px, py, pz, 0, 0, 0, 0.45, radius * 0.45, radius * 2.0, 1, 0.5, 0.15, 0.9, 0, 0, true);
+    P.emitAdditive(px, py, pz, 0, 0.3, 0, 0.32, radius * 0.3, radius * 1.4, 1, 0.82, 0.45, 0.9, 0, 0, true);
     this.sparks(x, y, z, nx, ny, nz, 0xffb050, 24, 9, 0.55);
     for (let i = 0; i < 6; i++) {
       const g = 0.3 + fxRand() * 0.12;
       P.emitAlpha(
         px + (fxRand() - 0.5) * radius * 0.6, py + (fxRand() - 0.5) * radius * 0.4, pz + (fxRand() - 0.5) * radius * 0.6,
         (fxRand() - 0.5) * 1.2 + nx, 0.8 + fxRand() * 0.8 + ny, (fxRand() - 0.5) * 1.2 + nz,
-        1.0 + fxRand() * 0.3, radius * 0.3, radius * 1.1, g, g, g, 0.5, 0, 1.4,
+        1.0 + fxRand() * 0.3, radius * 0.3, radius * 1.1, g, g, g, 0.5, 0, 1.4, true,
       );
     }
     this.spawnImpact([x, y, z], [nx, ny, nz], 0xffa860, radius * 2.4); // ground ring flash
@@ -287,7 +288,7 @@ export class FxDirector {
 
   update(dt: number): void {
     this.beams.update(dt);
-    this.muzzleFlash.update(dt);
+    this.muzzleFlash.update(dt, this.playerMuzzle);
     this.projectiles.update(dt);
     this.pickups.update(dt);
     this.jumpPads.update(dt);

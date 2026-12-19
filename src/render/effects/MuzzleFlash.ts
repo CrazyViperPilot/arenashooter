@@ -24,6 +24,8 @@ interface Flash {
   size: number;
   r: number; g: number; b: number;
   age: number;
+  /** The local player's own flash: follows the viewmodel muzzle every frame instead of staying world-fixed. */
+  own: boolean;
 }
 
 const X_AXIS = new Vector3(1, 0, 0);
@@ -43,6 +45,8 @@ export class MuzzleFlash {
   private readonly qb = new Quaternion();
   private readonly qRoll = new Quaternion();
   private readonly c = new Color();
+  private readonly cq = new Quaternion();
+  private readonly ownPos = new Vector3();
   private static readonly ROLL90 = new Quaternion().setFromAxisAngle(X_AXIS, Math.PI / 2);
 
   constructor(private readonly parent: Object3D, private readonly camera: Object3D, glow: DataTexture) {
@@ -55,14 +59,18 @@ export class MuzzleFlash {
     this.mesh.setColorAt(0, this.c.set(0xffffff));
     parent.add(this.mesh);
     for (let i = 0; i < FLASH_CAPACITY; i++) {
-      this.flashes.push({ x: 0, y: 0, z: 0, q: new Quaternion(), size: 0.2, r: 1, g: 1, b: 1, age: 0 });
+      this.flashes.push({ x: 0, y: 0, z: 0, q: new Quaternion(), size: 0.2, r: 1, g: 1, b: 1, age: 0, own: false });
     }
   }
 
   get activeCount(): number { return this.count; }
 
-  /** (x,y,z): muzzle position, (dx,dy,dz): unit fire direction, size in metres (length of the cross quads). */
-  spawn(x: number, y: number, z: number, dx: number, dy: number, dz: number, color: number, size: number): void {
+  /**
+   * (x,y,z): muzzle position, (dx,dy,dz): unit fire direction, size in metres (length of the cross quads).
+   * `own`: the local player's flash; `update` then re-reads its position from `ownMuzzle` every frame so it stays on
+   * the gun while the player moves / turns (a world-fixed flash trails ~25 cm behind at 5 m/s).
+   */
+  spawn(x: number, y: number, z: number, dx: number, dy: number, dz: number, color: number, size: number, own = false): void {
     let f: Flash;
     if (this.count < FLASH_CAPACITY) f = this.flashes[this.count++]!;
     else {
@@ -78,10 +86,16 @@ export class MuzzleFlash {
     this.c.setHex(color);
     f.r = this.c.r; f.g = this.c.g; f.b = this.c.b;
     f.age = 0;
+    f.own = own;
   }
 
-  update(dt: number): void {
-    const cq = this.camera.quaternion; // camera is a direct child of the scene
+  /** `ownMuzzle` writes the player's current visual muzzle (world) and returns false when unavailable. */
+  update(dt: number, ownMuzzle: ((out: Vector3) => boolean) | null = null): void {
+    // World-space billboard orientation: the camera sits inside the rig (root yaw -> offset -> camera), so its local
+    // quaternion is not its world rotation (wrong whenever rigYaw != 0, on desktop and in XR).
+    const cq = this.camera.getWorldQuaternion(this.cq);
+    let ownValid = false;
+    let ownChecked = false;
     let i = 0, n = 0;
     while (i < this.count) {
       const f = this.flashes[i]!;
@@ -92,6 +106,10 @@ export class MuzzleFlash {
         continue;
       }
       const k = 1 - f.age / FLASH_LIFE;
+      if (f.own && ownMuzzle !== null) {
+        if (!ownChecked) { ownChecked = true; ownValid = ownMuzzle(this.ownPos); }
+        if (ownValid) { f.x = this.ownPos.x; f.y = this.ownPos.y; f.z = this.ownPos.z; }
+      }
       this.p.set(f.x, f.y, f.z);
       this.c.setRGB(f.r * k, f.g * k, f.b * k);
       // star (billboard)

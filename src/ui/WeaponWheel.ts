@@ -43,6 +43,8 @@ export class WeaponWheel extends Panel {
     this.mesh.name = 'weaponWheel';
     this.mesh.renderOrder = 30;
     this.mesh.visible = false;
+    // Transient modal overlay: never cut by walls or by the gun / hand it floats next to.
+    this.material.depthTest = false;
   }
 
   /** Highlighted weapon (null in the dead centre / while hidden). */

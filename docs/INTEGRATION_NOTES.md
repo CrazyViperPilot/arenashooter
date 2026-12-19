@@ -162,3 +162,16 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - Desktop tuning: `HUD_DESKTOP_SCALE` 1.9 at (−0.51, −0.28, −0.5) bottom-left; viewmodel `DESKTOP_SCALE` 0.45, offset (0.17, −0.16, −0.22).
 - Smoke baseline (M2): drawCalls 29 (peak 31), tris 5.3k, programs 23, particle peak 81/512 additive.
 - Screenshot script: scratchpad `m2shot.cjs` (stubs rAF; run with `NODE_PATH=/opt/node22/lib/node_modules`).
+
+## M2 review (T2.R)
+- Verification: typecheck, 364 tests (33 files), build, smoke green. New `tests/render/effects.test.ts` (billboard world rotation, own-flash follow, particle drop/steal).
+- **Firefight soak**: `__game.runFirefight({ seconds?, bots?, viewHz? })` → `FirefightStats` (draw-call peak/avg, triangles, particle peaks / dropped / stolen, beam / flash / projectile peaks, event counts, NaN). Adds up to 7 scripted `bot` actors after `world.start()` (respawnActor + resolveView), god-mode player; views at `viewHz` (default 90) on the sim clock, `gr.render()` every 4 ticks. `npm run smoke -- --firefight` runs it after the normal smoke and asserts drawCallsPeak ≤ 60, 0 dropped particles, beams < 32. M2 numbers: 39 peak / 35 avg calls, additive 385/512, alpha 54/64, beams 16, flashes 6, projectiles 14.
+- **Billboards**: `MuzzleFlash.update` and `PickupViews.sync` use `camera.getWorldQuaternion()` (the camera is a child of rig.offset under the yawed rig.root, so `camera.quaternion` is local). Any future camera-facing effect must do the same (or read `camera.matrixWorld`, as Beams does).
+- **Own muzzle flash**: `MuzzleFlash.spawn(..., own = false)` and `update(dt, ownMuzzle?)`; FxDirector passes `own = true` for the local player's flashes and `this.playerMuzzle` to update, so they stay on the gun instead of trailing in world space.
+- **Particle priority**: `emitAdditive/emitAlpha(..., steal = false)` — when full, `steal` recycles a live slot round-robin (counted in `additiveStolen/alphaStolen`), otherwise the emit is dropped (`additiveDropped/alphaDropped`). Explosion fireball cores and smoke steal; ProjectileViews skips rocket smoke while alpha ≥ 64 − 20 and exhaust / plasma glow while additive ≥ 512 − 128.
+- **GameSession**: damage haptic + red vignette intensity now = health + armor lost since the previous damage event / frame (`lastHealth`/`lastArmor` re-synced every frame), still ≥ 10. The `damage` event has no `amount`; adding one is an M3 follow-up.
+- **Vignette**: `VIGNETTE_INNER = 0.3` (was 0.45): ramp from ~37° to ~54° off-axis at the 0.2 m quad distance. Strength formula unchanged (§6.8).
+- **Viewmodel**: `XR_PITCH = 0` (was 0.1) to keep §6.6 "barrel = aim ray". Tune the grip rake on a headset instead.
+- **UI depth**: desktop HUD (`attachToCamera`) sets `material.depthTest = false` (walls are ≥ 0.3 m away, the HUD sits at 0.5 m); `attachToGrip` restores `true`. The weapon wheel always ignores depth (transient modal).
+- **Fader**: `toneMapped: false`, no Color allocation in `fadeTo`. **JumpPadViews**: shader time wraps every 50 s (seamless).
+

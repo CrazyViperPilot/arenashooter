@@ -72,6 +72,11 @@ class ParticlePool {
   readonly geometry: InstancedBufferGeometry;
   readonly material: ShaderMaterial;
   count = 0;
+  /** Emits rejected because the pool was full (perf review / smoke: must stay 0). */
+  dropped = 0;
+  /** Emits that overwrote a live particle (`steal`): high-priority effects when the pool is full. */
+  stolen = 0;
+  private stealNext = 0;
   private readonly posSize: Float32Array;
   private readonly colors: Float32Array;
   private readonly posAttr: InstancedBufferAttribute;
@@ -121,9 +126,19 @@ class ParticlePool {
   emit(
     x: number, y: number, z: number, vx: number, vy: number, vz: number,
     life: number, s0: number, s1: number, r: number, g: number, b: number, a: number, grav: number, drag: number,
+    steal = false,
   ): void {
-    if (this.count >= this.capacity) return;
-    const i = this.count++;
+    let i: number;
+    if (this.count < this.capacity) i = this.count++;
+    else if (steal) {
+      // Full: recycle a live slot round-robin (oldest-ish; invisible in a dense burst) instead of losing a key effect.
+      i = this.stealNext;
+      this.stealNext = (i + 1) % this.capacity;
+      this.stolen++;
+    } else {
+      this.dropped++;
+      return;
+    }
     this.px[i] = x; this.py[i] = y; this.pz[i] = z;
     this.vx[i] = vx; this.vy[i] = vy; this.vz[i] = vz;
     this.age[i] = 0; this.life[i] = life;
@@ -202,21 +217,29 @@ export class Particles {
   get glowTexture(): DataTexture { return this.tex; }
   get additiveCount(): number { return this.add.count; }
   get alphaCount(): number { return this.alpha.count; }
+  /** Emits dropped because a pool was full since construction. */
+  get additiveDropped(): number { return this.add.dropped; }
+  get alphaDropped(): number { return this.alpha.dropped; }
+  get additiveStolen(): number { return this.add.stolen; }
+  get alphaStolen(): number { return this.alpha.stolen; }
 
-  /** Additive glow particle. `a` is the starting alpha; it fades linearly to 0; size lerps s0 -> s1 (metres). */
+  /**
+   * Additive glow particle. `a` is the starting alpha; it fades linearly to 0; size lerps s0 -> s1 (metres).
+   * `steal`: when the pool is full, overwrite a live particle instead of dropping this one (explosion cores).
+   */
   emitAdditive(
     x: number, y: number, z: number, vx: number, vy: number, vz: number,
-    life: number, s0: number, s1: number, r: number, g: number, b: number, a = 1, grav = 0, drag = 0,
+    life: number, s0: number, s1: number, r: number, g: number, b: number, a = 1, grav = 0, drag = 0, steal = false,
   ): void {
-    this.add.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag);
+    this.add.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag, steal);
   }
 
-  /** Alpha-blended particle (smoke). */
+  /** Alpha-blended particle (smoke). `steal` as for emitAdditive. */
   emitAlpha(
     x: number, y: number, z: number, vx: number, vy: number, vz: number,
-    life: number, s0: number, s1: number, r: number, g: number, b: number, a = 0.5, grav = 0, drag = 0,
+    life: number, s0: number, s1: number, r: number, g: number, b: number, a = 0.5, grav = 0, drag = 0, steal = false,
   ): void {
-    this.alpha.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag);
+    this.alpha.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag, steal);
   }
 
   update(dt: number): void {

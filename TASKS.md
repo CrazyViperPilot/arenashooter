@@ -80,47 +80,47 @@ Goal: walk around the greybox `proto` map on desktop and in VR (smooth locomotio
 Goal: all 5 weapons, damage/health/armor, pickups with respawn timers, jump pads, HUD basics, weapon wheel, comfort basics — playable on an extended `proto`.
 
 ### Wave A (parallel)
-- [ ] **T2.1 All weapons: projectiles and splash** `[Sonnet-high]`
+- [x] **T2.1 All weapons: projectiles and splash** `[Sonnet-high]`
   - Owns: `src/sim/{weapons,hitscan,projectiles}.ts`, `src/config/weapons.ts`, `tests/sim/{weapons,projectiles}.test.ts`.
   - Do: projectile pool (`spawnProjectile`, `updateProjectiles`: swept world `traceBox(radius)`, actor `rayCapsule`, owner grace 0.1 s, lifetime), rocket and plasma impact + splash (§7.3: falloff, LOS check, self scaling, knockback with +0.3 up bias), `projectileFired` / `projectileHit` events; shotgun and rail specifics verified (12 pellets, pierce, rail `weaponReady`).
   - Done when: rocket travel time, splash falloff, splash blocked by wall, self-damage ×0.5 and rocket-jump height (full knockback ≥ 1.5 m extra apex), plasma rate/damage tests pass.
-- [ ] **T2.2 Damage, armor, pickups, status** `[Sonnet-med]`
+- [x] **T2.2 Damage, armor, pickups, status** `[Sonnet-med]`
   - Owns: `src/sim/{damage,pickups,status}.ts`, `src/config/pickups.ts`, `tests/sim/{damage,pickups,status}.test.ts`.
   - Do: `PICKUPS` table (§4.9), `createPickupStates`, `updatePickups` (touch radius vs capsule segment, give rules, caps, `pickup`/`pickupRespawn` events, initial delays), overcap decay, pulse regen, spawn protection, kill volume and `void` credit hook (`lastAttacker` within `VOID_CREDIT_WINDOW`).
   - Done when: all give-rule/cap/timer/decay tests pass; mega initial delay 20 s verified.
-- [ ] **T2.3 Jump pads, movement feel, proto extension** `[Sonnet-med]`
+- [x] **T2.3 Jump pads, movement feel, proto extension** `[Sonnet-med]`
   - Owns: `src/sim/{jumpPads,movement}.ts`, `src/maps/{proto,validate}.ts`, `tests/sim/jumppads.test.ts`, `tests/maps/validate.test.ts`.
   - Do: `computeLaunch`, `createPadStates`, `updateJumpPads` (§7.3), knockback interplay with `takeoffSpeed`, landing event tuning; proto: 2 pads (to the 3 m platform and onto a new 7 m tower), one pickup of every kind, 6 spawns; extend `validateMap` with pickups-grounded and simulated pad-landing checks (ARCHITECTURE §9.2).
   - Done when: analytic launch hits target within 0.1 m, simulated actor lands within 1.0 m for both proto pads, `validateMap(proto)` passes.
-- [ ] **T2.4 Projectile, pickup, pad views and effects** `[Sonnet-med]`
+- [x] **T2.4 Projectile, pickup, pad views and effects** `[Sonnet-med]`
   - Owns: `src/render/{ProjectileViews,PickupViews,JumpPadViews}.ts`, `src/render/effects/{Particles,MuzzleFlash,Beams,FxDirector}.ts`.
   - Do: §9.1 effects at greybox fidelity: instanced rockets/plasma (interpolated), rocket smoke emission, particle systems (additive 512 / alpha 64, view-space billboards, active-range uploads), muzzle flashes, rail beam, shotgun streaks, impacts, explosions (fireball + sparks + smoke), pickup holograms (instanced per kind, bob/spin, hidden while unavailable), pad discs with animated rings.
   - Done when: all systems pooled and preallocated; a debug key (`?debug=1`, key `F`) spawns every effect once for visual checks; draw calls added ≤ 25.
-- [ ] **T2.5 Viewmodels for all weapons** `[Sonnet-med]`
+- [x] **T2.5 Viewmodels for all weapons** `[Sonnet-med]`
   - Owns: `src/render/viewmodels/{Viewmodel,weaponModels}.ts`.
   - Do: 5 distinct procedural viewmodels (§9.1 silhouettes, identity colours, ≤ 4 k tris each), simplified pickup/bot LOD builders (≤ 600 tris), switch/recoil/reload animations, Breacher pump on cooldown, Lancer charge bar, on-gun ammo display (CanvasTexture 128×64, redraw only on change).
   - Done when: the three builders keep their T1.8 signatures; triangle counts asserted in `tests/render/weaponModels.test.ts`.
-- [ ] **T2.6 HUD, weapon wheel, hit indicators, panel base** `[Sonnet-med]`
+- [x] **T2.6 HUD, weapon wheel, hit indicators, panel base** `[Sonnet-med]`
   - Owns: `src/ui/{Panel,widgets,theme,Hud,WeaponWheel,HitIndicators}.ts`, `src/render/Reticle.ts`.
   - Do: `Panel` base (§4.18), widgets, UI theme; wrist HUD (§6.7: health/armor bars + numbers, ammo, frags/rank placeholder, timer; look-to-expand; desktop mode attached to camera); weapon wheel (5 sectors per `WEAPON_ORDER`, owned/ammo state, highlight from `wheelStick`, confirm on release); damage direction arcs; reticle hit marker / kill marker.
   - Done when: HUD redraws ≤ 10 Hz and only when values change; wheel selection uses `wheelSectorFromStick`.
-- [ ] **T2.7 Comfort basics** `[Sonnet-med]`
+- [x] **T2.7 Comfort basics** `[Sonnet-med]`
   - Owns: `src/xr/{Vignette,Fader,haptics}.ts`, `tests/xr/vignette.test.ts`.
   - Do: §6.8 vignette mesh + `vignetteTarget`, snap-turn pulse, damage tint pulse API; §6.9 fader API (`fadeTo(color, opacity, seconds): Promise<void>`); haptics helper scaled by settings.
   - Done when: `vignetteTarget` tests pass; both meshes are hidden when inactive (0 draw calls).
 
 ### Wave B
-- [ ] **T2.8 Integration** `[Sonnet-high]`
+- [x] **T2.8 Integration** `[Sonnet-high]`
   - Owns: `src/app/{App,GameSession}.ts`, `src/debug/{debugHook,DebugDraw}.ts`, `scripts/smoke.mjs`.
   - Do: wire all M2 systems into `GameSession` (views, effects, HUD, wheel, hit indicators, vignette, fader for respawn/death, haptics on fire/damage/pickup), apply `Settings.autoSwitch` and knockback scale; debug hook `give`, `setGod`, `teleport`; `runSmoke` additionally teleports the player onto the proto shotgun pickup → smoke asserts `eventCounts.pickup ≥ 1` and the draw-call budget.
   - Done when: smoke passes; desktop playthrough on proto: every weapon fires with effects, pickups work and respawn, pads launch.
 
 ### M2 Review & test loop — T2.R `[Opus-high]`
-- [ ] All checks green (typecheck, test, build, smoke).
-- [ ] Weapon feel review: rates, damage, projectile speeds vs. ARCHITECTURE table; record tuning proposals (applied in M5).
-- [ ] Perf: proto with all effects firing ≤ 60 draw calls; particle and beam pools never exhausted in a 60 s scripted firefight (log high-water marks).
-- [ ] Comfort review: vignette strengths, fades, haptics.
-- [ ] Manual Quest checklist items 1–5 if available; playtest notes below.
+- [x] All checks green (typecheck, test, build, smoke).
+- [x] Weapon feel review: rates, damage, projectile speeds vs. ARCHITECTURE table; record tuning proposals (applied in M5).
+- [x] Perf: proto with all effects firing ≤ 60 draw calls; particle and beam pools never exhausted in a 60 s scripted firefight (log high-water marks). **`npm run smoke -- --firefight`: peak 39 calls, additive 385/512, alpha 54/64, beams 16/32, 0 dropped.**
+- [x] Comfort review: vignette strengths, fades, haptics.
+- [ ] Manual Quest checklist items 1–5 if available; playtest notes below. **Pending — no headset; listed in Playtest notes (2026-12-19, M2).**
 
 ---
 
@@ -254,6 +254,16 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - **Pending (no headset)**: ARCHITECTURE §11.3 items 1–4 on a Quest 3 — (1) HTTPS load, Enter VR, steady 72 Hz, no stutter when firing; (2) floor height standing/seated, left-handed mirroring; (3) snap/smooth turn feel, no camera motion on death/respawn; (4) viewmodel aligned with the controller (target-ray offset `XR_OFFSET`), reticle on target, haptics on fire/damage.
 - Headset-only risks to watch in that check: controller target-ray vs grip angle makes the gun look tilted (tune `XR_OFFSET`/rotation in T2.5/M4); first spawn assumes head (0, 1.6, 0) and headYaw 0 until the first XR sample (spawn yaw can be off if the user is not facing the reference-space forward at Enter VR — re-place the rig on XR start in M2); XR blur auto-resumes without a Resume click; no in-VR pause indication yet (Y toggles pause silently); hand-tracking-only shows no "use controllers" message yet.
 - Follow-ups for M2: in-VR pause menu + explicit Resume after blur (T2 UI), re-prime the player command head on XR start and respawn the rig there, interpolate bot `viewYaw`, analog low-speed creep vs FRICTION (consider friction-only-when-no-wish if players notice), viewmodel looks oversized on desktop (offset/scale pass), pillar `dark` material reads as pure black under the grey theme.
+
+### 2026-12-19 — M2 review (T2.R)
+- Green: typecheck, 364 unit tests (33 files), build, smoke (proto: 29 calls / peak 31, 5.3 k tris, 23 programs, kills 2, pickup / jumpPad / projectileHit ≥ 1).
+- **Perf soak** (new `__game.runFirefight`, `npm run smoke -- --firefight`): 60 s sim on proto, god-mode player + 7 scripted shooters (kind `bot`, no AI) strafing, hopping and cycling all 5 weapons; views at 90 Hz sim clock, render every 4 ticks. Result: draw calls peak 39 / avg 35 (budget 60), 8.6 k tris, 23 programs; particles additive 385/512, alpha 54/64, 0 dropped, 0 stolen; beams 16/32; muzzle flashes 6/8; projectiles 14/64; 1439 shots, 56 kills, no NaN; view update ≈ 0.06 ms per frame (desktop V8). Before the fix the alpha pool hit 64 and dropped 17 puffs (rocket smoke trails).
+- **Fixes**: pickup halos and muzzle-flash stars billboarded with the camera's *local* quaternion (wrong whenever rigYaw ≠ 0 — desktop and XR); the player's own muzzle flash stayed world-fixed and trailed ~25 cm behind the gun at 5 m/s (now follows the viewmodel muzzle); particle priority (trails yield near full, explosions recycle slots); damage haptic/flash intensity ignored armor and drifted after health pickups; vignette ramp sat outside the Quest field of view (inner 0.45 → 0.3); `XR_PITCH` 0.1 → 0 (barrel = aim ray); desktop HUD / weapon wheel no longer cut by walls (depthTest off); fader not tone-mapped; jump-pad shader time wrapped. Details: docs/INTEGRATION_NOTES.md "M2 review".
+- **Weapon feel** (config matches the §4.8 table exactly). Sustained DPS: plasma 140 (+ splash), rocket 118, pulse 89 (TTK 100 hp ≈ 1.1 s), shotgun 76 point-blank (≈ 72 per blast ≤ 5 m, ≈ 15 at 10 m), rail 67 (one-shot to 100 hp). Tuning proposals for M5 (not applied): (a) plasma is the DPS king at mid range → consider 12 dmg (120 DPS) or cooldown 0.11 if it dominates playtests; (b) rail one-shots are harsh in VR where hand aim is shakier than bot aim → cap bot rail accuracy per difficulty (M3) and consider 90 dmg; (c) pulse haptic 0.25 / 20 ms at 11 Hz may numb the hand over a match → 0.15 or every 2nd shot; (d) default knockback `reduced` makes rocket jumps ~0.5 m (rocket jumping effectively off) — expose `full` clearly in the M3 settings menu; (e) rocket 22 m/s / plasma 38 m/s are Q3-like and dodgeable at 5 m/s move speed: keep.
+- **Comfort**: vignette levels 0.35 / 0.55 / 0.75, attack 0.08 s / release 0.25 s, snap pulse 80 % of level for 0.12 s, airborne +0.3 (pads trigger it) — sensible; the ramp radius was the real problem (fixed above, still needs a headset check). Fades: death → dark red 50 % over 1 s, respawn instant cut to black then 0.25 s fade-in (no fade-out exists because the spawn happens at once; the cut is comfortable), XR pause dim 40 %. Haptics: fire per §4.8 table (dominant), damage 80 ms both hands 0.2..1, pickup 0.2 / 30 ms off-hand — fine.
+- **Pending (no headset)**: ARCHITECTURE §11.3 items 1–5 on a Quest 3 — (1) 72 Hz steady incl. the firefight load (rocket spam, 8 actors), no stutter on first explosion / first pickup (shader warm-up); (2) floor height standing/seated, left-handed mirroring (HUD moves to the right wrist, wheel to the left hand); (3) snap/smooth turn, vignette visibility at low/medium/high with the new ramp, no camera motion on death/respawn; (4) gun aligned with the controller with `XR_PITCH = 0`, reticle on target, haptics; (5) wrist HUD readable at a glance (orientation assumes grip +Y = top of the fist, panel tilted 0.35 rad toward the wrist), look-to-expand triggers, weapon wheel readable and facing the head.
+- Headset-only risks: wrist HUD mount orientation (grip-space axes); vignette ramp now 37°–54° off-axis (verify it is visible but not distracting); XR billboards and hit indicators use the camera pose of the previous frame (three updates the XR camera inside `render`) — 1 frame, negligible; the weapon wheel ignores depth, so the off hand passing in front of it reads oddly in stereo.
+- Follow-ups for M3: rerun `npm run smoke -- --firefight` with real bot AI (7 Nightmare bots) and keep the 0-dropped / ≤ 60 calls assertions; add an `amount` field to the `damage` event (haptics/vignette currently derive it from health + armor deltas); settings menu to drive `App.applySettings()` (vignette, knockback, haptics); still open from M1: in-VR pause menu + explicit Resume, hand-tracking "use controllers" notice, bot `viewYaw` interpolation.
 
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.

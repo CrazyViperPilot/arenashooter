@@ -16,9 +16,16 @@ import {
 import { MAX_PROJECTILES } from '../config/constants';
 import { WEAPONS } from '../config/weapons';
 import type { World } from '../sim/World';
-import { fxRand, type Particles } from './effects/Particles';
+import { ADDITIVE_CAPACITY, ALPHA_CAPACITY, fxRand, type Particles } from './effects/Particles';
 
 const SMOKE_INTERVAL = 0.03;
+/**
+ * Trails are the lowest-priority particles: they are skipped while a pool is this close to full, leaving room for
+ * explosions (6 smoke puffs, ~30 additive each). M2 firefight (8 shooters): alpha peaked at 64 and dropped puffs
+ * without this.
+ */
+const TRAIL_ALPHA_RESERVE = 20;
+const TRAIL_ADDITIVE_RESERVE = 128;
 const PLASMA_TRAIL_INTERVAL = 0.02;
 const Z_AXIS = new Vector3(0, 0, 1);
 const ROCKET_COLOR = WEAPONS.rocket.color;
@@ -125,6 +132,7 @@ export class ProjectileViews {
 
   /** Trail particles, driven by the render clock. */
   update(dt: number): void {
+    const P = this.particles;
     for (let i = 0; i < MAX_PROJECTILES; i++) {
       const k = this.kind[i]!;
       if (k === 0) continue;
@@ -132,13 +140,14 @@ export class ProjectileViews {
       const dx = this.dx[i]!, dy = this.dy[i]!, dz = this.dz[i]!;
       if (k === 1) {
         // exhaust glow every frame
-        this.particles.emitAdditive(x - dx * 0.3, y - dy * 0.3, z - dz * 0.3, 0, 0, 0, 0.1, 0.28, 0.06, 1, 0.55, 0.2, 0.9);
+        if (P.additiveCount < ADDITIVE_CAPACITY - TRAIL_ADDITIVE_RESERVE) P.emitAdditive(x - dx * 0.3, y - dy * 0.3, z - dz * 0.3, 0, 0, 0, 0.1, 0.28, 0.06, 1, 0.55, 0.2, 0.9);
         this.timer[i]! += dt;
         let guard = 0;
         while (this.timer[i]! >= SMOKE_INTERVAL && guard++ < 3) {
           this.timer[i]! -= SMOKE_INTERVAL;
+          if (P.alphaCount >= ALPHA_CAPACITY - TRAIL_ALPHA_RESERVE) continue;
           const g = 0.5 + 0.15 * fxRand();
-          this.particles.emitAlpha(
+          P.emitAlpha(
             x - dx * 0.35 + (fxRand() - 0.5) * 0.05, y - dy * 0.35 + (fxRand() - 0.5) * 0.05, z - dz * 0.35 + (fxRand() - 0.5) * 0.05,
             (fxRand() - 0.5) * 0.4, 0.25 + fxRand() * 0.2, (fxRand() - 0.5) * 0.4,
             0.5, 0.1, 0.45, g, g, g * 1.05, 0.4, 0, 1.2,
@@ -147,11 +156,12 @@ export class ProjectileViews {
         if (this.timer[i]! > SMOKE_INTERVAL) this.timer[i] = 0;
       } else {
         // bright core glow every frame + sparse fading trail
-        this.particles.emitAdditive(x, y, z, 0, 0, 0, 0.05, 0.42, 0.3, 0.72, 0.4, 1, 0.8);
+        if (P.additiveCount >= ADDITIVE_CAPACITY - TRAIL_ADDITIVE_RESERVE) continue;
+        P.emitAdditive(x, y, z, 0, 0, 0, 0.05, 0.42, 0.3, 0.72, 0.4, 1, 0.8);
         this.timer[i]! += dt;
         if (this.timer[i]! >= PLASMA_TRAIL_INTERVAL) {
           this.timer[i] = 0;
-          this.particles.emitAdditive(x, y, z, (fxRand() - 0.5) * 0.3, (fxRand() - 0.5) * 0.3, (fxRand() - 0.5) * 0.3, 0.22, 0.2, 0.02, 0.65, 0.35, 1, 0.65);
+          P.emitAdditive(x, y, z, (fxRand() - 0.5) * 0.3, (fxRand() - 0.5) * 0.3, (fxRand() - 0.5) * 0.3, 0.22, 0.2, 0.02, 0.65, 0.35, 1, 0.65);
         }
       }
     }

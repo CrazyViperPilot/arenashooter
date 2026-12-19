@@ -132,6 +132,7 @@ export class Hud extends Panel {
     this.baseScale = 1;
     this.mesh.position.set(0, 0.045, 0.07);
     this.mesh.rotation.set(-Math.PI / 2 + 0.35, 0, 0);
+    this.material.depthTest = true; // world-space wrist panel: occluded normally (stereo-correct)
     grip.add(this.mesh);
   }
 
@@ -143,6 +144,9 @@ export class Hud extends Panel {
     this.mesh.position.set(-0.51, -0.28, -0.5);
     this.mesh.rotation.set(0, 0, 0);
     this.expand = 1;
+    // Head-locked 0.5 m in front of the eye: the eye can be 0.3 m from a wall (hull half width), so without this the
+    // wall would cut through the HUD. Desktop only (mono), so ignoring depth is safe.
+    this.material.depthTest = false;
     camera.add(this.mesh);
     this.applyLook();
   }

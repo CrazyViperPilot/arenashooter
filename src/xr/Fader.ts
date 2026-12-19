@@ -1,5 +1,5 @@
 // Full-view colour fader (ARCHITECTURE §6.9). Head-locked quad; hidden at opacity ~0.
-import { Color, Mesh, MeshBasicMaterial, PlaneGeometry, type Object3D } from 'three';
+import { Mesh, MeshBasicMaterial, PlaneGeometry, type Object3D } from 'three';
 
 export const FADE_BLACK = 0x000000;
 export const FADE_RED = 0x300404;
@@ -15,7 +15,7 @@ export class Fader {
   private resolve: (() => void) | null = null;
 
   constructor() {
-    this.material = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false });
+    this.material = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false });
     this.mesh = new Mesh(new PlaneGeometry(2, 2), this.material);
     this.mesh.name = 'comfort.fader';
     this.mesh.position.set(0, 0, -0.15);
@@ -39,7 +39,7 @@ export class Fader {
    */
   fadeTo(color: number, opacity: number, seconds: number): Promise<void> {
     this.finish();
-    if (opacity > 0) this.material.color.set(new Color(color));
+    if (opacity > 0) this.material.color.setHex(color);
     this.to = Math.min(1, Math.max(0, opacity));
     this.from = this.opacity;
     this.t = 0;

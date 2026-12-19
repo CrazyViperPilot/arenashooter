@@ -1,0 +1,81 @@
+// Match configuration (ARCHITECTURE §4.13, config part). MatchState lives with sim/match.ts (T1.6).
+import { MAX_ACTORS } from './constants';
+import {
+  DIFFICULTY_IDS, MAP_IDS, MOVE_SPEED_IDS,
+  type ActorId, type DifficultyId, type MapId, type MatchPhase, type MoveSpeedId,
+} from '../core/types';
+
+export interface MatchConfig {
+  mapId: MapId;
+  botCount: number; // 0..7 (menu: 1..7; 0 only for debug)
+  difficulty: DifficultyId;
+  fragLimit: number; // 0 = off
+  timeLimitMin: number; // 0 = off; at least one limit non-zero
+  moveSpeed: MoveSpeedId; // applies to ALL actors
+  seed: number;
+  playerKnockbackScale: number; // from Settings.knockback: full 1, reduced 0.5, off 0
+  spectate: boolean; // debug/autotest: no player actor
+  dummies: number; // debug: target dummies at map.dummySpots
+}
+
+export const DEFAULT_MATCH: MatchConfig = {
+  mapId: 'foundry',
+  botCount: 4,
+  difficulty: 'medium',
+  fragLimit: 15,
+  timeLimitMin: 10,
+  moveSpeed: 'standard',
+  seed: 1,
+  playerKnockbackScale: 0.5,
+  spectate: false,
+  dummies: 0,
+};
+
+export const FRAG_LIMIT_OPTIONS = [0, 5, 10, 15, 20, 25, 30, 50] as const;
+export const TIME_LIMIT_OPTIONS = [0, 3, 5, 10, 15, 20] as const;
+
+export interface MatchState {
+  phase: MatchPhase;
+  phaseStart: number;
+  playTime: number;
+  leader: ActorId;
+  tied: boolean;
+  firstBlood: boolean;
+  winner: ActorId;
+  draw: boolean;
+  warnedMask: number; // bit per timeWarning sent
+  fragsLeftSent: number; // lowest frags-left value announced
+}
+
+function num(v: unknown, fallback: number, lo: number, hi: number, integer: boolean): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return fallback;
+  const c = Math.min(hi, Math.max(lo, v));
+  return integer ? Math.round(c) : c;
+}
+
+function oneOf<T extends string>(v: unknown, list: readonly T[], fallback: T): T {
+  return typeof v === 'string' && (list as readonly string[]).includes(v) ? (v as T) : fallback;
+}
+
+/** Fills missing / invalid fields from DEFAULT_MATCH and clamps. Both limits 0 → fragLimit 15. Always returns a new object. */
+export function validateMatchConfig(c: Partial<MatchConfig>): MatchConfig {
+  const d = DEFAULT_MATCH;
+  const r = (c ?? {}) as Record<string, unknown>;
+  const spectate = typeof r.spectate === 'boolean' ? r.spectate : d.spectate;
+  const botCount = num(r.botCount, d.botCount, 0, MAX_ACTORS - 1, true);
+  const maxDummies = Math.max(0, MAX_ACTORS - botCount - (spectate ? 0 : 1));
+  const out: MatchConfig = {
+    mapId: oneOf(r.mapId, MAP_IDS, d.mapId),
+    botCount,
+    difficulty: oneOf(r.difficulty, DIFFICULTY_IDS, d.difficulty),
+    fragLimit: num(r.fragLimit, d.fragLimit, 0, 999, true),
+    timeLimitMin: num(r.timeLimitMin, d.timeLimitMin, 0, 120, true),
+    moveSpeed: oneOf(r.moveSpeed, MOVE_SPEED_IDS, d.moveSpeed),
+    seed: num(r.seed, d.seed, 0, 0xffffffff, true),
+    playerKnockbackScale: num(r.playerKnockbackScale, d.playerKnockbackScale, 0, 1, false),
+    spectate,
+    dummies: num(r.dummies, d.dummies, 0, maxDummies, true),
+  };
+  if (out.fragLimit === 0 && out.timeLimitMin === 0) out.fragLimit = 15;
+  return out;
+}

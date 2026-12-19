@@ -1,0 +1,140 @@
+// Persistent user settings (ARCHITECTURE §4.15).
+import { validateMatchConfig, DEFAULT_MATCH, type MatchConfig } from './match';
+import type { Hand } from '../core/types';
+
+export interface Settings {
+  version: 1;
+  dominantHand: Hand; // default 'right'
+  turnMode: 'snap' | 'smooth'; // default 'snap'
+  snapAngleDeg: 30 | 45 | 60 | 90; // default 45
+  smoothTurnDegPerSec: number; // 60..180, default 120
+  moveDirection: 'head' | 'controller'; // default 'controller' (off-hand controller)
+  vignette: 'off' | 'low' | 'medium' | 'high'; // default 'medium'
+  seated: boolean; // default false
+  heightOffset: number; // m, -0.5..1.0, default 0
+  knockback: 'full' | 'reduced' | 'off'; // default 'reduced'
+  reticle: 'dot' | 'dotBeam' | 'off'; // default 'dot'
+  autoSwitch: 'never' | 'better' | 'always'; // default 'better' (higher slot than current)
+  quality: 'performance' | 'balanced' | 'quality'; // default 'balanced'
+  refreshRate: 72 | 90; // default 72
+  masterVolume: number; // 0..1, default 0.8
+  sfxVolume: number; // default 1
+  announcerVolume: number; // default 1
+  ambienceVolume: number; // default 0.5
+  subtitles: boolean; // default true
+  haptics: number; // 0..1, default 1
+  mouseSensitivity: number; // default 1 (clamped 0.1..5)
+  invertY: boolean;
+  showStats: boolean;
+}
+
+export const SETTINGS_KEY = 'arenashooter.settings.v1';
+export const LAST_MATCH_KEY = 'arenashooter.match.v1';
+export interface KeyValueStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export const DEFAULT_SETTINGS: Readonly<Settings> = {
+  version: 1,
+  dominantHand: 'right',
+  turnMode: 'snap',
+  snapAngleDeg: 45,
+  smoothTurnDegPerSec: 120,
+  moveDirection: 'controller',
+  vignette: 'medium',
+  seated: false,
+  heightOffset: 0,
+  knockback: 'reduced',
+  reticle: 'dot',
+  autoSwitch: 'better',
+  quality: 'balanced',
+  refreshRate: 72,
+  masterVolume: 0.8,
+  sfxVolume: 1,
+  announcerVolume: 1,
+  ambienceVolume: 0.5,
+  subtitles: true,
+  haptics: 1,
+  mouseSensitivity: 1,
+  invertY: false,
+  showStats: false,
+};
+
+function oneOf<T extends string | number>(v: unknown, list: readonly T[], fallback: T): T {
+  return (list as readonly unknown[]).includes(v) ? (v as T) : fallback;
+}
+function num(v: unknown, fallback: number, lo: number, hi: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
+}
+function bool(v: unknown, fallback: boolean): boolean {
+  return typeof v === 'boolean' ? v : fallback;
+}
+
+/** Merge onto defaults, clamp, drop unknown keys. Never throws; always returns a fresh object. */
+export function validateSettings(raw: unknown): Settings {
+  const d = DEFAULT_SETTINGS;
+  const r: Record<string, unknown> = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  return {
+    version: 1,
+    dominantHand: oneOf(r.dominantHand, ['left', 'right'] as const, d.dominantHand),
+    turnMode: oneOf(r.turnMode, ['snap', 'smooth'] as const, d.turnMode),
+    snapAngleDeg: oneOf(r.snapAngleDeg, [30, 45, 60, 90] as const, d.snapAngleDeg),
+    smoothTurnDegPerSec: num(r.smoothTurnDegPerSec, d.smoothTurnDegPerSec, 60, 180),
+    moveDirection: oneOf(r.moveDirection, ['head', 'controller'] as const, d.moveDirection),
+    vignette: oneOf(r.vignette, ['off', 'low', 'medium', 'high'] as const, d.vignette),
+    seated: bool(r.seated, d.seated),
+    heightOffset: num(r.heightOffset, d.heightOffset, -0.5, 1.0),
+    knockback: oneOf(r.knockback, ['full', 'reduced', 'off'] as const, d.knockback),
+    reticle: oneOf(r.reticle, ['dot', 'dotBeam', 'off'] as const, d.reticle),
+    autoSwitch: oneOf(r.autoSwitch, ['never', 'better', 'always'] as const, d.autoSwitch),
+    quality: oneOf(r.quality, ['performance', 'balanced', 'quality'] as const, d.quality),
+    refreshRate: oneOf(r.refreshRate, [72, 90] as const, d.refreshRate),
+    masterVolume: num(r.masterVolume, d.masterVolume, 0, 1),
+    sfxVolume: num(r.sfxVolume, d.sfxVolume, 0, 1),
+    announcerVolume: num(r.announcerVolume, d.announcerVolume, 0, 1),
+    ambienceVolume: num(r.ambienceVolume, d.ambienceVolume, 0, 1),
+    subtitles: bool(r.subtitles, d.subtitles),
+    haptics: num(r.haptics, d.haptics, 0, 1),
+    mouseSensitivity: num(r.mouseSensitivity, d.mouseSensitivity, 0.1, 5),
+    invertY: bool(r.invertY, d.invertY),
+    showStats: bool(r.showStats, d.showStats),
+  };
+}
+
+function readJson(store: KeyValueStore | null, key: string): unknown {
+  if (!store) return undefined;
+  try {
+    const s = store.getItem(key);
+    return s === null ? undefined : JSON.parse(s);
+  } catch {
+    return undefined;
+  }
+}
+
+function writeJson(store: KeyValueStore | null, key: string, value: unknown): void {
+  if (!store) return;
+  try {
+    store.setItem(key, JSON.stringify(value));
+  } catch {
+    // quota / private mode: ignore
+  }
+}
+
+export function loadSettings(store: KeyValueStore | null): Settings {
+  return validateSettings(readJson(store, SETTINGS_KEY));
+}
+
+export function saveSettings(s: Settings, store: KeyValueStore | null): void {
+  writeJson(store, SETTINGS_KEY, validateSettings(s));
+}
+
+export function loadLastMatch(store: KeyValueStore | null): MatchConfig {
+  const raw = readJson(store, LAST_MATCH_KEY);
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return validateMatchConfig(DEFAULT_MATCH);
+  return validateMatchConfig(raw as Partial<MatchConfig>);
+}
+
+export function saveLastMatch(c: MatchConfig, store: KeyValueStore | null): void {
+  writeJson(store, LAST_MATCH_KEY, validateMatchConfig(c));
+}

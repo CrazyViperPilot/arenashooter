@@ -224,3 +224,11 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `NavNode`: `pos` (feet), `links`, `pickup`, `spawn`, `pad`, `padTarget`, tactical `cover` (8-dir bitmask), `exposure` (0..1), `ledge` (8-dir bitmask); dirs `NAV_DIRS`. `NavLink`: `kind` walk|drop|jump|pad, `cost`, `length`, `action`, `speed`, `hint`.
 - Traversal: walk → steer to `to`; drop → speed ≤ `link.speed`, push past `action`, ledge safety off; jump → speed ≤ `link.speed`, press jump within `JUMP_TAKEOFF_RADIUS` 0.25 m of `action` (or once past), steer to `to`; pad → walk onto pad node, zero input until grounded near `to`.
 - Per map nodes/gen ms: proto 245/12, foundry 414/54, reactor 387/46, spire 394/23. `navDebugLines`/`navDebugColors` for DebugDraw.
+
+## T3.9 Bot brain
+- Wiring (also in `src/ai/BotManager.ts` header): nav generated once per map load (`generateNavGraph(map, col)`); per match: `new World(...)` → add player first (unless spectate) → `new BotManager(world, nav, config.difficulty, config.seed)` → `bots.addBots(config.botCount)` → `world.start()` (order matters). New BotManager for every match incl. rematch.
+- Per tick: `builder.writeTo(player.cmd)` → `bots.update()` (no args) → `world.step()` → `world.drainEvents(evts)` → `bus.emit` each → **`bots.onEvents(evts)` every tick** (hearing/damage/deaths).
+- Also `addBot(actor, difficulty?)`, `brainOf(id)`, `debug()` (per bot: name, state, target, goal, move mode, path, weapon, health/armor, stuck time, metrics travel/pads/voidDeaths/airSaves).
+- `config/difficulty.ts`: §8.6 values + aim/flinch fields (VR accuracy caps: pulse@15 m ~11/25/40/50 %, rail@25 m ~5/9/20/27 % easy→nightmare). `config/botNames.ts`: original names (Kerf, Gloam, Patina, Shim, Ostra-9, Halcyon, Lichen, Scoria), `PLAYER_COLOR`.
+- Perf: bots+world ≤ 0.042 ms/tick for 7 nightmare bots (desktop Node). Medium 4 bots 120 s: 18–23 kills/arena, 365–441 m travel/bot, max stuck 1.7 s.
+- Known: in 7-bot nightmare bots live ~8 s, pulse gets ~90 % of kills (balance → M5). No rocket jumps.

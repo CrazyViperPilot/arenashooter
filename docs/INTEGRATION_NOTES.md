@@ -87,3 +87,12 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `damageDealt` = armor absorbed + health lost (no overkill, others only). Health may be fractional → round for display.
 - Hit capsule spans feet → 1.7 m (radius 0.32); eye height 1.6 sits in the top hemisphere → bots should aim at chest (~1.1 m), not eyes.
 - A shot whose aimOrigin is inside geometry hits nothing (trace starts solid).
+
+## T1.9 App integration, debug hook
+- `App` owns the frame loop (§5); `GameSession` owns one match (colliders, world, level view, bot views, viewmodel, reticle, fx, haptics subscription). Boot → proto match with 2 dummies behind DesktopOverlay; "Play on desktop" starts + pointer lock; pause on pointer-lock loss, tab hidden, XR visibility, Esc/Y.
+- Spawn events → `fx.clear()` + `rig.resetSmoothing()`.
+- `debugHook`: full §4.19 API + `clearPlayerCommand()`. `runSmoke` steps the sim synchronously (frame loop held), teleports player 6 m from the dummy, 6 s scripted chest-height fire, then 3 renders. `?debug=1` = collider AABB wireframe.
+- Default match config: 0 bots, 2 dummies, map proto (also for `?map=` in M1).
+- XR start doesn't re-prime the command head; first spawn assumes head (0,1.6,0).
+- **Lighting**: `Environment.apply` multiplies hemi/sun intensities by π (three r187 physical lights). Theme intensities are albedo-like multipliers.
+- Smoke baseline (M1): drawCalls 10, triangles 2620, programs 12, ~2 ms per sim second.

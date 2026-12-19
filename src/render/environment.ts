@@ -36,9 +36,10 @@ export class Environment {
   apply(p: EnvironmentParams): number {
     this.hemi.color.setHex(p.hemi.sky);
     this.hemi.groundColor.setHex(p.hemi.ground);
-    this.hemi.intensity = p.hemi.intensity;
+    // three r155+ lights are physical (no implicit PI): scale so theme intensities read as albedo multipliers.
+    this.hemi.intensity = p.hemi.intensity * Math.PI;
     this.sun.color.setHex(p.sun.color);
-    this.sun.intensity = p.sun.intensity;
+    this.sun.intensity = p.sun.intensity * Math.PI;
     // Light shines from -dir toward the origin: position = -dir * 50, target at origin.
     this.sun.position.set(-p.sun.dir[0], -p.sun.dir[1], -p.sun.dir[2]).normalize().multiplyScalar(50);
     this.sun.target.position.set(0, 0, 0);

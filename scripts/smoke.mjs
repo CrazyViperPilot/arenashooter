@@ -1,5 +1,6 @@
 // Headless smoke test: builds, serves dist via `vite preview`, loads the page
-// in Chromium (SwiftShader WebGL) and fails on console or page errors.
+// in Chromium (SwiftShader WebGL), runs __game.runSmoke() and fails on console / page errors
+// or when the SmokeStats assertions below do not hold.
 import { spawn, execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
@@ -9,6 +10,9 @@ const { chromium } = require('playwright');
 const PORT = 4173;
 const URL = `http://localhost:${PORT}/?autotest=1`;
 const READY_TIMEOUT_MS = 20_000;
+
+// SmokeStats limits (ARCHITECTURE §11.4, M1/M2).
+const MAX_DRAW_CALLS = 120;
 
 const log = (...args) => console.log('[smoke]', ...args);
 
@@ -24,6 +28,14 @@ async function waitForServer(url, timeoutMs) {
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`Preview server did not respond at ${url} within ${timeoutMs} ms`);
+}
+
+function assertStats(stats) {
+  const failures = [];
+  if (!(stats.kills >= 1)) failures.push(`kills ${stats.kills} < 1`);
+  if (stats.nan !== false) failures.push('nan !== false');
+  if (!(stats.drawCalls <= MAX_DRAW_CALLS)) failures.push(`drawCalls ${stats.drawCalls} > ${MAX_DRAW_CALLS}`);
+  return failures;
 }
 
 async function main() {
@@ -76,12 +88,12 @@ async function main() {
     );
     log('Game reported ready.');
 
-    let stats = null;
     const hasRunSmoke = await page.evaluate(() => typeof window.__game.runSmoke === 'function');
-    if (hasRunSmoke) {
-      stats = await page.evaluate(() => window.__game.runSmoke());
-      console.log(JSON.stringify(stats, null, 2));
-    }
+    if (!hasRunSmoke) throw new Error('window.__game.runSmoke is missing');
+    const stats = await page.evaluate(() => window.__game.runSmoke());
+    console.log(JSON.stringify(stats, null, 2));
+    for (const e of assertStats(stats)) pageErrors.push(`stats: ${e}`);
+    for (const e of stats.errors ?? []) pageErrors.push(`runSmoke: ${e}`);
 
     // Give the animation loop a few frames to surface late errors.
     await page.waitForTimeout(500);
@@ -96,7 +108,7 @@ async function main() {
   for (const e of pageErrors) console.error('[pageerror]', e);
 
   if (consoleErrors.length === 0 && pageErrors.length === 0) {
-    console.log('SMOKE PASS: page loaded, game ready, no console or page errors.');
+    console.log('SMOKE PASS: game ready, stats within limits, no console or page errors.');
     exitCode = 0;
   } else {
     console.log(

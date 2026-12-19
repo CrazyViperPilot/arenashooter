@@ -1,0 +1,251 @@
+# TASKS — NULLPOINT ARENA
+
+Milestones: **M1 MVP → M2 Core Gameplay → M3 Bots & Maps → M4 Graphics & Audio → M5 Polish**.
+Read `ARCHITECTURE.md` first; its names, signatures and numbers are binding.
+
+## How tasks work
+- **Model tags**: `[Opus-xhigh]` architecture / bot AI / escalations, `[Opus-high]` reviews and concepts, `[Sonnet-high]` / `[Sonnet-med]` main implementation, `[Haiku]` boilerplate and scripts.
+- **Waves**: tasks in the same wave own disjoint files and can run in parallel. A wave starts when the previous wave is merged.
+- **Owns** = the only files the task may create or edit (plus its listed tests). Everything else is read-only. If a task needs a change in a file it does not own, it must not make it; it writes the request under "Integration notes" in its report, and the milestone's integration task or the coordinator applies it.
+- **Stub-first**: some files are created as stubs by an earlier task (exact exported signatures, no-op bodies) so `World.step()` and imports compile; ownership then passes to the task that fills them.
+- **Definition of done (every task)**: `npm run typecheck`, `npm test`, `npm run build` pass; new logic has unit tests in `tests/` mirroring `src/`; no `any` outside `debug/`; no allocations in hot paths (ARCHITECTURE §2.4); a short report: what was done, deviations from ARCHITECTURE.md, integration notes, open issues.
+- **Integration tasks** additionally run `npm run smoke`.
+- **Escalation**: a bug that survives two fix attempts goes to `[Opus-xhigh]` with the failing test, logs and both attempted fixes.
+- Do not edit `package.json`, `vite.config.ts`, `tsconfig.json` or `.github/` unless the task says so.
+
+---
+
+## M1 — MVP
+Goal: walk around the greybox `proto` map on desktop and in VR (smooth locomotion, snap turn, jump, roomscale), shoot a target dummy with the Pulse Rifle, `?autotest=1` smoke test proves a kill.
+
+### Wave A
+- [ ] **T1.1 Contracts and core** `[Sonnet-med]`
+  - Owns: `src/core/{types,loop,events,pool,rng,math,time}.ts`, `src/config/{constants,weapons,match,settings}.ts`, `src/sim/{ActorCommand,events}.ts`, `src/input/InputActions.ts`, `src/maps/MapDef.ts`, `src/types/webxr-augment.d.ts`, `tests/core/*.test.ts`, `tests/config/settings.test.ts`, `tests/architecture.test.ts`.
+  - Do: implement every type and constant exactly as in ARCHITECTURE §4.1–4.4, §4.8 (full `WEAPONS` table with all 5 weapons), §4.11, §4.12, §4.13 (config part), §4.15; `FixedStepper` (§5); `EventBus`; `Rng` (mulberry32: `float()`, `range(a, b)`, `int(n)`, `gaussian()`, `chance(p)`, `pick(arr)`, `fork(salt)`); math helpers; `webxr-augment.d.ts` (`XRSession.updateTargetFrameRate`, `supportedFrameRates`, `GamepadHapticActuator.pulse`) only where `@types/webxr` / lib.dom lack them.
+  - `tests/architecture.test.ts`: scans `src/{core,config,sim,ai,maps}/**/*.ts` (excluding `maps/builders/geometry.ts`, `maps/builders/bake.ts`) for forbidden imports (`render/`, `xr/`, `input/`, `ui/`, `audio/`, `app/`, `debug/`) and forbidden globals (`window`, `document`, `localStorage`, `performance`, `Math.random`, `Date.`).
+  - Done when: stepper tests (72 Hz and 90 Hz frame sequences give the right tick counts; max steps respected; 0 ≤ alpha < 1), Rng determinism, EventBus typing, settings validate/round-trip/corrupt-JSON tests pass.
+
+### Wave B (parallel)
+- [ ] **T1.2 Collision** `[Sonnet-high]`
+  - Owns: `src/sim/collision/{Brush,trace,CollisionWorld,capsule}.ts`, `src/maps/builders/colliders.ts`, `tests/sim/collision.test.ts`, `tests/sim/capsule.test.ts`.
+  - Do: ARCHITECTURE §4.7 and §7.1 — brush builders with axial bevels (box, ramp, 12-sided cylinder, obb), Quake-style box trace, ray trace, `testBox`, uniform XZ grid broadphase with stamp array and DDA for long rays, `rayCapsule`, `closestPointOnSegment`; `buildColliders(map)` (stairs → ramp, clip brushes included, `collide: false` skipped, surface mapping).
+  - Done when: tests cover hit fraction/normal for each brush type, start-solid/all-solid, edge/corner cases, ramp normal, grid result == brute force for 500 seeded random box and ray traces, ray-capsule hits/misses/inside; zero allocations inside `traceBox`/`traceRay` (scratch objects only).
+- [ ] **T1.3 Renderer, XR session, rig (render side), desktop overlay** `[Sonnet-med]`
+  - Owns: `src/render/{Renderer,environment}.ts`, `src/xr/{XRSession,PlayerRig,ControllerModels}.ts`, `src/ui/DesktopOverlay.ts`, `src/debug/StatsPanel.ts`.
+  - Do: `GameRenderer` (§2.1 context attributes, colour space, tone mapping, resize, `stats()`, `precompile()`), basic hemi + directional light + fog from a theme-like param object; `XRSessionManager` (§6.1, §6.9: support check, enter from user gesture, `local-floor`, optional `layers`, frame rate, foveation, framebuffer scale before session, visibility events, end handling); `PlayerRig` (§6.1–6.3 render side: root/offset groups, `followActor`, vertical smoothing, `setFree`/`applyFreeTurn`, `trackingToWorld`, `trackingDirToWorld`, desktop camera mode with pitch); `ControllerModels` (simple procedural off-hand controller); `DesktopOverlay` (Enter VR if supported, Play on desktop, error text); `StatsPanel` DOM overlay (fps, frame ms, draw calls, triangles).
+  - Done when: typecheck passes; a temporary manual check from `main.ts` is NOT required (integration in T1.9). `PlayerRig.trackingToWorld` has a unit test (`tests/xr/playerRig.test.ts`, three objects work in Node).
+- [ ] **T1.4 Input adapters and command builder** `[Sonnet-med]`
+  - Owns: `src/input/{DesktopInput,bindings,stick,wheel}.ts`, `src/xr/{XRInput,haptics}.ts`, `src/app/playerCommand.ts`, `tests/input/*.test.ts`, `tests/app/playerCommand.test.ts`.
+  - Do: §4.3, §6.4, §6.5 mapping table incl. left-handed mirroring; `stick.ts` (radial deadzone, `SnapTurnState`, `FlickState`), `wheel.ts` (`wheelSectorFromStick(x, y, count): number`, −1 inside 0.5); `XRInput` (controllers by handedness from `connected` events, head from `getViewerPose`, tracking-space poses, snap/smooth turn per settings, wheel mode suppresses turn/cycle, pointer hand = last trigger pulled, hand-tracking sources ignored); `DesktopInput` (pointer lock, WASD, mouse look → `turnDelta`/`pitchDelta` with sensitivity/invert, keys per table, mouse ray as pointer when unlocked); `haptics.ts`; `PlayerCommandBuilder` (§4.4: latching, first-tick edges, summed turnDelta, suppression).
+  - Done when: tests for deadzone, snap-turn re-arm, flick zones, wheel sectors, mirrored mapping (fake gamepad objects), builder latching (an edge in a frame with 0 ticks reaches the next tick exactly once; with 2 ticks only the first).
+- [ ] **T1.5 Proto map, map helpers, level rendering (greybox)** `[Sonnet-med]`
+  - Owns: `src/maps/{helpers,proto,registry,foundry,reactor,spire}.ts`, `src/maps/builders/geometry.ts`, `src/render/{LevelView,materials,textures,themes}.ts`, `tests/maps/geometry.test.ts`.
+  - Do: helpers (`box`, `ramp`, `stairs`, `cylinder`, `obb`, `platform(cx, cz, w, d, topY, thickness, mat)`, `rotate180(prims)`, `mirrorX(prims)`, `ring8(...)`); `proto` per ARCHITECTURE §9.6 (M1 part: no pads/pickups yet, 4 spawns, 2 dummy spots); `registry.ts` with all four MapIds; **stub** `foundry.ts` / `reactor.ts` / `spire.ts` = proto clones with their own id/name/theme (replaced in M3); `geometry.ts` (§9.1: per-prim faces with normals, box-projected UVs, vertex colours = 1, ≤ 2 m subdivision, stairs as visual steps, merged per MatSlot; no culling/bake yet); `themes.ts` with `grey` complete and placeholder entries for the other ThemeIds; `textures.ts` with `grid` and `plain`; `materials.ts` (one material per slot per theme, cached); `LevelView` (build/dispose meshes, `matrixAutoUpdate = false`).
+  - Done when: geometry test checks vertex/index counts for a box, ramp, stairs and cylinder, normals unit length, total proto triangles < 10 k.
+
+### Wave C
+- [ ] **T1.6 World, Actor, movement, tracking, minimal match/status/spawns** `[Sonnet-high]`
+  - Owns: `src/sim/{World,Actor,movement,tracking,status,spawns,match}.ts`, stubs `src/sim/{weapons,projectiles,pickups,jumpPads}.ts`, `src/maps/validate.ts`, `tests/sim/{movement,tracking,world}.test.ts`, `tests/maps/validate.test.ts`.
+  - Do: `Actor` (§4.5), `World` (§4.6, exact step order; `start()` spawns player, bots placeholder none, dummies at `map.dummySpots` when `config.dummies > 0`), `movement.ts` (§7.2 complete: friction, accelerate, jump with buffer/coyote, air clamp, step-slide, ground snap, stuck recovery, footsteps, land/jump events, `followRig` call), `tracking.ts` (§6.3 complete), minimal `match.ts` (createMatchState, countdown → playing, `killActor` with frags/deaths, `kill` event, `standings`; full rules in T3.2), minimal `status.ts` (kill volume, respawn timers incl. player fire-to-respawn and dummy respawn at home), minimal `spawns.ts` (random free spawn, `respawnActor` → `resetLoadout`, `placeRigAtSpawn`, `spawn` event); stubs with exact signatures: `updateWeapon`, `updateProjectiles`, `spawnProjectile`, `updatePickups`, `createPickupStates`, `updateJumpPads`, `createPadStates`, `computeLaunch`; `validate.ts` (spawn/dummy spots free and grounded, prims in bounds, killY).
+  - Done when: movement tests from ARCHITECTURE §11.1 (speed ramp, stop time, jump apex, step 0.4/0.6, ramp 30°/50°, stairs ground snap, no strafe-jump gain, stuck recovery), tracking tests (snap pivot, roomscale blocked by wall, >2 m head jump, aim transform), world test (1000 ticks with scripted commands: no NaN, deterministic positions for same seed), `validateMap(proto)` passes.
+
+### Wave D (parallel)
+- [ ] **T1.7 Pulse Rifle, hitscan, damage** `[Sonnet-med]`
+  - Owns: `src/sim/{weapons,hitscan,damage}.ts` (replaces the weapons stub), `tests/sim/{weapons,damage}.test.ts`.
+  - Do: weapon state machine for all `WEAPONS` (switch lower/raise, cooldown, magazine/reload, auto-reload, dry fire, auto-switch priority, quick-switch, cycle, select, pulse regen, spawn protection cancel on fire, `fire`/`weaponSwitch`/`reload`/`dryFire`/`weaponReady` events); hitscan (spread with `world.rng`, pellets, range, pierce, world + actor capsules, one `hitscan` event per ray, damage aggregated per victim per shot); projectile weapons call the `spawnProjectile` stub; `damage.ts` §4.10 complete (armor, self scaling, knockback, spawn protection, god, stats, `damage` event, `killActor`).
+  - Done when: rate-of-fire, ammo/reload timing, switch timing, auto-switch, pellet count/spread bounds, pierce, armor math, knockback and kill tests pass.
+- [ ] **T1.8 Actor views, viewmodel, tracers, reticle (greybox)** `[Sonnet-med]`
+  - Owns: `src/render/{interp,BotViews,Reticle}.ts`, `src/render/viewmodels/{Viewmodel,weaponModels}.ts`, `src/render/effects/{Beams,FxDirector}.ts`.
+  - Do: `interp.ts`; `weaponModels.ts` exports `buildViewmodel(id)`, `buildPickupModel(id)`, `buildBotWeapon(id)` from the start (greybox versions; later tasks import them while T2.5/T4.3 improve them); `BotViews` M1 version (one instanced capsule-robot per non-player actor: body + visor, instance colour, interpolated, hidden when dead, white hit flash on `damage`); (Pulse Rifle greybox, other weapons simple coloured boxes); `Viewmodel` (§6.6 attach to dominant ray / desktop camera, switch lower/raise animation from actor weapon phase, recoil on own `fire`); `Beams` (tracer ribbon pool, 32 entries); `FxDirector` (subscribe to bus: `hitscan` → tracer from visual muzzle for the player / from eye for others + impact flash quad); `Reticle` (dot at first hit along the aim ray, red over actors).
+  - Done when: typecheck/build pass; `FxDirector` and `BotViews` expose `sync(world, alpha)` / `update(dt)` / `dispose()`; no per-frame allocations (review).
+
+### Wave E
+- [ ] **T1.9 App integration and debug hook** `[Sonnet-high]`
+  - Owns: `src/main.ts`, `src/app/{App,GameSession}.ts`, `src/debug/{debugHook,params,DebugDraw}.ts`, `scripts/smoke.mjs`.
+  - Do: App frame loop exactly as ARCHITECTURE §5 (boot → straight into a proto match in M1; DOM overlay start buttons; Enter VR; pause on pointer-lock loss / session blur); `GameSession` (create colliders, world with `dummies: 2`, level view, bot views, viewmodel, reticle, FxDirector; `stepSim`; `dispose`); `debugHook` (§4.19 — all methods; `runSmoke` M1 behaviour: proto, 1 dummy, scripted aim + fire 6 s, returns stats); `params.ts`; `DebugDraw` (collider wireframes, `?debug=1`); `smoke.mjs`: assert `stats.kills ≥ 1`, `stats.nan === false`, `stats.drawCalls ≤ 120`.
+  - Done when: `npm run smoke` passes; on desktop you can walk, jump, climb stairs/ramp, shoot and kill the dummy; Enter VR path compiles and is wired (manual Quest check in review).
+
+### M1 Review & test loop — T1.R `[Opus-high]` (fixes by `[Sonnet-med]`)
+- [ ] `npm run typecheck && npm test && npm run build && npm run smoke` green.
+- [ ] Contract review: code matches ARCHITECTURE §4 signatures; deviations either fixed or documented in ARCHITECTURE.md.
+- [ ] Hot-path allocation review (collision, movement, tracking, views); fix findings.
+- [ ] Perf check: proto draw calls ≤ 30, triangles ≤ 15 k (from `SmokeStats`).
+- [ ] Feel check: add `tests/sim/scenario.test.ts` (owned by the review) that drives the player on `proto` into a wall, up the ramp and stairs, and jumps onto the 0.6 m step — positions as expected.
+- [ ] Manual Quest checklist items 1–4 (ARCHITECTURE §11.3) if a headset is available; otherwise list them as pending for the user.
+- [ ] Record playtest notes and follow-ups at the end of this file.
+
+---
+
+## M2 — Core Gameplay
+Goal: all 5 weapons, damage/health/armor, pickups with respawn timers, jump pads, HUD basics, weapon wheel, comfort basics — playable on an extended `proto`.
+
+### Wave A (parallel)
+- [ ] **T2.1 All weapons: projectiles and splash** `[Sonnet-high]`
+  - Owns: `src/sim/{weapons,hitscan,projectiles}.ts`, `src/config/weapons.ts`, `tests/sim/{weapons,projectiles}.test.ts`.
+  - Do: projectile pool (`spawnProjectile`, `updateProjectiles`: swept world `traceBox(radius)`, actor `rayCapsule`, owner grace 0.1 s, lifetime), rocket and plasma impact + splash (§7.3: falloff, LOS check, self scaling, knockback with +0.3 up bias), `projectileFired` / `projectileHit` events; shotgun and rail specifics verified (12 pellets, pierce, rail `weaponReady`).
+  - Done when: rocket travel time, splash falloff, splash blocked by wall, self-damage ×0.5 and rocket-jump height (full knockback ≥ 1.5 m extra apex), plasma rate/damage tests pass.
+- [ ] **T2.2 Damage, armor, pickups, status** `[Sonnet-med]`
+  - Owns: `src/sim/{damage,pickups,status}.ts`, `src/config/pickups.ts`, `tests/sim/{damage,pickups,status}.test.ts`.
+  - Do: `PICKUPS` table (§4.9), `createPickupStates`, `updatePickups` (touch radius vs capsule segment, give rules, caps, `pickup`/`pickupRespawn` events, initial delays), overcap decay, pulse regen, spawn protection, kill volume and `void` credit hook (`lastAttacker` within `VOID_CREDIT_WINDOW`).
+  - Done when: all give-rule/cap/timer/decay tests pass; mega initial delay 20 s verified.
+- [ ] **T2.3 Jump pads, movement feel, proto extension** `[Sonnet-med]`
+  - Owns: `src/sim/{jumpPads,movement}.ts`, `src/maps/{proto,validate}.ts`, `tests/sim/jumppads.test.ts`, `tests/maps/validate.test.ts`.
+  - Do: `computeLaunch`, `createPadStates`, `updateJumpPads` (§7.3), knockback interplay with `takeoffSpeed`, landing event tuning; proto: 2 pads (to the 3 m platform and onto a new 7 m tower), one pickup of every kind, 6 spawns; extend `validateMap` with pickups-grounded and simulated pad-landing checks (ARCHITECTURE §9.2).
+  - Done when: analytic launch hits target within 0.1 m, simulated actor lands within 1.0 m for both proto pads, `validateMap(proto)` passes.
+- [ ] **T2.4 Projectile, pickup, pad views and effects** `[Sonnet-med]`
+  - Owns: `src/render/{ProjectileViews,PickupViews,JumpPadViews}.ts`, `src/render/effects/{Particles,MuzzleFlash,Beams,FxDirector}.ts`.
+  - Do: §9.1 effects at greybox fidelity: instanced rockets/plasma (interpolated), rocket smoke emission, particle systems (additive 512 / alpha 64, view-space billboards, active-range uploads), muzzle flashes, rail beam, shotgun streaks, impacts, explosions (fireball + sparks + smoke), pickup holograms (instanced per kind, bob/spin, hidden while unavailable), pad discs with animated rings.
+  - Done when: all systems pooled and preallocated; a debug key (`?debug=1`, key `F`) spawns every effect once for visual checks; draw calls added ≤ 25.
+- [ ] **T2.5 Viewmodels for all weapons** `[Sonnet-med]`
+  - Owns: `src/render/viewmodels/{Viewmodel,weaponModels}.ts`.
+  - Do: 5 distinct procedural viewmodels (§9.1 silhouettes, identity colours, ≤ 4 k tris each), simplified pickup/bot LOD builders (≤ 600 tris), switch/recoil/reload animations, Breacher pump on cooldown, Lancer charge bar, on-gun ammo display (CanvasTexture 128×64, redraw only on change).
+  - Done when: the three builders keep their T1.8 signatures; triangle counts asserted in `tests/render/weaponModels.test.ts`.
+- [ ] **T2.6 HUD, weapon wheel, hit indicators, panel base** `[Sonnet-med]`
+  - Owns: `src/ui/{Panel,widgets,theme,Hud,WeaponWheel,HitIndicators}.ts`, `src/render/Reticle.ts`.
+  - Do: `Panel` base (§4.18), widgets, UI theme; wrist HUD (§6.7: health/armor bars + numbers, ammo, frags/rank placeholder, timer; look-to-expand; desktop mode attached to camera); weapon wheel (5 sectors per `WEAPON_ORDER`, owned/ammo state, highlight from `wheelStick`, confirm on release); damage direction arcs; reticle hit marker / kill marker.
+  - Done when: HUD redraws ≤ 10 Hz and only when values change; wheel selection uses `wheelSectorFromStick`.
+- [ ] **T2.7 Comfort basics** `[Sonnet-med]`
+  - Owns: `src/xr/{Vignette,Fader,haptics}.ts`, `tests/xr/vignette.test.ts`.
+  - Do: §6.8 vignette mesh + `vignetteTarget`, snap-turn pulse, damage tint pulse API; §6.9 fader API (`fadeTo(color, opacity, seconds): Promise<void>`); haptics helper scaled by settings.
+  - Done when: `vignetteTarget` tests pass; both meshes are hidden when inactive (0 draw calls).
+
+### Wave B
+- [ ] **T2.8 Integration** `[Sonnet-high]`
+  - Owns: `src/app/{App,GameSession}.ts`, `src/debug/{debugHook,DebugDraw}.ts`, `scripts/smoke.mjs`.
+  - Do: wire all M2 systems into `GameSession` (views, effects, HUD, wheel, hit indicators, vignette, fader for respawn/death, haptics on fire/damage/pickup), apply `Settings.autoSwitch` and knockback scale; debug hook `give`, `setGod`, `teleport`; `runSmoke` additionally teleports the player onto the proto shotgun pickup → smoke asserts `eventCounts.pickup ≥ 1` and the draw-call budget.
+  - Done when: smoke passes; desktop playthrough on proto: every weapon fires with effects, pickups work and respawn, pads launch.
+
+### M2 Review & test loop — T2.R `[Opus-high]`
+- [ ] All checks green (typecheck, test, build, smoke).
+- [ ] Weapon feel review: rates, damage, projectile speeds vs. ARCHITECTURE table; record tuning proposals (applied in M5).
+- [ ] Perf: proto with all effects firing ≤ 60 draw calls; particle and beam pools never exhausted in a 60 s scripted firefight (log high-water marks).
+- [ ] Comfort review: vignette strengths, fades, haptics.
+- [ ] Manual Quest checklist items 1–5 if available; playtest notes below.
+
+---
+
+## M3 — Bots & Maps
+Goal: full matches vs. 1–7 bots on 3 arenas with menus, match rules, scoreboard, kill feed, results and rematch.
+
+### Wave A (parallel)
+- [ ] **T3.1 Navigation graph and A*** `[Opus-xhigh]`
+  - Owns: `src/ai/navgraph/{NavGraph,generate,astar}.ts`, `tests/ai/{navgraph,astar}.test.ts`.
+  - Do: ARCHITECTURE §8.1–8.2 completely (sampling, merge, special nodes, walk/drop/jump/pad links validated by traces and simulated movement, hints, costs, nearest-node grid, A* with reusable buffers, `pathCost`); `DebugDraw` data accessor (`navDebugLines(graph): Float32Array`).
+  - Done when: A* optimality and cap tests; for every map in the registry: 100–500 nodes, all spawn and pickup nodes in one strongly connected component, generation time logged (< 150 ms on desktop Node).
+- [ ] **T3.2 Match rules and spawn logic** `[Sonnet-med]`
+  - Owns: `src/sim/{match,spawns}.ts`, `src/config/match.ts`, `tests/sim/{match,spawns}.test.ts`.
+  - Do: §4.13 rules completely (countdown events, frag/time limits, overtime, draw, suicide, void credit, first blood, multi-kills, sprees, lead changes, frags left, time warnings, `matchEnd`); spawn selection (score = min distance to living enemies + jitter, pick randomly among the best 3, never occupied, avoid the actor's previous spawn).
+  - Done when: all match/spawn tests from ARCHITECTURE §11.1 pass.
+- [ ] **T3.3 Arena: SLAGWORKS** `[Sonnet-high]`
+  - Owns: `src/maps/foundry.ts`, `tests/maps/foundry.test.ts`.
+  - Do: build ARCHITECTURE §9.3 with the helpers, following §9.2 rules; greybox materials are fine (theme art comes in M4) but assign the right `MatSlot`s and `edgeGlow`; 10 spawns; `lights` list for M4 bake.
+  - Done when: `validateMap` passes (incl. simulated pad landings), triangles ≤ 60 k, item placement matches §9.3; include a top-down `minimap` sanity log in the report.
+- [ ] **T3.4 Arena: CRYO REACTOR** `[Sonnet-high]` — same as T3.3 for `src/maps/reactor.ts` (§9.4), `tests/maps/reactor.test.ts`.
+- [ ] **T3.5 Arena: VOID SPIRE** `[Sonnet-high]` — same as T3.3 for `src/maps/spire.ts` (§9.5), `tests/maps/spire.test.ts`; additionally verify `killY` and that every walkable edge facing the void has no clip brush (falling is intended).
+- [ ] **T3.6 Menus: pointer, UI manager, main/settings/pause menus, lobby** `[Sonnet-high]`
+  - Owns: `src/ui/{Pointer,UiManager,MainMenu,SettingsMenu,PauseMenu,minimap}.ts`, `src/render/LobbyView.ts`.
+  - Do: laser pointer (both hands, active hand switching, hover/click haptics + `ui_*` sound hooks via callbacks), `UiManager` screen stack and placement (§6.7), main menu (arena cards with minimap thumbnails, bots 1–7, difficulty, frag limit, time limit, move speed, Start, Settings; proto only with `?debug=1`), settings menu (every `Settings` field, grouped Comfort / Controls / Graphics / Audio; "applies on next Enter VR" note for framebuffer scale; seated height calibration button), pause menu (Resume, Settings, Restart, Quit), lobby scene. Menus emit typed callbacks (`onStart(config)`, `onSettingsChanged(s)`, `onResume()`, `onRestart()`, `onQuit()`); they never touch the App directly.
+  - Done when: menus fully usable with the desktop mouse ray; all widgets have hit areas ≥ 64 px; redraw only on change.
+- [ ] **T3.7 Scoreboard, kill feed, announcements panel, results screen** `[Sonnet-med]`
+  - Owns: `src/ui/{Scoreboard,KillFeed,Announcements,ResultsScreen}.ts`.
+  - Do: kill feed (last 5 entries, 6 s lifetime, `Killer [weapon colour glyph] Victim`, player highlighted, suicides/void phrasing), announcements panel (`show(text: string, style: 'big' | 'small', seconds: number)`, countdown digits, subtitles), scoreboard (rank, name, frags, deaths, accuracy %, ping-free; player row highlighted), results (winner banner, table, Rematch / Menu buttons with callbacks `onRematch()`, `onMenu()`).
+  - Done when: panels follow §6.7 placement rules and redraw only on change.
+- [ ] **T3.8 Bot visuals** `[Sonnet-med]`
+  - Owns: `src/render/BotViews.ts`.
+  - Do: §9.1 robots: instanced part meshes shared by all bots, identity colours, procedural walk/aim animation from interpolated state, held weapon instanced per weapon id (uses `buildBotWeapon`), hit flash, death hide + `onDeath` hook for FxDirector, name/colour from `config/botNames.ts` (read-only; created by T3.9 — use the actor's `name`/`color` fields instead of importing it).
+  - Done when: 7 bots cost ≤ 12 draw calls and ≤ 1.5 k tris each.
+
+### Wave B
+- [ ] **T3.9 Bot brain** `[Opus-xhigh]`
+  - Owns: `src/ai/{BotManager,BotBrain,perception,aim,combat,goals,steering}.ts`, `src/config/{difficulty,botNames}.ts`, `tests/ai/{aim,goals,combat,steering}.test.ts`, `tests/ai/bots.sim.test.ts`.
+  - Do: ARCHITECTURE §8.3–8.6 completely; deterministic with the bot Rng (`seed` fork); reload, weapon choice, item timers for hard+, ledge safety, stuck recovery, hearing, memory; `BotManager.debug()`.
+  - Done when: unit tests (aim error statistics per difficulty, lead calculation, goal scoring, weapon choice by range, ledge probe) and the headless integration test (§11.1: per arena, 4 medium bots, 120 s, frags ≥ 6, travel ≥ 150 m each, no stuck > 6 s, ≤ 2 ms per tick) pass.
+
+### Wave C
+- [ ] **T3.10 Integration: full match flow** `[Sonnet-high]`
+  - Owns: `src/app/{App,GameSession}.ts`, `src/main.ts`, `src/debug/*`, `src/maps/registry.ts`, `scripts/smoke.mjs`.
+  - Do: App state machine (§5.1) with lobby + menus, loading behind the fader in steps (`await nextFrame()`), BotManager per tick, all M3 panels, scoreboard hold, pause/resume/restart/quit, results → rematch (seed + 1) / menu, last match config persisted; `runSmoke` M3 behaviour (each arena, 3 bots, spectate, 90 s); smoke asserts frags ≥ 1 per arena, budgets, and the geometry/texture leak check (load each map twice).
+  - Done when: smoke passes; a full desktop match on each arena from menu to rematch works.
+
+### M3 Review & test loop — T3.R `[Opus-high]` (AI issues → `[Opus-xhigh]`)
+- [ ] All checks green; headless bot matches on all arenas and difficulties (log frags, deaths, accuracy per bot, stuck events).
+- [ ] Map review per arena: flow, sightlines, item circuits, spawn safety, pad landings; fix list for map owners.
+- [ ] Bot behaviour review from `BotManager.debug()` traces (state durations, path failures, ledge falls on spire).
+- [ ] Perf: 7 nightmare bots on each arena — sim ≤ 2 ms per tick average, draw calls ≤ 80.
+- [ ] Manual Quest checklist 1–8 if available; playtest notes below.
+
+---
+
+## M4 — Graphics & Audio
+Goal: final arena looks, effects, viewmodels, bots, spatial SFX, ambience, announcer, comfort polish — within the performance budget.
+
+### Wave A (parallel)
+- [ ] **T4.1 Arena art: themes, textures, materials, sky, bake** `[Sonnet-high]` (concept: ARCHITECTURE §9; reviewed by `[Opus-high]`)
+  - Owns: `src/render/{themes,materials,textures,environment,Sky,LevelView,LobbyView}.ts`, `src/maps/builders/{geometry,bake}.ts`, `tests/maps/bake.test.ts`.
+  - Do: full themes for foundry/reactor/spire/lobby/grey (§9.3–9.6 palettes), procedural textures (panels, grate, hazard, tiles, noise, glow), PMREM env from `RoomEnvironment` (once, shared), quality-dependent materials (Standard vs Lambert), sky dome + stars, geometry builder upgrades (hidden-face culling, edge glow strips, pickup pedestals, ≤ 1 m subdivision when baking), vertex AO + light bake (§9.1 budget), animated emissive (reactor core bands, foundry slag) via shared uniforms.
+  - Done when: per-arena triangles ≤ 60 k, static draw calls ≤ 10, bake ≤ 800 ms per map measured in Node (report numbers), bake test checks AO range and determinism.
+- [ ] **T4.2 Effects polish** `[Sonnet-med]`
+  - Owns: `src/render/effects/*`, `src/render/{ProjectileViews,PickupViews,JumpPadViews}.ts`.
+  - Do: final effect looks per §9.1 (fireball noise flipbook, rail spiral, surface-tinted sparks, pickup halos and pedestal respawn rings, pad particles, bot death burst), pooled `PointLight` in `quality` preset (always in the scene, intensity 0 when idle).
+  - Done when: effect draw calls ≤ 10 total; no new materials at runtime; particle high-water marks logged.
+- [ ] **T4.3 Viewmodel, bot and controller model polish** `[Sonnet-med]`
+  - Owns: `src/render/viewmodels/*`, `src/render/BotViews.ts`, `src/xr/ControllerModels.ts`.
+  - Do: final weapon detailing (bevels via chamfered boxes, emissive inserts), grip offset tuning constants, bot proportions/visor glow/stripe colours, death pose, off-hand controller model with wrist HUD mount.
+  - Done when: triangle budgets from ARCHITECTURE §2.3 hold (tests updated).
+- [ ] **T4.4 Audio engine, SFX synthesis, game audio, ambience** `[Sonnet-high]` (sound concept: ARCHITECTURE §10)
+  - Owns: `src/audio/{AudioEngine,GameAudio,Ambience}.ts`, `src/audio/synth/{dsp,recipes,sfxBank}.ts`, `tests/audio/{dsp,recipes}.test.ts`.
+  - Do: §10.1–10.3 completely: buses, compressor, 24-voice pool (10 HRTF), priorities and stealing, listener updates, follow targets (rocket flight loops), all `SfxId` recipes with variants, time-sliced bank rendering, GameAudio event mapping (own weapon at controller, footsteps per surface, hit marker / kill confirm / hurt for the player), ambience loops per theme with crossfade.
+  - Done when: DSP and recipe tests pass (finite, peak ≤ 1, lengths); a `?debug=1` key (`G`) plays every SFX in sequence.
+- [ ] **T4.5 Announcer** `[Haiku]` (script) + `[Sonnet-med]` (playback)
+  - Owns: `scripts/gen-announcer.mjs`, `public/audio/announcer/*.ogg`, `src/config/announcer.ts`, `src/audio/Announcer.ts`, `tests/audio/announcer.test.ts`; may add one line to `package.json` scripts: `"gen:announcer": "node scripts/gen-announcer.mjs"`.
+  - Do: §10.4 lines, generation pipeline (espeak-ng + ffmpeg, `--force`), committed clips (all lines), Announcer queue/priority/drop/min-gap logic as a pure class (testable with a fake clock and fake player), `speechSynthesis` fallback, subtitle callback.
+  - Done when: every `AnnouncerLineId` has a clip; queue tests pass; total clip size ≤ 600 KB.
+- [ ] **T4.6 Comfort and feedback polish** `[Sonnet-med]`
+  - Owns: `src/xr/{Vignette,Fader,haptics}.ts`, `src/ui/HitIndicators.ts`.
+  - Do: tune vignette curves per level, damage edge flash, death/respawn fades, snap-turn blink option, haptic patterns (fire per weapon, damage scaled, pickup tick, wheel detent).
+  - Done when: vignette tests updated; no head-locked element stays visible > 1 s.
+
+### Wave B
+- [ ] **T4.7 Integration, quality presets, precompile, screenshots** `[Sonnet-high]`
+  - Owns: `src/app/*`, `src/render/Renderer.ts`, `scripts/screenshots.mjs`; may add `"screenshots": "node scripts/screenshots.mjs"` to `package.json`.
+  - Do: wire audio (init on first gesture, volumes from settings, pause ducking), announcer + subtitles, ambience per arena, quality presets (§2.5: framebuffer scale, foveation, materials rebuild in menu only, particle caps, point light), refresh rate, `compileAsync` + `initTexture` after map build with all pooled effects present; `screenshots.mjs` (each arena from 3 fixed cameras + lobby + an effects test shot → `test-results/screenshots/*.png`).
+  - Done when: smoke passes; screenshots generated; no shader compile happens during a 90 s smoke match (count `renderer.info.programs` before/after).
+
+### M4 Review & test loop — T4.R `[Opus-high]`
+- [ ] All checks green.
+- [ ] Visual review of screenshots per arena (readability, silhouettes, palette distinctness, emissive balance, fog); fix list → T4.1–T4.3 owners.
+- [ ] Audio review: event coverage (every gameplay event audible), loudness balance (render SFX to WAV with a small Node script in the scratchpad and check peak/RMS), voice-limit behaviour in a 7-bot firefight.
+- [ ] Perf: budgets from ARCHITECTURE §2.3 with all effects and bake (smoke stats per arena); program count ≤ 32.
+- [ ] Manual Quest checklist 1–8; playtest notes below.
+
+---
+
+## M5 — Polish
+Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, complete settings and comfort, no known bugs, documented.
+
+- [ ] **T5.1 Performance pass** `[Sonnet-high]`, escalate `[Opus-xhigh]` — runs alone (may edit any file; announce the file list before starting).
+  - Profile on desktop (Chrome performance + allocation sampling) and Quest (`chrome://inspect`), compare to ARCHITECTURE §2.2/§2.3; fix allocations, redundant matrix updates, canvas redraws, overdraw, nav generation time (≤ 150 ms Quest), bake time; verify 90 Hz with `performance` preset; document measured numbers in ARCHITECTURE §2 (new "Measured" column).
+- [ ] **T5.2 Balance and bot tuning** `[Sonnet-high]`
+  - Owns: `src/config/{weapons,pickups,difficulty}.ts`, `src/ai/*` (tuning only), item positions in `src/maps/{foundry,reactor,spire}.ts`, `tests/balance/*.test.ts`.
+  - Do: headless tournaments (bot vs bot, every weapon-only variant, every difficulty pair) → each difficulty clearly beats the one below (≥ 60 % frag share over 180 s), no weapon dominates (frag share per weapon 10–35 %), item control matters (mega/heavy taken ≥ 1 per minute on average); apply M2 tuning proposals.
+- [ ] **T5.3 Settings, comfort and accessibility completion** `[Sonnet-med]`
+  - Owns: `src/config/settings.ts`, `src/ui/{SettingsMenu,Announcements}.ts`, `src/xr/PlayerRig.ts`, `tests/config/settings.test.ts`.
+  - Do: persistence of every setting and the last match config verified, seated calibration flow, recenter handling, subtitles, left-handed end-to-end check, colour-blind-safe bot colour option (alternate palette with shape stripes), "reset to defaults".
+- [ ] **T5.4 Bug bash** `[Sonnet-high]`, escalate `[Opus-xhigh]` — runs alone after T5.1–T5.3.
+  - Long headless soak (30 min sim, 7 nightmare bots, every arena): no NaN, no stuck bots, no leaks; fix everything found plus the open items in "Playtest notes".
+- [ ] **T5.5 Final smoke tests and README** `[Haiku]`
+  - Owns: `scripts/smoke.mjs`, `README.md`; may add an optional CI smoke job to `.github/workflows/deploy.yml` (installs Playwright Chromium, runs `npm run smoke`).
+  - README: what it is, controls table (ARCHITECTURE §6.5), comfort options, how to run locally / on Quest (§12), how to deploy, project layout, credits (all assets procedural / espeak-ng generated).
+
+### M5 Review & release loop — T5.R `[Opus-high]`
+- [ ] All checks green incl. smoke on every arena; GitHub Pages deployment reachable over HTTPS.
+- [ ] Final Quest session: 15-minute match per arena at Nightmare, all checklist items pass, 72 Hz stable (90 Hz in performance preset).
+- [ ] ARCHITECTURE.md and TASKS.md updated to the final state; remaining ideas moved to "Backlog".
+
+---
+
+## Playtest notes
+(Reviewers append dated notes here: findings, measured numbers, follow-up task ids.)
+
+## Backlog (post-v1 ideas, not scheduled)
+- Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.

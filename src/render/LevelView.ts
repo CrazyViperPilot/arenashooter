@@ -1,21 +1,34 @@
 // Builds / disposes the arena meshes from a MapDef (ARCHITECTURE §9.1). One static Mesh per MatSlot.
+// Geometry pipeline: hidden-face culling → ≤ 1 m cells (2 m in the performance preset) → vertex AO + light bake.
 import { Group, Mesh } from 'three';
 import type { BufferGeometry } from 'three';
-import { buildMapGeometry } from '../maps/builders/geometry';
+import { bakeMapColors } from '../maps/builders/bake';
+import type { BakeStats } from '../maps/builders/bake';
+import { buildMapGeometry, buildSolidWorld } from '../maps/builders/geometry';
 import type { MapDef, MatSlot } from '../maps/MapDef';
+import { setEnvironmentQuality } from './environment';
 import { getLevelMaterials } from './materials';
 import type { Quality } from './materials';
+
+/** Face cell size per quality preset: finer cells give the baked vertex lighting resolution. */
+export const BAKE_CELL: Readonly<Record<Quality, number>> = { performance: 2, balanced: 1, quality: 1 };
 
 export class LevelView {
   readonly group = new Group();
   readonly meshes: Mesh[] = [];
+  /** Bake statistics of this build (ms, vertices, rays, AO range). */
+  readonly bake: BakeStats;
   private geometries: BufferGeometry[] = [];
 
   constructor(readonly map: MapDef, quality: Quality = 'balanced') {
     this.group.name = `level:${map.id}`;
     this.group.matrixAutoUpdate = false;
+    setEnvironmentQuality(quality);
     const materials = getLevelMaterials(map.theme, quality);
-    const geos = buildMapGeometry(map);
+    const world = buildSolidWorld(map);
+    const geos = buildMapGeometry(map, { cell: BAKE_CELL[quality], cull: true, world });
+    // The bake also runs in the performance preset (CPU only at load; the Lambert shader cost is the same either way).
+    this.bake = bakeMapColors(map, geos, world);
     for (const [slot, geo] of geos as Map<MatSlot, BufferGeometry>) {
       const mesh = new Mesh(geo, materials[slot]);
       mesh.name = `level:${map.id}:${slot}`;

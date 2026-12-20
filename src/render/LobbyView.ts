@@ -2,12 +2,11 @@
 // rotating holographic top-down minimap of the selected arena. About ten draw calls; no locomotion (turning only).
 // Lighting / fog come from `THEMES.lobby` via `GameRenderer.setEnvironment`. Browser only (canvas textures).
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, RingGeometry, SRGBColorSpace, TorusGeometry, Vector3,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, SRGBColorSpace, TorusGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GAME_TITLE, type MapId } from '../core/types';
-import { Rng } from '../core/rng';
 import { MAPS } from '../maps/registry';
 import { getMinimapCanvas } from '../ui/minimap';
 import { UI_FONT } from '../ui/theme';
@@ -107,7 +106,7 @@ export class LobbyView {
     const platTex = platformTexture();
     this.disposables.push(platTex);
     const platGeo = new CylinderGeometry(LOBBY_PLATFORM_RADIUS, 2.6, 0.7, 64, 1).translate(0, -0.35, 0);
-    const platMat = new MeshStandardMaterial({ map: platTex, roughness: 0.55, metalness: 0.35 });
+    const platMat = new MeshStandardMaterial({ map: platTex, color: 0xb8c4dc, roughness: 0.92, metalness: 0.05 });
     const platform = new Mesh(platGeo, platMat);
     platform.name = 'lobby.platform';
     this.group.add(platform);
@@ -149,7 +148,7 @@ export class LobbyView {
     const stripGeo = mergeGeometries(strips);
     for (const g of [...bodies, ...strips]) g.dispose();
     if (bodyGeo === null || stripGeo === null) throw new Error('lobby geometry merge failed');
-    const bodyMat = new MeshStandardMaterial({ color: 0x1a2233, roughness: 0.5, metalness: 0.5 });
+    const bodyMat = new MeshStandardMaterial({ color: 0x2a3550, roughness: 0.55, metalness: 0.45 });
     const stripMat = new MeshBasicMaterial({ color: ACCENT, toneMapped: false });
     const bodyMesh = new Mesh(bodyGeo, bodyMat);
     const stripMesh = new Mesh(stripGeo, stripMat);
@@ -185,35 +184,7 @@ export class LobbyView {
     holoRoot.add(new Mesh(frameGeo, frameMat));
     this.disposables.push(holoGeo, this.holoMat, frameGeo, frameMat);
 
-    // Sky: stars + a tilted ring.
-    const rng = new Rng(7);
-    const n = 700;
-    const pos = new Float32Array(n * 3);
-    const col = new Float32Array(n * 3);
-    const tint = new Vector3();
-    for (let i = 0; i < n; i++) {
-      const u = rng.range(-1, 1);
-      const phi = rng.range(0, Math.PI * 2);
-      const r = Math.sqrt(1 - u * u);
-      pos[i * 3] = Math.cos(phi) * r * 95;
-      pos[i * 3 + 1] = u * 95;
-      pos[i * 3 + 2] = Math.sin(phi) * r * 95;
-      const k = rng.range(0.45, 1);
-      tint.set(k, k, k).lerp(rng.chance(0.3) ? new Vector3(0.5, 0.9, 1) : new Vector3(1, 1, 1), 0.5);
-      col[i * 3] = tint.x;
-      col[i * 3 + 1] = tint.y;
-      col[i * 3 + 2] = tint.z;
-    }
-    const starGeo = new BufferGeometry();
-    starGeo.setAttribute('position', new Float32BufferAttribute(pos, 3));
-    starGeo.setAttribute('color', new Float32BufferAttribute(col, 3));
-    const starMat = new PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false, toneMapped: false });
-    const stars = new Points(starGeo, starMat);
-    stars.name = 'lobby.stars';
-    stars.frustumCulled = false;
-    this.group.add(stars);
-    this.disposables.push(starGeo, starMat);
-
+    // Sky: stars and the horizon glow come from the shared `Sky` dome (THEMES.lobby); only the tilted ring is local.
     const ringGeo = new TorusGeometry(70, 0.45, 6, 160).rotateX(Math.PI / 2 - 0.35).rotateY(0.6).translate(0, 10, 0);
     const ringMat = new MeshBasicMaterial({ color: 0x2a5aa8, fog: false, toneMapped: false });
     const skyRing = new Mesh(ringGeo, ringMat);

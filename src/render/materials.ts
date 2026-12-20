@@ -1,30 +1,91 @@
 // One material per MatSlot per theme and quality preset, cached (ARCHITECTURE §2.4 rule 7).
+// - `balanced` / `quality`: MeshStandardMaterial (roughness / metalness, shared PMREM env via `scene.environment`);
+// - `performance`: MeshLambertMaterial (hemi + sun + baked vertex colours only);
+// - `trim` / `pad`: unlit MeshBasicMaterial (the "glow");
+// - animated emissive (slag flicker, rising core bands, slow pulse) = ONE shared uniform (`LEVEL_TIME`) read by an
+//   `onBeforeCompile` patch on the `trim` and `accent` slots; nothing is allocated or uploaded per frame beyond that float.
 import { Color, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial } from 'three';
-import type { Material } from 'three';
+import type { Material, WebGLProgramParametersWithUniforms } from 'three';
 import type { Settings } from '../config/settings';
 import type { ThemeId } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
 import { getTexture } from './textures';
 import { THEMES } from './themes';
-import type { MaterialSpec } from './themes';
+import type { LevelAnim, MaterialSpec } from './themes';
 
 export type Quality = Settings['quality'];
 export const MAT_SLOTS: readonly MatSlot[] = ['floor', 'grate', 'wall', 'metal', 'dark', 'trim', 'accent', 'hazard', 'pad'];
 
+/** Shared animation clock (seconds). Advanced by `Environment` on every render; also settable directly (tests, tools). */
+export const LEVEL_TIME: { value: number } = { value: 0 };
+export function setLevelTime(seconds: number): void {
+  LEVEL_TIME.value = seconds;
+}
+
+const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3 };
+
+// One shared GLSL function for all themes (the style is a per-material uniform) so every theme reuses the same two
+// programs (unlit glow, lit emissive) instead of compiling one variant per arena.
+const ANIM_GLSL = `
+uniform float uLvlKind;
+float levelAnim(vec3 p) {
+  if (uLvlKind < 0.5) return 1.0;
+  if (uLvlKind < 1.5) {
+    // slag: channels glow and flicker below y = -1, everything else shimmers faintly (heat haze)
+    float pit = 1.0 - smoothstep(-2.3, -1.0, p.y);
+    float w = sin(p.x * 0.9 + uLvlTime * 1.4) * sin(p.z * 1.1 - uLvlTime * 1.1);
+    float slag = 0.85 + 0.35 * w + 0.12 * sin(uLvlTime * 9.0 + p.x * 4.0);
+    float amb = 0.95 + 0.05 * sin(uLvlTime * 2.0 + p.x * 0.3 + p.z * 0.2);
+    return mix(amb, slag, pit);
+  }
+  if (uLvlKind < 2.5) {
+    // core: bands travel up the reactor core (radius < 7, y < 9.5); roof / wall lights breathe slowly
+    float core = (1.0 - smoothstep(6.5, 7.5, length(p.xz))) * (1.0 - smoothstep(9.0, 10.0, p.y));
+    float band = 0.5 + 0.5 * sin(p.y * 1.1 - uLvlTime * 2.2);
+    float pulse = 0.35 + 1.15 * band * band;
+    float amb = 0.93 + 0.07 * sin(uLvlTime * 1.5 + p.x * 0.2 + p.z * 0.2);
+    return mix(amb, pulse, core);
+  }
+  // pulse: slow travelling pulse across the platform edge glow
+  return 0.85 + 0.22 * sin(uLvlTime * 1.3 + (p.x + p.z) * 0.18);
+}`;
+
+/** Patches a material so its glow is multiplied by `levelAnim(worldPos)`; `target` selects diffuse (unlit) or emissive. */
+function applyAnim(m: Material, anim: LevelAnim, target: 'diffuse' | 'emissive'): void {
+  const kind = { value: ANIM_KIND[anim] };
+  m.customProgramCacheKey = (): string => `lvl:${target}`;
+  m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms): void => {
+    shader.uniforms.uLvlTime = LEVEL_TIME;
+    shader.uniforms.uLvlKind = kind;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLvlPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLvlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    const hook = target === 'diffuse' ? '#include <color_fragment>' : '#include <emissivemap_fragment>';
+    const apply = target === 'diffuse' ? 'diffuseColor.rgb *= levelAnim(vLvlPos);' : 'totalEmissiveRadiance *= levelAnim(vLvlPos);';
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vLvlPos;\nuniform float uLvlTime;\n${ANIM_GLSL}`)
+      .replace(hook, `${hook}\n${apply}`);
+  };
+}
+
 const cache = new Map<string, Record<MatSlot, Material>>();
 
-function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality): Material {
+function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality, anim: LevelAnim): Material {
   const map = spec.pattern === 'plain' ? null : getTexture(spec.pattern);
-  // Glow slots and pad discs are unlit.
+  // Glow slots and pad discs are unlit; the emissive intensity is baked into the colour (> 1 burns to white under ACES).
   if (slot === 'trim' || slot === 'pad') {
-    return new MeshBasicMaterial({ color: new Color(spec.color), vertexColors: true });
+    const m = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.emissiveIntensity ?? 1), vertexColors: true });
+    applyAnim(m, slot === 'trim' ? anim : 'none', 'diffuse');
+    return m;
   }
+  const animated = slot === 'accent';
   if (quality === 'performance') {
     const m = new MeshLambertMaterial({ color: new Color(spec.color), map, vertexColors: true });
     if (spec.emissive !== undefined) {
       m.emissive = new Color(spec.emissive);
       m.emissiveIntensity = spec.emissiveIntensity ?? 1;
     }
+    if (animated) applyAnim(m, anim, 'emissive');
     return m;
   }
   const m = new MeshStandardMaterial({ color: new Color(spec.color), roughness: spec.roughness, metalness: spec.metalness, map, vertexColors: true });
@@ -32,6 +93,7 @@ function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality): Mate
     m.emissive = new Color(spec.emissive);
     m.emissiveIntensity = spec.emissiveIntensity ?? 1;
   }
+  if (animated) applyAnim(m, anim, 'emissive');
   return m;
 }
 
@@ -42,7 +104,7 @@ export function getLevelMaterials(themeId: ThemeId, quality: Quality): Readonly<
   if (!set) {
     const theme = THEMES[themeId];
     const out = {} as Record<MatSlot, Material>;
-    for (const slot of MAT_SLOTS) out[slot] = makeMaterial(slot, theme.materials[slot], quality);
+    for (const slot of MAT_SLOTS) out[slot] = makeMaterial(slot, theme.materials[slot], quality, theme.anim);
     set = out;
     cache.set(key, set);
   }

@@ -1,8 +1,12 @@
 // MapDef -> merged BufferGeometry per MatSlot (ARCHITECTURE §9.1). Client-only: imports three (exempt from the purity scan).
-// M1 greybox scope: per-prim faces with normals, world-space box-projected UVs, vertex colours = 1,
-// faces subdivided to <= MAX_CELL metres, stairs as visual steps. No hidden-face culling, no bake yet.
-import { BufferAttribute, BufferGeometry } from 'three';
+// Per-prim faces with normals, world-space box-projected UVs, vertex colours = 1 (maps/builders/bake.ts fills them),
+// faces subdivided to <= `cell` metres (2 m greybox, 1 m when baking), stairs as visual steps, edge-glow strips, pickup pedestals.
+// `buildMapGeometry(map, { cull: true })` drops face cells that are buried inside another solid prim (hidden-face culling)
+// and compacts the vertex buffers.
+import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import type { Vec3T } from '../../core/types';
+import { brushFromBox, brushFromCylinder, brushFromObb, brushFromRamp, type Brush } from '../../sim/collision/Brush';
+import { CollisionWorld } from '../../sim/collision/CollisionWorld';
 import type { CylinderPrim, MapDef, MatSlot, ObbPrim, PickupSpot, Prim, RampPrim, StairsPrim } from '../MapDef';
 
 /** Maximum face cell size in metres (vertex lighting resolution). */
@@ -24,7 +28,21 @@ class Acc {
   }
 }
 
-const cellsFor = (len: number): number => Math.max(1, Math.ceil(len / MAX_CELL - 1e-6));
+// Build context (module-level because the builders are synchronous and single-threaded; reset in `withContext`).
+let cellSize = MAX_CELL;
+let solidWorld: CollisionWorld | null = null;
+const CULL_OFFSET = 0.02; // metres along the face normal before testing "inside another solid"
+const _c = new Vector3();
+const _h = new Vector3(0.002, 0.002, 0.002);
+
+const cellsFor = (len: number): number => Math.max(1, Math.ceil(len / cellSize - 1e-6));
+
+/** True when the point `p` pushed out of its face by CULL_OFFSET lies inside a solid brush (so the face is buried). */
+function buried(p: V3, n: V3): boolean {
+  if (solidWorld === null) return false;
+  _c.set(p[0] + n[0] * CULL_OFFSET, p[1] + n[1] * CULL_OFFSET, p[2] + n[2] * CULL_OFFSET);
+  return solidWorld.testBox(_c, _h);
+}
 const dist = (a: V3, b: V3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 function pushVertex(acc: Acc, p: V3, n: V3, uvScale: number, boxUv: boolean): number {
@@ -63,20 +81,23 @@ function addPoly(acc: Acc, pts: V3[], outward: V3, uvScale: number): void {
     else acc.idx.push(a, b, c);
   };
 
+  const at3 = (s: number, t: number): V3 => [p0[0] + e1[0] * s + e2[0] * t, p0[1] + e1[1] * s + e2[1] * t, p0[2] + e1[2] * s + e2[2] * t];
   if (pts.length === 4) {
     const nu = cellsFor(Math.hypot(e1[0], e1[1], e1[2]));
     const nv = cellsFor(Math.hypot(e2[0], e2[1], e2[2]));
     const base = acc.vertexCount;
     for (let j = 0; j <= nv; j++) {
-      for (let i = 0; i <= nu; i++) {
-        const s = i / nu;
-        const t = j / nv;
-        pushVertex(acc, [p0[0] + e1[0] * s + e2[0] * t, p0[1] + e1[1] * s + e2[1] * t, p0[2] + e1[2] * s + e2[2] * t], n, uvScale, true);
-      }
+      for (let i = 0; i <= nu; i++) pushVertex(acc, at3(i / nu, j / nv), n, uvScale, true);
     }
     const w = nu + 1;
     for (let j = 0; j < nv; j++) {
       for (let i = 0; i < nu; i++) {
+        if (solidWorld !== null) {
+          // A cell is dropped only when its centre and four inner points are all buried (partial cells stay).
+          const s0 = (i + 0.2) / nu, s1 = (i + 0.8) / nu, sc = (i + 0.5) / nu;
+          const t0 = (j + 0.2) / nv, t1 = (j + 0.8) / nv, tc = (j + 0.5) / nv;
+          if (buried(at3(sc, tc), n) && buried(at3(s0, t0), n) && buried(at3(s1, t0), n) && buried(at3(s0, t1), n) && buried(at3(s1, t1), n)) continue;
+        }
         const a = base + j * w + i;
         tri(a, a + 1, a + w + 1);
         tri(a, a + w + 1, a + w);
@@ -87,16 +108,20 @@ function addPoly(acc: Acc, pts: V3[], outward: V3, uvScale: number): void {
     const index = new Map<number, number>();
     for (let j = 0; j <= nn; j++) {
       for (let i = 0; i + j <= nn; i++) {
-        const s = i / nn;
-        const t = j / nn;
-        index.set(j * (nn + 1) + i, pushVertex(acc, [p0[0] + e1[0] * s + e2[0] * t, p0[1] + e1[1] * s + e2[1] * t, p0[2] + e1[2] * s + e2[2] * t], n, uvScale, true));
+        index.set(j * (nn + 1) + i, pushVertex(acc, at3(i / nn, j / nn), n, uvScale, true));
       }
     }
     const at = (i: number, j: number): number => index.get(j * (nn + 1) + i) as number;
+    const triBuried = (ia: number, ja: number, ib: number, jb: number, ic: number, jc: number): boolean => {
+      if (solidWorld === null) return false;
+      const gx = (ia + ib + ic) / 3, gy = (ja + jb + jc) / 3;
+      const pt = (i: number, j: number): V3 => at3((gx + (i - gx) * 0.6) / nn, (gy + (j - gy) * 0.6) / nn);
+      return buried(at3(gx / nn, gy / nn), n) && buried(pt(ia, ja), n) && buried(pt(ib, jb), n) && buried(pt(ic, jc), n);
+    };
     for (let j = 0; j < nn; j++) {
       for (let i = 0; i + j < nn; i++) {
-        tri(at(i, j), at(i + 1, j), at(i, j + 1));
-        if (i + j < nn - 1) tri(at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+        if (!triBuried(i, j, i + 1, j, i, j + 1)) tri(at(i, j), at(i + 1, j), at(i, j + 1));
+        if (i + j < nn - 1 && !triBuried(i + 1, j, i + 1, j + 1, i, j + 1)) tri(at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
       }
     }
   }
@@ -211,6 +236,13 @@ function addCylinder(acc: Acc, p: CylinderPrim, uvScale: number): void {
   const w = sides + 1;
   for (let j = 0; j < ny; j++) {
     for (let k = 0; k < sides; k++) {
+      if (solidWorld !== null) {
+        const am = ((k + 0.5) / sides) * Math.PI * 2;
+        const nx = Math.cos(am), nz = Math.sin(am);
+        const rm = r * Math.cos(Math.PI / sides);
+        const ym = y0 + (h * (j + 0.5)) / ny;
+        if (buried([cx + rm * nx, ym, cz + rm * nz], [nx, 0, nz])) continue;
+      }
       const a = base + j * w + k;
       acc.idx.push(a + 1, a, a + w);
       acc.idx.push(a + 1, a + w, a + w + 1);
@@ -232,6 +264,13 @@ function addCylinder(acc: Acc, p: CylinderPrim, uvScale: number): void {
     for (let k = 0; k < sides; k++) {
       const a = centre + 1 + k;
       const b = centre + 1 + ((k + 1) % sides);
+      if (solidWorld !== null) {
+        // Cap fan triangle: test its centroid and the point halfway to the rim.
+        const am = ((k + 0.5) / sides) * Math.PI * 2;
+        const rr = (r * 0.6) * Math.cos(Math.PI / sides);
+        const n: V3 = [0, ny1, 0];
+        if (buried([cx + rr * Math.cos(am), y, cz + rr * Math.sin(am)], n) && buried([cx + rr * 1.3 * Math.cos(am), y, cz + rr * 1.3 * Math.sin(am)], n) && buried([cx, y, cz], n)) continue;
+      }
       if (top) acc.idx.push(centre, b, a);
       else acc.idx.push(centre, a, b);
     }
@@ -275,21 +314,41 @@ function addPrim(slots: Map<MatSlot, Acc>, p: Prim): void {
   }
 }
 
-/** Pedestal under every pickup spot: 0.9 m disc, 0.08 m high, metal base + accent ring. */
+/**
+ * Pedestal under every pickup spot: 0.9 m disc, 0.08 m high (metal), a glowing rim ring (trim, accent colour) and a dark
+ * inner disc, so the item spot reads as a lit ring on the floor. T4.2 adds the respawn ring on top.
+ */
 function addPedestal(slots: Map<MatSlot, Acc>, spot: PickupSpot): void {
   const [x, y, z] = spot.pos;
   addCylinder(slotAcc(slots, 'metal'), { kind: 'cylinder', mat: 'metal', base: [x, y, z], radius: 0.45, height: 0.08, sides: 12 }, DEFAULT_UV_SCALE);
-  addCylinder(slotAcc(slots, 'accent'), { kind: 'cylinder', mat: 'accent', base: [x, y + 0.08, z], radius: 0.36, height: 0.01, sides: 12 }, DEFAULT_UV_SCALE);
+  addCylinder(slotAcc(slots, 'trim'), { kind: 'cylinder', mat: 'trim', base: [x, y + 0.07, z], radius: 0.41, height: 0.012, sides: 12 }, DEFAULT_UV_SCALE);
+  addCylinder(slotAcc(slots, 'dark'), { kind: 'cylinder', mat: 'dark', base: [x, y + 0.08, z], radius: 0.33, height: 0.008, sides: 12 }, DEFAULT_UV_SCALE);
 }
 
 function toGeometry(acc: Acc): BufferGeometry {
+  // Compact: culling can leave vertices that no triangle references (they would cost bake time and vertex fetches).
+  const total = acc.vertexCount;
+  const remap = new Int32Array(total).fill(-1);
+  let used = 0;
+  for (const i of acc.idx) if (remap[i] === -1) remap[i] = used++;
+  const pos = new Float32Array(used * 3);
+  const nor = new Float32Array(used * 3);
+  const uv = new Float32Array(used * 2);
+  for (let i = 0; i < total; i++) {
+    const m = remap[i] as number;
+    if (m < 0) continue;
+    pos[m * 3] = acc.pos[i * 3] as number; pos[m * 3 + 1] = acc.pos[i * 3 + 1] as number; pos[m * 3 + 2] = acc.pos[i * 3 + 2] as number;
+    nor[m * 3] = acc.nor[i * 3] as number; nor[m * 3 + 1] = acc.nor[i * 3 + 1] as number; nor[m * 3 + 2] = acc.nor[i * 3 + 2] as number;
+    uv[m * 2] = acc.uv[i * 2] as number; uv[m * 2 + 1] = acc.uv[i * 2 + 1] as number;
+  }
+  const idx = used > 65535 ? new Uint32Array(acc.idx.length) : new Uint16Array(acc.idx.length);
+  for (let i = 0; i < acc.idx.length; i++) idx[i] = remap[acc.idx[i] as number] as number;
   const g = new BufferGeometry();
-  const n = acc.vertexCount;
-  g.setAttribute('position', new BufferAttribute(new Float32Array(acc.pos), 3));
-  g.setAttribute('normal', new BufferAttribute(new Float32Array(acc.nor), 3));
-  g.setAttribute('uv', new BufferAttribute(new Float32Array(acc.uv), 2));
-  g.setAttribute('color', new BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-  g.setIndex(new BufferAttribute(n > 65535 ? new Uint32Array(acc.idx) : new Uint16Array(acc.idx), 1));
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('normal', new BufferAttribute(nor, 3));
+  g.setAttribute('uv', new BufferAttribute(uv, 2));
+  g.setAttribute('color', new BufferAttribute(new Float32Array(used * 3).fill(1), 3));
+  g.setIndex(new BufferAttribute(idx, 1));
   g.computeBoundingBox();
   g.computeBoundingSphere();
   return g;
@@ -301,18 +360,61 @@ function finish(slots: Map<MatSlot, Acc>): Map<MatSlot, BufferGeometry> {
   return out;
 }
 
-/** Merged geometry of a list of prims, one BufferGeometry per MatSlot (invisible prims skipped). */
+/** Merged geometry of a list of prims, one BufferGeometry per MatSlot (invisible prims skipped). No culling. */
 export function buildPrimGeometry(prims: readonly Prim[]): Map<MatSlot, BufferGeometry> {
   const slots = new Map<MatSlot, Acc>();
+  cellSize = MAX_CELL;
+  solidWorld = null;
   for (const p of prims) addPrim(slots, p);
   return finish(slots);
 }
 
+/**
+ * Solid brushes used for hidden-face culling and by the bake: every prim that is visible AND collides (invisible clip brushes
+ * and non-colliding decoration neither hide faces nor block light). Cylinders use their render polygon, stairs their ramp wedge.
+ */
+export function buildSolidWorld(map: MapDef): CollisionWorld {
+  const brushes: Brush[] = [];
+  for (const p of map.prims) {
+    if (p.collide === false || p.visible === false) continue;
+    switch (p.kind) {
+      case 'box': brushes.push(brushFromBox(p.min, p.max, 'metal')); break;
+      case 'ramp':
+      case 'stairs': brushes.push(brushFromRamp(p.min, p.max, p.up, 'metal')); break;
+      case 'cylinder': {
+        const sides = Math.max(3, Math.floor(p.sides ?? DEFAULT_CYL_SIDES));
+        // The brush polygon has its flats centred on the render polygon's vertices, so shrink it until its corners
+        // (at the render face centres) lie inside the render polygon: apothem = r * cos².
+        const c = Math.cos(Math.PI / sides);
+        brushes.push(brushFromCylinder(p.base, p.radius * c * c, p.height, sides, 'metal'));
+        break;
+      }
+      case 'obb': brushes.push(brushFromObb(p.center, p.half, p.yawDeg, 'metal')); break;
+    }
+  }
+  return new CollisionWorld(brushes, 4);
+}
+
+export interface GeometryOptions {
+  /** Maximum face cell size in metres (default `MAX_CELL` = 2; the bake path uses 1). */
+  cell?: number;
+  /** Drop face cells buried inside other solid prims (default false). Pass `world` to reuse `buildSolidWorld(map)`. */
+  cull?: boolean;
+  world?: CollisionWorld;
+}
+
 /** Level geometry for a map: all visible prims plus pickup pedestals, merged per MatSlot. */
-export function buildMapGeometry(map: MapDef): Map<MatSlot, BufferGeometry> {
+export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<MatSlot, BufferGeometry> {
   const slots = new Map<MatSlot, Acc>();
-  for (const p of map.prims) addPrim(slots, p);
-  for (const spot of map.pickups) addPedestal(slots, spot);
+  cellSize = Math.max(0.25, opts.cell ?? MAX_CELL);
+  solidWorld = opts.cull === true ? (opts.world ?? buildSolidWorld(map)) : null;
+  try {
+    for (const p of map.prims) addPrim(slots, p);
+    for (const spot of map.pickups) addPedestal(slots, spot);
+  } finally {
+    cellSize = MAX_CELL;
+    solidWorld = null;
+  }
   return finish(slots);
 }
 

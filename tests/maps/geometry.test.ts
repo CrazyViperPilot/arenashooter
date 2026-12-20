@@ -106,8 +106,9 @@ describe('geometry builder', () => {
 
   it('pickup spots get pedestals', () => {
     const m = buildMapGeometry({ ...MAPS.proto, prims: [], pickups: [{ kind: 'health', pos: [0, 0, 0] }] });
-    expect(m.has('metal')).toBe(true);
-    expect(m.has('accent')).toBe(true);
+    expect(m.has('metal')).toBe(true); // base disc
+    expect(m.has('trim')).toBe(true); // glowing rim ring
+    expect(m.has('dark')).toBe(true); // inner disc
   });
 });
 

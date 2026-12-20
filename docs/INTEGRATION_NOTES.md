@@ -290,3 +290,14 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `GameSession.onBotDeath` feet flash now redundant with FxDirector chest death burst → T4.7 may remove it.
 - Beams: rail glow beam skipped when >20 live beams (cap 32). Firefight peaks: additive 452/512, alpha 60/64, beams 29.
 - Open: explosion billboards can clip floors; light intensities (explosion 110, rocket 16) tuned against pre-art bright arenas — recheck after T4.1.
+
+## T4.1 Arena art & bake (M4)
+- 5 themes fully styled (palettes, fog, light, `envIntensity`, `anim`, `sky.dome/glow/planet`). Optional Theme fields added.
+- textures.ts: DataTextures (Node-safe); `getNoiseTexture()`, `getGlowTexture()`, `allTextures()`.
+- materials.ts: Standard vs Lambert by quality; trim/pad unlit; glow anim via shared `LEVEL_TIME` uniform + per-material style uniform. DO NOT reassign `trim`/`accent` slots per object.
+- Sky.ts (new): gradient, hashed stars, nebula, ringed planet (spire); dome hidden for roofed foundry/reactor.
+- environment.ts: shared PMREM env map (RoomEnvironment); animation clock advances on render (no per-frame call needed). `Environment.apply()` drives sky dome + environmentIntensity.
+- geometry.ts/bake.ts/LevelView: hidden-face culling, vertex compaction, vertex bake (1 m cells; 2 m in performance; bake also runs in performance — deviation from §2.5), lightGain 0.6, distance-weighted AO + 5 m canopy ray. `LevelView(map, quality)` sets env quality (performance: no env map, boosted hemi).
+- T4.7 MUST: call `gr.environment.ensureEnvMap(gr.renderer)` right after creating GameRenderer and before `precompile()` (else 2–3 stale programs); after map build call `renderer.initTexture` over `allTextures()`.
+- Numbers: tris 42.7k/51.0k/21.6k (foundry/reactor/spire), bake 17–64 ms, level draw calls 7, whole scene 27–30 (peak 32). Programs 29/31/31 (limit 32) → T5.1 prune programs.
+- Open: repeating 1 m "locker" panel look on reactor walls / foundry pit walls.

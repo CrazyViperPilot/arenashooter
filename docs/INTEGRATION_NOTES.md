@@ -270,3 +270,11 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - XR hold: `GRIP_RAKE = -0.52` (~30°), `XR_PITCH = 0`, `XR_OFFSET = [0, 0, 0.07]`, per-weapon y offset `-WEAPON_MUZZLE[id][1]` so the muzzle lies exactly on the aim ray (tested). Headset tuning knobs: `XR_OFFSET[2]`, `GRIP_RAKE`.
 - Bots: brighter bases, extra stripes (`ACC` shade), death pose (topple ~0.36 s, darken, sink 0.9 m; `DEATH_TIME = 0.8`, `deathFall`, `deathSink`); `onDeath` fires inside `sync` on the first dead frame. Still 10 draw calls.
 - Off-hand "bracer wand" controller with wrist dock under the HUD quad; exports `HUD_TILT = 0.35` — **must match `Hud.attachToGrip` tilt** (T4.7 check). 2 draw calls per visible hand.
+
+## T4.4 Audio engine, SFX, game audio, ambience
+- `new AudioEngine(bank?)`: `prepare()` (pure-DSP bank render ~0.8 s in 5 ms slices; run at boot/loading), `init()` (from first gesture; idempotent), `resume()`, `setSuspended(bool)` (XR visibility), `setPaused(p)` (ducks sfx 0.2 / ambience 0.4), `setVolumes(settings)`, `play(id, opts)` (`followPos`, `delay`, `variant`, `ref`, `noJitter` + §4.17), `playBuffer`, `stop`, `stopId`, `isPlaying`, `setVoicePosition`, `ready`, `context`, `now`, `stats`, `busNode(bus)` (announcer bus for the Announcer player), `playAll()` / `cancelPlayAll()` (debug key G), `dispose()`.
+- Per frame: `engine.setListenerFromMatrix(camera.matrixWorld)` → `gameAudio.update(dt)` → `engine.update(dt)`; `ambience.update(dt)`.
+- `new Ambience(engine)`: `setTheme(themeId|null, fadeSec=2)` ('lobby' in menus, arena theme on load).
+- `new GameAudio(engine, bus, world, {getOwnMuzzle: o => viewmodel.getMuzzleWorld(o)})` — **construct BEFORE `world.start()`**; `update(dt)`, `dispose()`.
+- `App.onUiSound = id => engine.play(id, {bus: 'ui', noJitter: true})`.
+- 47 SFX ids, normalised −1 dBFS with per-recipe gain; 24 spatial voices (10 HRTF) + 6 flat; priority/proximity/age stealing, per-sound caps, impact rate limit. Untuned by ear.

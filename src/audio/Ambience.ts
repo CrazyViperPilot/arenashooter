@@ -1,0 +1,169 @@
+// Ambience loops per theme with crossfade (ARCHITECTURE §10.1 / §10.3). Each layer plays the mono loop twice (left /
+// right, 5 s apart, panned ±0.7) through a lowpass whose cutoff and a gain wander slowly at random, so the bed never
+// sounds static. Not part of the voice pool; goes straight to the ambience bus.
+import type { ThemeId } from '../core/types';
+import type { AudioEngine } from './AudioEngine';
+import { RECIPES } from './synth/recipes';
+import type { SfxId } from './synth/recipes';
+
+const THEME_SFX: Record<ThemeId, SfxId> = {
+  foundry: 'ambience_foundry',
+  reactor: 'ambience_reactor',
+  spire: 'ambience_spire',
+  lobby: 'ambience_lobby',
+  grey: 'ambience_lobby',
+};
+
+/** Lowpass range per theme (Hz) and gain wander depth. */
+const THEME_MOD: Record<string, { fMin: number; fMax: number; gMin: number }> = {
+  ambience_foundry: { fMin: 900, fMax: 3200, gMin: 0.8 },
+  ambience_reactor: { fMin: 1800, fMax: 6000, gMin: 0.75 },
+  ambience_spire: { fMin: 700, fMax: 3600, gMin: 0.65 },
+  ambience_lobby: { fMin: 1500, fMax: 3500, gMin: 0.85 },
+};
+
+const SIDE_GAIN = 0.62; // two sources per layer sum to ≈ 1.2×
+
+interface Layer {
+  readonly id: SfxId;
+  readonly fade: GainNode;
+  readonly mod: GainNode;
+  readonly lp: BiquadFilterNode;
+  readonly sources: AudioBufferSourceNode[];
+  readonly nodes: AudioNode[];
+  modTimer: number;
+  stopAt: number; // audio time at which a fading-out layer is torn down (0 = live)
+}
+
+export class Ambience {
+  private current: Layer | null = null;
+  private readonly fading: Layer[] = [];
+  private wanted: ThemeId | null = null;
+  private wantedFade = 2;
+  private startedFor: ThemeId | null = null;
+
+  constructor(private readonly engine: AudioEngine) {}
+
+  /** Theme currently requested (null = silence). */
+  get theme(): ThemeId | null {
+    return this.wanted;
+  }
+
+  /** Crossfades to the theme's loop (`null` fades everything out). Safe before the engine is ready. */
+  setTheme(theme: ThemeId | null, fadeSec = 2.0): void {
+    this.wanted = theme;
+    this.wantedFade = fadeSec;
+    this.sync();
+  }
+
+  /** Per frame: starts a pending theme once the engine is ready, wanders the modulation, retires old layers. */
+  update(dt: number): void {
+    this.sync();
+    const ctx = this.engine.context;
+    if (ctx === null) return;
+    const now = ctx.currentTime;
+    const cur = this.current;
+    if (cur !== null) {
+      cur.modTimer -= dt;
+      if (cur.modTimer <= 0) this.retarget(cur, now);
+    }
+    for (let i = this.fading.length - 1; i >= 0; i--) {
+      const l = this.fading[i]!;
+      if (now >= l.stopAt) {
+        this.teardown(l);
+        this.fading.splice(i, 1);
+      }
+    }
+  }
+
+  dispose(): void {
+    this.setTheme(null, 0);
+    for (const l of this.fading) this.teardown(l);
+    this.fading.length = 0;
+  }
+
+  private sync(): void {
+    const ctx = this.engine.context;
+    if (ctx === null || !this.engine.ready) return;
+    const want = this.wanted;
+    if (want === this.startedFor && (want === null || this.current !== null)) return;
+    const now = ctx.currentTime;
+    const id = want === null ? null : THEME_SFX[want];
+    if (this.current !== null && id !== null && this.current.id === id) {
+      this.startedFor = want;
+      return; // grey → lobby etc. map to the same loop
+    }
+    if (id !== null) {
+      const buffers = this.engine.bank.buffersFor(ctx, id);
+      if (buffers.length === 0) return; // not rendered yet: retry next update
+    }
+    const fade = Math.max(0, this.wantedFade);
+    if (this.current !== null) this.retire(this.current, now, fade);
+    this.current = id === null ? null : this.startLayer(id, now, fade);
+    this.startedFor = want;
+  }
+
+  private startLayer(id: SfxId, now: number, fadeSec: number): Layer {
+    const engine = this.engine;
+    const ctx = engine.context!;
+    const buffer = engine.bank.buffersFor(ctx, id)[0]!;
+    const bus = engine.busNode('ambience')!;
+    const fade = ctx.createGain();
+    fade.gain.setValueAtTime(0, now);
+    fade.gain.linearRampToValueAtTime(1, now + Math.max(0.01, fadeSec));
+    const mod = ctx.createGain();
+    mod.gain.value = 1;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.5;
+    lp.frequency.value = THEME_MOD[id]!.fMax;
+    mod.connect(fade);
+    lp.connect(mod);
+    fade.connect(bus);
+    const sources: AudioBufferSourceNode[] = [];
+    const nodes: AudioNode[] = [fade, mod, lp];
+    for (let side = 0; side < 2; side++) {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = side === 0 ? -0.7 : 0.7;
+      const g = ctx.createGain();
+      g.gain.value = SIDE_GAIN * (RECIPES[id].gain ?? 1);
+      src.connect(g);
+      g.connect(pan);
+      pan.connect(lp);
+      src.start(now, side === 0 ? 0 : buffer.duration * 0.5);
+      sources.push(src);
+      nodes.push(pan, g);
+    }
+    const layer: Layer = { id, fade, mod, lp, sources, nodes, modTimer: 1 + Math.random() * 2, stopAt: 0 };
+    return layer;
+  }
+
+  private retarget(l: Layer, now: number): void {
+    const m = THEME_MOD[l.id]!;
+    const f = m.fMin + (m.fMax - m.fMin) * Math.random();
+    const g = m.gMin + (1 - m.gMin) * Math.random();
+    l.lp.frequency.setTargetAtTime(f, now, 1.6);
+    l.mod.gain.setTargetAtTime(g, now, 1.4);
+    l.modTimer = 2 + Math.random() * 3.5;
+  }
+
+  private retire(l: Layer, now: number, fadeSec: number): void {
+    const g = l.fade.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(0, now + Math.max(0.01, fadeSec));
+    l.stopAt = now + Math.max(0.01, fadeSec) + 0.1;
+    this.fading.push(l);
+  }
+
+  private teardown(l: Layer): void {
+    for (const s of l.sources) {
+      try { s.stop(); } catch { /* already stopped */ }
+      s.disconnect();
+    }
+    for (const n of l.nodes) n.disconnect();
+  }
+}

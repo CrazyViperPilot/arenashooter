@@ -72,6 +72,44 @@ function assertArena(stats) {
   return failures;
 }
 
+// The regular smoke URL skips the desktop entry screen and the match fade.
+async function checkDesktop(browser, pageErrors) {
+  const url = `http://localhost:${PORT}/`;
+  for (const blocked of [true, false]) {
+    const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    await page.addInitScript((blocked) => {
+      Object.defineProperty(navigator, 'xr', { value: undefined });
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, options) {
+        if (type === 'webgl2' && (blocked || options?.antialias)) return null;
+        return getContext.call(this, type, options);
+      };
+    }, blocked);
+    await page.goto(url);
+    if (blocked) {
+      await page.getByText(/WebGL 2 is unavailable/).waitFor();
+      await page.getByRole('button', { name: 'Reload' }).waitFor();
+    } else {
+      await page.getByTestId('play-desktop').click();
+      await page.getByTestId('overlay').waitFor({ state: 'hidden' });
+      await page.mouse.click(336, 362); // START MATCH on the 800x500 world-space menu
+      await page.waitForFunction(() => window.__game.getState().appState === 'match');
+      // Check rendered RGB after the fade, even when the canvas drawing buffer isn't preserved.
+      await page.waitForFunction(() => {
+        const probe = document.createElement('canvas');
+        probe.width = probe.height = 8;
+        const ctx = probe.getContext('2d');
+        window.__game.renderFrame();
+        ctx.drawImage(document.querySelector('#app canvas'), 0, 0, 8, 8);
+        return ctx.getImageData(0, 0, 8, 8).data.some((v, i) => i % 4 !== 3 && v > 50);
+      });
+    }
+    await page.close();
+  }
+  log('Desktop without XR: WebGL error screen and fallback match rendered.');
+}
+
 async function main() {
   log('Building (vite build)...');
   execSync('npx vite build', { stdio: 'inherit' });
@@ -106,6 +144,7 @@ async function main() {
       headless: true,
       args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     });
+    await checkDesktop(browser, pageErrors);
     const page = await browser.newPage();
 
     page.on('console', (msg) => {

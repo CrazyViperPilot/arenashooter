@@ -25,6 +25,19 @@ export const CAMERA_NEAR = 0.05;
 export const CAMERA_FAR = 150;
 export const DESKTOP_FOV = 75;
 
+export class WebGLUnavailableError extends Error {}
+
+function createRenderer(): WebGLRenderer {
+  const canvas = document.createElement('canvas');
+  // Three throws if only the default context works. Select it here and let Three reuse
+  // the canvas's existing context so its opaque clear and XR setup stay unchanged.
+  const preferred = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+  if (!preferred && !canvas.getContext('webgl2')) {
+    throw new WebGLUnavailableError('WebGL 2 is unavailable.');
+  }
+  return new WebGLRenderer({ canvas, antialias: !!preferred, alpha: false });
+}
+
 export class GameRenderer {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -36,13 +49,7 @@ export class GameRenderer {
   private readonly onSessionEnd = (): void => this.resize();
 
   constructor(readonly container: HTMLElement) {
-    this.renderer = new WebGLRenderer({
-      antialias: true,
-      alpha: false,
-      stencil: false,
-      depth: true,
-      powerPreference: 'high-performance',
-    });
+    this.renderer = createRenderer();
     const r = this.renderer;
     r.outputColorSpace = SRGBColorSpace;
     r.toneMapping = ACESFilmicToneMapping;

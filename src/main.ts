@@ -2,20 +2,42 @@
 import { App } from './app/App';
 import { installDebugHook } from './debug/debugHook';
 import { parseParams } from './debug/params';
+import { WebGLUnavailableError } from './render/Renderer';
 
-const container = document.getElementById('app');
-if (!container) throw new Error('Missing #app container');
-// The placeholder overlay container from index.html is not used (DesktopOverlay creates its own).
-document.getElementById('overlay')?.remove();
+const startup = document.getElementById('startup')!;
+const status = startup.querySelector('p')!;
+const reload = startup.querySelector('button')!;
+startup.dataset.started = 'true';
+status.textContent = 'Preparing graphics…';
 
-const app = new App(container, parseParams(window.location.search));
-const api = installDebugHook(app);
+function showFailure(message: string): void {
+  status.textContent = message;
+  reload.hidden = false;
+  if (!startup.isConnected) document.body.appendChild(startup);
+}
 
-app
-  .boot()
-  .then(() => {
-    api.ready = true;
-  })
-  .catch((err: unknown) => {
-    console.error('boot failed', err);
+async function start(): Promise<void> {
+  const container = document.getElementById('app');
+  if (!container) throw new Error('Missing #app container');
+  const app = new App(container, parseParams(window.location.search));
+  const api = installDebugHook(app);
+  const renderer = app.gr.renderer;
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    showFailure('Graphics connection lost. If the game does not resume, reload the page.');
   });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    if (api.ready) startup.remove();
+  });
+  await app.boot();
+  api.ready = true;
+  if (!renderer.getContext().isContextLost()) startup.remove();
+}
+
+start().catch((err: unknown) => {
+  console.error('boot failed', err);
+  if (err instanceof WebGLUnavailableError) {
+    showFailure('WebGL 2 is unavailable. In Chrome, open chrome://settings/system, enable graphics acceleration and restart Chrome. Check WebGL2 under chrome://gpu if the problem persists.');
+  } else {
+    showFailure(`Game startup failed. ${err instanceof Error ? err.message : String(err)}`);
+  }
+});

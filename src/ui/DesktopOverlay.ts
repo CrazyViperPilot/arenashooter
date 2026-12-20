@@ -1,4 +1,4 @@
-// DOM overlay (ARCHITECTURE §6.9): Enter VR (if supported), Play on desktop, error text. Nothing else lives in the DOM.
+// DOM overlay (ARCHITECTURE §6.9): Enter VR (if supported), Play on desktop, loading and error text.
 export interface DesktopOverlayHandlers {
   onEnterVR: () => void;
   onPlayDesktop: () => void;
@@ -9,6 +9,7 @@ export class DesktopOverlay {
   private readonly vrBtn: HTMLButtonElement;
   private readonly deskBtn: HTMLButtonElement;
   private readonly errorEl: HTMLParagraphElement;
+  private readonly loading = document.createElement('div');
 
   constructor(parent: HTMLElement, title: string, private readonly handlers: DesktopOverlayHandlers) {
     const el = document.createElement('div');
@@ -30,6 +31,11 @@ export class DesktopOverlay {
     el.append(h, this.vrBtn, this.deskBtn, this.errorEl);
     parent.appendChild(el);
     this.el = el;
+    this.loading.setAttribute('role', 'status');
+    this.loading.style.cssText = 'position:fixed;inset:50% 0 auto;text-align:center;color:#dff6ff;pointer-events:none;z-index:10';
+    this.loading.textContent = 'Loading arena…';
+    this.loading.hidden = true;
+    parent.appendChild(this.loading);
   }
 
   private button(label: string, id: string): HTMLButtonElement {
@@ -55,6 +61,10 @@ export class DesktopOverlay {
     this.errorEl.textContent = msg;
   }
 
+  setLoading(loading: boolean): void {
+    this.loading.hidden = !loading;
+  }
+
   show(): void {
     this.el.style.display = 'flex';
   }
@@ -64,6 +74,7 @@ export class DesktopOverlay {
   }
 
   dispose(): void {
+    this.loading.remove();
     this.el.remove();
   }
 }

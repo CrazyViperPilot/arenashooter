@@ -22,25 +22,34 @@
         width: 100%;
         height: 100%;
       }
-      #overlay {
+      #startup {
         position: fixed;
         inset: 0;
+        z-index: 20;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 12px;
-        pointer-events: none;
+        text-align: center;
+        padding: 20px;
+        background: #05080e;
       }
-      #overlay:empty {
-        display: none;
+      #startup h1 {
+        margin: 0;
+        letter-spacing: 0.18em;
+        font-size: clamp(20px, 6vw, 32px);
       }
-      #overlay button {
-        pointer-events: auto;
+      #startup p {
+        max-width: 32em;
+        line-height: 1.55;
+        overflow-wrap: anywhere;
+      }
+      #startup button {
         font: inherit;
         padding: 12px 24px;
         border-radius: 8px;
-        border: 1px solid #3b4a62;
+        border: 1px solid #35d0ff;
         background: #111a2b;
         color: inherit;
         cursor: pointer;
@@ -49,7 +58,22 @@
   </head>
   <body>
     <div id="app"></div>
-    <div id="overlay"></div>
+    <div id="startup">
+      <h1>ArenaShooter</h1>
+      <p role="status">Loading game…</p>
+      <noscript>Enable JavaScript and reload the page to play.</noscript>
+      <button hidden onclick="location.reload()">Reload</button>
+    </div>
+    <script>
+      // Module scripts run before DOMContentLoaded. Keep recovery available even if the bundle failed to load.
+      document.addEventListener('DOMContentLoaded', () => {
+        const startup = document.getElementById('startup');
+        if (startup && !startup.dataset.started) {
+          startup.querySelector('p').textContent = 'The game script could not load. Check your connection and reload the page.';
+          startup.querySelector('button').hidden = false;
+        }
+      });
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

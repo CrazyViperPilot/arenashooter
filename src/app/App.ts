@@ -151,6 +151,7 @@ export class App {
       },
       onPlayDesktop: (): void => {
         this.audio.unlock();
+        this.overlay.showError('');
         this.overlay.hide();
       },
     });
@@ -399,6 +400,7 @@ export class App {
       this.paused = false;
       this.ui.clear();
       await this.fade(1, FADE_OUT);
+      if (!this.xr.presenting && !this.params.autotest) this.overlay.setLoading(true);
       await this.nextFrame();
       this.disposeSession();
       this.lobby.setVisible(false);
@@ -457,8 +459,10 @@ export class App {
       this.disposeSession();
       this.enterMenu();
       void this.fade(0, FADE_IN);
+      if (!this.xr.presenting && !this.params.autotest) this.overlay.show();
       this.overlay.showError(err instanceof Error ? err.message : String(err));
     } finally {
+      this.overlay.setLoading(false);
       this.busy = false;
     }
   }

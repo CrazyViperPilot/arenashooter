@@ -53,7 +53,7 @@ describe('vertex bake', () => {
         }
       }
     }
-  });
+  }, 30_000); // CI runners bake 3 arenas in ~6 s
 
   it('glow slots (trim) keep colour 1', () => {
     const { geos } = bakeArena('foundry');

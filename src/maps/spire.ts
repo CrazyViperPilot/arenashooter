@@ -114,6 +114,15 @@ function buildPickups(): PickupSpot[] {
   add('ammoRockets', 1.6, SPIRE_Y, 3.6);
   add('weaponRail', 0, PERCH_Y, -1.7);
   add('ammoSlugs', 0, PERCH_Y, 1.7);
+  // Spawn-side weapons (T5.2): two per island, 5-8 m from its spawns, so a fresh spawn is armed within ~2 s.
+  addQ('weaponRocket', [1, 1], [14.5, 14.5]);
+  addQ('weaponShotgun', [1, 1], [16.5, 10]);
+  addQ('weaponRail', [-1, 1], [14.5, 14.5]);
+  addQ('weaponPlasma', [-1, 1], [16.5, 10]);
+  addQ('weaponRocket', [-1, -1], [14.5, 14.5]);
+  addQ('weaponShotgun', [-1, -1], [16.5, 10]);
+  addQ('weaponRail', [1, -1], [14.5, 14.5]);
+  addQ('weaponPlasma', [1, -1], [16.5, 10]);
   for (const s of SIGNS) {
     // Islands: health pair next to the spawns, pulse ammo in the corner.
     addQ('health', s, [15, 19.3]);

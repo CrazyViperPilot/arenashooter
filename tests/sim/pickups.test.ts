@@ -77,7 +77,7 @@ describe('updatePickups', () => {
     expect(p.available).toBe(false); // taken
     expect(t.player.health).toBeGreaterThan(190);
     expect(t.player.health).toBeLessThanOrEqual(200);
-    expect(p.respawnAt).toBeGreaterThan(79); // 20 + 60 s
+    expect(p.respawnAt).toBeGreaterThan(64); // 20 + 45 s (T5.2: mega respawn 60 → 45)
   });
 
   it('armor: shard / light / heavy amounts and 200 cap', () => {

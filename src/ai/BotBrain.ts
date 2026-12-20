@@ -37,7 +37,7 @@ import { SEEK_ITEM_THRESHOLD, bestItem, createItemChoice, type GoalTables, type 
 import type { NavGraph } from './navgraph/NavGraph';
 import type { Perception } from './perception';
 import {
-  ARRIVE_RADIUS, PICKUP_ARRIVE_RADIUS, PathFollower, STUCK_JUMP, STUCK_NEW_GOAL, STUCK_REPATH, StuckDetector,
+  ARRIVE_RADIUS, PICKUP_ARRIVE_RADIUS, PathFollower, STUCK_JUMP, STUCK_NEW_GOAL, STUCK_NONE, STUCK_REPATH, StuckDetector,
   LEDGE_PROBE_DIST, LEDGE_PROBE_NEAR, LEDGE_WALK_DEPTH, createSteerOut, floorBelow, ledgeSafe,
 } from './steering';
 
@@ -95,6 +95,8 @@ const ENGAGE_WEAPON_MIN = 0.3; // ... when they score this much (nightmare: a ro
 const RETREAT_FILTER: ItemFilter = { healthOnly: true };
 const DIVERT_FILTER: ItemFilter = { maxCost: DIVERT_RANGE };
 const WEAPON_FILTER: ItemFilter = { weaponsOnly: true, maxCost: ENGAGE_WEAPON_RANGE };
+const HOLD_RELOCATE_STUCK = 2; // s of strafing without 0.5 m of progress after which an engaged bot relocates (§8.5 waits 4 s)
+const HOLD_BACKOFF_STUCK = 0.6; // s without progress after which an engaged bot stops backing away from a target that is too close
 const TARGET_SWITCH_HOLD = 0.5; // §8.4 hysteresis
 const REACQUIRE_WINDOW = 0.8; // s: a target lost this recently is re-acquired with a shorter reaction
 const PATH_RETRY = 0.35; // s between path requests for the same goal
@@ -795,7 +797,12 @@ export class BotBrain {
 
     // Stuck escalation (§8.5).
     if (!frozen && !hold) {
-      const action = this.stuck.update(a.pos, now, wantMag > 0.2);
+      let action = this.stuck.update(a.pos, now, wantMag > 0.2);
+      if (action === STUCK_NONE && this.moveMode === 'hold' && this.stuck.stuckFor(now) >= HOLD_RELOCATE_STUCK) {
+        // Strafing in place (a ledge keeps flipping the strafe, a crate pins one side): walk somewhere else, shooting.
+        action = STUCK_NEW_GOAL;
+        this.stuck.reset(a.pos, now);
+      }
       if (action === STUCK_JUMP) {
         if (a.grounded && (safetyOff || this.landingSafe(ctx))) jump = true;
         if (this.moveMode === 'hold') this.strafe.flip(now, this.rng, p);
@@ -869,7 +876,7 @@ export class BotBrain {
     const ideal = WEAPONS[a.weapon].bot.idealRange * this.rangeBias;
     let fwd = 0;
     if (dist > 1.3 * ideal) fwd = 0.45 + 0.45 * this.aggression;
-    else if (dist < 0.7 * ideal) fwd = -0.8;
+    else if (dist < 0.7 * ideal && this.stuck.stuckFor(now) < HOLD_BACKOFF_STUCK) fwd = -0.8; // backing into a wall: stop backing
     const s = strafeMagnitude(p) * this.strafe.sign;
     let vx = -uz * s + ux * fwd, vz = ux * s + uz * fwd;
     // After an edge forced a strafe flip: drift back toward the nearest node for a moment (no wiggling on the edge).

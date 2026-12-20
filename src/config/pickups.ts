@@ -22,10 +22,10 @@ function def(d: Omit<PickupDef, 'radius'>): PickupDef {
 
 export const PICKUPS: Readonly<Record<PickupKind, PickupDef>> = {
   health: def({ kind: 'health', respawn: 20, initialDelay: 0, health: { amount: 25, cap: 100 }, botValue: 0.5 }),
-  mega: def({ kind: 'mega', respawn: 60, initialDelay: 20, health: { amount: 100, cap: 200 }, botValue: 1.0 }),
+  mega: def({ kind: 'mega', respawn: 45, initialDelay: 20, health: { amount: 100, cap: 200 }, botValue: 1.0 }),
   armorShard: def({ kind: 'armorShard', respawn: 20, initialDelay: 0, armor: { amount: 5, cap: 200 }, botValue: 0.15 }),
   armorLight: def({ kind: 'armorLight', respawn: 25, initialDelay: 0, armor: { amount: 50, cap: 200 }, botValue: 0.6 }),
-  armorHeavy: def({ kind: 'armorHeavy', respawn: 45, initialDelay: 20, armor: { amount: 100, cap: 200 }, botValue: 0.9 }),
+  armorHeavy: def({ kind: 'armorHeavy', respawn: 35, initialDelay: 20, armor: { amount: 100, cap: 200 }, botValue: 0.9 }),
   weaponShotgun: def({ kind: 'weaponShotgun', respawn: 5, initialDelay: 0, weapon: 'shotgun', botValue: 0.7 }),
   weaponPlasma: def({ kind: 'weaponPlasma', respawn: 5, initialDelay: 0, weapon: 'plasma', botValue: 0.75 }),
   weaponRocket: def({ kind: 'weaponRocket', respawn: 5, initialDelay: 0, weapon: 'rocket', botValue: 0.85 }),

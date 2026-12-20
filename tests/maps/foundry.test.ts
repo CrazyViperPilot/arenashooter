@@ -50,7 +50,7 @@ describe('SLAGWORKS (foundry)', () => {
 
   it('places the items per §9.3', () => {
     expect(at('mega')).toEqual([[0, 7, 0]]);
-    expect(at('weaponRocket')).toEqual([[0, -2.5, 0]]);
+    expect(at('weaponRocket')[0]).toEqual([0, -2.5, 0]); // the central rocket is listed first (T5.2 adds spawn-side copies after it)
     expect(at('armorHeavy')[0]![1]).toBe(3.5);
     expect(at('armorLight')[0]![1]).toBe(3.5);
     expect(at('armorHeavy')[0]![2]).toBeLessThan(-15); // north bay
@@ -74,7 +74,7 @@ describe('SLAGWORKS (foundry)', () => {
     expect(foundry.spawns).toHaveLength(10);
     const levels = new Set(foundry.spawns.map((s) => s.pos[1]));
     expect(levels).toEqual(new Set([0, 3.5]));
-    const power = [...at('mega'), ...at('armorHeavy'), ...at('weaponRocket'), ...at('weaponRail')];
+    const power = [...at('mega'), ...at('armorHeavy'), at('weaponRocket')[0]!, at('weaponRail')[0]!]; // the central set (spawn-side weapons: tests/balance)
     for (const s of foundry.spawns) {
       for (const p of power) expect(d3(s.pos, p)).toBeGreaterThanOrEqual(6);
       // facing the arena centre
@@ -97,7 +97,7 @@ describe('SLAGWORKS (foundry)', () => {
   });
 
   it('heavy armor and railgun are >= 25 m apart (straight line)', () => {
-    const power = [...at('armorHeavy'), ...at('weaponRail')];
+    const power = [...at('armorHeavy'), at('weaponRail')[0]!];
     for (let i = 0; i < power.length; i++) for (let j = i + 1; j < power.length; j++) expect(d3(power[i]!, power[j]!)).toBeGreaterThanOrEqual(25);
   });
 

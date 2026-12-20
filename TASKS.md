@@ -225,10 +225,10 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 
 - [ ] **T5.1 Performance pass** `[Sonnet-high]`, escalate `[Opus-xhigh]` — runs alone (may edit any file; announce the file list before starting).
   - Profile on desktop (Chrome performance + allocation sampling) and Quest (`chrome://inspect`), compare to ARCHITECTURE §2.2/§2.3; fix allocations, redundant matrix updates, canvas redraws, overdraw, nav generation time (≤ 150 ms Quest), bake time; verify 90 Hz with `performance` preset; document measured numbers in ARCHITECTURE §2 (new "Measured" column).
-- [ ] **T5.2 Balance and bot tuning** `[Sonnet-high]`
+- [x] **T5.2 Balance and bot tuning** `[Sonnet-high]`
   - Owns: `src/config/{weapons,pickups,difficulty}.ts`, `src/ai/*` (tuning only), item positions in `src/maps/{foundry,reactor,spire}.ts`, `tests/balance/*.test.ts`.
   - Do: headless tournaments (bot vs bot, every weapon-only variant, every difficulty pair) → each difficulty clearly beats the one below (≥ 60 % frag share over 180 s), no weapon dominates (frag share per weapon 10–35 %), item control matters (mega/heavy taken ≥ 1 per minute on average); apply M2 tuning proposals.
-- [ ] **T5.3 Settings, comfort and accessibility completion** `[Sonnet-med]`
+- [x] **T5.3 Settings, comfort and accessibility completion** `[Sonnet-med]`
   - Owns: `src/config/settings.ts`, `src/ui/{SettingsMenu,Announcements}.ts`, `src/xr/PlayerRig.ts`, `tests/config/settings.test.ts`.
   - Do: persistence of every setting and the last match config verified, seated calibration flow, recenter handling, subtitles, left-handed end-to-end check, colour-blind-safe bot colour option (alternate palette with shape stripes), "reset to defaults".
 - [ ] **T5.4 Bug bash** `[Sonnet-high]`, escalate `[Opus-xhigh]` — runs alone after T5.1–T5.3.

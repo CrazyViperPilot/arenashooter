@@ -43,24 +43,24 @@ export const AUTO_SWITCH_PRIORITY: readonly WeaponId[] = ['rocket', 'plasma', 's
 export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
   pulse: {
     id: 'pulse', name: 'VX-9 Pulse Rifle', shortName: 'PULSE', slot: 1, color: 0x3ef0ff,
-    kind: 'hitscan', damage: 8, pellets: 1, spreadRad: 0.012, range: 120, cooldown: 0.09,
+    kind: 'hitscan', damage: 4, pellets: 1, spreadRad: 0.012, range: 120, cooldown: 0.09, // T5.2: damage 8 → 4 (44 DPS sidearm; 5 tested: nightmare bot pulse share 48 %; headset feel check pending; power weapons are within ~5 m of every spawn)
     magSize: 40, reloadTime: 1.3, ammoPerShot: 1,
     spawnAmmo: 80, pickupWeaponAmmo: 0, pickupAmmo: 60, maxAmmo: 240,
     projectileSpeed: 0, projectileRadius: 0, projectileLifetime: 0,
     splashRadius: 0, splashDamage: 0, selfDamageScale: SELF_DAMAGE_SCALE,
     knockback: 3, pierce: false,
-    bot: { minRange: 0, idealRange: 12, maxRange: 40, preference: 0.45 },
+    bot: { minRange: 0, idealRange: 12, maxRange: 40, preference: 0.25 }, // T5.2: 0.45 → 0.25 (bots use any owned power weapon first)
     haptic: { intensity: 0.15, ms: 20 }, recoil: 0.02, // M3 review: 0.25 numbed the hand at 11 Hz
   },
   shotgun: {
     id: 'shotgun', name: 'Breacher Shotgun', shortName: 'BREACHER', slot: 2, color: 0xffa630,
-    kind: 'hitscan', damage: 6, pellets: 12, spreadRad: 0.07, range: 60, cooldown: 0.95,
+    kind: 'hitscan', damage: 7, pellets: 12, spreadRad: 0.07, range: 60, cooldown: 0.95, // T5.2: 6 → 7 (84 per blast point-blank)
     magSize: 0, reloadTime: 0, ammoPerShot: 1,
     spawnAmmo: 0, pickupWeaponAmmo: 12, pickupAmmo: 10, maxAmmo: 40,
     projectileSpeed: 0, projectileRadius: 0, projectileLifetime: 0,
     splashRadius: 0, splashDamage: 0, selfDamageScale: SELF_DAMAGE_SCALE,
     knockback: 6, pierce: false,
-    bot: { minRange: 0, idealRange: 5, maxRange: 12, preference: 0.7 },
+    bot: { minRange: 0, idealRange: 6, maxRange: 15, preference: 0.8 }, // T5.2: 5 / 12 / 0.7 (bots fight at 9-20 m)
     haptic: { intensity: 0.9, ms: 60 }, recoil: 0.12,
   },
   plasma: {
@@ -71,18 +71,18 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
     projectileSpeed: 38, projectileRadius: 0.1, projectileLifetime: 3.0,
     splashRadius: 0.8, splashDamage: 10, selfDamageScale: 0.5,
     knockback: 3, pierce: false,
-    bot: { minRange: 2, idealRange: 10, maxRange: 25, preference: 0.7 },
+    bot: { minRange: 2, idealRange: 10, maxRange: 25, preference: 0.8 }, // T5.2: 0.7 → 0.8
     haptic: { intensity: 0.3, ms: 25 }, recoil: 0.03,
   },
   rocket: {
     id: 'rocket', name: 'Hammerhead Rocket Launcher', shortName: 'HAMMERHEAD', slot: 4, color: 0xff4a3d,
-    kind: 'projectile', damage: 100, pellets: 1, spreadRad: 0, range: 0, cooldown: 0.85,
+    kind: 'projectile', damage: 85, pellets: 1, spreadRad: 0, range: 0, cooldown: 0.95, // T5.2: 100 / 0.85 → 85 / 0.95 (no one-shot)
     magSize: 0, reloadTime: 0, ammoPerShot: 1,
     spawnAmmo: 0, pickupWeaponAmmo: 8, pickupAmmo: 5, maxAmmo: 25,
     projectileSpeed: 22, projectileRadius: 0.12, projectileLifetime: 6.0,
-    splashRadius: 3.2, splashDamage: 85, selfDamageScale: 0.5,
-    knockback: 10, pierce: false,
-    bot: { minRange: 4, idealRange: 12, maxRange: 30, preference: 0.85 },
+    splashRadius: 3.2, splashDamage: 50, selfDamageScale: 0.5, // T5.2: splash 85 → 50
+    knockback: 16, pierce: false, // T5.2: 10 → 16 (splash 85 → 50 keeps the rocket-jump impulse)
+    bot: { minRange: 4, idealRange: 12, maxRange: 30, preference: 0.75 }, // T5.2: 0.85 → 0.75
     haptic: { intensity: 0.7, ms: 80 }, recoil: 0.1,
   },
   rail: {
@@ -93,7 +93,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
     projectileSpeed: 0, projectileRadius: 0, projectileLifetime: 0,
     splashRadius: 0, splashDamage: 0, selfDamageScale: SELF_DAMAGE_SCALE,
     knockback: 4, pierce: true,
-    bot: { minRange: 10, idealRange: 30, maxRange: 200, preference: 0.8 },
+    bot: { minRange: 6, idealRange: 22, maxRange: 200, preference: 0.8 }, // T5.2: 10 / 30 → 6 / 22
     haptic: { intensity: 1.0, ms: 90 }, recoil: 0.15,
   },
 };

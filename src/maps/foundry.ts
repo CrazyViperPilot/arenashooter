@@ -224,6 +224,15 @@ export const foundry: MapDef = {
     { kind: 'weaponRail', pos: [-18, DECK_Y, 10] },
     { kind: 'weaponPlasma', pos: [18, DECK_Y, -10] },
     { kind: 'weaponShotgun', pos: [-12.5, 0, 5] },
+    // Spawn-side weapons (T5.2, rotated pairs): a power weapon 4-8 m from every spawn, so a fresh spawn is armed within
+    // ~2 s (bots live 6-15 s; with only the four central weapons they held a power weapon ~5 % of their life).
+    ...withRot([
+      { kind: 'weaponShotgun' as const, pos: [-16.5, 0, -16] as Vec3T }, // floor corner
+      { kind: 'weaponRocket' as const, pos: [-4, 0, -18.5] as Vec3T }, // under the north catwalk
+      { kind: 'weaponPlasma' as const, pos: [4, 0, -13.5] as Vec3T }, // floor, north of the pit
+      { kind: 'weaponShotgun' as const, pos: [-19.5, DECK_Y, -18.5] as Vec3T }, // catwalk corner
+      { kind: 'weaponRail' as const, pos: [14.5, DECK_Y, -19.5] as Vec3T }, // north catwalk
+    ]),
     // Health (pairs): floor junctions, catwalk ramp tops, pit
     ...withRot([
       { kind: 'health' as const, pos: [-12, 0, -4] as Vec3T },

@@ -395,7 +395,7 @@ describe('giveWeapon / giveAmmo', () => {
 });
 
 describe('hitscan', () => {
-  it('pulse hits the target for 8, one hitscan + one damage event, stats updated', () => {
+  it('pulse hits the target for its damage (4), one hitscan + one damage event, stats updated', () => {
     const { world, shooter } = setup();
     const t = target(world, 0);
     shooter.cmd.firePressed = true;
@@ -406,10 +406,10 @@ describe('hitscan', () => {
     expect(hs[0]!.surface).toBeNull();
     expect(hs[0]!.to[2]).toBeGreaterThan(0.2);
     expect(hs[0]!.to[2]).toBeLessThan(0.45); // capsule radius 0.32 around z = 0
-    expect(t.health).toBe(92);
+    expect(t.health).toBe(100 - WEAPONS.pulse.damage);
     expect(ofType(ev, 'damage')).toHaveLength(1);
     expect(shooter.shotsHit).toBe(1);
-    expect(shooter.damageDealt).toBe(8);
+    expect(shooter.damageDealt).toBe(WEAPONS.pulse.damage);
   });
 
   it('applies knockback along the shot (pulse: 3 m/s per 100 dmg)', () => {
@@ -450,7 +450,7 @@ describe('hitscan', () => {
     const far = target(world, -3);
     shooter.cmd.firePressed = true;
     collect(world, 1);
-    expect(near.health).toBe(92);
+    expect(near.health).toBe(100 - WEAPONS.pulse.damage);
     expect(far.health).toBe(100);
   });
 
@@ -462,7 +462,7 @@ describe('hitscan', () => {
     const far = target(world, -3);
     shooter.cmd.firePressed = true;
     collect(world, 1);
-    expect(far.health).toBe(92);
+    expect(far.health).toBe(100 - WEAPONS.pulse.damage);
     expect(shooter.health).toBe(100);
   });
 
@@ -494,11 +494,12 @@ describe('hitscan', () => {
     const hs = ofType(ev, 'hitscan');
     expect(hs).toHaveLength(12);
     expect(hs.every((h) => h.hitActor === t.id)).toBe(true);
-    expect(t.health).toBe(100 - 72);
+    const blast = WEAPONS.shotgun.pellets * WEAPONS.shotgun.damage; // 12 × 7
+    expect(t.health).toBe(100 - blast);
     const dmg = ofType(ev, 'damage');
     expect(dmg).toHaveLength(1);
     expect(shooter.shotsHit).toBe(1);
-    expect(shooter.damageDealt).toBe(72);
+    expect(shooter.damageDealt).toBe(blast);
     expect(shooter.weapons.shotgun.reserve).toBe(39);
   });
 
@@ -586,15 +587,15 @@ describe('hitscan', () => {
     expect(shooter.weapons.rail.reserve).toBe(8 - fireTicks.length);
   });
 
-  it('kills: 13 pulse hits kill a 100 hp target and score a frag', () => {
+  it('kills: 25 pulse hits (ceil(100 / 4)) kill a 100 hp target and score a frag', () => {
     const { world, shooter } = setup();
     const t = target(world, 0);
     shooter.cmd.fireHeld = true;
-    const ev = collect(world, 120);
+    const ev = collect(world, 180);
     expect(t.alive).toBe(false);
     expect(shooter.frags).toBe(1);
     expect(ofType(ev, 'kill')[0]).toMatchObject({ victim: t.id, killer: shooter.id, cause: 'pulse', suicide: false });
-    expect(shooter.shotsHit).toBe(13);
+    expect(shooter.shotsHit).toBe(Math.ceil(100 / WEAPONS.pulse.damage));
   });
 
   it('spawn-protected targets take no damage', () => {

@@ -127,7 +127,8 @@ describe('weapon choice by range', () => {
     expect(seen.size).toBeGreaterThan(1);
     const sure = new Set<WeaponId>();
     for (let i = 0; i < 100; i++) sure.add(new WeaponChooser().choose(a, 11, P, rng, 100) ?? a.weapon);
-    expect([...sure]).toEqual(['rocket']);
+    const best = [...WEAPON_ORDER].filter((id) => hasAmmoFor(a, id)).sort((x, y) => weaponScore(a, y, 11) - weaponScore(a, x, 11))[0]!;
+    expect([...sure]).toEqual([best]); // one deterministic pick (the best-scoring owned weapon at 11 m)
   });
 });
 
@@ -143,10 +144,10 @@ describe('fire decision', () => {
   });
 
   it('range gate [minRange · 0.5, maxRange · 1.2]', () => {
-    expect(inFireRange(WEAPONS.rail, 4.9)).toBe(false);
-    expect(inFireRange(WEAPONS.rail, 5)).toBe(true);
-    expect(inFireRange(WEAPONS.shotgun, 14.3)).toBe(true);
-    expect(inFireRange(WEAPONS.shotgun, 14.5)).toBe(false);
+    expect(inFireRange(WEAPONS.rail, 2.9)).toBe(false);
+    expect(inFireRange(WEAPONS.rail, 3)).toBe(true);
+    expect(inFireRange(WEAPONS.shotgun, 17.9)).toBe(true);
+    expect(inFireRange(WEAPONS.shotgun, 18.1)).toBe(false);
     expect(inFireRange(WEAPONS.rocket, 1.9)).toBe(false);
   });
 

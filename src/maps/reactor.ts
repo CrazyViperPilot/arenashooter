@@ -176,6 +176,17 @@ const pickups: PickupSpot[] = [
   { kind: 'weaponRocket', pos: [-2.5, 0, 14.2] },
   { kind: 'weaponPlasma', pos: [19, DECK_Y, -5] },
   { kind: 'weaponRail', pos: [10, DECK_Y, -19.2] },
+  // Spawn-side weapons (T5.2): a power weapon 4-8 m from nearly every spawn (spawn 4 already has plasma and rail ~10 m
+  // away), so a fresh spawn is armed within ~2 s.
+  { kind: 'weaponShotgun', pos: [9.5, 0, -13] },
+  { kind: 'weaponPlasma', pos: [10, 0, 21] },
+  { kind: 'weaponShotgun', pos: [-15.5, 0, 15.5] },
+  { kind: 'weaponRail', pos: [-12.5, 0, -9.5] },
+  { kind: 'weaponRocket', pos: [20.5, DECK_Y, 15] },
+  { kind: 'weaponShotgun', pos: [-15, DECK_Y, 20.5] },
+  { kind: 'weaponRail', pos: [-20, DECK_Y, -15.5] },
+  { kind: 'weaponRocket', pos: [21, 0, -3] },
+  { kind: 'weaponPlasma', pos: [-21, 0, 3] },
   { kind: 'armorLight', pos: [17.5, DECK_Y, -17.5] },
   { kind: 'armorLight', pos: [-17.5, DECK_Y, 17.5] },
   // Health, two per level.

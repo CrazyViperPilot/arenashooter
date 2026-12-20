@@ -57,12 +57,13 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultyProfile>> = {
   },
   medium: {
     id: 'medium', label: 'Medium',
-    reactionTime: 0.45, aimErrorDeg: 3.5, aimMovingPenalty: 0.16, aimTurnSpeedDeg: 260, aimSmoothing: 0.14,
+    // T5.2: aimErrorDeg 3.5 → 3.9 and shotJitterDeg 1.8 → 2.0 (hard beats medium by ≥ 60 % of the frags).
+    reactionTime: 0.45, aimErrorDeg: 3.9, aimMovingPenalty: 0.16, aimTurnSpeedDeg: 260, aimSmoothing: 0.14,
     aimSettleTime: 1.0, leadAccuracy: 0.5, fireConeDeg: 6, fovDeg: 130, visionRange: 45, hearingRange: 20,
     memoryTime: 3, thinkHz: 8, strafeSkill: 0.5, strafeMin: 0.8, strafeMax: 1.5, jumpDodgeChance: 0.1,
     aggression: 0.55, retreatHealth: 40, itemAwareness: 0.6, tracksItemTimers: false, splashAimAtFeet: false,
     weaponChoiceSkill: 0.7, moveSpeedScale: 0.95,
-    aimDamping: 0.58, aimFeedForward: 0.65, velEstimateTime: 0.28, shotJitterDeg: 1.8, railJitterDeg: 2.4,
+    aimDamping: 0.58, aimFeedForward: 0.65, velEstimateTime: 0.28, shotJitterDeg: 2.0, railJitterDeg: 2.4,
   },
   hard: {
     id: 'hard', label: 'Hard',
@@ -75,11 +76,13 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultyProfile>> = {
   },
   nightmare: {
     id: 'nightmare', label: 'Nightmare',
-    reactionTime: 0.15, aimErrorDeg: 1.0, aimMovingPenalty: 0.05, aimTurnSpeedDeg: 640, aimSmoothing: 0.05,
+    // T5.2: aimTurnSpeedDeg 640 → 800, aimSmoothing 0.05 → 0.04, velEstimateTime 0.12 → 0.1 (snappier flicks and lead
+    // updates, same hit-rate caps: nightmare beats hard by ≥ 60 % of the frags).
+    reactionTime: 0.15, aimErrorDeg: 1.0, aimMovingPenalty: 0.05, aimTurnSpeedDeg: 800, aimSmoothing: 0.04,
     aimSettleTime: 0.4, leadAccuracy: 0.95, fireConeDeg: 2.5, fovDeg: 170, visionRange: 80, hearingRange: 36,
     memoryTime: 5, thinkHz: 12, strafeSkill: 1.0, strafeMin: 0.35, strafeMax: 0.8, jumpDodgeChance: 0.4,
     aggression: 0.9, retreatHealth: 25, itemAwareness: 1.0, tracksItemTimers: true, splashAimAtFeet: true,
     weaponChoiceSkill: 1.0, moveSpeedScale: 1.0,
-    aimDamping: 0.74, aimFeedForward: 0.9, velEstimateTime: 0.12, shotJitterDeg: 1.5, railJitterDeg: 1.5,
+    aimDamping: 0.74, aimFeedForward: 0.9, velEstimateTime: 0.1, shotJitterDeg: 1.5, railJitterDeg: 1.5,
   },
 };

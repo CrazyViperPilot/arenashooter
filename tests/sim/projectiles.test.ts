@@ -163,7 +163,7 @@ describe('rocket flight', () => {
 });
 
 describe('splash', () => {
-  it('damage falls off linearly with the distance to the hit capsule (matches 85 * (1 - d / 3.2))', () => {
+  it('damage falls off linearly with the distance to the hit capsule (matches splashDamage * (1 - d / splashRadius))', () => {
     const { world, shooter } = setup([WALL]);
     const xs = [0.9, 1.6, 2.4];
     const bots = xs.map((x) => addBot(world, x, -10.5));
@@ -198,7 +198,7 @@ describe('splash', () => {
     expect(open.health).toBeLessThan(100);
   });
 
-  it('a direct hit deals the full 100 (no extra splash on the victim); bystanders still get splash', () => {
+  it('a direct hit deals the full rocket damage (no extra splash on the victim); bystanders still get splash', () => {
     const { world, shooter } = setup();
     const victim = addBot(world, 0, -5);
     const bystander = addBot(world, 1.2, -5);
@@ -206,23 +206,24 @@ describe('splash', () => {
     const ev = collect(world, 80);
     const hit = ofType(ev, 'projectileHit')[0]!;
     expect(hit.hitActor).toBe(victim.id);
-    expect(victim.alive).toBe(false);
-    expect(victim.health).toBe(0);
+    expect(victim.alive).toBe(true); // T5.2: 85 direct is no longer a one-shot on a fresh 100 hp spawn
+    expect(victim.health).toBe(100 - WEAPONS.rocket.damage);
     const dmgToVictim = ofType(ev, 'damage').filter((d) => d.victim === victim.id);
     expect(dmgToVictim).toHaveLength(1);
-    expect(ofType(ev, 'kill').filter((k) => k.victim === victim.id)).toHaveLength(1);
+    expect(dmgToVictim[0]!.amount).toBe(WEAPONS.rocket.damage);
     expect(bystander.health).toBeLessThan(100);
-    expect(shooter.frags).toBe(1);
+    expect(shooter.frags).toBe(0);
   });
 
-  it('direct hit through armor: armor absorbs 66 % of the 100', () => {
+  it('direct hit through armor: armor absorbs 66 % of the rocket damage', () => {
     const { world, shooter } = setup();
     const victim = addBot(world, 0, -5);
     victim.armor = 100;
     shooter.cmd.firePressed = true;
     collect(world, 80);
-    expect(victim.armor).toBe(34); // ceil(100 * 0.66) = 66 absorbed
-    expect(victim.health).toBe(66);
+    const absorbed = Math.ceil(WEAPONS.rocket.damage * 0.66); // 57 of 85
+    expect(victim.armor).toBe(100 - absorbed);
+    expect(victim.health).toBe(100 - (WEAPONS.rocket.damage - absorbed));
   });
 
   it('knockback pushes away from the explosion with an upward bias and sets takeoffSpeed', () => {
@@ -265,7 +266,7 @@ describe('splash', () => {
 });
 
 describe('self damage and rocket jumping', () => {
-  it('firing at your own feet costs half the splash (85 * 0.5) and ignores armor-less scaling of knockback', () => {
+  it('firing at your own feet costs half the splash (splashDamage * 0.5) and ignores armor-less scaling of knockback', () => {
     const { world, shooter } = setup();
     shooter.cmd.aimDir.set(0, -1, 0);
     shooter.cmd.firePressed = true;
@@ -274,7 +275,7 @@ describe('self damage and rocket jumping', () => {
     expect(dm).toHaveLength(1);
     expect(dm[0]!.cause).toBe('rocket');
     expect(dm[0]!.attacker).toBe(shooter.id);
-    expect(shooter.health).toBeCloseTo(100 - 85 * 0.5, 1);
+    expect(shooter.health).toBeCloseTo(100 - WEAPONS.rocket.splashDamage * 0.5, 1);
   });
 
   it('a rocket at the feet launches the shooter at least 1.5 m (full knockback: 8.5 m/s up, apex ~2 m)', () => {
@@ -323,7 +324,7 @@ describe('self damage and rocket jumping', () => {
     const ev = collect(world, 40);
     const hit = ofType(ev, 'projectileHit').find((h) => h.id === p.id)!;
     expect(hit.hitActor).toBe(shooter.id);
-    expect(shooter.health).toBeCloseTo(50, 1); // 100 direct * 0.5
+    expect(shooter.health).toBeCloseTo(100 - WEAPONS.rocket.damage * 0.5, 1); // direct * 0.5
   });
 });
 

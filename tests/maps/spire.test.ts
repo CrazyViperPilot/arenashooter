@@ -46,7 +46,8 @@ describe('VOID SPIRE', () => {
         expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])).toBeGreaterThanOrEqual(8);
       }
     }
-    const power = spire.pickups.filter((p) => ['mega', 'armorHeavy', 'weaponRocket', 'weaponRail'].includes(p.kind));
+    // The central power set (listed first; T5.2 adds spawn-side weapon copies on the islands, covered by tests/balance).
+    const power = (['mega', 'armorHeavy', 'weaponRocket', 'weaponRail'] as const).map((k) => spire.pickups.find((p) => p.kind === k)!);
     expect(power).toHaveLength(4);
     for (const s of spire.spawns) {
       for (const p of power) expect(Math.hypot(s.pos[0] - p.pos[0], s.pos[1] - p.pos[1], s.pos[2] - p.pos[2])).toBeGreaterThanOrEqual(6);
@@ -71,10 +72,10 @@ describe('VOID SPIRE', () => {
     const count = (kind: string): number => spire.pickups.filter((p) => p.kind === kind).length;
     expect(count('mega')).toBe(1);
     expect(count('armorHeavy')).toBe(1);
-    expect(count('weaponRocket')).toBe(1);
-    expect(count('weaponRail')).toBe(1);
-    expect(count('weaponPlasma')).toBe(1);
-    expect(count('weaponShotgun')).toBe(1);
+    expect(count('weaponRocket')).toBe(3); // 1 central + 2 spawn-side (T5.2)
+    expect(count('weaponRail')).toBe(3); // 1 central + 2 spawn-side (T5.2)
+    expect(count('weaponPlasma')).toBe(3); // 1 central + 2 spawn-side (T5.2)
+    expect(count('weaponShotgun')).toBe(3); // 1 central + 2 spawn-side (T5.2)
     expect(count('armorShard')).toBeGreaterThanOrEqual(8);
     expect(count('health')).toBeGreaterThanOrEqual(8);
     expect(count('armorLight')).toBe(2);

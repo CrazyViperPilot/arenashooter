@@ -318,3 +318,12 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - Pickup respawn ring radius 0.33 (inside the pedestal's accent rim r 0.41, on the dark inner disc r 0.33).
 - Debug hook: `__game.setSettings(partial)` (like a menu change: quality applies to the next match / the lobby; works in autotest), `__game.audioStats()` (copy of `AudioEngine.stats`).
 - Review harnesses (scratchpad, not committed): SFX loudness = `renderVariant` per id → peak / RMS / K-weighted 100 ms max × recipe gain; voice load = real `World` + `BotManager` (7 Nightmare) + `GameAudio` + `AudioEngine` on the engine-test fake AudioContext advanced by the sim clock (onended emulated).
+
+## T5.3 Settings, comfort, accessibility (M5)
+- New settings: `botPalette: 'standard'|'colorblind'` (Graphics tab, next match). `defaultSettings()`. Every Settings key round-trip-tested (new key without test value fails suite); older saves load with defaults.
+- Settings menu: "RESET DEFAULTS" on every tab (click arms "CONFIRM RESET?" for 3 s). Calibrate = 3 s countdown averaging head height → seated + offset; seated off resets offset.
+- Recenter: `XRSessionManager` emits `recenter` from reference-space `reset`; `playerCommand.markRecenter/takeRecenter`; PlayerRig `applyRecenter` absorbs head jump (fixes recenter < 2 m being read as roomscale walking). Menu re-placed in front of head.
+- Dominant-hand change while presenting re-attaches viewmodel + wrist HUD (`GameSession.applySettings`).
+- Bot colours: arena-aware tables per palette (standard + Okabe-Ito colour-blind), hue ≥ 35° from arena accents, pairwise ΔE ≥ 18 (tested). `BASE_DARKEN` 0.55. Colour-blind adds 8 part-group neutral-tint pattern masks. BotViews still 10 draw calls.
+- MainMenu cards: smaller thumbnail, description ≤ 3 lines, shortened at clause boundary (`blurbLines`).
+- Subtitle-only lines: sudden_death, prepare, respawn_ready (`subtitleFor`).

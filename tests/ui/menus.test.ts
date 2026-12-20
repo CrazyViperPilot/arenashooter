@@ -521,6 +521,10 @@ describe('UiManager + SettingsMenu', () => {
     expect(out).toHaveLength(0);
     menu.setHeadHeight(1.15);
     click(r, 'a:calibrate', layout);
+    // T5.3: a 3 s countdown averages the head height before committing.
+    expect(out).toHaveLength(0);
+    expect(menu.calibrating).toBe(true);
+    for (let i = 0; i < 3 * 72 + 2; i++) frame(r, false, false);
     expect(out.at(-1)!.seated).toBe(true);
     expect(out.at(-1)!.heightOffset).toBeCloseTo(0.45);
   });

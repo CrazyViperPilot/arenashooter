@@ -1,6 +1,16 @@
-// Bot identities (ARCHITECTURE §8.6): name + identity colour (trim, kill feed, scoreboard). The colours are the §8.6
-// palette; the names are original call signs (T3.9 replaced several §8.6 placeholder names that collide with
-// characters / items of existing games, see the task report). The player is PLAYER_COLOR.
+// Bot identities (ARCHITECTURE §8.6): name + identity colour (trim, kill feed, scoreboard). The names are original call
+// signs (T3.9 replaced several §8.6 placeholder names that collide with characters / items of existing games). The player
+// is PLAYER_COLOR.
+//
+// Colours are ARENA-AWARE (T5.3, M4 review): the §8.6 roster colours (orange / gold / teal / blue / pink ...) sit right
+// next to the arena accents (foundry amber, reactor cyan, spire magenta + gold), so every arena has its own identity
+// table whose hues keep >= 35 degrees away from that arena's accent / secondary / pad colours (tests/config/botNames.test.ts
+// enforces it). A second, colour-blind-safe table per arena (Okabe-Ito based: blue / orange-yellow axis, white, light /
+// dark steps) is selected by `Settings.botPalette === 'colorblind'`; in that mode BotViews also draws a per-identity
+// stripe pattern (`botPatternOf`) so bots stay distinguishable without colour.
+//
+// `GameSession` calls `setBotPalette(settings.botPalette, map.theme)` before it creates the bots; `botIdentity(i)` and
+// `botPatternOf(color)` read that state (defaults: standard palette, grey theme = the original roster).
 
 export interface BotIdentity {
   readonly name: string;
@@ -18,11 +28,67 @@ export const BOT_ROSTER: readonly BotIdentity[] = [
   { name: 'Scoria', color: 0xff5a4a },
 ];
 
+export type BotPaletteId = 'standard' | 'colorblind';
+export type BotPaletteTheme = 'default' | 'foundry' | 'reactor' | 'spire';
+type Eight = readonly [number, number, number, number, number, number, number, number];
+
+/** Identity colours per arena (index = roster index). `default` = grey proto / lobby = the original roster. */
+export const BOT_PALETTES: Readonly<Record<BotPaletteId, Readonly<Record<BotPaletteTheme, Eight>>>> = {
+  standard: {
+    default: [0xff9f3a, 0x9a6bff, 0x34d6c4, 0xffd23a, 0xff5fb7, 0x5ab8ff, 0x7be05a, 0xff5a4a],
+    // amber arena: no oranges / golds / reds
+    foundry: [0x4aa8ff, 0x9a6bff, 0x34d6c4, 0xf0f4ff, 0xff5fb7, 0x2f7bff, 0x7be05a, 0xb4ff3a],
+    // cyan arena: warm colours, violets and greens
+    reactor: [0xff9f3a, 0x9a6bff, 0xff5fb7, 0xffd23a, 0xd25cff, 0xfff0d8, 0x9be84a, 0xff5a4a],
+    // magenta / gold arena: cool colours and reds
+    spire: [0x35d6ff, 0x5ae070, 0x2fe0b0, 0xe8f4ff, 0xb0ff4a, 0x4a7aff, 0xb8ffd8, 0xff4a3a],
+  },
+  colorblind: {
+    default: [0xe69f00, 0x56b4e9, 0x00c896, 0xf0e442, 0xcc79a7, 0x3a86ff, 0xf4f4ff, 0xd55e00],
+    foundry: [0x56b4e9, 0x3a6bff, 0x00c896, 0xf4f4ff, 0xe089c0, 0x9a8cff, 0xb8ffd8, 0x7fe8ff],
+    reactor: [0xe69f00, 0xf0e442, 0xd55e00, 0xcc79a7, 0xfff4e0, 0x7a5cff, 0xb8e04a, 0xff3a5a],
+    spire: [0x56b4e9, 0x00c896, 0x3a7bff, 0xf4f4ff, 0xe0443a, 0xb8ffd8, 0x9be84a, 0x2a4cd0],
+  },
+};
+
+let activePalette: BotPaletteId = 'standard';
+let activeTheme: BotPaletteTheme = 'default';
+const patternByColor = new Map<number, number>();
+
+function rebuildPatterns(): void {
+  patternByColor.clear();
+  const t = BOT_PALETTES[activePalette][activeTheme];
+  for (let i = 0; i < t.length; i++) if (!patternByColor.has(t[i]!)) patternByColor.set(t[i]!, i);
+}
+
+/** Selects the identity colours for the next bots: palette (settings) and map theme id (`MapDef.theme`, unknown = default). */
+export function setBotPalette(palette: BotPaletteId, themeId: string): void {
+  activePalette = palette;
+  activeTheme = themeId === 'foundry' || themeId === 'reactor' || themeId === 'spire' ? themeId : 'default';
+  rebuildPatterns();
+}
+
+export function activeBotPalette(): BotPaletteId {
+  return activePalette;
+}
+
+/** Colour of roster slot `i` in the active palette / arena. */
+export function botColor(i: number): number {
+  const t = BOT_PALETTES[activePalette][activeTheme];
+  return t[((i % t.length) + t.length) % t.length]!;
+}
+
+/** Stripe pattern id 0..7 of an identity colour in the active palette (0 for unknown colours: player, dummies). */
+export function botPatternOf(color: number): number {
+  return patternByColor.get(color) ?? 0;
+}
+
 /** The local player's identity colour (§8.6). */
 export const PLAYER_COLOR = 0xe8f4ff;
 
-/** Identity for the i-th bot of a match (wraps around the roster). */
+/** Identity for the i-th bot of a match (wraps around the roster; colour from the active palette / arena). */
 export function botIdentity(i: number): BotIdentity {
   const n = BOT_ROSTER.length;
-  return BOT_ROSTER[((i % n) + n) % n]!;
+  const base = BOT_ROSTER[((i % n) + n) % n]!;
+  return { name: base.name, color: botColor(i) };
 }

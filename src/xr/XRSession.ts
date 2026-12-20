@@ -5,7 +5,9 @@ import type { Settings } from '../config/settings';
 export type XRSessionEvent =
   | { type: 'start' }
   | { type: 'end' }
-  | { type: 'visibility'; state: XRVisibilityState };
+  | { type: 'visibility'; state: XRVisibilityState }
+  /** The reference space was reset: Meta-button recenter or a floor / guardian change. The tracking origin moved. */
+  | { type: 'recenter' };
 
 export type XRSessionSettings = Pick<Settings, 'quality' | 'refreshRate'>;
 
@@ -23,6 +25,7 @@ export class XRSessionManager {
   visibility: XRVisibilityState = 'visible';
   private listeners: Listener[] = [];
   private entering = false;
+  private refSpace: XRReferenceSpace | null = null;
 
   constructor(private readonly renderer: WebGLRenderer) {}
 
@@ -71,6 +74,7 @@ export class XRSessionManager {
       this.renderer.xr.setReferenceSpaceType('local-floor');
       await this.renderer.xr.setSession(session);
       this.session = session;
+      this.watchRecenter();
       this.visibility = session.visibilityState;
       this.renderer.xr.setFoveation(q.foveation);
       this.applyFrameRate(session, settings.refreshRate);
@@ -79,6 +83,28 @@ export class XRSessionManager {
       this.entering = false;
     }
   }
+
+  /** `reset` fires on the reference space when the user recenters (long-press Meta) or the floor changes. */
+  private watchRecenter(): void {
+    this.unwatchRecenter();
+    try {
+      const ref = this.renderer.xr.getReferenceSpace();
+      if (ref === null) return;
+      ref.addEventListener('reset', this.onReset);
+      this.refSpace = ref;
+    } catch {
+      // older runtimes: no reset events, recenter then shows up as a head jump only
+    }
+  }
+
+  private unwatchRecenter(): void {
+    this.refSpace?.removeEventListener('reset', this.onReset);
+    this.refSpace = null;
+  }
+
+  private readonly onReset = (): void => {
+    if (this.session) this.emit({ type: 'recenter' });
+  };
 
   private applyFrameRate(session: XRSession, hz: number): void {
     const rates = session.supportedFrameRates;
@@ -115,6 +141,7 @@ export class XRSessionManager {
     if (!s) return;
     s.removeEventListener('end', this.onEnd);
     s.removeEventListener('visibilitychange', this.onVisibility);
+    this.unwatchRecenter();
     this.session = null;
     this.visibility = 'visible';
     this.emit({ type: 'end' });

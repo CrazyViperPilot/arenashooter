@@ -1,5 +1,6 @@
 // Announcement panel (ARCHITECTURE §6.7: near-field panel at 2.0 m, below the kill feed). One big line + one small
 // subtitle line, each with its own lifetime and fade. Redraws only when text or the quantized fade step changes.
+import type { AnnouncerLineId } from '../config/announcer';
 import { Panel } from './Panel';
 import { PANEL_SIZES, UI_COLORS, font } from './theme';
 
@@ -34,6 +35,19 @@ export class AnnounceSlot {
   }
   get active(): boolean { return this.total > 0; }
   alpha(): number { return this.total > 0 ? announceAlpha(this.elapsed, this.total) : 0; }
+}
+
+/**
+ * Announcer lines that have NO on-screen text of their own (every other line is covered by `announcementFor`: countdown,
+ * first blood, multi kills, sprees, lead, frags / time warnings, match end). `Settings.subtitles` shows exactly these as a
+ * small line when the announcer starts them, so a muted or hard-of-hearing player misses no information.
+ */
+export const SUBTITLE_ONLY: ReadonlySet<AnnouncerLineId> = new Set<AnnouncerLineId>(['sudden_death', 'prepare', 'respawn_ready']);
+export const SUBTITLE_SECONDS = 2.5;
+
+/** Subtitle for an announcer line that just started (null when subtitles are off or the line has on-screen text already). */
+export function subtitleFor(id: AnnouncerLineId, text: string, enabled: boolean): AnnounceSpec | null {
+  return enabled && SUBTITLE_ONLY.has(id) ? { text, style: 'small', seconds: SUBTITLE_SECONDS } : null;
 }
 
 const MULTI = ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'ULTRA KILL', 'MONSTER KILL'];

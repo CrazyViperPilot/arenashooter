@@ -232,6 +232,7 @@ export class App {
     this.xr.on((e) => {
       if (e.type === 'start') this.onXRStart();
       else if (e.type === 'end') this.onXREnd();
+      else if (e.type === 'recenter') this.onXRRecenter();
       else this.onXRVisibility(e.state);
     });
   }
@@ -586,6 +587,12 @@ export class App {
       this.overlay.setVRLabel(this.session !== null ? 'Resume in VR' : 'Enter VR');
       this.overlay.show();
     }
+  }
+
+  /** Reference space reset (Meta-button recenter): the rig absorbs the head jump (not the body) and the menu follows the head. */
+  private onXRRecenter(): void {
+    this.session?.onRecenter();
+    this.ui.recenter();
   }
 
   private onXRVisibility(state: XRVisibilityState): void {

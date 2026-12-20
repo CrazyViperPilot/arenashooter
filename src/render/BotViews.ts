@@ -18,6 +18,7 @@ import {
   type Object3D,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { botPatternOf } from '../config/botNames';
 import { MAX_ACTORS } from '../config/constants';
 import { angleDiff } from '../core/math';
 import type { EventBus } from '../core/events';
@@ -110,10 +111,31 @@ export function bobHeight(phase: number, amp: number): number {
   return Math.abs(Math.sin(phase)) * 0.045 * (amp / MAX_SWING);
 }
 
+/** Colour-blind stripe patterns (T5.3): which part groups of a bot are drawn in the neutral light tint instead of the identity colour. */
+export const PART_TORSO = 1;
+export const PART_HEAD = 2;
+export const PART_ARMS = 4;
+export const PART_LEGS = 8;
+export const BOT_PATTERN_NEUTRAL: readonly number[] = [0, PART_LEGS, PART_ARMS, PART_HEAD, PART_ARMS | PART_LEGS, PART_TORSO, PART_HEAD | PART_LEGS, PART_TORSO | PART_ARMS];
+const NEUTRAL_TINT = 0xdfe6f2;
+/** Neutral tint for identities that are themselves near-white (a light neutral would make their pattern invisible). */
+const NEUTRAL_TINT_DARK = 0x3c4252;
+/** True for pale, desaturated identity colours (white-ish). */
+export function isNearWhite(hex: number): boolean {
+  const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  return mx >= 204 && (mx - mn) / mx < 0.25;
+}
+
 // ---- part geometry ----
 
 type Box = readonly [w: number, h: number, d: number, x: number, y: number, z: number, shade: number];
 const TRIM = 1;
+/**
+ * Multiplier on the dark base shades (was 0.75). The base is tinted by the identity colour, so a darker base keeps the
+ * body near gunmetal and leaves the bright TRIM / ACC stripes (and the visor) to carry the identity hue against the arena.
+ */
+export const BASE_DARKEN = 0.55;
 /** Secondary stripe: 55 % of the identity colour (reads as a darker stripe of the same hue). */
 const ACC = 2;
 
@@ -124,7 +146,7 @@ function partGeometry(boxes: readonly Box[]): BufferGeometry {
     g.translate(x, y, z);
     g.deleteAttribute('uv');
     const n = g.getAttribute('position').count;
-    const c = new Float32Array(n * 3).fill(shade < 1 ? shade * 0.75 : shade === ACC ? 0.55 : 1);
+    const c = new Float32Array(n * 3).fill(shade < 1 ? shade * BASE_DARKEN : shade === ACC ? 0.55 : 1);
     g.setAttribute('color', new Float32BufferAttribute(c, 3));
     geos.push(g);
   }
@@ -246,6 +268,11 @@ export class BotViews {
   private readonly qFall = new Quaternion();
   private readonly mFall = new Matrix4();
   private readonly white = new Color(1, 1, 1);
+  private readonly neutral = new Color(NEUTRAL_TINT);
+  private readonly neutralDark = new Color(NEUTRAL_TINT_DARK);
+  private readonly neutralShown = new Color();
+  /** Colour-blind mode: per-identity stripe patterns (see BOT_PATTERN_NEUTRAL). */
+  private patterns = false;
   private readonly legDir: LegDir = { rel: 0, dir: 1 };
   private readonly death: BotDeathInfo = { actor: 0, pos: new Vector3(), color: 0 };
 
@@ -274,6 +301,11 @@ export class BotViews {
     this.unsub = bus.on('damage', (e) => {
       if (e.victim >= 0 && e.victim < STATE_CAP) this.flash[e.victim] = HIT_FLASH_TIME;
     });
+  }
+
+  /** Colour-blind palette: give every identity a stripe pattern (part groups in a neutral tint) besides its colour. No extra draw calls. */
+  setPatterns(on: boolean): void {
+    this.patterns = on;
   }
 
   private makeInstanced(geometry: InstancedMesh['geometry'], material: InstancedMesh['material'], cap: number): InstancedMesh {
@@ -395,16 +427,27 @@ export class BotViews {
       this.color.setHex(this.lastColor[id]!);
       if (f > 0) this.color.lerp(this.white, f);
       if (dyingLeft > 0) this.color.multiplyScalar(1 - 0.75 * deathFall(dyingLeft));
-      this.torso.setColorAt(n, this.color);
-      this.head.setColorAt(n, this.color);
+      let neutralMask = 0;
+      if (this.patterns) {
+        neutralMask = BOT_PATTERN_NEUTRAL[botPatternOf(this.lastColor[id]!)] ?? 0;
+        this.neutralShown.copy(isNearWhite(this.lastColor[id]!) ? this.neutralDark : this.neutral);
+        if (f > 0) this.neutralShown.lerp(this.white, f);
+        if (dyingLeft > 0) this.neutralShown.multiplyScalar(1 - 0.75 * deathFall(dyingLeft));
+      }
+      const cT = (neutralMask & PART_TORSO) !== 0 ? this.neutralShown : this.color;
+      const cH = (neutralMask & PART_HEAD) !== 0 ? this.neutralShown : this.color;
+      const cA = (neutralMask & PART_ARMS) !== 0 ? this.neutralShown : this.color;
+      const cL = (neutralMask & PART_LEGS) !== 0 ? this.neutralShown : this.color;
+      this.torso.setColorAt(n, cT);
+      this.head.setColorAt(n, cH);
       // visor: hot, slightly whitened identity colour, cuts out when the bot dies
       this.visorColor.copy(this.color).lerp(this.white, dyingLeft > 0 ? 0 : 0.3);
       if (dyingLeft > 0) this.visorColor.multiplyScalar(0.1);
       this.visor.setColorAt(n, this.visorColor);
-      this.arms.setColorAt(n * 2, this.color);
-      this.arms.setColorAt(n * 2 + 1, this.color);
-      this.legs.setColorAt(n * 2, this.color);
-      this.legs.setColorAt(n * 2 + 1, this.color);
+      this.arms.setColorAt(n * 2, cA);
+      this.arms.setColorAt(n * 2 + 1, cA);
+      this.legs.setColorAt(n * 2, cL);
+      this.legs.setColorAt(n * 2 + 1, cL);
       n++;
     }
 

@@ -18,6 +18,37 @@ export interface ControllerSource {
   getControllerGrip(index: number): Group;
 }
 
+/** Head pose change caused by a tracking recenter (tracking-space x / z / yaw before and after). */
+export interface RecenterDelta {
+  oldX: number;
+  oldZ: number;
+  oldYaw: number;
+  newX: number;
+  newZ: number;
+  newYaw: number;
+}
+
+/**
+ * XR `reset` event on the reference space (Meta-button recenter, floor / guardian change) moves the tracking origin, so
+ * the head pose jumps. Without this the sim would read the jump as physical roomscale walking and drag the body along
+ * (and the view would be rotated in the world). The rig absorbs it instead: the head stays at the same world position and
+ * the same world heading (`rigYaw += oldYaw - newYaw`, `rigOrigin` re-derived from the unchanged world head position).
+ * `rigOrigin.y` and the body are untouched. No interpolation across the correction.
+ */
+export function applyRecenter(a: RigActorLike, d: RecenterDelta): void {
+  const o = a.rigOrigin;
+  const c0 = Math.cos(a.rigYaw), s0 = Math.sin(a.rigYaw);
+  const hx = o.x + c0 * d.oldX + s0 * d.oldZ;
+  const hz = o.z - s0 * d.oldX + c0 * d.oldZ;
+  a.rigYaw = wrapAngle(a.rigYaw + d.oldYaw - d.newYaw);
+  const c = Math.cos(a.rigYaw), s = Math.sin(a.rigYaw);
+  o.x = hx - (c * d.newX + s * d.newZ);
+  o.z = hz - (-s * d.newX + c * d.newZ);
+  a.prevRigOrigin.x = o.x;
+  a.prevRigOrigin.z = o.z;
+  a.prevRigYaw = a.rigYaw;
+}
+
 export const DESKTOP_EYE_HEIGHT = 1.6;
 export const VERTICAL_SMOOTH_TIME = 0.06;
 export const VERTICAL_SMOOTH_MAX_STEP = 0.6;

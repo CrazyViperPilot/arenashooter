@@ -4,6 +4,7 @@ import type { Settings } from '../config/settings';
 import type { WeaponId } from '../core/types';
 import type { InputActions } from '../input/InputActions';
 import type { ActorCommand } from '../sim/ActorCommand';
+import type { RecenterDelta } from '../xr/PlayerRig';
 
 export interface Suppression {
   fire?: boolean;
@@ -35,6 +36,14 @@ export class PlayerCommandBuilder {
   private suppressFire = false;
   private suppressMove = false;
   private suppressWeapons = false;
+  // Tracking recenter (XR reference-space `reset`): detected as "a new head sample arrived after the event".
+  private recenterPending = false;
+  private headSeq = 0;
+  private recenterSeq = 0;
+  private hasWritten = false;
+  private readonly written = { x: 0, z: 0, yaw: 0 };
+  private readonly recenter: RecenterDelta = { oldX: 0, oldZ: 0, oldYaw: 0, newX: 0, newZ: 0, newYaw: 0 };
+  private recenterReady = false;
 
   constructor(private readonly getSettings: () => Settings) {}
 
@@ -60,6 +69,7 @@ export class PlayerCommandBuilder {
     this.moveYaw = a.moveBasisYaw;
 
     if (a.head.valid) {
+      this.headSeq++;
       this.head.x = a.head.position.x;
       this.head.y = a.head.position.y;
       this.head.z = a.head.position.z;
@@ -111,6 +121,24 @@ export class PlayerCommandBuilder {
     cmd.quickSwitch = weapons && this.quickSwitch;
     cmd.reload = weapons && this.reload;
 
+    // A recenter moved the tracking origin: hand the head pose change to the caller (once the first post-event head
+    // sample is being written) so the rig can absorb it instead of the body (`applyRecenter`).
+    if (this.recenterPending && this.headSeq > this.recenterSeq && this.hasWritten) {
+      const r = this.recenter;
+      r.oldX = this.written.x;
+      r.oldZ = this.written.z;
+      r.oldYaw = this.written.yaw;
+      r.newX = this.head.x;
+      r.newZ = this.head.z;
+      r.newYaw = this.headYaw;
+      this.recenterReady = true;
+      this.recenterPending = false;
+    }
+    this.written.x = this.head.x;
+    this.written.z = this.head.z;
+    this.written.yaw = this.headYaw;
+    this.hasWritten = true;
+
     this.firePressed = false;
     this.jumpPressed = false;
     this.quickSwitch = false;
@@ -119,6 +147,19 @@ export class PlayerCommandBuilder {
     this.cycle = 0;
     this.turnDelta = 0;
     this.snapTurn = false;
+  }
+
+  /** The XR reference space was reset (recenter). Takes effect with the next head sample, also across a pause. */
+  markRecenter(): void {
+    this.recenterPending = true;
+    this.recenterSeq = this.headSeq;
+  }
+
+  /** After `writeTo`: the head pose change of a recenter (reused object), or null. Each recenter is returned once. */
+  takeRecenter(): RecenterDelta | null {
+    if (!this.recenterReady) return null;
+    this.recenterReady = false;
+    return this.recenter;
   }
 
   /** While menus / wheel are open: suppress fire, movement, weapon edges. Unspecified groups keep their state. */

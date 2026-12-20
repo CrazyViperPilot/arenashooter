@@ -6,7 +6,7 @@ import { DIFFICULTY_IDS, GAME_TITLE, MOVE_SPEED_IDS, type DifficultyId, type Map
 import { MAPS, MENU_MAPS } from '../maps/registry';
 import { THEMES } from '../render/themes';
 import { getMinimapCanvas } from './minimap';
-import { MenuPanel, stepClamped, stepOption, wrapText } from './UiManager';
+import { MenuPanel, stepClamped, stepOption } from './UiManager';
 import { UI_COLORS, font, hexCss } from './theme';
 import { roundRect, stepperHalves, type Widget } from './widgets';
 
@@ -95,6 +95,54 @@ export function buildStartConfig(c: MatchConfig, s: Settings, seed: number, debu
     dummies: debug && c.mapId === 'proto' ? 2 : 0,
   });
 }
+
+/**
+ * Word-wraps `text` into at most `maxLines` lines that fit `maxW` (`measure` = text width in px). Text that does not fit
+ * is shortened at clause boundaries (the last comma / " and " that leaves a fitting remainder, ended with a full stop),
+ * and as a last resort cut with an ellipsis, so a map card never shows a half sentence cut by the card edge.
+ */
+export function blurbLines(measure: (s: string) => number, text: string, maxW: number, maxLines: number): string[] {
+  const wrap = (t: string): { lines: string[]; rest: boolean } => {
+    const lines: string[] = [];
+    let cur = '';
+    const words = t.split(' ');
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i]!;
+      const next = cur === '' ? w : `${cur} ${w}`;
+      if (cur !== '' && measure(next) > maxW) {
+        lines.push(cur);
+        if (lines.length === maxLines) return { lines, rest: true };
+        cur = w;
+      } else {
+        cur = next;
+      }
+    }
+    if (cur !== '') lines.push(cur);
+    return { lines, rest: false };
+  };
+  const full = wrap(text);
+  if (!full.rest) return full.lines;
+  // clause boundaries, latest first
+  const cuts: number[] = [];
+  for (let i = text.length - 1; i > 0; i--) {
+    if (text[i] === ',' || (text[i] === ' ' && text.startsWith('and ', i + 1))) cuts.push(i);
+  }
+  for (const c of cuts) {
+    const t = `${text.slice(0, c).replace(/[,\s]+$/, '')}.`;
+    const r = wrap(t);
+    if (!r.rest) return r.lines;
+  }
+  // last resort: ellipsis on the final line
+  const lines = full.lines.slice();
+  let last = lines[lines.length - 1] ?? '';
+  while (last.length > 1 && measure(`${last}...`) > maxW) last = last.slice(0, -1).trimEnd();
+  lines[lines.length - 1] = `${last}...`;
+  return lines;
+}
+
+export const CARD_BLURB_PX = 20;
+export const CARD_BLURB_STEP = 24;
+export const CARD_BLURB_LINES = 3;
 
 export interface CardRect extends Widget { mapId: MapId }
 export interface RowRect { key: MenuRowKey; rect: Widget }
@@ -253,7 +301,7 @@ export class MainMenu extends MenuPanel {
     ctx.strokeStyle = selected ? accent : state === 'hover' ? UI_COLORS.border : UI_COLORS.disabled;
     ctx.stroke();
 
-    const thumb = Math.min(116, Math.floor(card.w * 0.42));
+    const thumb = Math.min(96, Math.floor(card.w * 0.36));
     ctx.drawImage(getMinimapCanvas(map, 160), card.x + 12, card.y + 12, thumb, thumb);
     ctx.lineWidth = 2;
     ctx.strokeStyle = selected ? accent : UI_COLORS.disabled;
@@ -270,8 +318,8 @@ export class MainMenu extends MenuPanel {
     ctx.font = font(24, false);
     ctx.fillText(`${map.recommendedBots[0]}-${map.recommendedBots[1]} bots`, tx, card.y + 82);
     ctx.fillStyle = UI_COLORS.textDim;
-    ctx.font = font(22, false);
-    const lines = wrapText(ctx, map.description, card.w - 28, 2);
-    for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i]!, card.x + 14, card.y + 12 + thumb + 22 + i * 26);
+    ctx.font = font(CARD_BLURB_PX, false);
+    const lines = blurbLines((t) => ctx.measureText(t).width, map.description, card.w - 28, CARD_BLURB_LINES);
+    for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i]!, card.x + 14, card.y + 12 + thumb + 18 + i * CARD_BLURB_STEP);
   }
 }

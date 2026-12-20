@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_SETTINGS, LAST_MATCH_KEY, SETTINGS_KEY, loadLastMatch, loadSettings, saveLastMatch, saveSettings, validateSettings,
+  DEFAULT_SETTINGS, LAST_MATCH_KEY, defaultSettings, SETTINGS_KEY, loadLastMatch, loadSettings, saveLastMatch, saveSettings, validateSettings,
   type KeyValueStore,
 } from '../../src/config/settings';
 import { DEFAULT_MATCH, validateMatchConfig } from '../../src/config/match';
@@ -63,6 +63,83 @@ describe('settings', () => {
     const a = validateSettings(undefined);
     a.seated = true;
     expect(validateSettings(undefined).seated).toBe(false);
+  });
+});
+
+describe('settings persistence (T5.3)', () => {
+  /** A non-default value for EVERY key: a new setting without an entry here fails the first test. */
+  const ALT: Record<string, unknown> = {
+    dominantHand: 'left', turnMode: 'smooth', snapAngleDeg: 90, snapBlink: false, smoothTurnDegPerSec: 75,
+    moveDirection: 'head', vignette: 'high', seated: true, heightOffset: 0.35, knockback: 'full', reticle: 'dotBeam',
+    autoSwitch: 'never', quality: 'quality', refreshRate: 90, masterVolume: 0.3, sfxVolume: 0.4, announcerVolume: 0.5,
+    ambienceVolume: 0.1, subtitles: false, botPalette: 'colorblind', haptics: 0.25, mouseSensitivity: 3.5, invertY: true, showStats: true,
+  };
+
+  it('has a test value for every setting, different from the default', () => {
+    const keys = Object.keys(DEFAULT_SETTINGS).filter((k) => k !== 'version').sort();
+    expect(Object.keys(ALT).sort()).toEqual(keys);
+    for (const k of keys) expect(ALT[k], k).not.toEqual((DEFAULT_SETTINGS as unknown as Record<string, unknown>)[k]);
+  });
+
+  it('every setting survives validate -> save -> load on its own and all together', () => {
+    for (const k of Object.keys(ALT)) {
+      const st = memStore();
+      const s = validateSettings({ ...DEFAULT_SETTINGS, [k]: ALT[k] });
+      expect((s as unknown as Record<string, unknown>)[k], `${k} accepted`).toEqual(ALT[k]);
+      saveSettings(s, st);
+      expect((loadSettings(st) as unknown as Record<string, unknown>)[k], `${k} persisted`).toEqual(ALT[k]);
+    }
+    const st = memStore();
+    const all = validateSettings(ALT);
+    saveSettings(all, st);
+    expect(loadSettings(st)).toEqual(all);
+    expect(JSON.parse(st.data[SETTINGS_KEY]!)).toEqual(all);
+  });
+
+  it('settings stored by an older build (missing keys) load with defaults for the new ones', () => {
+    const old = { version: 1, dominantHand: 'left', turnMode: 'smooth', quality: 'performance' };
+    const s = loadSettings(memStore({ [SETTINGS_KEY]: JSON.stringify(old) }));
+    expect(s.dominantHand).toBe('left');
+    expect(s.turnMode).toBe('smooth');
+    expect(s.quality).toBe('performance');
+    expect(s.botPalette).toBe('standard');
+    expect(s.subtitles).toBe(true);
+    expect(s.snapBlink).toBe(true);
+  });
+
+  it('botPalette accepts only the two palettes', () => {
+    expect(validateSettings({ botPalette: 'colorblind' }).botPalette).toBe('colorblind');
+    expect(validateSettings({ botPalette: 'neon' }).botPalette).toBe('standard');
+    expect(validateSettings({ botPalette: 3 }).botPalette).toBe('standard');
+  });
+
+  it('defaultSettings() is a fresh copy of the defaults', () => {
+    const d = defaultSettings();
+    expect(d).toEqual(DEFAULT_SETTINGS);
+    d.seated = true;
+    expect(defaultSettings().seated).toBe(false);
+    expect(DEFAULT_SETTINGS.seated).toBe(false);
+  });
+
+  it('the last match config persists every field', () => {
+    const st = memStore();
+    const c = validateMatchConfig({
+      mapId: 'reactor', botCount: 6, difficulty: 'hard', fragLimit: 20, timeLimitMin: 5, moveSpeed: 'fast',
+      seed: 987654, playerKnockbackScale: 1, spectate: true, dummies: 2,
+    });
+    for (const k of Object.keys(DEFAULT_MATCH) as (keyof typeof DEFAULT_MATCH)[]) expect(c[k], k).not.toEqual(DEFAULT_MATCH[k]);
+    saveLastMatch(c, st);
+    expect(loadLastMatch(st)).toEqual(c);
+    expect(JSON.parse(st.data[LAST_MATCH_KEY]!)).toEqual(c);
+  });
+
+  it('settings and last match use separate keys and do not clobber each other', () => {
+    const st = memStore();
+    saveSettings({ ...DEFAULT_SETTINGS, dominantHand: 'left' }, st);
+    saveLastMatch(validateMatchConfig({ mapId: 'spire' }), st);
+    expect(loadSettings(st).dominantHand).toBe('left');
+    expect(loadLastMatch(st).mapId).toBe('spire');
+    expect(SETTINGS_KEY).not.toBe(LAST_MATCH_KEY);
   });
 });
 

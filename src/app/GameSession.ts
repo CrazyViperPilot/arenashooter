@@ -4,10 +4,9 @@ import { Vector3, type MeshBasicMaterial, type Object3D } from 'three';
 import { MAX_ACTORS, MAX_STEPS_PER_FRAME, SIM_DT } from '../config/constants';
 import { BotManager } from '../ai/BotManager';
 import { GameAudio } from '../audio/GameAudio';
-import type { AnnouncerLineId } from '../config/announcer';
 import { generateNavGraph } from '../ai/navgraph/generate';
 import type { NavGraph } from '../ai/navgraph/NavGraph';
-import { PLAYER_COLOR } from '../config/botNames';
+import { PLAYER_COLOR, setBotPalette } from '../config/botNames';
 import { PICKUPS } from '../config/pickups';
 import type { MatchConfig } from '../config/match';
 import type { Settings } from '../config/settings';
@@ -25,7 +24,7 @@ import type { GameRenderer } from '../render/Renderer';
 import { Reticle } from '../render/Reticle';
 import { THEMES } from '../render/themes';
 import { Viewmodel } from '../render/viewmodels/Viewmodel';
-import { Announcements } from '../ui/Announcements';
+import { Announcements, subtitleFor } from '../ui/Announcements';
 import { Hud } from '../ui/Hud';
 import { KillFeed } from '../ui/KillFeed';
 import { ResultsScreen } from '../ui/ResultsScreen';
@@ -38,7 +37,7 @@ import { CollisionWorld } from '../sim/collision/CollisionWorld';
 import { autoSwitchOnPickup } from '../sim/weapons';
 import { World } from '../sim/World';
 import { FADE_BLACK, Fader } from '../xr/Fader';
-import type { PlayerRig } from '../xr/PlayerRig';
+import { applyRecenter, type PlayerRig } from '../xr/PlayerRig';
 import { Vignette, type VignetteState } from '../xr/Vignette';
 import type { Haptics } from '../xr/haptics';
 import type { AppAudio } from './AppAudio';
@@ -94,8 +93,6 @@ const FOLLOW_SNAP = (35 * Math.PI) / 180;
 const FOLLOW_RATE = 8;
 const PANEL_ORDER = 50;
 /** Announcer lines whose sim event has no on-screen announcement (`announcementFor`): shown as a subtitle when enabled. */
-const SUBTITLE_ONLY: ReadonlySet<AnnouncerLineId> = new Set<AnnouncerLineId>(['sudden_death', 'prepare', 'respawn_ready']);
-const SUBTITLE_SECONDS = 2.5;
 
 /** Debug override for the weapon wheel (desktop has no wheel input). */
 export interface WheelOverride {
@@ -163,6 +160,8 @@ export class GameSession {
   private lastWheelHighlight: string | null = null;
   /** The first `spawn` of the match (inside `start()`) must not blink: the App fade covers it. */
   private started = false;
+  /** Dominant hand the viewmodel / wrist HUD are currently attached for. */
+  private attachedHand: Hand = 'right';
   /** `renderer.info.programs.length` right after the precompile (set by the App; smoke compares it with the match end). */
   programsAtStart = 0;
 
@@ -182,6 +181,8 @@ export class GameSession {
     // Actors in id order: player (0), bots, dummies. BotManager before world.start() (T3.9 wiring notes).
     const world = this.world;
     if (!config.spectate) world.addActor('player', 'YOU', PLAYER_COLOR);
+    const botPalette = deps.getSettings().botPalette; // arena-aware identity colours (T5.3), fixed for the match
+    setBotPalette(botPalette, map.theme);
     this.bots = new BotManager(world, assets.nav, config.difficulty, config.seed);
     this.bots.addBots(config.botCount);
     const spots = map.dummySpots ?? [];
@@ -200,6 +201,7 @@ export class GameSession {
     this.debugDraw.setMap(map);
     this.debugDraw.setNav(assets.nav);
     this.botViews = new BotViews(gr.scene, this.bus);
+    this.botViews.setPatterns(botPalette === 'colorblind');
     this.viewmodel = new Viewmodel(this.bus);
     this.reticle = new Reticle(gr.scene, gr.camera);
     this.fx = new FxDirector(gr.scene, gr.camera, this.bus);
@@ -263,7 +265,8 @@ export class GameSession {
     if (deps.haptics !== null) this.subscribeHaptics(deps.haptics);
     if (audio !== null) {
       audio.onSubtitle = (text, id): void => {
-        if (SUBTITLE_ONLY.has(id) && this.deps.getSettings().subtitles) this.announcements.show(text, 'small', SUBTITLE_SECONDS);
+        const sub = subtitleFor(id, text, this.deps.getSettings().subtitles);
+        if (sub !== null) this.announcements.show(sub.text, sub.style, sub.seconds);
       };
     }
     this.applySettings();
@@ -335,6 +338,8 @@ export class GameSession {
     const s = this.scripted;
     if (s === null) {
       this.builder.writeTo(p.cmd);
+      const rc = this.builder.takeRecenter();
+      if (rc !== null) applyRecenter(p, rc);
       return;
     }
     const cmd = p.cmd;
@@ -384,6 +389,7 @@ export class GameSession {
    */
   attachToRig(xr: boolean): void {
     this.xr = xr;
+    this.attachedHand = this.deps.getSettings().dominantHand;
     this.viewmodel.detach();
     if (xr) {
       this.viewmodel.attachToController(this.deps.getDominantRay());
@@ -498,9 +504,15 @@ export class GameSession {
     this.results.setResults(world.actors, world.player()?.id ?? -1, e?.winner ?? -1, e?.draw ?? true, sub);
   }
 
-  /** Applies settings that can change at runtime: vignette level (XR only), player knockback scale. */
+  /** XR reference space reset (recenter): the next head sample's pose change is absorbed by the rig, not the body. */
+  onRecenter(): void {
+    this.builder.markRecenter();
+  }
+
+  /** Applies settings that can change at runtime: vignette level (XR only), player knockback scale, dominant hand. */
   applySettings(): void {
     const st = this.deps.getSettings();
+    if (this.xr && st.dominantHand !== this.attachedHand) this.attachToRig(true); // viewmodel / wrist HUD move to the other hand
     this.vignette.setLevel(this.xr ? st.vignette : 'off');
     this.world.config.playerKnockbackScale = st.knockback === 'full' ? 1 : st.knockback === 'reduced' ? 0.5 : 0;
   }

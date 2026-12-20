@@ -23,6 +23,7 @@ export interface Settings {
   announcerVolume: number; // default 1
   ambienceVolume: number; // default 0.5
   subtitles: boolean; // default true
+  botPalette: 'standard' | 'colorblind'; // bot identity colours (config/botNames.ts); default 'standard', applies to the next match
   haptics: number; // 0..1, default 1
   mouseSensitivity: number; // default 1 (clamped 0.1..5)
   invertY: boolean;
@@ -57,6 +58,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   announcerVolume: 1,
   ambienceVolume: 0.5,
   subtitles: true,
+  botPalette: 'standard',
   haptics: 1,
   mouseSensitivity: 1,
   invertY: false,
@@ -98,11 +100,17 @@ export function validateSettings(raw: unknown): Settings {
     announcerVolume: num(r.announcerVolume, d.announcerVolume, 0, 1),
     ambienceVolume: num(r.ambienceVolume, d.ambienceVolume, 0, 1),
     subtitles: bool(r.subtitles, d.subtitles),
+    botPalette: oneOf(r.botPalette, ['standard', 'colorblind'] as const, d.botPalette),
     haptics: num(r.haptics, d.haptics, 0, 1),
     mouseSensitivity: num(r.mouseSensitivity, d.mouseSensitivity, 0.1, 5),
     invertY: bool(r.invertY, d.invertY),
     showStats: bool(r.showStats, d.showStats),
   };
+}
+
+/** A fresh copy of the defaults ("Reset to defaults" in the settings menu). */
+export function defaultSettings(): Settings {
+  return validateSettings(DEFAULT_SETTINGS);
 }
 
 function readJson(store: KeyValueStore | null, key: string): unknown {

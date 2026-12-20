@@ -1,6 +1,6 @@
 // Settings menu (TASKS T3.6): every `Settings` field in four tabs (Comfort / Controls / Graphics / Audio), seated height
 // calibration, "applies on next Enter VR" note. Emits `onSettingsChanged` with a fresh validated object on every change.
-import { validateSettings, type Settings } from '../config/settings';
+import { defaultSettings, validateSettings, type Settings } from '../config/settings';
 import { MenuPanel, stepOption, wrapText } from './UiManager';
 import { UI_COLORS, font } from './theme';
 import { drawSlider, drawToggle, fraction, sliderValueAt, stepperHalves, type Widget } from './widgets';
@@ -50,6 +50,7 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
   graphics: [
     { kind: 'choice', key: 'quality', label: 'Quality', options: opts(['performance', 'Performance'], ['balanced', 'Balanced'], ['quality', 'Quality']) },
     { kind: 'choice', key: 'refreshRate', label: 'Refresh rate', options: opts([72, '72 Hz'], [90, '90 Hz']) },
+    { kind: 'choice', key: 'botPalette', label: 'Bot colours', options: opts(['standard', 'Standard (per arena)'], ['colorblind', 'Colour-blind safe']) },
     { kind: 'toggle', key: 'showStats', label: 'Show stats' },
   ],
   audio: [
@@ -62,11 +63,16 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
 };
 
 const TAB_NOTE: Readonly<Record<SettingsTab, string>> = {
-  comfort: 'Seated: sit comfortably, then calibrate to lift your view to standing eye height.',
+  comfort: 'Seated: sit upright, press Calibrate and look ahead for 3 s. Hold the Meta button to recenter.',
   controls: 'Mouse options only apply when playing on desktop.',
-  graphics: 'Quality and refresh rate apply the next time you Enter VR.',
+  graphics: 'Quality, refresh rate and bot colours apply to the next match / Enter VR.',
   audio: '',
 };
+
+/** Seconds the player holds still during the seated calibration; the head height is averaged over the countdown. */
+export const CALIBRATE_SECONDS = 3;
+/** Seconds the "Reset to defaults" button stays armed after the first click. */
+export const RESET_CONFIRM_SECONDS = 3;
 
 /** Standing eye height the seated calibration aims for (m). */
 export const STANDING_EYE_HEIGHT = 1.6;
@@ -89,7 +95,7 @@ export function setSetting(s: Settings, key: SettingKey, value: unknown): Settin
 }
 
 export interface SettingsSlot { row: SettingRow; rect: Widget; id: string }
-export interface SettingsLayout { tabs: Widget[]; slots: SettingsSlot[]; back: Widget }
+export interface SettingsLayout { tabs: Widget[]; slots: SettingsSlot[]; back: Widget; reset: Widget }
 
 export const SETTINGS_W = 1024;
 export const SETTINGS_H = 768;
@@ -103,7 +109,7 @@ export function settingsLayout(tab: SettingsTab): SettingsLayout {
     const id = row.kind === 'action' ? `a:${row.id}` : `s:${row.key}`;
     return { row, id, rect: { id, x: 24 + col * 496, y: 188 + r * 92, w: 480, h: 84 } };
   });
-  return { tabs, slots, back: { id: 'back', x: 24, y: 676, w: 300, h: 80 } };
+  return { tabs, slots, back: { id: 'back', x: 24, y: 676, w: 240, h: 80 }, reset: { id: 'reset', x: 280, y: 676, w: 300, h: 80 } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -114,6 +120,12 @@ export class SettingsMenu extends MenuPanel {
   private layout: SettingsLayout;
   private headY: number | null = null;
   private status = '';
+  /** Seated calibration countdown (s left, 0 = idle) and the running mean of the head height. */
+  private calLeft = 0;
+  private calSum = 0;
+  private calCount = 0;
+  /** "Reset to defaults" confirm window (s left, 0 = not armed). */
+  private resetLeft = 0;
 
   constructor(private readonly cb: SettingsMenuCallbacks, settings: Settings) {
     super({ widthPx: SETTINGS_W, heightPx: SETTINGS_H, widthM: 1.6 });
@@ -130,6 +142,7 @@ export class SettingsMenu extends MenuPanel {
   /** Sync after settings changed elsewhere (main menu quick options, loaded from storage). */
   setSettings(s: Settings): void {
     this.settings = s;
+    this.disarmReset();
     this.rebuildWidgets();
     this.markDirty();
   }
@@ -144,6 +157,8 @@ export class SettingsMenu extends MenuPanel {
     this.tab = tab;
     this.layout = settingsLayout(tab);
     this.status = '';
+    this.calLeft = 0;
+    this.disarmReset();
     this.rebuildWidgets();
     this.markDirty();
   }
@@ -153,7 +168,45 @@ export class SettingsMenu extends MenuPanel {
   }
 
   onBack(): void {
+    this.calLeft = 0;
     this.cb.onClose();
+  }
+
+  onEnter(): void {
+    this.calLeft = 0;
+    this.status = '';
+    this.disarmReset();
+  }
+
+  /** Seated calibration countdown and the reset-confirm window. */
+  tick(dt: number): void {
+    if (this.calLeft > 0) {
+      if (this.headY !== null) {
+        this.calSum += this.headY;
+        this.calCount++;
+      }
+      const before = Math.ceil(this.calLeft);
+      this.calLeft = Math.max(0, this.calLeft - dt);
+      if (this.calLeft === 0) this.finishCalibration();
+      else if (Math.ceil(this.calLeft) !== before) {
+        this.status = this.countdownText();
+        this.markDirty();
+      }
+    }
+    if (this.resetLeft > 0) {
+      this.resetLeft = Math.max(0, this.resetLeft - dt);
+      if (this.resetLeft === 0) this.markDirty();
+    }
+  }
+
+  private countdownText(): string {
+    return `Sit upright and look straight ahead... ${Math.ceil(this.calLeft)}`;
+  }
+
+  private disarmReset(): void {
+    if (this.resetLeft === 0) return;
+    this.resetLeft = 0;
+    this.markDirty();
   }
 
   private rebuildWidgets(): void {
@@ -167,7 +220,7 @@ export class SettingsMenu extends MenuPanel {
         ws.push(left, right);
       }
     }
-    ws.push(this.layout.back);
+    ws.push(this.layout.back, this.layout.reset);
     this.widgets = ws;
   }
 
@@ -202,7 +255,19 @@ export class SettingsMenu extends MenuPanel {
 
   onClick(widget: string): void {
     if (widget === 'back') {
-      this.cb.onClose();
+      this.onBack();
+      return;
+    }
+    if (widget === 'reset') {
+      if (this.resetLeft > 0) {
+        this.resetLeft = 0;
+        this.calLeft = 0;
+        this.status = 'All settings reset to defaults.';
+        this.commit(defaultSettings());
+      } else {
+        this.resetLeft = RESET_CONFIRM_SECONDS;
+        this.markDirty();
+      }
       return;
     }
     if (widget.startsWith('tab:')) {
@@ -218,21 +283,39 @@ export class SettingsMenu extends MenuPanel {
     if (row.kind === 'choice') {
       this.commit(stepSetting(this.settings, row, dir));
     } else if (row.kind === 'toggle') {
-      this.commit(setSetting(this.settings, row.key, !(this.settings[row.key] as boolean)));
+      const on = !(this.settings[row.key] as boolean);
+      // Leaving seated mode returns to the real standing height.
+      if (row.key === 'seated' && !on) this.commit(validateSettings({ ...this.settings, seated: false, heightOffset: 0 }));
+      else this.commit(setSetting(this.settings, row.key, on));
     } else if (row.kind === 'action' && row.id === 'calibrate') {
       this.calibrate();
     }
   }
 
+  /** Starts the countdown; the head height is averaged over it (a lean or a glance at the panel does not skew it). */
   private calibrate(): void {
     if (this.headY === null) {
       this.status = 'Head height unknown: put the headset on and try again.';
       this.markDirty();
       return;
     }
-    const offset = calibratedHeightOffset(this.headY);
+    this.calLeft = CALIBRATE_SECONDS;
+    this.calSum = 0;
+    this.calCount = 0;
+    this.status = this.countdownText();
+    this.markDirty();
+  }
+
+  private finishCalibration(): void {
+    const mean = this.calCount > 0 ? this.calSum / this.calCount : this.headY;
+    if (mean === null) return;
+    const offset = calibratedHeightOffset(mean);
     this.status = `Seated mode on, height offset ${offset >= 0 ? '+' : ''}${offset.toFixed(2)} m.`;
     this.commit(validateSettings({ ...this.settings, seated: true, heightOffset: offset }));
+  }
+
+  get calibrating(): boolean {
+    return this.calLeft > 0;
   }
 
   protected draw(ctx: CanvasRenderingContext2D): void {
@@ -260,19 +343,21 @@ export class SettingsMenu extends MenuPanel {
       } else if (row.kind === 'toggle') {
         drawToggle(ctx, w, row.label, this.settings[row.key] as boolean, st);
       } else {
-        this.drawAction(ctx, w, row.label, st);
+        this.drawAction(ctx, w, this.calLeft > 0 ? `CALIBRATING ${Math.ceil(this.calLeft)}...` : row.label, st);
       }
       if (row.kind === 'choice' && w.enabled === false) this.dim(ctx, w);
     }
     this.drawAction(ctx, this.layout.back, 'BACK', this.stateOf('back'));
+    const armed = this.resetLeft > 0;
+    this.drawAction(ctx, this.layout.reset, armed ? 'CONFIRM RESET?' : 'RESET DEFAULTS', this.stateOf('reset'), false, armed);
     const note = this.status !== '' ? this.status : TAB_NOTE[this.tab];
     if (note !== '') {
       ctx.fillStyle = this.status !== '' ? UI_COLORS.good : UI_COLORS.textDim;
-      ctx.font = font(26, false);
+      ctx.font = font(22, false);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      const lines = wrapText(ctx, note, 640, 2);
-      for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i]!, 350, 696 + i * 32);
+      const lines = wrapText(ctx, note, 410, 3);
+      for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i]!, 600, 692 + i * 26);
     }
   }
 

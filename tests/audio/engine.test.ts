@@ -212,7 +212,8 @@ function makeHarness(playerId = 0): { calls: Call[]; bus: EventBus<GameEvent>; g
   const calls: Call[] = [];
   const stub = {
     now: 10,
-    play(id: SfxId, opts: Record<string, unknown> = {}): number { calls.push({ id, opts }); return calls.length; },
+    // GameAudio reuses one scratch options object (consumed synchronously by the engine): snapshot it like the engine does.
+    play(id: SfxId, opts: Record<string, unknown> = {}): number { calls.push({ id, opts: { ...opts } }); return calls.length; },
     stop(): void {},
     isPlaying(): boolean { return true; },
   };

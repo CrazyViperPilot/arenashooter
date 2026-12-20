@@ -72,8 +72,10 @@ function hullBlocked(world: World, x: number, y: number, z: number): boolean {
 function unstick(world: World, a: Actor): boolean {
   const p = a.pos;
   if (!hullBlocked(world, p.x, p.y, p.z)) return false;
-  for (const dist of UNSTICK_DISTANCES) {
-    for (const d of UNSTICK_DIRS) {
+  for (let i = 0; i < UNSTICK_DISTANCES.length; i++) {
+    const dist = UNSTICK_DISTANCES[i]!;
+    for (let j = 0; j < UNSTICK_DIRS.length; j++) {
+      const d = UNSTICK_DIRS[j]!;
       const x = p.x + d.x * dist, y = p.y + d.y * dist, z = p.z + d.z * dist;
       if (!hullBlocked(world, x, y, z)) {
         p.set(x, y, z);

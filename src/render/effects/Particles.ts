@@ -17,9 +17,17 @@ import {
   type Object3D,
 } from 'three';
 import { ATLAS_GLSL, makeFxAtlas } from './FxAtlas';
+import { persistentRange } from './updateRange';
 
 export const ADDITIVE_CAPACITY = 512;
 export const ALPHA_CAPACITY = 64;
+/**
+ * T5.1 overdraw cap: a round (non-streak) particle is never wider than this fraction of its view depth, i.e. it covers at most
+ * ~(cap / (2 tan(fov / 2)))^2 of the view (about 25 % at 0.8 on a 90 deg lens) however close the camera is. Before, a rocket
+ * detonating 3 m away stacked ~6 additive layers of 3-5 m sprites over the whole view (fill-rate on Quest, white-out in VR).
+ * Sprites farther away than 1.25 x their size are unaffected. The comfort side of the flash is T5.4's.
+ */
+export const PARTICLE_SCREEN_CAP = 0.8;
 
 let seed = 0x9e3779b9;
 /** Cheap render-side random in [0, 1) (visual variation only; the sim never sees it). */
@@ -68,6 +76,7 @@ void main() {
     float len = s + vel.w * sp;
     mv.xy += d * (position.x * len) + vec2(-d.y, d.x) * (position.y * s);
   } else {
+    s = min(s, ${PARTICLE_SCREEN_CAP.toFixed(2)} * max(-mv.z, 0.05));
     float c = cos(misc.y), sn = sin(misc.y);
     mv.xy += vec2(c * position.x - sn * position.y, sn * position.x + c * position.y) * s;
   }
@@ -125,6 +134,8 @@ class ParticlePool {
   private readonly grav: Float32Array; private readonly drag: Float32Array;
   private readonly tile: Float32Array; private readonly roll: Float32Array; private readonly spin: Float32Array;
   private readonly stretch: Float32Array; private readonly flip: Float32Array;
+  private readonly uploadPos: (count: number) => void; private readonly uploadCol: (count: number) => void;
+  private readonly uploadMisc: (count: number) => void; private readonly uploadVel: (count: number) => void;
 
   constructor(readonly capacity: number, additive: boolean, map: DataTexture, order: number) {
     const c = capacity;
@@ -153,6 +164,10 @@ class ParticlePool {
     this.geometry.setAttribute('misc', this.miscAttr);
     this.geometry.setAttribute('vel', this.velAttr);
     this.geometry.instanceCount = 0;
+    this.uploadPos = persistentRange(this.posAttr);
+    this.uploadCol = persistentRange(this.colAttr);
+    this.uploadMisc = persistentRange(this.miscAttr);
+    this.uploadVel = persistentRange(this.velAttr);
 
     this.material = new ShaderMaterial({
       uniforms: { map: { value: map } },
@@ -239,14 +254,7 @@ class ParticlePool {
     }
     this.geometry.instanceCount = this.count;
     const n = this.count * 4;
-    this.posAttr.clearUpdateRanges(); this.colAttr.clearUpdateRanges();
-    this.miscAttr.clearUpdateRanges(); this.velAttr.clearUpdateRanges();
-    if (n > 0) {
-      this.posAttr.addUpdateRange(0, n); this.colAttr.addUpdateRange(0, n);
-      this.miscAttr.addUpdateRange(0, n); this.velAttr.addUpdateRange(0, n);
-      this.posAttr.needsUpdate = true; this.colAttr.needsUpdate = true;
-      this.miscAttr.needsUpdate = true; this.velAttr.needsUpdate = true;
-    }
+    this.uploadPos(n); this.uploadCol(n); this.uploadMisc(n); this.uploadVel(n);
   }
 
   clear(): void {

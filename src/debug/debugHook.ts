@@ -29,6 +29,8 @@ export interface SmokeStats {
   drawCallsPeak: number;
   /** High-water marks of the effect pools (capacities: additive 512, alpha 64, beams 32). */
   particlePeak: { additive: number; alpha: number }; beamPeak: number;
+  /** Emits dropped / overwritten because a pool was full, over the timed loop of the arena smoke (T5.1). */
+  particleDropped?: { additive: number; alpha: number }; particleStolen?: { additive: number; alpha: number };
   errors: string[];
 }
 /** 60 s scripted firefight on proto (M2 review perf check; `npm run smoke -- --firefight`). */
@@ -89,6 +91,11 @@ export interface GameDebugApi {
   setSettings(partial: Partial<Settings>): void;
   /** Audio engine voice counters (copy). */
   audioStats(): AudioStats;
+  /** True once the SFX bank is rendered and the context exists (profiling harnesses wait for it so the boot DSP is not sampled). */
+  audioReady(): boolean;
+  /** T5.1 diagnostics: every compiled program with its use count and the scene materials currently bound to it. */
+  sceneReport(): { matrixUs: number; objects: number; autoUpdate: number; meshes: number; visibleMeshes: number; culled: number; autoNames: string[] };
+  programReport(): { count: number; programs: { id: number; name: string; usedTimes: number; key: string; materials: string[] }[]; multi: string[] };
 }
 declare global { interface Window { __game?: GameDebugApi } }
 
@@ -96,6 +103,12 @@ export const GAME_VERSION = '0.3.0-m3';
 const CHEST_HEIGHT = 1.1; // hitscan rays from eye height graze the top of a capsule; aim at the chest instead
 const COUNTDOWN_MAX_TICKS = SIM_HZ * 5;
 const NAN_CHECK_EVERY = 6;
+
+/** Profiling hook: harnesses may expose `window.__perfMark(label)`; called right before / after the timed loops ('loop-start' / 'loop-end'). */
+async function perfMark(label: string): Promise<void> {
+  const f = (window as unknown as { __perfMark?: (l: string) => Promise<void> | void }).__perfMark;
+  if (f !== undefined) await f(label);
+}
 
 function finite(v: number): boolean {
   return Number.isFinite(v);
@@ -220,6 +233,50 @@ export function installDebugHook(app: App): GameDebugApi {
       app.changeSettings(validateSettings({ ...app.settings, ...partial }), 'script');
     },
     audioStats: () => ({ ...app.audio.engine.stats }),
+    audioReady: () => app.audio.engine.ready,
+    sceneReport() {
+      let objects = 0, autoUpdate = 0, meshes = 0, visibleMeshes = 0, culled = 0;
+      const autoNames: string[] = [];
+      app.gr.scene.traverse((o) => {
+        objects++;
+        if (o.matrixAutoUpdate) { autoUpdate++; if (autoNames.length < 80) autoNames.push(o.name || o.type); }
+        const m = o as { isMesh?: boolean; isLine?: boolean; frustumCulled: boolean };
+        if (m.isMesh === true || m.isLine === true) {
+          meshes++;
+          if (o.visible) visibleMeshes++;
+          if (m.frustumCulled) culled++;
+        }
+      });
+      // cost of the per-render `scene.updateMatrixWorld()` (what `renderer.render` does before drawing), microseconds per call
+      const N = 2000;
+      const t0 = performance.now();
+      for (let i = 0; i < N; i++) app.gr.scene.updateMatrixWorld();
+      const matrixUs = ((performance.now() - t0) / N) * 1000;
+      return { matrixUs, objects, autoUpdate, meshes, visibleMeshes, culled, autoNames };
+    },
+    programReport() {
+      const r = app.gr.renderer;
+      const byProgram = new Map<unknown, string[]>();
+      const multi = new Set<string>();
+      app.gr.scene.traverse((o) => {
+        const m = (o as { material?: unknown }).material;
+        for (const mat of Array.isArray(m) ? m : m === undefined ? [] : [m]) {
+          const props = r.properties.get(mat) as { currentProgram?: unknown; programs?: Map<string, unknown> };
+          const cp = props.currentProgram;
+          if (cp === undefined) continue;
+          if (props.programs !== undefined && props.programs.size > 1) multi.add(`${(mat as { type: string }).type}:${(mat as { name: string }).name || o.name || o.type} x${props.programs.size} [${[...props.programs.keys()].map((k) => k.slice(0, 60) + '...' + k.slice(-70)).join(' || ')}]`);
+          const list = byProgram.get(cp) ?? [];
+          const mm = mat as { type: string; map?: unknown; vertexColors?: boolean; fog?: boolean; toneMapped?: boolean; side?: number; transparent?: boolean; blending?: number; emissive?: unknown };
+          list.push(`${mm.type}:${o.name || o.type}[${mm.map ? 'map ' : ''}${mm.vertexColors ? 'vc ' : ''}${mm.fog === false ? 'nofog ' : ''}${mm.toneMapped === false ? 'notm ' : ''}${mm.side ? 'side' + mm.side + ' ' : ''}${mm.transparent ? 'tr ' : ''}${mm.blending ? 'bl' + mm.blending : ''}]`);
+          byProgram.set(cp, list);
+        }
+      });
+      const programs = (r.info.programs ?? []).map((p) => ({
+        id: p.id, name: p.name, usedTimes: p.usedTimes, key: (p as unknown as { cacheKey: string }).cacheKey,
+        materials: [...new Set(byProgram.get(p) ?? [])],
+      }));
+      return { count: programs.length, programs, multi: [...multi] };
+    },
 
     async runFirefight(opts = {}): Promise<FirefightStats> {
       app.holdSim = true;
@@ -387,6 +444,7 @@ export function installDebugHook(app: App): GameDebugApi {
       const frameDt = 1 / viewHz;
       let acc = 0, renders = 0, viewUpdates = 0, viewMs = 0, callsPeak = 0, callsSum = 0, trisPeak = 0;
       let flashPeak = 0, projPeak = 0, nan = false;
+      await perfMark('loop-start');
       const t0 = performance.now();
       for (let tick = 0; tick < ticks; tick++) {
         const t = tick * SIM_DT;
@@ -452,6 +510,7 @@ export function installDebugHook(app: App): GameDebugApi {
         }
       }
       const elapsed = performance.now() - t0;
+      await perfMark('loop-end');
       session.scripted = null;
       const ev: Record<string, number> = {};
       for (const [k, v] of Object.entries(session.eventCounts)) ev[k] = v - (counts0[k] ?? 0);
@@ -506,6 +565,10 @@ export function installDebugHook(app: App): GameDebugApi {
       session.stepSim(1);
       ticks++;
     }
+    await perfMark('loop-start');
+    const fx = session.fx.particles;
+    const drop0 = { additive: fx.additiveDropped, alpha: fx.alphaDropped };
+    const steal0 = { additive: fx.additiveStolen, alpha: fx.alphaStolen };
     const t0 = performance.now();
     const total = Math.round(seconds * SIM_HZ);
     const viewEvery = 4;
@@ -523,6 +586,7 @@ export function installDebugHook(app: App): GameDebugApi {
       }
     }
     const elapsed = performance.now() - t0;
+    await perfMark('loop-end');
     for (let i = 0; i < 3; i++) app.renderNow();
     const r = app.gr.stats();
     drawCallsPeak = Math.max(drawCallsPeak, r.calls);
@@ -549,6 +613,8 @@ export function installDebugHook(app: App): GameDebugApi {
       textures: r.textures,
       drawCallsPeak,
       particlePeak: { additive: session.peaks.additive, alpha: session.peaks.alpha },
+      particleDropped: { additive: fx.additiveDropped - drop0.additive, alpha: fx.alphaDropped - drop0.alpha },
+      particleStolen: { additive: fx.additiveStolen - steal0.additive, alpha: fx.alphaStolen - steal0.alpha },
       beamPeak: session.peaks.beams,
       bots,
       navMs: app.mapAssets?.navMs ?? 0,

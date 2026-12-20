@@ -291,6 +291,7 @@ export class App {
     if (q === this.envQuality) return;
     this.envQuality = q;
     this.gr.environment.setQuality(q);
+    this.gr.releasePrograms(); // every program key changed (light count, env map): free the old set (T5.1)
     void this.gr.precompile();
   }
 
@@ -402,6 +403,8 @@ export class App {
       this.disposeSession();
       this.lobby.setVisible(false);
       this.menuLight.removeFromParent(); // the session's FxDirector owns the match light (quality preset)
+      // Direct starts (autotest / URL) can change the preset without passing the menu: free the programs of the old one.
+      if (this.settings.quality !== this.envQuality) this.gr.releasePrograms();
       await this.nextFrame();
       if (this.mapAssets === null || this.mapAssets.mapId !== config.mapId) {
         this.mapAssets = null; // free the previous graph first

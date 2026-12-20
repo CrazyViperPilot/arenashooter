@@ -20,6 +20,7 @@ import {
 import { WEAPONS } from '../../config/weapons';
 import type { WeaponId } from '../../core/types';
 import { WEAPON_ORDER } from '../../core/types';
+import { registerPersistentMaterial, shareGlowProgram, unregisterPersistentMaterial } from '../materials';
 
 type PartShape = 'box' | 'cyl';
 /** Animated sub-assembly a part belongs to (undefined = static body / glow). */
@@ -419,6 +420,8 @@ function buildGeometry(id: WeaponId, which: Which): BufferGeometry {
     else gb.cyl(p.p[0], p.p[1], p.p[2], p.s[0], p.s[1], lod ? Math.min(p.s[2], 6) : p.s[2], p.color);
   }
   const g = gb.build();
+  // Unlit parts never read normals; dropping them keeps all vertex-coloured Basic materials in one program (T5.1).
+  if (which === 'glow' || which === 'charge') g.deleteAttribute('normal');
   if (which === 'charge') g.translate(-CHARGE_PIVOT[0], -CHARGE_PIVOT[1], -CHARGE_PIVOT[2]);
   return g;
 }
@@ -435,17 +438,29 @@ function geo(id: WeaponId, which: Which): BufferGeometry {
 }
 
 let litMat: MeshLambertMaterial | null = null;
+let litInstMat: MeshLambertMaterial | null = null;
 let glowMat: MeshBasicMaterial | null = null;
 let pickupMat: MeshBasicMaterial | null = null;
 function lit(): MeshLambertMaterial {
   // small emissive lift keeps shadowed sides readable without an env map
-  return (litMat ??= new MeshLambertMaterial({ vertexColors: true, emissive: 0x2a313c }));
+  return (litMat ??= registerPersistentMaterial(new MeshLambertMaterial({ vertexColors: true, emissive: 0x2a313c })));
+}
+/**
+ * Bots' held weapons are InstancedMeshes. A material that alternates between instanced and plain meshes switches its program
+ * every draw (three re-derives the program parameters + cache key on each switch, per object, per eye): keep a separate one.
+ */
+function litInstanced(): MeshLambertMaterial {
+  return (litInstMat ??= registerPersistentMaterial(new MeshLambertMaterial({ vertexColors: true, emissive: 0x2a313c })));
 }
 function glow(): MeshBasicMaterial {
-  return (glowMat ??= new MeshBasicMaterial({ vertexColors: true }));
+  if (glowMat === null) {
+    glowMat = registerPersistentMaterial(new MeshBasicMaterial({ vertexColors: true }));
+    shareGlowProgram(glowMat);
+  }
+  return glowMat;
 }
 function unlit(): MeshBasicMaterial {
-  return (pickupMat ??= new MeshBasicMaterial({ vertexColors: true }));
+  return (pickupMat ??= registerPersistentMaterial(new MeshBasicMaterial({ vertexColors: true })));
 }
 
 export interface ViewmodelModel {
@@ -498,7 +513,7 @@ export function buildPickupModel(id: WeaponId): Mesh {
 
 /** Single merged lit mesh (simplified LOD) for bots' held weapons (BotViews instances its geometry/material). */
 export function buildBotWeapon(id: WeaponId): Mesh {
-  const mesh = new Mesh(geo(id, 'all'), lit());
+  const mesh = new Mesh(geo(id, 'all'), litInstanced());
   mesh.name = `botweapon.${id}`;
   return mesh;
 }
@@ -512,10 +527,11 @@ export function weaponModelTriangles(id: WeaponId, which: Which = 'all'): number
 export function disposeWeaponModels(): void {
   for (const g of geoCache.values()) g.dispose();
   geoCache.clear();
-  litMat?.dispose();
-  glowMat?.dispose();
-  pickupMat?.dispose();
-  litMat = glowMat = pickupMat = null;
+  for (const m of [litMat, litInstMat, glowMat, pickupMat]) {
+    m?.dispose();
+    unregisterPersistentMaterial(m);
+  }
+  litMat = litInstMat = glowMat = pickupMat = null;
 }
 
 export const ALL_WEAPON_IDS: readonly WeaponId[] = WEAPON_ORDER;

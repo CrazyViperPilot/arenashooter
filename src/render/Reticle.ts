@@ -38,6 +38,8 @@ function buildXGeometry(): BufferGeometry {
   };
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute([...bar(1), ...bar(-1)], 3));
+  // Facing normals (unused by the unlit material) put the marker in the reticle's program (T5.1).
+  g.setAttribute('normal', new Float32BufferAttribute(new Array<number>(8 * 3).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0)), 3));
   g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
   return g;
 }

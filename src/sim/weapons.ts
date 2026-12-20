@@ -91,7 +91,8 @@ export function giveWeapon(actor: Actor, id: WeaponId, ammo: number): boolean {
 }
 
 function bestAlternative(actor: Actor): WeaponId | null {
-  for (const id of AUTO_SWITCH_PRIORITY) {
+  for (let i = 0; i < AUTO_SWITCH_PRIORITY.length; i++) {
+    const id = AUTO_SWITCH_PRIORITY[i]!;
     if (id !== actor.weapon && hasAmmo(actor, id)) return id;
   }
   return null;

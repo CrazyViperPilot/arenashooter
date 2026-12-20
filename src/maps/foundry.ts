@@ -290,6 +290,8 @@ export const foundry: MapDef = {
     { pos: [12, 1.8, -6], color: 0xffb060, intensity: 0.6, range: 7 },
   ],
   nav: {
+    // T5.1: the converged auto-spacing (2.0 -> 2.49 -> 2.65 gave 600 / 437 / 416 nodes); fixing it skips two full rebuilds at load.
+    spacing: 2.6503865661474344,
     exclude: [
       // Crate, cover-block and canopy tops (and the roof top) are not reachable; boxes are padded by 0.5 m in x/z.
       ...(

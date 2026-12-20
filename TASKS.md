@@ -223,8 +223,9 @@ Goal: final arena looks, effects, viewmodels, bots, spatial SFX, ambience, annou
 ## M5 — Polish
 Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, complete settings and comfort, no known bugs, documented.
 
-- [ ] **T5.1 Performance pass** `[Sonnet-high]`, escalate `[Opus-xhigh]` — runs alone (may edit any file; announce the file list before starting).
+- [x] **T5.1 Performance pass** `[Sonnet-high]`, escalate `[Opus-xhigh]` — runs alone (may edit any file; announce the file list before starting).
   - Profile on desktop (Chrome performance + allocation sampling) and Quest (`chrome://inspect`), compare to ARCHITECTURE §2.2/§2.3; fix allocations, redundant matrix updates, canvas redraws, overdraw, nav generation time (≤ 150 ms Quest), bake time; verify 90 Hz with `performance` preset; document measured numbers in ARCHITECTURE §2 (new "Measured" column).
+  - Done on desktop (ARCHITECTURE §2.7, INTEGRATION_NOTES T5.1); Quest GPU / nav / bake timings via `chrome://inspect` still open.
 - [x] **T5.2 Balance and bot tuning** `[Sonnet-high]`
   - Owns: `src/config/{weapons,pickups,difficulty}.ts`, `src/ai/*` (tuning only), item positions in `src/maps/{foundry,reactor,spire}.ts`, `tests/balance/*.test.ts`.
   - Do: headless tournaments (bot vs bot, every weapon-only variant, every difficulty pair) → each difficulty clearly beats the one below (≥ 60 % frag share over 180 s), no weapon dominates (frag share per weapon 10–35 %), item control matters (mega/heavy taken ≥ 1 per minute on average); apply M2 tuning proposals.
@@ -288,3 +289,5 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
+
+- 2026-12-20 (coordinator): owner decision — 1–5 s arena load time is acceptable for this hobby project; the ≤ 150 ms Quest nav-generation target is dropped (no time-slicing needed). In-match frame rate (no mid-match shader compiles / GC hitches) remains a priority.

@@ -1,6 +1,6 @@
 // Damage direction arcs (ARCHITECTURE §6.7): head-locked ring of 8 arc segments at 1.0 m, one draw call, visible
 // only briefly (fade 0.6 s). The `damage` event `dir` is the direction the damage travelled; we invert it.
-import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial, type Object3D } from 'three';
 import type { EventBus } from '../core/events';
 import { angleDiff, yawOf } from '../core/math';
 import type { GameEvent } from '../sim/events';
@@ -77,7 +77,9 @@ export class HitIndicators {
     this.geometry.setAttribute('position', new BufferAttribute(pos, 3));
     this.geometry.setAttribute('color', this.colorAttr);
     this.geometry.setIndex(idx);
-    this.material = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+    // DoubleSide + single pass: the same program as the beams (vertex colour + alpha, unlit) -> one program fewer (T5.1)
+    this.material = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, side: DoubleSide });
+    this.material.forceSinglePass = true;
     this.mesh = new Mesh(this.geometry, this.material);
     this.mesh.name = 'hitIndicators';
     this.mesh.renderOrder = 998;

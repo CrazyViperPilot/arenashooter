@@ -16,7 +16,7 @@ const MAX_DRAW_CALLS = 120; // proto scripted run (every effect live, no bots)
 const ARENAS = ['foundry', 'reactor', 'spire'];
 const ARENA_MAX_DRAW_CALLS = 80; // arena with 3 bots + effects (TASKS T3.R budget)
 const ARENA_MAX_TRIANGLES = 250_000;
-const ARENA_MAX_PROGRAMS = 32;
+const ARENA_MAX_PROGRAMS = 24; // ARCHITECTURE §2.3 target (hard limit 32); balanced preset measures 21-23 (T5.1)
 const LEAK_TOLERANCE = 1.1; // geometries / textures after load #2 vs load #1
 // `npm run smoke -- --firefight`: additionally runs the 60 s scripted firefight (M2 review perf soak, ~30 s wall time).
 const FIREFIGHT = process.argv.includes('--firefight');
@@ -153,8 +153,10 @@ async function main() {
         );
         log(
           `${a.map} perf: kills ${a.kills} drawCalls ${a.drawCalls} (peak ${a.drawCallsPeak}) tris ${a.triangles} programs ${a.programs} ` +
-            `${a.msPerSimSecond.toFixed(1)} ms/sim-s particles ${JSON.stringify(a.particlePeak)} beams ${a.beamPeak}`,
+            `${a.msPerSimSecond.toFixed(1)} ms/sim-s particles ${JSON.stringify(a.particlePeak)} dropped ${JSON.stringify(a.particleDropped)} stolen ${JSON.stringify(a.particleStolen)} beams ${a.beamPeak}`,
         );
+        const d = a.particleDropped ?? { additive: 0, alpha: 0 };
+        if (d.additive > 0 || d.alpha > 0) pageErrors.push(`perf(${map}): particles dropped ${JSON.stringify(d)}`);
         for (const e of assertArena(a)) pageErrors.push(`perf: ${e}`);
         for (const e of a.errors ?? []) pageErrors.push(`perf(${map}): ${e}`);
       }

@@ -116,24 +116,34 @@ export class World {
   step(): void {
     this.tick++;
     this.time = this.tick * SIM_DT;
+    // Indexed loops on purpose: `for...of` allocates an iterator + result objects per loop outside the optimising tier (T5.1).
     const actors = this.actors;
-    for (const a of actors) a.savePrev();
-    for (const p of this.projectiles) if (p.active) p.prevPos.copy(p.pos);
+    const projectiles = this.projectiles;
+    const n = actors.length;
+    for (let i = 0; i < n; i++) actors[i]!.savePrev();
+    for (let i = 0; i < projectiles.length; i++) {
+      const p = projectiles[i]!;
+      if (p.active) p.prevPos.copy(p.pos);
+    }
     updateMatch(this);
     const frozen = this.match.phase === 'countdown' || this.match.phase === 'ended';
-    for (const a of actors) {
+    for (let i = 0; i < n; i++) {
+      const a = actors[i]!;
       resolveView(this, a, frozen);
       if (a.alive && !frozen) moveActor(this, a);
     }
     if (!frozen) {
       updateJumpPads(this);
       updatePickups(this);
-      for (const a of actors) if (a.alive) updateWeapon(this, a);
+      for (let i = 0; i < n; i++) {
+        const a = actors[i]!;
+        if (a.alive) updateWeapon(this, a);
+      }
       updateProjectiles(this);
     }
     updateStatus(this, frozen);
     postStepMatch(this);
-    for (const a of actors) clearEdges(a.cmd);
+    for (let i = 0; i < n; i++) clearEdges(actors[i]!.cmd);
   }
 
   emit(e: GameEvent): void {

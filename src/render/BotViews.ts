@@ -283,6 +283,7 @@ export class BotViews {
     const lit = new MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
     const glow = new MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
     const geos = [partGeometry(TORSO), partGeometry(HEAD), partGeometry(VISOR), partGeometry(ARM), partGeometry(LEG)];
+    geos[2]!.deleteAttribute('normal'); // unlit visor: same attribute set (and program) as the instanced rockets (T5.1)
     this.ownGeometry.push(...geos);
     this.ownMaterial.push(lit, glow);
 
@@ -327,7 +328,7 @@ export class BotViews {
   /** Per render frame: write interpolated transforms/colours for all live non-player actors. */
   sync(world: World, alpha: number): void {
     let n = 0;
-    for (const id of WEAPON_ORDER) this.weaponCounts[id] = 0;
+    for (let w = 0; w < WEAPON_ORDER.length; w++) this.weaponCounts[WEAPON_ORDER[w]!] = 0;
     this.seenNow.fill(0);
     const actors = world.actors;
     for (let i = 0; i < actors.length; i++) {
@@ -456,13 +457,15 @@ export class BotViews {
       if (this.seen[id] === 1 && this.seenNow[id] === 0) this.kill(id, this.lastColor[id]!, false);
     }
 
-    for (const m of this.partMeshes) {
+    for (let k = 0; k < this.partMeshes.length; k++) {
+      const m = this.partMeshes[k]!;
       const mult = m === this.arms || m === this.legs ? 2 : 1;
       m.count = n * mult;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
-    for (const id of WEAPON_ORDER) {
+    for (let w = 0; w < WEAPON_ORDER.length; w++) {
+      const id = WEAPON_ORDER[w]!;
       const wm = this.weaponMeshes[id];
       wm.count = this.weaponCounts[id];
       wm.instanceMatrix.needsUpdate = true;

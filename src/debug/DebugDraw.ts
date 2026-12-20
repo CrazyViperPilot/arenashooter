@@ -13,14 +13,23 @@ export class DebugDraw {
   private navLines: LineSegments | null = null;
   private visible = false;
   private navVisible = false;
+  // T5.1: the line objects (and their two shader programs) are only built once they are shown (`?debug=1` / `?nav=1`);
+  // an invisible object is still compiled by `renderer.compile`, so a hidden pair cost 2 programs in every match.
+  private map: MapDef | null = null;
+  private graph: NavGraph | null = null;
   private readonly navMaterial = new LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.85 });
   private readonly material = new LineBasicMaterial({ color: 0xff40ff, depthTest: false, transparent: true, opacity: 0.6 });
 
   constructor(private readonly parent: Object3D) {}
 
-  /** Builds the collider wireframes for `map` (replaces any previous ones). */
+  /** Remembers `map` for the collider wireframes (replaces any previous ones); built on the first `setVisible(true)`. */
   setMap(map: MapDef): void {
     this.clear();
+    this.map = map;
+    if (this.visible) this.buildLines(map);
+  }
+
+  private buildLines(map: MapDef): void {
     const brushes = buildColliders(map);
     const pos = new Float32Array(brushes.length * EDGES.length * 6);
     let o = 0;
@@ -45,9 +54,14 @@ export class DebugDraw {
     this.lines = lines;
   }
 
-  /** Builds the nav graph lines (walk green, drop amber, jump cyan, pad magenta; the `to` end is dimmed). */
+  /** Remembers the nav graph for the debug lines (walk green, drop amber, jump cyan, pad magenta; the `to` end is dimmed). */
   setNav(graph: NavGraph): void {
     this.clearNav();
+    this.graph = graph;
+    if (this.navVisible) this.buildNav(graph);
+  }
+
+  private buildNav(graph: NavGraph): void {
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(navDebugLines(graph), 3));
     geo.setAttribute('color', new BufferAttribute(navDebugColors(graph), 3));
@@ -62,11 +76,13 @@ export class DebugDraw {
 
   setVisible(v: boolean): void {
     this.visible = v;
+    if (v && this.lines === null && this.map !== null) this.buildLines(this.map);
     if (this.lines) this.lines.visible = v;
   }
 
   setNavVisible(v: boolean): void {
     this.navVisible = v;
+    if (v && this.navLines === null && this.graph !== null) this.buildNav(this.graph);
     if (this.navLines) this.navLines.visible = v;
   }
 
@@ -91,6 +107,8 @@ export class DebugDraw {
   dispose(): void {
     this.clear();
     this.clearNav();
+    this.map = null;
+    this.graph = null;
     this.material.dispose();
     this.navMaterial.dispose();
   }

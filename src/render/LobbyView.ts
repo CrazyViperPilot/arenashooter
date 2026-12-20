@@ -2,7 +2,7 @@
 // rotating holographic top-down minimap of the selected arena. About ten draw calls; no locomotion (turning only).
 // Lighting / fog come from `THEMES.lobby` via `GameRenderer.setEnvironment`. Browser only (canvas textures).
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DataTexture, DoubleSide, Group, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, SRGBColorSpace, TorusGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -148,7 +148,12 @@ export class LobbyView {
     const stripGeo = mergeGeometries(strips);
     for (const g of [...bodies, ...strips]) g.dispose();
     if (bodyGeo === null || stripGeo === null) throw new Error('lobby geometry merge failed');
-    const bodyMat = new MeshStandardMaterial({ color: 0x2a3550, roughness: 0.55, metalness: 0.45 });
+    // A 1x1 white map keeps the pylons in the platform's program (map flag is part of the program key; T5.1).
+    const whiteTex = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    whiteTex.colorSpace = SRGBColorSpace;
+    whiteTex.needsUpdate = true;
+    this.disposables.push(whiteTex);
+    const bodyMat = new MeshStandardMaterial({ map: whiteTex, color: 0x2a3550, roughness: 0.55, metalness: 0.45 });
     const stripMat = new MeshBasicMaterial({ color: ACCENT, toneMapped: false });
     const bodyMesh = new Mesh(bodyGeo, bodyMat);
     const stripMesh = new Mesh(stripGeo, stripMat);
@@ -161,6 +166,7 @@ export class LobbyView {
     const signTex = signTexture();
     const signGeo = new PlaneGeometry(2.0, 0.5);
     const signMat = new MeshBasicMaterial({ map: signTex, transparent: true, depthWrite: false, toneMapped: false, side: DoubleSide });
+    signMat.forceSinglePass = true; // T5.1: no back-then-front double draw / flipped program
     const sign = new Mesh(signGeo, signMat);
     sign.name = 'lobby.sign';
     sign.position.set(sx, 2.35, sz);
@@ -177,10 +183,12 @@ export class LobbyView {
     this.holoMat = new MeshBasicMaterial({
       map: this.holoTexture(mapId), transparent: true, opacity: 0.95, blending: AdditiveBlending, depthWrite: false, toneMapped: false, side: DoubleSide,
     });
+    this.holoMat.forceSinglePass = true;
     this.holoSpin = new Mesh(holoGeo, this.holoMat);
     holoRoot.add(this.holoSpin);
     const frameGeo = new RingGeometry(HOLO_SIZE * 0.78, HOLO_SIZE * 0.8, 64);
     const frameMat = new MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.8, blending: AdditiveBlending, depthWrite: false, toneMapped: false, side: DoubleSide });
+    frameMat.forceSinglePass = true;
     holoRoot.add(new Mesh(frameGeo, frameMat));
     this.disposables.push(holoGeo, this.holoMat, frameGeo, frameMat);
 

@@ -8,7 +8,9 @@ import type { World } from './World';
 export function updateStatus(world: World, frozen: boolean): void {
   const killY = world.map.killY;
   const time = world.time;
-  for (const a of world.actors) {
+  const actors = world.actors;
+  for (let i = 0; i < actors.length; i++) {
+    const a = actors[i]!;
     if (a.alive) {
       // Overcap health / armor decays toward 100 (not while frozen: the sim is paused).
       if (!frozen) {

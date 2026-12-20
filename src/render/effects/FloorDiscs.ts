@@ -1,6 +1,7 @@
 // FloorDiscs: ONE additive InstancedMesh (one draw call) of unit discs lying on the floor, shared by jump pads
 // (animated rings) and pickup pedestal respawn rings (progress arc). Owners write once per frame between `begin()` and
 // `end()`; the shader animates itself from a time uniform. Allocation-free.
+import { persistentRange } from './updateRange';
 import {
   AdditiveBlending,
   CircleGeometry,
@@ -62,6 +63,8 @@ export class FloorDiscs {
   private readonly mat: ShaderMaterial;
   private readonly col: InstancedBufferAttribute;
   private readonly colArr: Float32Array;
+  private readonly uploadMatrices: (count: number) => void;
+  private readonly uploadColors: (count: number) => void;
   private n = 0;
   private time = 0;
 
@@ -85,6 +88,8 @@ export class FloorDiscs {
     this.colArr = new Float32Array(capacity * 4);
     this.col = new InstancedBufferAttribute(this.colArr, 4).setUsage(DynamicDrawUsage);
     this.geo.setAttribute('aCol', this.col);
+    this.uploadMatrices = persistentRange(this.mesh.instanceMatrix);
+    this.uploadColors = persistentRange(this.col);
     parent.add(this.mesh);
   }
 
@@ -110,14 +115,8 @@ export class FloorDiscs {
   end(): void {
     const n = this.n;
     this.mesh.count = n;
-    this.mesh.instanceMatrix.clearUpdateRanges();
-    this.col.clearUpdateRanges();
-    if (n > 0) {
-      this.mesh.instanceMatrix.addUpdateRange(0, n * 16);
-      this.col.addUpdateRange(0, n * 4);
-      this.mesh.instanceMatrix.needsUpdate = true;
-      this.col.needsUpdate = true;
-    }
+    this.uploadMatrices(n * 16);
+    this.uploadColors(n * 4);
   }
 
   clear(): void {

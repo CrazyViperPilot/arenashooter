@@ -50,7 +50,9 @@ export function postStepMatch(world: World): void {
   let best = -1;
   let tied = true;
   let bestFrags = -Infinity;
-  for (const a of world.actors) {
+  const actors = world.actors;
+  for (let i = 0; i < actors.length; i++) {
+    const a = actors[i]!;
     if (a.kind === 'dummy') continue;
     if (a.frags > bestFrags) {
       bestFrags = a.frags;

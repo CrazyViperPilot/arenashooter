@@ -13,6 +13,7 @@ import {
   type Object3D,
 } from 'three';
 import { ATLAS_GLSL } from './FxAtlas';
+import { persistentRange } from './updateRange';
 
 export const GLOW_CAPACITY = 256;
 
@@ -44,6 +45,8 @@ export class GlowSprites {
   private readonly mat: ShaderMaterial;
   private readonly col: InstancedBufferAttribute;
   private readonly colArr: Float32Array;
+  private readonly uploadMatrices: (count: number) => void;
+  private readonly uploadColors: (count: number) => void;
   private n = 0;
   /** Adds rejected because the mesh was full (should stay 0). */
   dropped = 0;
@@ -67,6 +70,8 @@ export class GlowSprites {
     this.colArr = new Float32Array(capacity * 4);
     this.col = new InstancedBufferAttribute(this.colArr, 4).setUsage(DynamicDrawUsage);
     this.geo.setAttribute('aCol', this.col);
+    this.uploadMatrices = persistentRange(this.mesh.instanceMatrix);
+    this.uploadColors = persistentRange(this.col);
     parent.add(this.mesh);
   }
 
@@ -94,14 +99,8 @@ export class GlowSprites {
     const n = this.n;
     if (n > this.peak) this.peak = n;
     this.mesh.count = n;
-    this.mesh.instanceMatrix.clearUpdateRanges();
-    this.col.clearUpdateRanges();
-    if (n > 0) {
-      this.mesh.instanceMatrix.addUpdateRange(0, n * 16);
-      this.col.addUpdateRange(0, n * 4);
-      this.mesh.instanceMatrix.needsUpdate = true;
-      this.col.needsUpdate = true;
-    }
+    this.uploadMatrices(n * 16);
+    this.uploadColors(n * 4);
   }
 
   clear(): void {

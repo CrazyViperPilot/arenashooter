@@ -68,6 +68,14 @@ function applyAnim(m: Material, anim: LevelAnim, target: 'diffuse' | 'emissive')
   };
 }
 
+/**
+ * T5.1: gives an unlit vertex-coloured material the SAME program as the level `trim` glow (kind 0 = multiplier 1.0), so the
+ * viewmodel glow parts and the level trim compile once. Both must also agree on the geometry attribute set (no normals).
+ */
+export function shareGlowProgram(m: Material): void {
+  applyAnim(m, 'none', 'diffuse');
+}
+
 const cache = new Map<string, Record<MatSlot, Material>>();
 
 function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality, anim: LevelAnim): Material {
@@ -114,4 +122,26 @@ export function getLevelMaterials(themeId: ThemeId, quality: Quality): Readonly<
 export function disposeLevelMaterials(): void {
   for (const set of cache.values()) for (const m of Object.values(set)) m.dispose();
   cache.clear();
+}
+
+/**
+ * Module-level shared materials that outlive a scene graph (viewmodel / bot weapon materials). three keeps every program a
+ * material has ever compiled until `dispose()`, so after a light-count / environment change the stale set would stay alive
+ * (M4 review: balanced -> quality -> performance -> balanced went 41 -> 49 -> 52 programs). They register here so
+ * `releaseStalePrograms()` can free them; disposed materials simply recompile on next use.
+ */
+const persistent = new Set<Material>();
+export function registerPersistentMaterial<T extends Material>(m: T): T {
+  persistent.add(m);
+  return m;
+}
+
+export function unregisterPersistentMaterial(m: Material | null): void {
+  if (m !== null) persistent.delete(m);
+}
+
+/** Disposes the shared persistent materials and the level material cache (programs are released, objects stay valid). */
+export function releaseStalePrograms(): void {
+  for (const m of persistent) m.dispose();
+  disposeLevelMaterials();
 }

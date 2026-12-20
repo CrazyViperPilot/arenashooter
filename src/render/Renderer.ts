@@ -10,6 +10,7 @@ import {
   type Texture,
 } from 'three';
 import { Environment, DEFAULT_ENVIRONMENT, type EnvironmentParams } from './environment';
+import { releaseStalePrograms } from './materials';
 import { allTextures } from './textures';
 
 export interface RenderStats {
@@ -111,6 +112,22 @@ export class GameRenderer {
     } catch (err) {
       console.warn('precompile failed', err);
     }
+  }
+
+  /**
+   * Frees every compiled program of the materials in the scene and of the shared module-level materials. three keeps all
+   * programs a material ever compiled until it is disposed, so call this when the quality preset / light count changes,
+   * then `precompile()` again. Textures are not touched.
+   */
+  releasePrograms(): void {
+    const seen = new Set<Material>();
+    this.scene.traverse((o) => {
+      const m = (o as { material?: Material | Material[] }).material;
+      if (m === undefined) return;
+      for (const x of Array.isArray(m) ? m : [m]) seen.add(x);
+    });
+    for (const m of seen) m.dispose();
+    releaseStalePrograms();
   }
 
   /** `renderer.initTexture` over the shared procedural textures and every texture referenced by a scene material. */

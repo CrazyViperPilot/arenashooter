@@ -50,7 +50,9 @@ function allocId(world: World): number {
  */
 export function spawnProjectile(world: World, owner: Actor, def: WeaponDef, origin: Vector3, dir: Vector3): Projectile | null {
   let slot: Projectile | null = null;
-  for (const p of world.projectiles) {
+  const pool = world.projectiles;
+  for (let i = 0; i < pool.length; i++) {
+    const p = pool[i]!;
     if (!p.active) { slot = p; break; }
   }
   if (slot === null) return null;

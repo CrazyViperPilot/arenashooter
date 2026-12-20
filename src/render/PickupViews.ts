@@ -46,7 +46,18 @@ const WEAPON_KIND: Readonly<Partial<Record<PickupKind, WeaponId>>> = {
   ammoPulse: 'pulse', ammoShells: 'shotgun', ammoCells: 'plasma', ammoRockets: 'rocket', ammoSlugs: 'rail',
 };
 
+const LOOKS = new Map<PickupKind, KindLook>();
+/** Per-kind look (cached: `look` runs per pickup per frame in sync / write; allocating a fresh object there showed up in the T5.1 sampling). */
 function look(kind: PickupKind): KindLook {
+  let l = LOOKS.get(kind);
+  if (l === undefined) {
+    l = buildLook(kind);
+    LOOKS.set(kind, l);
+  }
+  return l;
+}
+
+function buildLook(kind: PickupKind): KindLook {
   switch (kind) {
     case 'health': return { group: 'health', color: 0x5dffd0, scale: 1, halo: 0.9, power: false };
     case 'mega': return { group: 'mega', color: 0xff58e0, scale: 1, halo: 1.7, power: true };
@@ -172,6 +183,12 @@ export class PickupViews {
       this.geoId[g] = this.batch.addGeometry(geo);
       this.geos.push(geo);
     }
+    // Create the per-instance colour texture NOW: three keys the program on `batchingColor` (colour texture exists), so
+    // creating it lazily in the first `rebuild` (after the load-time precompile, or racing it) compiled a second
+    // program for the batch mid-match (T5.1: spire smoke 22 -> 23). A probe instance is added and freed again.
+    const probe = this.batch.addInstance(this.geoId[prepared[0]![0]]!);
+    this.batch.setColorAt(probe, this.c.setHex(0xffffff));
+    this.batch.deleteInstance(probe);
     parent.add(this.batch);
 
     this.unsub.push(

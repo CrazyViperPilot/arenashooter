@@ -84,6 +84,7 @@ export class Beams {
       side: DoubleSide,
       toneMapped: false,
     });
+    this.material.forceSinglePass = true; // T5.1: transparent DoubleSide otherwise draws twice (back, front) and compiles a flipped program
     this.mesh = new Mesh(this.geometry, this.material);
     this.mesh.name = 'beams';
     this.mesh.frustumCulled = false;

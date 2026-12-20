@@ -85,7 +85,7 @@ Draw-call allocation guide (per eye): static level ≤ 10 (one merged mesh per m
 ### 2.5 Quality presets (`Settings.quality`)
 | Preset | Framebuffer scale | Foveation | Level material | Point light | Particle caps | Bake AO |
 |---|---|---|---|---|---|---|
-| `performance` | 0.9 | 1.0 | Lambert | no | 256 / 32 | no |
+| `performance` | 0.9 | 1.0 | Lambert | no | density 0.6 (pool capacities 512 / 64 kept) | yes, 2 m cells |
 | `balanced` (default) | 1.0 | 0.6 | Standard + env | no | 512 / 64 | yes |
 | `quality` | 1.2 | 0.3 | Standard + env | yes | 512 / 64 | yes |
 
@@ -94,6 +94,39 @@ Draw-call allocation guide (per eye): static level ≤ 10 (one merged mesh per m
 ### 2.6 Measuring
 - `debug/StatsPanel.ts`: FPS / frame ms (CPU), sim ms, draw calls, triangles, programs, geometries, textures; DOM overlay on desktop, small world-space panel in VR (toggle in settings `showStats`).
 - `renderer.info.render.calls` after a desktop render equals the **per-eye** count; the smoke test asserts it (§11).
+
+### 2.7 Measured (desktop headless, 2026-12-20) - T5.1
+Environment: headless Chromium (SwiftShader, so **no GPU timings**), Node 22 for sim / nav / bake. Draw calls are per eye (desktop render). "Before" = the M4/M5 tree at the start of T5.1, "after" = this pass. Rows marked **Quest** cannot be measured here and still need a headset (`chrome://inspect`, Stats panel with `showStats`).
+
+| Metric | Budget (§2.2/§2.3) | Before | After (desktop) | Quest |
+|---|---|---|---|---|
+| Shader programs, in a match (`renderer.info.programs`) | <= 24 target, 32 limit | 28-29 (35 with real menu to match flow) | **21-22** balanced (smoke: 22 on every arena + proto + firefight) | check first XR frame compile |
+| Programs after menu preset changes (balanced, quality, performance, balanced) | no growth | 11, 22, 24, 24 in the menu; 41, 49, 52 after full flows | **11, 11, 11, 11** in the menu; match 21-24 in every preset | - |
+| Draw calls, proto scripted run | <= 80 | 28 (peak 29) | 26 (peak 27) | x2 issued (no multiview) |
+| Draw calls, firefight proto (8 shooters, 60 s) | <= 60 | avg 33.1, peak 35 | avg 31.1, peak 33 | - |
+| Draw calls, arenas, 3 medium bots, 90 s (foundry / reactor / spire) | <= 80 | 24 / 24 / 26 (peak 25 / 25 / 26) | 22 / 23 / 25 (peak 24 / 24 / 25) | - |
+| Draw calls, arenas, 7 nightmare bots, 60 s | <= 80 | 24 / 25 / 26 (peak 28 / 28 / 29) | 23 / 24 / 25 (peak 27 / 27 / 28) | - |
+| Triangles per eye (arena, balanced) | <= 150 k | 48.9 k / 57.6 k / 29.0 k | 48.9 k / 57.6 k / 29.0 k (unchanged) | - |
+| Particle peak, 7 nightmare bots (additive / alpha) | 512 / 64 | 314-469 / 46-60 | 315-403 / 46-57 (firefight 481 / 54); **0 dropped, 0 stolen** on every arena, seeds 1-4 | - |
+| Allocation rate, firefight proto (8 shooters, 30 s window, V8 sampling heap profiler, per sim-second) | ~0 in hot paths | 1.56 MB/s | **~0.97 MB/s (-38 %)** (includes the harness and three.js uniform upload boxing at ~15 renders / s) | JS heap / GC pauses in the Chrome timeline |
+| Allocation rate, 7 nightmare bots on foundry (per sim-second) | - | not measured | 1.3 MB/s, dominated by the AI tick and V8 number boxing in cold (non-optimised) code | - |
+| Nav generation, first call in a fresh process (Node; foundry / reactor / spire) | <= 150 ms on Quest | 127 / 212 / 148 ms | **94 / 95 / 63 ms** (browser first build: 26 / 43 / 13 ms vs 43 / 71 / 21 ms before) | desktop x 3-4: warm 70-90 ms, cold 190-380 ms; **measure** |
+| Nav generation, warm median | - | 34 / 48 / 18 ms | 24 / 22 / 15 ms | - |
+| Geometry build (1 m cells; foundry / reactor / spire) | - | 18 / 19 / 9 ms (2 m cells 10 / 8 / 5 ms) | unchanged | x 3-4 |
+| Vertex bake (foundry / reactor / spire) | <= 800 ms on Quest | 65 / 40 / 16 ms | unchanged | x 3-4 = 60-230 ms expected |
+| `scene.updateMatrixWorld()` per call (95 objects, 82 auto-update) | - | 8-13 us | unchanged (level group is already static) | - |
+
+Where the programs went (T5.1): hit indicators, beams and every other transparent `DoubleSide` material now render single-pass (`forceSinglePass`, no BackSide program); the weapon / pickup / viewmodel glow material shares the level trim program (`shareGlowProgram`); glow, charge, trim, pad, visor and hit-marker geometries carry the same attribute set (no normals) so they hit the same program; instanced bot weapons use their own Lambert material (a material alternating between `InstancedMesh` and `Mesh` re-derived its program every draw and held two programs); lobby pylons carry a 1x1 white map to join the platform program; the debug draw lines are built only when `?debug` / `?nav` asks for them (2 LineBasic programs and the collider mesh build). On a preset change `GameRenderer.releasePrograms()` disposes every scene material and the persistent weapon / level materials before the recompile, because three keeps every program a material ever compiled until `dispose()`.
+
+Allocation fixes (T5.1): `BufferAttribute.addUpdateRange` / `clearUpdateRanges` (new range object, `length = 0` array reallocation, sort comparator) replaced by `persistentRange()` for the particle pools, glow sprites and floor discs; pickup `look()` cached; `for...of` removed from `World.step`, match / status / projectile / movement / weapon loops and `BotViews.sync` (iterator objects in non-optimised tiers); `GameAudio` fills one scratch `PlayOptions` per call (the engine reads it synchronously and never keeps it). UI panels already redraw only when their snapshot changed (HUD 10 Hz, feed 10 Hz, announcements 20 Hz, scoreboard 5 Hz, wheel and ammo display on change).
+
+Overdraw: `Particles` caps round sprites at 0.8 of the view distance in size (`PARTICLE_SCREEN_CAP`), so a rocket explosion at point blank no longer fills the screen with additive overdraw (cost cap only; the comfort side of the flash is T5.4). Static level meshes are not re-matrixed (`matrixAutoUpdate = false`); `scene.updateMatrixWorld()` costs 8-13 us per call, so no further culling work was needed.
+
+**Quality presets, measured** (7 nightmare bots, 60 s, per eye): draw calls are identical in every preset (23 / 24 / 25 on foundry / reactor / spire); `performance` cuts what the GPU pays per frame instead: triangles 26.7 k / 28.1 k / 18.7 k vs 51.3 k / 59.6 k / 29.4 k in `balanced` (-48 % / -53 % / -36 %, 2 m bake cells), Lambert instead of Standard + env, particle density 0.6 (additive peak 234-303 vs 315-422), no pooled point light, and 0.81x the pixels of `balanced` (framebuffer scale 0.9) with foveation 1.0; `quality` renders 1.44x the pixels (scale 1.2) with the pooled point light and the same geometry as `balanced`. Programs stay 21-24 in all presets.
+
+**Expected 90 Hz headroom (to confirm on Quest).** CPU per frame, desktop: view update 0.08 ms (firefight), simulation plus views 3.7-4.4 ms per sim-second with 3 medium bots and 9-14 ms per sim-second with 7 nightmare bots (0.15-0.25 ms per 60 Hz tick), 22-28 draw calls per eye. Even x4 for the Quest CPU this is well inside the 11.1 ms budget of §2.2; the open question is the GPU: 29-60 k triangles per eye, 0.81x-1.44x of the base resolution and the additive overdraw. Expectation: `performance` holds 90 Hz with margin (fewest pixels, fewest triangles, Lambert), `balanced` is the 72 Hz default with likely 90 Hz headroom in the smaller arenas (spire), `quality` is expected to need 72 Hz.
+
+**Still needs Quest measurement:** GPU frame time per preset and arena at 72 / 90 Hz; real nav / bake / map-build times on the device (nav is a single long task of 60-300 ms behind the fader; time-slicing it into frames is the fix if the Quest figure exceeds 150 ms); first-XR-frame shader compile (XR render target colour space); GC pauses and JS heap in a 10 minute match; overdraw cost of explosions and ring / glow sprites (GPU) and whether the 0.8 screen cap is enough; foveation level and framebuffer scale per preset; BatchedMesh multi-draw support for the pickups.
 
 ---
 

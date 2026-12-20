@@ -90,6 +90,7 @@ export class Viewmodel {
         this.displayTex = new CanvasTexture(canvas);
         this.displayTex.colorSpace = SRGBColorSpace;
         const mat = new MeshBasicMaterial({ map: this.displayTex, transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false });
+        mat.forceSinglePass = true; // T5.1: one draw call and one program instead of back + front passes
         this.display = new Mesh(new PlaneGeometry(0.07, 0.035), mat);
         this.display.name = 'ammoDisplay';
         this.display.frustumCulled = false;

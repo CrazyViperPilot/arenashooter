@@ -186,5 +186,7 @@ export const spire: MapDef = {
   pickups: buildPickups(),
   jumpPads: buildPads(),
   lights: buildLights(),
+  // T5.1: converged auto-spacing (2.0 gave 424 nodes, 2.1 gives 394): fixing it skips one full nav rebuild at load.
+  nav: { spacing: 2.1 },
   recommendedBots: [3, 6],
 };

@@ -7,6 +7,7 @@ import type { PickupKind, SurfaceKind, Vec3T, WeaponId } from '../core/types';
 import type { GameEvent } from '../sim/events';
 import type { Projectile, World } from '../sim/World';
 import type { AudioEngine, PlayOptions, VoiceHandle } from './AudioEngine';
+import type { Bus } from './AudioEngine';
 import type { SfxId } from './synth/recipes';
 
 export interface GameAudioOptions {
@@ -23,6 +24,16 @@ const RAISE_RATE: Record<WeaponId, number> = { pulse: 1.1, shotgun: 0.85, plasma
 const PRI_OWN = 90;
 const PRI_EXPLOSION = 80;
 const PRI_OWN_EXPLOSION = 85;
+
+/**
+ * T5.1: one reusable options object for every `engine.play()` (the engine reads it synchronously and never keeps it), instead of
+ * a fresh literal per event (~50-80 / s in a firefight). Every field is declared so the object keeps one hidden class; `undefined`
+ * means "not set" (the engine uses `??` defaults).
+ */
+interface ScratchOptions {
+  pos: Vector3 | undefined; followPos: Vector3 | undefined; volume: number | undefined; rate: number | undefined;
+  priority: number | undefined; bus: Bus | undefined; delay: number | undefined; ref: number | undefined; noJitter: boolean | undefined;
+}
 
 interface RocketLoop {
   id: number;
@@ -43,6 +54,10 @@ export class GameAudio {
   private pendingHit = 0;
   private pendingKill = false;
   private ownPosValid = false;
+  private readonly so: ScratchOptions = {
+    pos: undefined, followPos: undefined, volume: undefined, rate: undefined, priority: undefined, bus: undefined,
+    delay: undefined, ref: undefined, noJitter: undefined,
+  };
 
   constructor(
     private readonly engine: AudioEngine,
@@ -90,11 +105,11 @@ export class GameAudio {
     }
     // hit feedback is decided per frame: a kill replaces the hit marker
     if (this.pendingKill) {
-      this.engine.play('kill_confirm', { bus: 'sfx', priority: PRI_OWN, noJitter: true });
+      this.flat('kill_confirm', 'sfx', PRI_OWN, undefined, undefined, true);
       this.lastHit = this.engine.now;
     } else if (this.pendingHit > 0) {
       const a = this.pendingHit;
-      this.engine.play('hit_marker', { bus: 'sfx', priority: PRI_OWN, rate: 0.92 + Math.min(a, 100) / 100 * 0.32, noJitter: true });
+      this.flat('hit_marker', 'sfx', PRI_OWN, undefined, 0.92 + Math.min(a, 100) / 100 * 0.32, true);
       this.lastHit = this.engine.now;
     }
     this.pendingKill = false;
@@ -125,12 +140,41 @@ export class GameAudio {
     return this.ownPosValid;
   }
 
-  /** Options for a sound coming from the player's own weapon (follows the muzzle; falls back to `fallback`). */
-  private own(fallback: Vec3T | null, extra: PlayOptions = {}): PlayOptions {
-    if (this.refreshOwnPos()) return { ...extra, followPos: this.ownPos, priority: extra.priority ?? PRI_OWN };
-    const p = this.world.player();
-    const pos = fallback !== null ? this.at(fallback) : p !== null ? this.tmp.copy(p.eyePos) : this.tmp.set(this.ownPos.x, this.ownPos.y, this.ownPos.z);
-    return { ...extra, pos, priority: extra.priority ?? PRI_OWN };
+  /** Resets and returns the scratch options. */
+  private o(): ScratchOptions {
+    const o = this.so;
+    o.pos = undefined; o.followPos = undefined; o.volume = undefined; o.rate = undefined; o.priority = undefined;
+    o.bus = undefined; o.delay = undefined; o.ref = undefined; o.noJitter = undefined;
+    return o;
+  }
+
+  /** Plays a positional sound at `pos` (a scratch vector the engine reads immediately). */
+  private at3(id: SfxId, pos: Vector3, volume?: number, rate?: number, priority?: number): VoiceHandle {
+    const o = this.o();
+    o.pos = pos; o.volume = volume; o.rate = rate; o.priority = priority;
+    return this.engine.play(id, o as PlayOptions);
+  }
+
+  /** Plays a non-spatial sound on `bus`. */
+  private flat(id: SfxId, bus: Bus, priority?: number, volume?: number, rate?: number, noJitter?: boolean): VoiceHandle {
+    const o = this.o();
+    o.bus = bus; o.priority = priority; o.volume = volume; o.rate = rate; o.noJitter = noJitter;
+    return this.engine.play(id, o as PlayOptions);
+  }
+
+  /**
+   * Plays a sound coming from the player's own weapon (follows the muzzle; falls back to `fallback`, then the eye, then the
+   * last muzzle position).
+   */
+  private playOwn(id: SfxId, fallback: Vec3T | null, priority: number, delay?: number, volume?: number, rate?: number, noJitter?: boolean): VoiceHandle {
+    const o = this.o();
+    if (this.refreshOwnPos()) o.followPos = this.ownPos;
+    else {
+      const p = this.world.player();
+      o.pos = fallback !== null ? this.at(fallback) : p !== null ? this.tmp.copy(p.eyePos) : this.tmp.set(this.ownPos.x, this.ownPos.y, this.ownPos.z);
+    }
+    o.priority = priority; o.delay = delay; o.volume = volume; o.rate = rate; o.noJitter = noJitter;
+    return this.engine.play(id, o as PlayOptions);
   }
 
   private actorPos(id: number, out: Vector3, lift = 0): Vector3 {
@@ -144,11 +188,11 @@ export class GameAudio {
   private onFire(e: Extract<GameEvent, { type: 'fire' }>): void {
     const sfx = FIRE_SFX[e.weapon];
     if (e.actor === this.playerId()) {
-      this.engine.play(sfx, this.own(e.origin, { priority: PRI_OWN }));
-      if (e.weapon === 'shotgun') this.engine.play('shotgun_pump', this.own(e.origin, { delay: 0.42, volume: 0.9 }));
-      else if (e.weapon === 'rail') this.engine.play('rail_charge', this.own(e.origin, { delay: 0.18, priority: 70, noJitter: true }));
+      this.playOwn(sfx, e.origin, PRI_OWN);
+      if (e.weapon === 'shotgun') this.playOwn('shotgun_pump', e.origin, PRI_OWN, 0.42, 0.9);
+      else if (e.weapon === 'rail') this.playOwn('rail_charge', e.origin, 70, 0.18, undefined, undefined, true);
     } else {
-      this.engine.play(sfx, { pos: this.at(e.origin) });
+      this.at3(sfx, this.at(e.origin));
     }
   }
 
@@ -161,28 +205,27 @@ export class GameAudio {
   private onHitscan(e: Extract<GameEvent, { type: 'hitscan' }>): void {
     if (e.hitActor >= 0) {
       // Flesh hits by others give a soft positional cue; the player's own hits are covered by the hit marker.
-      if (e.actor !== this.playerId() && this.impactBudget()) this.engine.play('impact_energy', { pos: this.at(e.to), volume: 0.45 });
+      if (e.actor !== this.playerId() && this.impactBudget()) this.at3('impact_energy', this.at(e.to), 0.45);
       return;
     }
     if (e.surface === null || !this.impactBudget()) return;
     const p = this.at(e.to);
-    const mine = e.actor === this.playerId();
-    const base: PlayOptions = { pos: p, priority: mine ? 60 : 50 };
+    const pri = e.actor === this.playerId() ? 60 : 50;
     if (e.weapon === 'rail') {
-      this.engine.play('impact_energy', { ...base, volume: 1.2, rate: 0.85 });
-      if (Math.random() < 0.5) this.engine.play('ricochet', { ...base, volume: 0.9 });
+      this.at3('impact_energy', p, 1.2, 0.85, pri);
+      if (Math.random() < 0.5) this.at3('ricochet', p, 0.9, undefined, pri);
       return;
     }
-    this.playSurfaceImpact(e.surface, base, e.weapon === 'shotgun' ? 0.75 : 1);
-    if (e.weapon === 'pulse' && Math.random() < 0.1) this.engine.play('ricochet', { ...base, volume: 0.7 });
+    this.playSurfaceImpact(e.surface, p, pri, e.weapon === 'shotgun' ? 0.75 : 1);
+    if (e.weapon === 'pulse' && Math.random() < 0.1) this.at3('ricochet', p, 0.7, undefined, pri);
   }
 
-  private playSurfaceImpact(s: SurfaceKind, base: PlayOptions, vol: number): void {
+  private playSurfaceImpact(s: SurfaceKind, p: Vector3, pri: number, vol: number): void {
     switch (s) {
-      case 'energy': this.engine.play('impact_energy', { ...base, volume: vol }); break;
-      case 'concrete': this.engine.play('impact_metal', { ...base, volume: vol * 0.8, rate: 0.78 }); break;
-      case 'grate': this.engine.play('impact_metal', { ...base, volume: vol, rate: 1.12 }); break;
-      case 'metal': this.engine.play('impact_metal', { ...base, volume: vol }); break;
+      case 'energy': this.at3('impact_energy', p, vol, undefined, pri); break;
+      case 'concrete': this.at3('impact_metal', p, vol * 0.8, 0.78, pri); break;
+      case 'grate': this.at3('impact_metal', p, vol, 1.12, pri); break;
+      case 'metal': this.at3('impact_metal', p, vol, undefined, pri); break;
     }
   }
 
@@ -196,7 +239,9 @@ export class GameAudio {
     }
     if (proj === null) return;
     const mine = e.owner === this.playerId();
-    const h = this.engine.play('rocket_flight', { followPos: proj.pos, priority: mine ? 85 : 65, volume: mine ? 0.8 : 1 });
+    const o = this.o();
+    o.followPos = proj.pos; o.priority = mine ? 85 : 65; o.volume = mine ? 0.8 : 1;
+    const h = this.engine.play('rocket_flight', o as PlayOptions);
     if (h >= 0) this.loops.push({ id: e.id, proj, handle: h });
   }
 
@@ -209,9 +254,9 @@ export class GameAudio {
     }
     const mine = e.owner === this.playerId();
     if (e.weapon === 'rocket') {
-      this.engine.play('explosion', { pos: this.at(e.pos), priority: mine ? PRI_OWN_EXPLOSION : PRI_EXPLOSION });
+      this.at3('explosion', this.at(e.pos), undefined, undefined, mine ? PRI_OWN_EXPLOSION : PRI_EXPLOSION);
     } else if (e.weapon === 'plasma') {
-      this.engine.play('plasma_impact', { pos: this.at(e.pos), priority: mine ? 60 : 50 });
+      this.at3('plasma_impact', this.at(e.pos), undefined, undefined, mine ? 60 : 50);
     }
   }
 
@@ -224,7 +269,7 @@ export class GameAudio {
     if (e.victim === me) {
       if (t - this.lastHurt >= 0.12) {
         this.lastHurt = t;
-        this.engine.play('hurt', { bus: 'sfx', priority: PRI_OWN, volume: Math.min(1, 0.5 + e.amount / 60) });
+        this.flat('hurt', 'sfx', PRI_OWN, Math.min(1, 0.5 + e.amount / 60));
       }
     } else if (e.attacker === me) {
       if (t - this.lastHit >= 0.035) this.pendingHit = Math.max(this.pendingHit, e.amount);
@@ -234,11 +279,11 @@ export class GameAudio {
   private onKill(e: Extract<GameEvent, { type: 'kill' }>): void {
     const me = this.playerId();
     if (e.victim === me) {
-      this.engine.play('death_bot', { bus: 'sfx', priority: PRI_OWN, volume: 0.6, rate: 0.65 });
+      this.flat('death_bot', 'sfx', PRI_OWN, 0.6, 0.65);
       return;
     }
     if (e.killer === me && !e.suicide) this.pendingKill = true;
-    this.engine.play('death_bot', { pos: this.actorPos(e.victim, this.tmp, 0.9) });
+    this.at3('death_bot', this.actorPos(e.victim, this.tmp, 0.9));
   }
 
   // ---- items ------------------------------------------------------------------------------------------------
@@ -247,37 +292,39 @@ export class GameAudio {
     const [id, rate] = pickupSfx(e.kind);
     const mine = e.actor === this.playerId();
     if (mine) {
-      this.engine.play(id, { bus: 'sfx', priority: 60, rate, noJitter: false });
+      this.flat(id, 'sfx', 60, undefined, rate, false);
       return;
     }
     const pk = this.world.pickups[e.index];
-    if (pk !== undefined) this.engine.play(id, { pos: this.tmp.copy(pk.pos), rate, volume: 0.8 });
+    if (pk !== undefined) this.at3(id, this.tmp.copy(pk.pos), 0.8, rate);
   }
 
   private onPickupRespawn(e: Extract<GameEvent, { type: 'pickupRespawn' }>): void {
     const pk = this.world.pickups[e.index];
     if (pk === undefined) return;
     const big = e.kind === 'mega' || e.kind === 'armorHeavy';
-    this.engine.play('item_respawn', { pos: this.tmp.copy(pk.pos), volume: big ? 1.6 : 1, ref: big ? 8 : 4, priority: big ? 45 : 30, rate: big ? 0.8 : 1 });
+    const o = this.o();
+    o.pos = this.tmp.copy(pk.pos); o.volume = big ? 1.6 : 1; o.ref = big ? 8 : 4; o.priority = big ? 45 : 30; o.rate = big ? 0.8 : 1;
+    this.engine.play('item_respawn', o as PlayOptions);
   }
 
   private onJumpPad(e: Extract<GameEvent, { type: 'jumpPad' }>): void {
     const pad = this.world.pads[e.index];
     if (pad === undefined) return;
-    this.engine.play('jumppad', { pos: this.tmp.copy(pad.pos), priority: e.actor === this.playerId() ? 60 : 40 });
+    this.at3('jumppad', this.tmp.copy(pad.pos), undefined, undefined, e.actor === this.playerId() ? 60 : 40);
   }
 
   // ---- movement ---------------------------------------------------------------------------------------------
 
   private onJump(e: Extract<GameEvent, { type: 'jump' }>): void {
     const mine = e.actor === this.playerId();
-    this.engine.play('jump', { pos: this.actorPos(e.actor, this.tmp), volume: mine ? 0.5 : 1 });
+    this.at3('jump', this.actorPos(e.actor, this.tmp), mine ? 0.5 : 1);
   }
 
   private onLand(e: Extract<GameEvent, { type: 'land' }>): void {
     const mine = e.actor === this.playerId();
     const k = Math.min(1, Math.max(0.35, e.speed / 14));
-    this.engine.play('land', { pos: this.actorPos(e.actor, this.tmp), volume: (mine ? 0.5 : 1) * k, rate: 1.15 - 0.3 * k });
+    this.at3('land', this.actorPos(e.actor, this.tmp), (mine ? 0.5 : 1) * k, 1.15 - 0.3 * k);
   }
 
   private onFootstep(e: Extract<GameEvent, { type: 'footstep' }>): void {
@@ -285,10 +332,10 @@ export class GameAudio {
     const vol = mine ? 0.25 : 1; // −12 dB for the player's own steps
     const pos = this.actorPos(e.actor, this.tmp);
     switch (e.surface) {
-      case 'grate': this.engine.play('footstep_grate', { pos, volume: vol }); break;
-      case 'concrete': this.engine.play('footstep_concrete', { pos, volume: vol }); break;
-      case 'energy': this.engine.play('footstep_metal', { pos, volume: vol * 0.8, rate: 1.25 }); break;
-      case 'metal': this.engine.play('footstep_metal', { pos, volume: vol }); break;
+      case 'grate': this.at3('footstep_grate', pos, vol); break;
+      case 'concrete': this.at3('footstep_concrete', pos, vol); break;
+      case 'energy': this.at3('footstep_metal', pos, vol * 0.8, 1.25); break;
+      case 'metal': this.at3('footstep_metal', pos, vol); break;
     }
   }
 
@@ -296,42 +343,41 @@ export class GameAudio {
 
   private onWeaponSwitch(e: Extract<GameEvent, { type: 'weaponSwitch' }>): void {
     if (e.actor !== this.playerId()) return;
-    const o = this.own(null, { priority: 60 });
-    this.engine.play('weapon_switch', { ...o, rate: 1.0 });
-    this.engine.play('weapon_raise', { ...o, delay: 0.07, rate: RAISE_RATE[e.weapon] });
+    this.playOwn('weapon_switch', null, 60, undefined, undefined, 1.0);
+    this.playOwn('weapon_raise', null, 60, 0.07, undefined, RAISE_RATE[e.weapon]);
   }
 
   private onReload(e: Extract<GameEvent, { type: 'reload' }>): void {
     const id: SfxId = e.phase === 'start' ? 'reload_start' : 'reload_end';
     if (e.actor === this.playerId()) {
-      this.engine.play(id, this.own(null, { priority: 60 }));
+      this.playOwn(id, null, 60);
     } else {
-      this.engine.play(id, { pos: this.actorPos(e.actor, this.tmp, 1.2), volume: 0.7 });
+      this.at3(id, this.actorPos(e.actor, this.tmp, 1.2), 0.7);
     }
   }
 
   private onDryFire(e: Extract<GameEvent, { type: 'dryFire' }>): void {
-    if (e.actor === this.playerId()) this.engine.play('dry_fire', this.own(null, { priority: 60 }));
+    if (e.actor === this.playerId()) this.playOwn('dry_fire', null, 60);
   }
 
   private onWeaponReady(e: Extract<GameEvent, { type: 'weaponReady' }>): void {
-    if (e.actor === this.playerId()) this.engine.play('rail_ready', this.own(null, { priority: 60 }));
+    if (e.actor === this.playerId()) this.playOwn('rail_ready', null, 60);
   }
 
   // ---- match ------------------------------------------------------------------------------------------------
 
   private onSpawn(e: Extract<GameEvent, { type: 'spawn' }>): void {
-    if (e.actor === this.playerId()) this.engine.play('respawn', { bus: 'sfx', priority: 60, volume: 0.8 });
-    else this.engine.play('respawn', { pos: this.at(e.pos), volume: 0.7 });
+    if (e.actor === this.playerId()) this.flat('respawn', 'sfx', 60, 0.8);
+    else this.at3('respawn', this.at(e.pos), 0.7);
   }
 
   private onCountdown(e: Extract<GameEvent, { type: 'countdown' }>): void {
-    if (e.seconds > 0) this.engine.play('countdown_beep', { bus: 'ui', noJitter: true, rate: e.seconds === 1 ? 1.12 : 1 });
-    else this.engine.play('match_start', { bus: 'ui', noJitter: true });
+    if (e.seconds > 0) this.flat('countdown_beep', 'ui', undefined, undefined, e.seconds === 1 ? 1.12 : 1, true);
+    else this.flat('match_start', 'ui', undefined, undefined, undefined, true);
   }
 
   private onMatchEnd(): void {
-    this.engine.play('match_end', { bus: 'ui', noJitter: true });
+    this.flat('match_end', 'ui', undefined, undefined, undefined, true);
   }
 }
 

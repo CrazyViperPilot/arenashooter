@@ -257,5 +257,7 @@ export const reactor: MapDef = {
   pickups,
   jumpPads,
   lights,
+  // T5.1: converged auto-spacing (2.0 gave 759 nodes, 2.80 gives 394): fixing it skips one full nav rebuild at load.
+  nav: { spacing: 2.8030595529069404 },
   recommendedBots: [3, 5],
 };

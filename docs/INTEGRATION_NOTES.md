@@ -310,3 +310,11 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - Smoke asserts `programsStart === programs` (29→29 all arenas + firefight). debugHook: `programsStart`, `getState().programs`, `setPitch(rad|null)`, `holdSim(bool)`.
 - `npm run screenshots` → test-results/screenshots/ (11 PNGs: 3 per arena, effects, lobby), port 4195.
 - Headset-only: foveation/framebuffer/refresh rate, possible first-XR-frame program compile (XR render target colour space), BatchedMesh multi-draw, audio/haptics by ear/hand.
+
+## M4 review (T4.R)
+- `App.menuLight`: in the `quality` preset the menu keeps a zero-intensity `PointLight` in the scene (removed in `loadMatch` before the session's `FxDirector` adds its pooled light). Keeps the light count identical in lobby and match, so persistent materials compile one program set (quality preset 40–41 → 28–29 programs). Anything else that adds / removes lights must keep lobby and match counts equal.
+- `AudioEngine` per-id caps (`maxVoices`) count both pools, but the replaced voice always comes from the requested pool (spatial vs flat); without a same-id voice there the newcomer allocates normally (cap + 1 at most).
+- `Announcer.reset()` (pause / results / dispose) no longer clears the lead tracking; the `matchPhase: countdown` event does.
+- Pickup respawn ring radius 0.33 (inside the pedestal's accent rim r 0.41, on the dark inner disc r 0.33).
+- Debug hook: `__game.setSettings(partial)` (like a menu change: quality applies to the next match / the lobby; works in autotest), `__game.audioStats()` (copy of `AudioEngine.stats`).
+- Review harnesses (scratchpad, not committed): SFX loudness = `renderVariant` per id → peak / RMS / K-weighted 100 ms max × recipe gain; voice load = real `World` + `BotManager` (7 Nightmare) + `GameAudio` + `AudioEngine` on the engine-test fake AudioContext advanced by the sim clock (onended emulated).

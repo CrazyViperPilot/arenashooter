@@ -33,7 +33,9 @@ import { buildPickupModel } from './viewmodels/weaponModels';
 const SPIN = 1.6; // rad/s
 const MAX_PICKUPS = 64;
 const PEDESTAL_TOP = 0.09; // pedestal disc is 0.08 m high
-const RING_RADIUS = 0.47;
+// Respawn track (band 0.72..1.0 of the disc) sits on the pedestal's dark inner disc (r 0.33, geometry.ts addPedestal),
+// inside the map's accent rim ring (r 0.41): at 0.47 it covered the rim (same hue on foundry) and overhung the 0.45 m edge.
+const RING_RADIUS = 0.33;
 const GROUPS = ['health', 'mega', 'armor', 'ammo', 'shotgun', 'plasma', 'rocket', 'rail'] as const;
 type Group = (typeof GROUPS)[number];
 

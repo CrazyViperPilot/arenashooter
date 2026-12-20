@@ -140,6 +140,22 @@ describe('event mapping', () => {
     t.a.onEvent({ type: 'leadChange', leader: 2, tied: false }, P);
     expect(t.played).toEqual(['lead_taken', 'lead_lost']);
   });
+  it('a pause reset keeps the lead state; the next countdown clears it', () => {
+    const t = setup();
+    t.a.onEvent({ type: 'leadChange', leader: P, tied: false }, P);
+    t.advance(0.5); t.finish();
+    t.a.reset(); // pause
+    t.advance(0.5);
+    t.a.onEvent({ type: 'leadChange', leader: 2, tied: false }, P);
+    expect(t.played).toEqual(['lead_taken', 'lead_lost']);
+    t.advance(0.5); t.finish();
+    t.a.onEvent({ type: 'leadChange', leader: P, tied: false }, P);
+    t.advance(0.5); t.finish();
+    t.a.onEvent({ type: 'matchPhase', phase: 'countdown' }, P); // new match
+    t.advance(0.5);
+    t.a.onEvent({ type: 'leadChange', leader: 2, tied: false }, P);
+    expect(t.played).toEqual(['lead_taken', 'lead_lost', 'lead_taken']);
+  });
 });
 
 describe('clips', () => {

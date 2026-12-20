@@ -4,6 +4,8 @@ import { Vector3 } from 'three';
 import type { App, AppState } from '../app/App';
 import type { ScriptedInput } from '../app/GameSession';
 import type { MatchConfig } from '../config/match';
+import { validateSettings, type Settings } from '../config/settings';
+import type { AudioStats } from '../audio/AudioEngine';
 import type { ActorId, DifficultyId, MapId, MatchPhase, Vec3T, WeaponId } from '../core/types';
 import type { ActorKind } from '../sim/Actor';
 import type { ActorCommand } from '../sim/ActorCommand';
@@ -83,6 +85,10 @@ export interface GameDebugApi {
    * every weapon at each other for `seconds` of sim time. Views run at `viewHz` (sim clock), a real render every 4 ticks.
    */
   runFirefight(opts?: { seconds?: number; bots?: number; viewHz?: number }): Promise<FirefightStats>;
+  /** Merges into the current settings like a menu change (quality applies to the next match / the lobby). */
+  setSettings(partial: Partial<Settings>): void;
+  /** Audio engine voice counters (copy). */
+  audioStats(): AudioStats;
 }
 declare global { interface Window { __game?: GameDebugApi } }
 
@@ -209,6 +215,11 @@ export function installDebugHook(app: App): GameDebugApi {
         app.holdSim = false;
       }
     },
+
+    setSettings(partial): void {
+      app.changeSettings(validateSettings({ ...app.settings, ...partial }), 'script');
+    },
+    audioStats: () => ({ ...app.audio.engine.stats }),
 
     async runFirefight(opts = {}): Promise<FirefightStats> {
       app.holdSim = true;

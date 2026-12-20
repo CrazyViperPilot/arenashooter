@@ -6,7 +6,7 @@
 //   match ──pause──► match[paused] (pause menu: Resume / Settings / Restart / Quit) ──quit──► menu | ──restart──► loading
 //   match ──matchEnd + RESULTS_DELAY──► results (world frozen, results panel) ──Rematch (seed+1)──► loading | ──Menu──► menu
 // Menus are world-space panels (UiManager) in both XR and desktop mode; the DOM overlay only gates the first entry.
-import { Vector3, type MeshBasicMaterial, type Object3D } from 'three';
+import { PointLight, Vector3, type MeshBasicMaterial, type Object3D } from 'three';
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../config/match';
 import { loadLastMatch, loadSettings, saveLastMatch, saveSettings, type KeyValueStore, type Settings } from '../config/settings';
 import { FpsMeter, FrameClock } from '../core/time';
@@ -100,6 +100,12 @@ export class App {
   private readonly lobbyPos = new Vector3(LOBBY_SPAWN.x, LOBBY_SPAWN.y, LOBBY_SPAWN.z);
   /** Quality preset the shared environment (env map / ambient boost) currently reflects. */
   private envQuality: Settings['quality'];
+  /**
+   * `quality` preset, menu only: zero-intensity stand-in for a match's pooled FX PointLight. The light count is part of
+   * every program key, so without it the persistent materials (UI, HUD, controllers, lobby) get a second program set in
+   * the match (M4 review: 40-41 programs instead of 28-29).
+   */
+  private readonly menuLight = new PointLight(0xffffff, 0, 1, 2);
   private busy = false;
   private lastDt = 0;
   private endTimer = 0;
@@ -277,6 +283,10 @@ export class App {
   /** Menu / lobby: re-apply the quality preset to the shared environment and recompile (a match builds its own). */
   private syncMenuQuality(): void {
     const q = this.settings.quality;
+    if ((q === 'quality') !== (this.menuLight.parent !== null)) {
+      if (q === 'quality') this.gr.scene.add(this.menuLight);
+      else this.menuLight.removeFromParent();
+    }
     if (q === this.envQuality) return;
     this.envQuality = q;
     this.gr.environment.setQuality(q);
@@ -390,6 +400,7 @@ export class App {
       await this.nextFrame();
       this.disposeSession();
       this.lobby.setVisible(false);
+      this.menuLight.removeFromParent(); // the session's FxDirector owns the match light (quality preset)
       await this.nextFrame();
       if (this.mapAssets === null || this.mapAssets.mapId !== config.mapId) {
         this.mapAssets = null; // free the previous graph first

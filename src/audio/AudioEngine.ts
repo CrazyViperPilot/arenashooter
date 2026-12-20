@@ -531,17 +531,20 @@ export class AudioEngine {
 
   private allocate(spatial: boolean, id: SfxId | null, priority: number, dist: number, maxVoices: number, now: number): Voice | null {
     const pool = spatial ? this.spatial : this.flat;
-    // 1. per-id cap: replace the oldest voice of the same id (if it is not more important)
+    // 1. per-id cap: replace the oldest voice of the same id (if it is not more important). The cap counts both pools,
+    //    but the replaced voice must come from the requested pool: a flat voice has no panner (a spatial sound on it
+    //    would play non-spatial) and a spatial voice would pan a flat sound (own respawn / pickup / death) to its last
+    //    position. With no same-id voice in this pool the newcomer allocates normally (cap exceeded by one at most).
     if (id !== null && maxVoices < 99) {
       let count = 0;
       let oldest: Voice | null = null;
       for (let i = 0; i < this.spatial.length; i++) {
         const v = this.spatial[i]!;
-        if (v.active && v.id === id) { count++; if (oldest === null || v.startTime < oldest.startTime) oldest = v; }
+        if (v.active && v.id === id) { count++; if (spatial && (oldest === null || v.startTime < oldest.startTime)) oldest = v; }
       }
       for (let i = 0; i < this.flat.length; i++) {
         const v = this.flat[i]!;
-        if (v.active && v.id === id) { count++; if (oldest === null || v.startTime < oldest.startTime) oldest = v; }
+        if (v.active && v.id === id) { count++; if (!spatial && (oldest === null || v.startTime < oldest.startTime)) oldest = v; }
       }
       if (count >= maxVoices && oldest !== null) {
         if (oldest.priority > priority) return null;

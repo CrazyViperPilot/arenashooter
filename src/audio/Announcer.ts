@@ -104,7 +104,10 @@ export class Announcer {
 
   /** Feed a sim event (any event; irrelevant ones are ignored). */
   onEvent(e: GameEvent, playerId: number): void {
-    if (e.type === 'matchPhase' && e.phase === 'countdown') this.reset();
+    if (e.type === 'matchPhase' && e.phase === 'countdown') {
+      this.reset();
+      this.playerHadLead = false; // new match: lead tracking starts over (reset() alone keeps it, see there)
+    }
     let line = announcerLineFor(e, playerId);
     if (e.type === 'leadChange') {
       // Only announce losing/tying the lead if the player actually had it.
@@ -121,10 +124,12 @@ export class Announcer {
     if (!this.disposed) this.pump();
   }
 
-  /** Clear queue and stop the current line (match start/end, pause). */
+  /**
+   * Clear queue and stop the current line (match start/end, pause). Keeps the lead state: a pause mid-match must not
+   * make a later "Lead lost" silent; the next match's countdown clears it.
+   */
   reset(): void {
     this.queue.length = 0;
-    this.playerHadLead = false;
     if (this.playing !== null) {
       this.token++;
       this.playing = null;

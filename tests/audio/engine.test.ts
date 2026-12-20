@@ -105,6 +105,21 @@ describe('AudioEngine voice pool', () => {
     expect(engine.stats.active).toBe(4);
   });
 
+  it('per-id cap never moves a sound into the other pool (flat stays flat, spatial stays spatial)', () => {
+    // jump: maxVoices 3. Three spatial jumps, then a flat one (e.g. the player's own body sound) and vice versa.
+    const spatial = [0, 1, 2].map((i) => engine.play('jump', { pos: new Vector3(i, 0, 1) }));
+    expect(spatial.every((h) => h >= 0 && h % 64 < 32)).toBe(true);
+    const flat = engine.play('jump', { bus: 'sfx' });
+    expect(flat).toBeGreaterThanOrEqual(0);
+    expect(flat % 64).toBeGreaterThanOrEqual(32); // a flat voice, not one of the panned spatial ones
+    expect(spatial.every((h) => engine.isPlaying(h))).toBe(true);
+    // the cap now holds 4 (3 spatial + 1 flat): a new spatial jump replaces the oldest spatial one, never the flat one
+    const s4 = engine.play('jump', { pos: new Vector3(5, 0, 1) });
+    expect(s4 % 64).toBeLessThan(32);
+    expect(engine.isPlaying(flat)).toBe(true);
+    expect(engine.isPlaying(spatial[0]!)).toBe(false);
+  });
+
   /** Fills the 24 spatial voices using ids whose per-id caps add up to ≥ 24 (footstep 6, impact 6, pulse 8, jump 3, explosion 1). */
   function fillPool(priority: number): number[] {
     const plan: [SfxId, number][] = [['footstep_metal', 6], ['impact_metal', 6], ['pulse_fire', 8], ['jump', 3], ['explosion', 1]];

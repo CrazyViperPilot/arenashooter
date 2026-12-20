@@ -20,15 +20,17 @@ import { WEAPON_ORDER } from '../../core/types';
 import type { WeaponPhase } from '../../sim/Actor';
 import type { GameEvent } from '../../sim/events';
 import type { World } from '../../sim/World';
-import { buildViewmodel, WEAPON_DISPLAY, type ViewmodelModel } from './weaponModels';
+import { buildViewmodel, WEAPON_DISPLAY, WEAPON_MUZZLE, type ViewmodelModel } from './weaponModels';
 
-// XR: the model's barrel runs exactly along the controller target ray (so tracers/aim agree); the grip handle of every
-// model is raked back ~20° (RAKE in weaponModels) so the handle lines up with the Touch Plus handle, which leans back
-// and down relative to the forward-down ray. The origin (hand) sits 3 cm below and 9 cm behind the ray origin.
-// If it still looks nose-down on a headset, tune XR_PITCH (positive = nose up) — it only rotates the visual.
-export const XR_OFFSET: readonly [number, number, number] = [0, -0.03, 0.09];
+// XR: the model's barrel runs exactly along the controller target ray (so tracers/aim agree): rotation is only the
+// grip yaw/pitch of the ray (XR_PITCH = 0) and the per-weapon vertical offset puts the muzzle axis ON the ray
+// (y = -WEAPON_MUZZLE[id].y), so the aim line never depends on a hand-tuned number. The hand origin sits
+// XR_OFFSET[2] = 7 cm behind the ray origin; the pistol grip of every model is raked GRIP_RAKE (~30 degrees,
+// weaponModels) to follow the Touch Plus handle, which leans back and down from the forward ray. To adapt to a headset
+// change XR_OFFSET z / GRIP_RAKE, never the pitch.
+export const XR_OFFSET: readonly [number, number, number] = [0, 0, 0.07];
 // M2 review: 0 keeps the binding §6.6 invariant "barrel = gameplay aim ray" (0.1 rad put the barrel 5.7° above the
-// true aim line, ~2 m high at 20 m). Change only after a headset check, and prefer tuning the grip rake.
+// true aim line, ~2 m high at 20 m). Tune the grip rake instead.
 export const XR_PITCH = 0;
 export const DESKTOP_OFFSET: readonly [number, number, number] = [0.17, -0.16, -0.22];
 const DESKTOP_SCALE = 0.45;
@@ -124,9 +126,14 @@ export class Viewmodel {
 
   private applyOffset(): void {
     const o = this.desktop ? DESKTOP_OFFSET : XR_OFFSET;
-    this.root.position.set(o[0], o[1], o[2]);
+    this.root.position.set(o[0], o[1] + this.muzzleDrop(), o[2]);
     this.root.scale.setScalar(this.desktop ? DESKTOP_SCALE : 1);
     this.root.rotation.y = this.desktop ? DESKTOP_YAW : 0;
+  }
+
+  /** XR only: lowers the model so its muzzle axis lies exactly on the controller ray. */
+  private muzzleDrop(): number {
+    return this.desktop ? 0 : -WEAPON_MUZZLE[this.shown][1];
   }
 
   private placeDisplay(): void {
@@ -213,7 +220,7 @@ export class Viewmodel {
     this.fireTime += dt;
     const o = this.desktop ? DESKTOP_OFFSET : XR_OFFSET;
     const l = this.lower * this.lower * (3 - 2 * this.lower); // smoothstep
-    this.root.position.set(o[0], o[1] - LOWER_DROP * l, o[2] + RECOIL_BACK * this.recoilAmt);
+    this.root.position.set(o[0], o[1] + this.muzzleDrop() - LOWER_DROP * l, o[2] + RECOIL_BACK * this.recoilAmt);
     // reload: gun rolls/tips while the magazine drops out and slides back in
     let reload = 0;
     let magY = 0;

@@ -2,13 +2,16 @@
 import {
   BoxGeometry,
   CylinderGeometry,
+  Float32BufferAttribute,
   Group,
   Mesh,
   MeshBasicMaterial,
+  MeshLambertMaterial,
   TorusGeometry,
   type Material,
   type BufferGeometry,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Hand } from '../core/types';
 import type { PlayerRig } from './PlayerRig';
 
@@ -18,7 +21,14 @@ type Dispatcher = {
 };
 type ConnectedEvent = { data?: { handedness?: string; hand?: unknown } };
 
+/** Wrist HUD tilt (rad) - must equal the HUD's attachToGrip rotation.x + PI/2 (src/ui/Hud.ts). */
+export const HUD_TILT = 0.35;
+
 export class ControllerModels {
+  private bodyGeo: BufferGeometry | null = null;
+  private accentGeo: BufferGeometry | null = null;
+  private bodyMat: MeshLambertMaterial | null = null;
+  private accentMat: MeshBasicMaterial | null = null;
   private readonly models: [Group, Group];
   private readonly handedness: [string, string] = ['none', 'none'];
   private readonly geos: BufferGeometry[] = [];
@@ -64,23 +74,78 @@ export class ControllerModels {
     for (let i = 0; i < 2; i++) this.models[i]!.visible = this.handedness[i] === off;
   }
 
+  /**
+   * Stylised original off-hand controller ("bracer wand"), grip space: -Z toward the fingers, +Y out of the back of the
+   * hand, +Z toward the wrist (same convention as the wrist HUD). Two shared draw calls per hand: lit body + glowing accents.
+   * Wrist-HUD mount: a dark dock plate with a glowing frame, exactly under the HUD quad (`Hud.attachToGrip`:
+   * position (0, 0.045, 0.07), rotation.x -PI/2 + 0.35, 0.14 m wide), so the HUD reads as projected from the bracer.
+   */
   private build(): Group {
     const g = new Group();
-    const body = new MeshBasicMaterial({ color: 0x1b2230, toneMapped: false });
-    const accent = new MeshBasicMaterial({ color: 0x35d0ff, toneMapped: false });
-    this.mats.push(body, accent);
-    const handle = new CylinderGeometry(0.017, 0.02, 0.1, 10);
-    const head = new BoxGeometry(0.05, 0.02, 0.07);
-    const ring = new TorusGeometry(0.045, 0.006, 6, 16);
-    this.geos.push(handle, head, ring);
-    const hMesh = new Mesh(handle, body);
-    hMesh.rotation.x = Math.PI / 2 - 0.35;
-    const topMesh = new Mesh(head, body);
-    topMesh.position.set(0, 0.02, -0.07);
-    const ringMesh = new Mesh(ring, accent);
-    ringMesh.rotation.x = Math.PI / 2 - 0.5;
-    ringMesh.position.set(0, 0.03, -0.1);
-    g.add(hMesh, topMesh, ringMesh);
+    if (!this.bodyGeo) {
+      const body: BufferGeometry[] = [];
+      const accent: BufferGeometry[] = [];
+      const put = (list: BufferGeometry[], geo: BufferGeometry, x: number, y: number, z: number, rx = 0, color = 1): void => {
+        geo.rotateX(rx);
+        geo.translate(x, y, z);
+        geo.deleteAttribute('uv');
+        const n = geo.getAttribute('position').count;
+        geo.setAttribute('color', new Float32BufferAttribute(new Float32Array(n * 3).fill(color), 3));
+        list.push(geo);
+      };
+      const hudTilt = -Math.PI / 2 + HUD_TILT;
+      const nrm = [0, Math.cos(HUD_TILT), Math.sin(HUD_TILT)] as const; // HUD plane normal in grip space
+      // handle: tapered, leaning (long axis mostly along Z), finger ridges
+      put(body, new CylinderGeometry(0.02, 0.0165, 0.115, 8), 0, -0.004, 0.02, Math.PI / 2 - 0.3, 0.8);
+      put(body, new CylinderGeometry(0.0215, 0.0215, 0.012, 8), 0, 0.003, -0.012, Math.PI / 2 - 0.3, 0.55);
+      put(body, new CylinderGeometry(0.0205, 0.0205, 0.012, 8), 0, -0.012, 0.04, Math.PI / 2 - 0.3, 0.55);
+      // head: top plate + front nose
+      put(body, new BoxGeometry(0.056, 0.02, 0.08), 0, 0.02, -0.05, 0, 1);
+      put(body, new BoxGeometry(0.04, 0.026, 0.03), 0, 0.012, -0.1, 0.25, 0.7);
+      // trigger
+      put(body, new BoxGeometry(0.014, 0.028, 0.012), 0, -0.014, -0.075, -0.3, 0.55);
+      // glowing ring (tracking halo) and controls
+      put(accent, new TorusGeometry(0.04, 0.005, 5, 20), 0, 0.04, -0.082, Math.PI / 2 - 0.45);
+      put(accent, new CylinderGeometry(0.008, 0.008, 0.01, 8), 0, 0.034, -0.04);
+      put(accent, new CylinderGeometry(0.0055, 0.0055, 0.008, 6), 0.016, 0.032, -0.068);
+      put(accent, new CylinderGeometry(0.0055, 0.0055, 0.008, 6), -0.016, 0.032, -0.068);
+      put(accent, new BoxGeometry(0.03, 0.004, 0.006), 0, 0.023, -0.1, 0.25);
+      // wrist dock: plate right under the HUD, two posts down to the handle, glowing frame bars around the HUD quad
+      const dx = nrm[0], dy = 0.045 - 0.0055 * nrm[1], dz = 0.07 - 0.0055 * nrm[2];
+      put(body, new BoxGeometry(0.17, 0.095, 0.007), dx, dy, dz, hudTilt, 0.7);
+      put(body, new BoxGeometry(0.014, 0.03, 0.014), 0.05, 0.022, 0.062, 0, 0.6);
+      put(body, new BoxGeometry(0.014, 0.03, 0.014), -0.05, 0.022, 0.062, 0, 0.6);
+      const fy = 0.045 - 0.0035 * nrm[1], fz = 0.07 - 0.0035 * nrm[2];
+      // frame bars live in the plate plane: local x = along the width, local y = along the height (rotated by hudTilt)
+      const bar = (w: number, h: number, ox: number, oy: number): void => {
+        const geo = new BoxGeometry(w, h, 0.004);
+        geo.translate(ox, oy, 0);
+        geo.rotateX(hudTilt);
+        geo.translate(0, fy, fz);
+        geo.deleteAttribute('uv');
+        const n = geo.getAttribute('position').count;
+        geo.setAttribute('color', new Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+        accent.push(geo);
+      };
+      bar(0.17, 0.004, 0, 0.0475);
+      bar(0.17, 0.004, 0, -0.0475);
+      bar(0.004, 0.095, 0.083, 0);
+      bar(0.004, 0.095, -0.083, 0);
+      this.bodyGeo = mergeGeometries(body, false);
+      this.accentGeo = mergeGeometries(accent, false);
+      for (const geo of [...body, ...accent]) geo.dispose();
+      this.geos.push(this.bodyGeo, this.accentGeo);
+      this.bodyMat = new MeshLambertMaterial({ vertexColors: true, color: 0x6a7a96, emissive: 0x1c2433 });
+      this.accentMat = new MeshBasicMaterial({ vertexColors: true, color: 0x35d0ff, toneMapped: false });
+      this.mats.push(this.bodyMat, this.accentMat);
+    }
+    const bodyMesh = new Mesh(this.bodyGeo, this.bodyMat!);
+    const accentMesh = new Mesh(this.accentGeo!, this.accentMat!);
+    bodyMesh.frustumCulled = accentMesh.frustumCulled = false;
+    bodyMesh.name = 'controller.body';
+    accentMesh.name = 'controller.accent';
+    g.add(bodyMesh, accentMesh);
+    g.name = 'controllerModel';
     return g;
   }
 

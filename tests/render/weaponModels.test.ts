@@ -8,7 +8,11 @@ import {
   WEAPON_MUZZLE,
   weaponModelTriangles,
 } from '../../src/render/viewmodels/weaponModels';
-import { Object3D, PerspectiveCamera, Scene } from 'three';
+import { Object3D, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { EventBus } from '../../src/core/events';
+import { Viewmodel, XR_OFFSET, XR_PITCH } from '../../src/render/viewmodels/Viewmodel';
+import { GRIP_RAKE } from '../../src/render/viewmodels/weaponModels';
+import type { World } from '../../src/sim/World';
 
 describe('weaponModels', () => {
   it('viewmodels stay within 4k tris, pickup/bot LOD within 600', () => {
@@ -19,6 +23,7 @@ describe('weaponModels', () => {
       expect(full).toBeLessThanOrEqual(4000);
       expect(lod).toBeGreaterThan(0);
       expect(lod).toBeLessThanOrEqual(600);
+      expect(full).toBeLessThanOrEqual(1500); // detailed, but far under the 4k budget
       // split viewmodel parts add up to the full model
       const sum = (['body', 'glow', 'pump', 'mag', 'charge'] as const).reduce((a, w) => a + weaponModelTriangles(id, w), 0);
       expect(sum).toBe(full);
@@ -39,6 +44,41 @@ describe('weaponModels', () => {
       tris.add(weaponModelTriangles(id, 'full'));
     }
     expect(tris.size).toBe(WEAPON_ORDER.length);
+  });
+});
+
+describe('viewmodel grip / aim', () => {
+  const slot = { mag: 10, reserve: 10 };
+  const fakeWorld = (weapon: string): World =>
+    ({
+      player: () => ({
+        id: 0,
+        alive: true,
+        weapon,
+        weaponPhase: 'idle',
+        weapons: { pulse: slot, shotgun: slot, plasma: slot, rocket: slot, rail: slot },
+      }),
+    }) as unknown as World;
+
+  it('XR: grip raked ~30 deg, no barrel pitch, muzzle lies exactly on the controller ray', () => {
+    expect(XR_PITCH).toBe(0);
+    expect(GRIP_RAKE).toBeLessThan(-0.4);
+    expect(GRIP_RAKE).toBeGreaterThan(-0.7);
+    const ray = new Object3D();
+    const vm = new Viewmodel(new EventBus());
+    vm.attachToController(ray);
+    const out = new Vector3();
+    for (const id of WEAPON_ORDER) {
+      vm.sync(fakeWorld(id), 0);
+      vm.update(0);
+      ray.updateMatrixWorld(true);
+      expect(vm.getMuzzleWorld(out)).toBe(true);
+      expect(Math.abs(out.x)).toBeLessThan(1e-6);
+      expect(Math.abs(out.y)).toBeLessThan(1e-6);
+      expect(out.z).toBeLessThan(-0.3);
+      expect(out.z).toBeGreaterThan(-0.9 + XR_OFFSET[2]);
+    }
+    vm.dispose();
   });
 });
 

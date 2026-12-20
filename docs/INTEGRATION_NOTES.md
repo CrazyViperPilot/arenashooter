@@ -264,3 +264,9 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `new WebAudioAnnouncerPlayer(ctx, destination, {baseUrl?, fetchFn?, speech?})`: `preload()`, `play`, `stop`; base URL = `import.meta.env.BASE_URL`; falls back to speechSynthesis.
 - Wiring: after the gesture + AudioContext: player on `engine.announcerBus`, `preload()`, Announcer with `onSubtitle` → Announcements panel only if subtitles are wanted (Announcements already shows big text for the same events). `onEvent` for each drained event, `update()` per frame. `prepare`/`respawn_ready` unmapped (enqueue manually if desired).
 - Mapping: countdown 3/2/1/0 → three/two/one/engage; firstBlood/multiKill/spree only for the player; lead_taken / lead_lost / lead_tied relative to the player (silent when bots trade lead); fragsLeft, timeWarning direct; overtime → sudden_death; matchEnd → victory/defeat/draw.
+
+## T4.3 Viewmodel, bot and controller polish
+- Chamfered full viewmodels (pulse 632, shotgun 616, plasma ~680, rocket 676, rail 564 tris; LOD ≤ 216). Fixed inside-out cylinder winding in `GeoBuilder.cyl`.
+- XR hold: `GRIP_RAKE = -0.52` (~30°), `XR_PITCH = 0`, `XR_OFFSET = [0, 0, 0.07]`, per-weapon y offset `-WEAPON_MUZZLE[id][1]` so the muzzle lies exactly on the aim ray (tested). Headset tuning knobs: `XR_OFFSET[2]`, `GRIP_RAKE`.
+- Bots: brighter bases, extra stripes (`ACC` shade), death pose (topple ~0.36 s, darken, sink 0.9 m; `DEATH_TIME = 0.8`, `deathFall`, `deathSink`); `onDeath` fires inside `sync` on the first dead frame. Still 10 draw calls.
+- Off-hand "bracer wand" controller with wrist dock under the HUD quad; exports `HUD_TILT = 0.35` — **must match `Hud.attachToGrip` tilt** (T4.7 check). 2 draw calls per visible hand.

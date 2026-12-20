@@ -40,6 +40,9 @@ export const STRIDE_LENGTH = 1.6;
 const MAX_SWING = 0.8;
 const HIP_Y = 0.87;
 const TORSO_PITCH = 0.25;
+/** Collapse animation length (s): the body falls backwards, darkens, then sinks through the floor and is hidden. */
+export const DEATH_TIME = 0.8;
+const DEATH_FALL = 0.45; // fraction of DEATH_TIME spent falling (ease-out), then a short lie, then the sink
 
 const AXIS_Y = new Vector3(0, 1, 0);
 const AXIS_X = new Vector3(1, 0, 0);
@@ -87,6 +90,21 @@ export function legDirection(yaw: number, vx: number, vz: number, out: LegDir): 
   return out;
 }
 
+/** Death collapse progress 0..1 (eased fall) for time left in the collapse. */
+export function deathFall(left: number): number {
+  const t = 1 - left / DEATH_TIME; // 0 at death .. 1 at the end
+  const k = t / DEATH_FALL;
+  const f = k >= 1 ? 1 : k <= 0 ? 0 : 1 - (1 - k) * (1 - k);
+  return f;
+}
+
+/** Sink depth (m) of a collapsing body: 0 while falling/lying, grows over the last 30 %, 0.9 m deep. */
+export function deathSink(left: number): number {
+  const t = 1 - left / DEATH_TIME;
+  const k = t < 0.7 ? 0 : (t - 0.7) / 0.3;
+  return 0.9 * (k > 1 ? 1 : k < 0 ? 0 : k) * k;
+}
+
 /** Vertical torso bob (m) for a stride phase and swing amplitude. */
 export function bobHeight(phase: number, amp: number): number {
   return Math.abs(Math.sin(phase)) * 0.045 * (amp / MAX_SWING);
@@ -96,6 +114,8 @@ export function bobHeight(phase: number, amp: number): number {
 
 type Box = readonly [w: number, h: number, d: number, x: number, y: number, z: number, shade: number];
 const TRIM = 1;
+/** Secondary stripe: 55 % of the identity colour (reads as a darker stripe of the same hue). */
+const ACC = 2;
 
 function partGeometry(boxes: readonly Box[]): BufferGeometry {
   const geos: BufferGeometry[] = [];
@@ -104,7 +124,7 @@ function partGeometry(boxes: readonly Box[]): BufferGeometry {
     g.translate(x, y, z);
     g.deleteAttribute('uv');
     const n = g.getAttribute('position').count;
-    const c = new Float32Array(n * 3).fill(shade < 1 ? shade * 0.6 : 1);
+    const c = new Float32Array(n * 3).fill(shade < 1 ? shade * 0.75 : shade === ACC ? 0.55 : 1);
     g.setAttribute('color', new Float32BufferAttribute(c, 3));
     geos.push(g);
   }
@@ -115,36 +135,49 @@ function partGeometry(boxes: readonly Box[]): BufferGeometry {
 
 // torso: origin at the hip pivot
 const TORSO: Box[] = [
-  [0.3, 0.14, 0.2, 0, 0.07, 0, 0.4],
-  [0.2, 0.1, 0.16, 0, 0.19, 0, 0.25],
-  [0.48, 0.34, 0.28, 0, 0.41, 0, 0.45],
-  [0.36, 0.07, 0.3, 0, 0.47, 0, TRIM], // chest stripe
-  [0.16, 0.16, 0.29, 0, 0.3, 0, TRIM], // belly core
-  [0.28, 0.36, 0.14, 0, 0.42, 0.2, 0.3], // backpack
+  [0.32, 0.13, 0.2, 0, 0.065, 0, 0.4], // pelvis
+  [0.36, 0.04, 0.22, 0, 0.14, 0, ACC], // belt stripe
+  [0.22, 0.1, 0.17, 0, 0.2, 0, 0.25], // waist
+  [0.5, 0.34, 0.28, 0, 0.41, 0, 0.45], // chest
+  [0.6, 0.1, 0.26, 0, 0.55, 0, 0.38], // shoulder yoke (wide: reads as a human-ish V silhouette)
+  [0.4, 0.06, 0.3, 0, 0.47, 0, TRIM], // chest stripe
+  [0.06, 0.26, 0.29, 0, 0.36, 0, ACC], // sternum stripe
+  [0.12, 0.12, 0.295, 0, 0.27, 0, TRIM], // belly core
+  [0.3, 0.38, 0.14, 0, 0.42, 0.2, 0.3], // backpack
   [0.07, 0.3, 0.15, 0, 0.42, 0.2, TRIM],
+  [0.06, 0.06, 0.08, 0.09, 0.24, 0.29, TRIM], // exhaust nozzles
+  [0.06, 0.06, 0.08, -0.09, 0.24, 0.29, TRIM],
   [0.03, 0.34, 0.03, 0.11, 0.74, 0.22, TRIM], // antenna
   [0.09, 0.07, 0.09, 0, 0.62, 0, 0.25], // neck
 ];
 // head: origin at the neck pivot
 const HEAD: Box[] = [
-  [0.24, 0.2, 0.26, 0, 0.1, 0, 0.5],
-  [0.07, 0.09, 0.28, 0, 0.245, 0, TRIM], // crest
+  [0.24, 0.19, 0.26, 0, 0.1, 0, 0.5],
+  [0.26, 0.04, 0.28, 0, 0.2, 0, 0.35], // helmet rim
+  [0.07, 0.09, 0.28, 0, 0.25, 0, TRIM], // crest
   [0.05, 0.11, 0.11, 0.145, 0.1, 0, TRIM], // ear pods
   [0.05, 0.11, 0.11, -0.145, 0.1, 0, TRIM],
+  [0.14, 0.06, 0.1, 0, 0.0, -0.075, 0.3], // chin guard
 ];
-const VISOR: Box[] = [[0.2, 0.07, 0.05, 0, 0.115, -0.135, 1]];
+const VISOR: Box[] = [
+  [0.2, 0.07, 0.05, 0, 0.115, -0.135, 1], // visor slit (unlit: reads as a glowing eye band)
+  [0.1, 0.014, 0.05, 0, 0.045, -0.135, 1], // mouth light
+];
 // arm: origin at the shoulder, extends along -Z (pointing where the bot aims)
 const ARM: Box[] = [
-  [0.17, 0.15, 0.17, 0, 0.02, 0.03, TRIM], // shoulder pad
+  [0.18, 0.16, 0.18, 0, 0.02, 0.03, TRIM], // shoulder pad
   [0.1, 0.1, 0.24, 0, 0, -0.1, 0.45],
+  [0.106, 0.106, 0.035, 0, 0, -0.2, ACC], // forearm stripe
   [0.09, 0.09, 0.2, 0, 0, -0.32, 0.35],
   [0.075, 0.075, 0.075, 0, 0, -0.44, TRIM], // hand
 ];
 // leg: origin at the hip, hangs down
 const LEG: Box[] = [
   [0.15, 0.4, 0.17, 0, -0.2, 0, 0.45],
+  [0.04, 0.32, 0.02, 0, -0.2, -0.09, ACC], // thigh stripe
   [0.165, 0.06, 0.19, 0, -0.42, 0, TRIM], // knee
   [0.13, 0.36, 0.15, 0, -0.62, 0.01, 0.35],
+  [0.136, 0.035, 0.156, 0, -0.52, 0.01, ACC], // shin stripe
   [0.15, 0.07, 0.28, 0, -0.835, -0.05, 0.3], // foot
 ];
 
@@ -176,6 +209,8 @@ export class BotViews {
   private readonly weaponMeshes: Record<WeaponId, InstancedMesh>;
   private readonly weaponCounts: Record<WeaponId, number> = { pulse: 0, shotgun: 0, plasma: 0, rocket: 0, rail: 0 };
   private readonly flash = new Float32Array(STATE_CAP);
+  /** Seconds of collapse animation left per actor (0 = none). */
+  private readonly dying = new Float32Array(STATE_CAP);
   private readonly unsub: () => void;
   private readonly ownGeometry: BufferGeometry[] = [];
   private readonly ownMaterial: (MeshLambertMaterial | MeshBasicMaterial)[] = [];
@@ -207,6 +242,9 @@ export class BotViews {
   private readonly mLocal = new Matrix4();
   private readonly mOut = new Matrix4();
   private readonly color = new Color();
+  private readonly visorColor = new Color();
+  private readonly qFall = new Quaternion();
+  private readonly mFall = new Matrix4();
   private readonly white = new Color(1, 1, 1);
   private readonly legDir: LegDir = { rel: 0, dir: 1 };
   private readonly death: BotDeathInfo = { actor: 0, pos: new Vector3(), color: 0 };
@@ -262,16 +300,26 @@ export class BotViews {
     const actors = world.actors;
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i]!;
-      if (a.kind === 'player' || !a.alive || n >= MAX_ACTORS || a.id < 0 || a.id >= STATE_CAP) continue;
+      if (a.kind === 'player' || n >= MAX_ACTORS || a.id < 0 || a.id >= STATE_CAP) continue;
       const id = a.id;
-      this.seenNow[id] = 1;
+      let dyingLeft = 0;
+      if (!a.alive) {
+        if (this.seen[id] === 1) this.kill(id, a.color); // first frame of death: fire the callback, start the collapse
+        dyingLeft = this.dying[id]!;
+        if (dyingLeft <= 0) continue;
+      } else {
+        this.dying[id] = 0;
+        this.seenNow[id] = 1;
+      }
       interpVec3(this.pos, a.prevPos, a.pos, alpha);
-      this.lastPos[id * 3] = this.pos.x;
-      this.lastPos[id * 3 + 1] = this.pos.y;
-      this.lastPos[id * 3 + 2] = this.pos.z;
+      if (dyingLeft <= 0) {
+        this.lastPos[id * 3] = this.pos.x;
+        this.lastPos[id * 3 + 1] = this.pos.y;
+        this.lastPos[id * 3 + 2] = this.pos.z;
+      }
 
       // animation targets (smoothed in update())
-      const fresh = this.seen[id] === 0;
+      const fresh = this.seen[id] === 0 && dyingLeft <= 0;
       this.yawTarget[id] = a.viewYaw;
       if (fresh) { // spawn / respawn: snap, restart the walk cycle
         this.yawShown[id] = a.viewYaw;
@@ -280,7 +328,7 @@ export class BotViews {
         this.phase[id] = 0;
         this.seen[id] = 1;
       }
-      const vx = a.vel.x, vz = a.vel.z;
+      const vx = dyingLeft > 0 ? 0 : a.vel.x, vz = dyingLeft > 0 ? 0 : a.vel.z;
       this.speedTarget[id] = Math.sqrt(vx * vx + vz * vz);
       legDirection(this.yawShown[id]!, vx, vz, this.legDir);
       this.legRelTarget[id] = this.legDir.rel;
@@ -293,10 +341,19 @@ export class BotViews {
       const bob = bobHeight(ph, amp);
       const swing = Math.sin(ph) * amp * this.legDirTarget[id]!;
       const f = this.flash[id]! / HIT_FLASH_TIME;
-      const pitch = a.viewPitch;
+      const pitch = dyingLeft > 0 ? 0 : a.viewPitch;
 
       this.qYaw.setFromAxisAngle(AXIS_Y, yaw);
-      this.mBase.compose(this.pos, this.qYaw, ONE);
+      if (dyingLeft > 0) {
+        // collapse: topple backwards about the feet (+X rotation tips +Y toward +Z = behind the bot), lie, sink
+        const fall = deathFall(dyingLeft);
+        this.qFall.setFromAxisAngle(AXIS_X, fall * 1.5);
+        this.tmp.set(this.pos.x, this.pos.y - deathSink(dyingLeft), this.pos.z);
+        this.mFall.compose(this.tmp, this.qYaw, ONE);
+        this.place(this.mBase, this.mFall, 0, 0.2 * fall, 0, this.qFall);
+      } else {
+        this.mBase.compose(this.pos, this.qYaw, ONE);
+      }
 
       // legs (face the movement direction, swing in anti-phase)
       this.qA.setFromAxisAngle(AXIS_Y, this.legRelShown[id]!);
@@ -337,9 +394,13 @@ export class BotViews {
       this.lastColor[id] = a.color !== 0 ? a.color : PALETTE[id % PALETTE.length]!;
       this.color.setHex(this.lastColor[id]!);
       if (f > 0) this.color.lerp(this.white, f);
+      if (dyingLeft > 0) this.color.multiplyScalar(1 - 0.75 * deathFall(dyingLeft));
       this.torso.setColorAt(n, this.color);
       this.head.setColorAt(n, this.color);
-      this.visor.setColorAt(n, this.color);
+      // visor: hot, slightly whitened identity colour, cuts out when the bot dies
+      this.visorColor.copy(this.color).lerp(this.white, dyingLeft > 0 ? 0 : 0.3);
+      if (dyingLeft > 0) this.visorColor.multiplyScalar(0.1);
+      this.visor.setColorAt(n, this.visorColor);
       this.arms.setColorAt(n * 2, this.color);
       this.arms.setColorAt(n * 2 + 1, this.color);
       this.legs.setColorAt(n * 2, this.color);
@@ -347,18 +408,9 @@ export class BotViews {
       n++;
     }
 
-    // deaths: drawn last sync, not now
+    // actors that vanished from the world while drawn (match reset): burst without a collapse
     for (let id = 0; id < STATE_CAP; id++) {
-      if (this.seen[id] === 1 && this.seenNow[id] === 0) {
-        this.seen[id] = 0;
-        const cb = this.onDeath;
-        if (cb) {
-          this.death.actor = id;
-          this.death.pos.set(this.lastPos[id * 3]!, this.lastPos[id * 3 + 1]!, this.lastPos[id * 3 + 2]!);
-          this.death.color = this.lastColor[id]!;
-          cb(this.death);
-        }
-      }
+      if (this.seen[id] === 1 && this.seenNow[id] === 0) this.kill(id, this.lastColor[id]!, false);
     }
 
     for (const m of this.partMeshes) {
@@ -374,8 +426,23 @@ export class BotViews {
     }
   }
 
+  /** Drawn bot died: stop tracking it as alive, start the collapse, fire `onDeath` once. */
+  private kill(id: number, color: number, collapse = true): void {
+    this.seen[id] = 0;
+    this.dying[id] = collapse ? DEATH_TIME : 0;
+    const cb = this.onDeath;
+    if (cb) {
+      this.death.actor = id;
+      this.death.pos.set(this.lastPos[id * 3]!, this.lastPos[id * 3 + 1]!, this.lastPos[id * 3 + 2]!);
+      this.death.color = this.lastColor[id]! !== 0 ? this.lastColor[id]! : color;
+      cb(this.death);
+    }
+  }
+
   update(dt: number): void {
     const fl = this.flash;
+    const dy = this.dying;
+    for (let i = 0; i < dy.length; i++) if (dy[i]! > 0) dy[i] = Math.max(0, dy[i]! - dt);
     for (let i = 0; i < fl.length; i++) if (fl[i]! > 0) fl[i] = Math.max(0, fl[i]! - dt);
     if (dt <= 0) return;
     const ky = smoothFactor(YAW_RATE, dt);

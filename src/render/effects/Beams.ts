@@ -26,12 +26,15 @@ export interface BeamStyle {
   readonly streakLen: number;
   /** peak alpha 0..1 */
   readonly alpha: number;
+  /** 0..1: how far the centre line is mixed towards white-hot (default 0.5); edges keep the colour and fade to 0 */
+  readonly core?: number;
 }
 
 interface Entry {
   ax: number; ay: number; az: number;
   bx: number; by: number; bz: number;
   r: number; g: number; b: number;
+  cr: number; cg: number; cb: number;
   style: BeamStyle;
   age: number;
 }
@@ -45,6 +48,8 @@ export class Beams {
   private readonly entries: Entry[] = [];
   private readonly tmpColor = new Color();
   private count = 0;
+  /** High-water mark of live beams. */
+  peak = 0;
   private overwrite = 0;
   private readonly parent: Object3D;
   private readonly camera: Object3D;
@@ -54,15 +59,15 @@ export class Beams {
     this.camera = camera;
     const dummy: BeamStyle = { color: 0, width: 0, life: 1, speed: 0, streakLen: 0, alpha: 0 };
     for (let i = 0; i < capacity; i++) {
-      this.entries.push({ ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, r: 1, g: 1, b: 1, style: dummy, age: 0 });
+      this.entries.push({ ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, r: 1, g: 1, b: 1, cr: 1, cg: 1, cb: 1, style: dummy, age: 0 });
     }
-    this.positions = new Float32Array(capacity * 12);
-    this.colors = new Float32Array(capacity * 16);
-    const index = new Uint16Array(capacity * 6);
+    this.positions = new Float32Array(capacity * 18);
+    this.colors = new Float32Array(capacity * 24);
+    // per beam: 6 vertices (left / centre / right at each end), 4 triangles; the centre line is the bright one
+    const index = new Uint16Array(capacity * 12);
     for (let i = 0; i < capacity; i++) {
-      const v = i * 4, o = i * 6;
-      index[o] = v; index[o + 1] = v + 1; index[o + 2] = v + 2;
-      index[o + 3] = v + 2; index[o + 4] = v + 1; index[o + 5] = v + 3;
+      const v = i * 6, o = i * 12;
+      index.set([v, v + 1, v + 3, v + 3, v + 1, v + 4, v + 1, v + 2, v + 4, v + 4, v + 2, v + 5], o);
     }
     this.geometry = new BufferGeometry();
     const pos = new BufferAttribute(this.positions, 3).setUsage(DynamicDrawUsage);
@@ -95,6 +100,7 @@ export class Beams {
     let e: Entry;
     if (this.count < this.capacity) {
       e = this.entries[this.count++]!;
+      if (this.count > this.peak) this.peak = this.count;
     } else {
       e = this.entries[this.overwrite]!;
       this.overwrite = (this.overwrite + 1) % this.capacity;
@@ -102,6 +108,8 @@ export class Beams {
     e.ax = ax; e.ay = ay; e.az = az; e.bx = bx; e.by = by; e.bz = bz;
     this.tmpColor.setHex(style.color);
     e.r = this.tmpColor.r; e.g = this.tmpColor.g; e.b = this.tmpColor.b;
+    const w = style.core ?? 0.5;
+    e.cr = e.r + (1 - e.r) * w; e.cg = e.g + (1 - e.g) * w; e.cb = e.b + (1 - e.b) * w;
     e.style = style;
     e.age = 0;
   }
@@ -154,23 +162,27 @@ export class Beams {
       const mx = e.ax + dx * 0.5 - cx, my = e.ay + dy * 0.5 - cy, mz = e.az + dz * 0.5 - cz;
       let sx = dy * mz - dz * my, sy = dz * mx - dx * mz, sz = dx * my - dy * mx;
       const sl = Math.sqrt(sx * sx + sy * sy + sz * sz);
-      const k = sl > 1e-6 ? (s.width * 0.5) / sl : 0;
+      const k = sl > 1e-6 ? s.width / sl : 0; // half-width on each side of the centre line is `width`
       sx *= k; sy *= k; sz *= k;
       const p0x = e.ax + dx * t0, p0y = e.ay + dy * t0, p0z = e.az + dz * t0;
       const p1x = e.ax + dx * t1, p1y = e.ay + dy * t1, p1z = e.az + dz * t1;
-      const o = i * 12;
+      const o = i * 18;
       P[o] = p0x + sx; P[o + 1] = p0y + sy; P[o + 2] = p0z + sz;
-      P[o + 3] = p0x - sx; P[o + 4] = p0y - sy; P[o + 5] = p0z - sz;
-      P[o + 6] = p1x + sx; P[o + 7] = p1y + sy; P[o + 8] = p1z + sz;
-      P[o + 9] = p1x - sx; P[o + 10] = p1y - sy; P[o + 11] = p1z - sz;
-      const c = i * 16;
-      for (let v = 0; v < 4; v++) {
-        const a = v < 2 ? a0 : a1;
-        C[c + v * 4] = e.r; C[c + v * 4 + 1] = e.g; C[c + v * 4 + 2] = e.b; C[c + v * 4 + 3] = a;
+      P[o + 3] = p0x; P[o + 4] = p0y; P[o + 5] = p0z;
+      P[o + 6] = p0x - sx; P[o + 7] = p0y - sy; P[o + 8] = p0z - sz;
+      P[o + 9] = p1x + sx; P[o + 10] = p1y + sy; P[o + 11] = p1z + sz;
+      P[o + 12] = p1x; P[o + 13] = p1y; P[o + 14] = p1z;
+      P[o + 15] = p1x - sx; P[o + 16] = p1y - sy; P[o + 17] = p1z - sz;
+      const c = i * 24;
+      for (let v = 0; v < 6; v++) {
+        const centre = v === 1 || v === 4;
+        const a = v < 3 ? a0 : a1;
+        C[c + v * 4] = centre ? e.cr : e.r; C[c + v * 4 + 1] = centre ? e.cg : e.g; C[c + v * 4 + 2] = centre ? e.cb : e.b;
+        C[c + v * 4 + 3] = centre ? a : 0;
       }
       i++;
     }
-    this.geometry.setDrawRange(0, this.count * 6);
+    this.geometry.setDrawRange(0, this.count * 12);
     (this.geometry.attributes.position as BufferAttribute).needsUpdate = true;
     (this.geometry.attributes.color as BufferAttribute).needsUpdate = true;
   }

@@ -16,6 +16,7 @@ import {
   UnsignedByteType,
   type Object3D,
 } from 'three';
+import { ATLAS_GLSL, makeFxAtlas } from './FxAtlas';
 
 export const ADDITIVE_CAPACITY = 512;
 export const ALPHA_CAPACITY = 64;
@@ -49,22 +50,50 @@ export function makeGlowTexture(n = 32): DataTexture {
 const VERT = /* glsl */ `
 attribute vec4 posSize;
 attribute vec4 color;
+attribute vec4 misc; // tile, roll (rad), age fraction, flipbook frames (0 = none)
+attribute vec4 vel;  // world velocity, stretch (metres of streak per m/s of screen speed; 0 = round sprite)
 varying vec4 vColor;
 varying vec2 vUv;
+varying vec3 vMisc;
 void main() {
   vColor = color;
   vUv = position.xy + 0.5;
+  vMisc = vec3(misc.x, misc.z, misc.w);
   vec4 mv = modelViewMatrix * vec4(posSize.xyz, 1.0);
-  mv.xy += position.xy * posSize.w;
+  float s = posSize.w;
+  if (vel.w > 0.0) {
+    vec2 v = (modelViewMatrix * vec4(vel.xyz, 0.0)).xy;
+    float sp = length(v);
+    vec2 d = sp > 1e-3 ? v / sp : vec2(1.0, 0.0);
+    float len = s + vel.w * sp;
+    mv.xy += d * (position.x * len) + vec2(-d.y, d.x) * (position.y * s);
+  } else {
+    float c = cos(misc.y), sn = sin(misc.y);
+    mv.xy += vec2(c * position.x - sn * position.y, sn * position.x + c * position.y) * s;
+  }
   gl_Position = projectionMatrix * mv;
 }`;
 const FRAG = /* glsl */ `
 uniform sampler2D map;
 varying vec4 vColor;
 varying vec2 vUv;
+varying vec3 vMisc;
+${ATLAS_GLSL}
 void main() {
-  float a = texture2D(map, vUv).a;
-  gl_FragColor = vec4(vColor.rgb, vColor.a * a);
+  float a;
+  vec3 rgb = vColor.rgb;
+  if (vMisc.z > 0.5) {
+    // noise flipbook: cross-fade the eroding frames over the particle's life, heat ramp white -> orange -> red
+    float pos = vMisc.y * (vMisc.z - 1.0);
+    float i = floor(pos);
+    float f = pos - i;
+    float j = min(i + 1.0, vMisc.z - 1.0);
+    a = mix(texture2D(map, atlasUv(vMisc.x + i, vUv)).a, texture2D(map, atlasUv(vMisc.x + j, vUv)).a, f);
+    rgb *= mix(vec3(1.0), vec3(1.0, 0.36, 0.1), smoothstep(0.05, 0.85, vMisc.y));
+  } else {
+    a = texture2D(map, atlasUv(vMisc.x, vUv)).a;
+  }
+  gl_FragColor = vec4(rgb, vColor.a * a);
 }`;
 
 class ParticlePool {
@@ -72,6 +101,8 @@ class ParticlePool {
   readonly geometry: InstancedBufferGeometry;
   readonly material: ShaderMaterial;
   count = 0;
+  /** High-water mark of live particles since construction (perf review / smoke log). */
+  peak = 0;
   /** Emits rejected because the pool was full (perf review / smoke: must stay 0). */
   dropped = 0;
   /** Emits that overwrote a live particle (`steal`): high-priority effects when the pool is full. */
@@ -79,8 +110,12 @@ class ParticlePool {
   private stealNext = 0;
   private readonly posSize: Float32Array;
   private readonly colors: Float32Array;
+  private readonly miscA: Float32Array;
+  private readonly velA: Float32Array;
   private readonly posAttr: InstancedBufferAttribute;
   private readonly colAttr: InstancedBufferAttribute;
+  private readonly miscAttr: InstancedBufferAttribute;
+  private readonly velAttr: InstancedBufferAttribute;
   // simulation SoA
   private readonly px: Float32Array; private readonly py: Float32Array; private readonly pz: Float32Array;
   private readonly vx: Float32Array; private readonly vy: Float32Array; private readonly vz: Float32Array;
@@ -88,25 +123,35 @@ class ParticlePool {
   private readonly s0: Float32Array; private readonly s1: Float32Array;
   private readonly cr: Float32Array; private readonly cg: Float32Array; private readonly cb: Float32Array; private readonly ca: Float32Array;
   private readonly grav: Float32Array; private readonly drag: Float32Array;
+  private readonly tile: Float32Array; private readonly roll: Float32Array; private readonly spin: Float32Array;
+  private readonly stretch: Float32Array; private readonly flip: Float32Array;
 
   constructor(readonly capacity: number, additive: boolean, map: DataTexture, order: number) {
     const c = capacity;
-    this.px = new Float32Array(c); this.py = new Float32Array(c); this.pz = new Float32Array(c);
-    this.vx = new Float32Array(c); this.vy = new Float32Array(c); this.vz = new Float32Array(c);
-    this.age = new Float32Array(c); this.life = new Float32Array(c);
-    this.s0 = new Float32Array(c); this.s1 = new Float32Array(c);
-    this.cr = new Float32Array(c); this.cg = new Float32Array(c); this.cb = new Float32Array(c); this.ca = new Float32Array(c);
-    this.grav = new Float32Array(c); this.drag = new Float32Array(c);
+    const f = (): Float32Array => new Float32Array(c);
+    this.px = f(); this.py = f(); this.pz = f();
+    this.vx = f(); this.vy = f(); this.vz = f();
+    this.age = f(); this.life = f();
+    this.s0 = f(); this.s1 = f();
+    this.cr = f(); this.cg = f(); this.cb = f(); this.ca = f();
+    this.grav = f(); this.drag = f();
+    this.tile = f(); this.roll = f(); this.spin = f(); this.stretch = f(); this.flip = f();
     this.posSize = new Float32Array(c * 4);
     this.colors = new Float32Array(c * 4);
+    this.miscA = new Float32Array(c * 4);
+    this.velA = new Float32Array(c * 4);
 
     this.geometry = new InstancedBufferGeometry();
     this.geometry.setAttribute('position', new BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0]), 3));
     this.geometry.setIndex([0, 1, 2, 2, 1, 3]);
     this.posAttr = new InstancedBufferAttribute(this.posSize, 4).setUsage(DynamicDrawUsage);
     this.colAttr = new InstancedBufferAttribute(this.colors, 4).setUsage(DynamicDrawUsage);
+    this.miscAttr = new InstancedBufferAttribute(this.miscA, 4).setUsage(DynamicDrawUsage);
+    this.velAttr = new InstancedBufferAttribute(this.velA, 4).setUsage(DynamicDrawUsage);
     this.geometry.setAttribute('posSize', this.posAttr);
     this.geometry.setAttribute('color', this.colAttr);
+    this.geometry.setAttribute('misc', this.miscAttr);
+    this.geometry.setAttribute('vel', this.velAttr);
     this.geometry.instanceCount = 0;
 
     this.material = new ShaderMaterial({
@@ -126,11 +171,13 @@ class ParticlePool {
   emit(
     x: number, y: number, z: number, vx: number, vy: number, vz: number,
     life: number, s0: number, s1: number, r: number, g: number, b: number, a: number, grav: number, drag: number,
-    steal = false,
+    steal: boolean, tile: number, stretch: number, spin: number, flip: number,
   ): void {
     let i: number;
-    if (this.count < this.capacity) i = this.count++;
-    else if (steal) {
+    if (this.count < this.capacity) {
+      i = this.count++;
+      if (this.count > this.peak) this.peak = this.count;
+    } else if (steal) {
       // Full: recycle a live slot round-robin (oldest-ish; invisible in a dense burst) instead of losing a key effect.
       i = this.stealNext;
       this.stealNext = (i + 1) % this.capacity;
@@ -145,6 +192,8 @@ class ParticlePool {
     this.s0[i] = s0; this.s1[i] = s1;
     this.cr[i] = r; this.cg[i] = g; this.cb[i] = b; this.ca[i] = a;
     this.grav[i] = grav; this.drag[i] = drag;
+    this.tile[i] = tile; this.stretch[i] = stretch; this.spin[i] = spin; this.flip[i] = flip;
+    this.roll[i] = fxRand() * 6.2831853;
   }
 
   private move(dst: number, src: number): void {
@@ -154,6 +203,8 @@ class ParticlePool {
     this.s0[dst] = this.s0[src]!; this.s1[dst] = this.s1[src]!;
     this.cr[dst] = this.cr[src]!; this.cg[dst] = this.cg[src]!; this.cb[dst] = this.cb[src]!; this.ca[dst] = this.ca[src]!;
     this.grav[dst] = this.grav[src]!; this.drag[dst] = this.drag[src]!;
+    this.tile[dst] = this.tile[src]!; this.roll[dst] = this.roll[src]!; this.spin[dst] = this.spin[src]!;
+    this.stretch[dst] = this.stretch[src]!; this.flip[dst] = this.flip[src]!;
   }
 
   update(dt: number): void {
@@ -177,17 +228,24 @@ class ParticlePool {
       this.posSize[o + 3] = this.s0[i]! + (this.s1[i]! - this.s0[i]!) * t;
       const f = 1 - t;
       this.colors[o] = this.cr[i]!; this.colors[o + 1] = this.cg[i]!; this.colors[o + 2] = this.cb[i]!;
-      this.colors[o + 3] = this.ca[i]! * f;
+      // flipbook (fire) keeps full strength longer, the frames themselves erode; the rest fades linearly
+      this.colors[o + 3] = this.ca[i]! * (this.flip[i]! > 0 ? Math.min(1, f * 1.8) : f);
+      this.miscA[o] = this.tile[i]!;
+      this.miscA[o + 1] = this.roll[i]! + this.spin[i]! * age;
+      this.miscA[o + 2] = t;
+      this.miscA[o + 3] = this.flip[i]!;
+      this.velA[o] = vx; this.velA[o + 1] = vy; this.velA[o + 2] = vz; this.velA[o + 3] = this.stretch[i]!;
       i++;
     }
     this.geometry.instanceCount = this.count;
     const n = this.count * 4;
     this.posAttr.clearUpdateRanges(); this.colAttr.clearUpdateRanges();
+    this.miscAttr.clearUpdateRanges(); this.velAttr.clearUpdateRanges();
     if (n > 0) {
-      this.posAttr.addUpdateRange(0, n);
-      this.colAttr.addUpdateRange(0, n);
-      this.posAttr.needsUpdate = true;
-      this.colAttr.needsUpdate = true;
+      this.posAttr.addUpdateRange(0, n); this.colAttr.addUpdateRange(0, n);
+      this.miscAttr.addUpdateRange(0, n); this.velAttr.addUpdateRange(0, n);
+      this.posAttr.needsUpdate = true; this.colAttr.needsUpdate = true;
+      this.miscAttr.needsUpdate = true; this.velAttr.needsUpdate = true;
     }
   }
 
@@ -208,15 +266,21 @@ export class Particles {
   private readonly tex: DataTexture;
 
   constructor(private readonly parent: Object3D) {
-    this.tex = makeGlowTexture(32);
+    this.tex = makeFxAtlas();
     this.add = new ParticlePool(ADDITIVE_CAPACITY, true, this.tex, 7);
     this.alpha = new ParticlePool(ALPHA_CAPACITY, false, this.tex, 4);
     parent.add(this.add.mesh, this.alpha.mesh);
   }
 
+  /** The shared effect atlas (see FxAtlas.ts); GlowSprites samples the same texture. */
+  get atlas(): DataTexture { return this.tex; }
+  /** @deprecated kept for M2 callers: the atlas replaces the old glow texture (tile 0 is the glow). */
   get glowTexture(): DataTexture { return this.tex; }
   get additiveCount(): number { return this.add.count; }
   get alphaCount(): number { return this.alpha.count; }
+  /** High-water marks since construction. */
+  get additivePeak(): number { return this.add.peak; }
+  get alphaPeak(): number { return this.alpha.peak; }
   /** Emits dropped because a pool was full since construction. */
   get additiveDropped(): number { return this.add.dropped; }
   get alphaDropped(): number { return this.alpha.dropped; }
@@ -226,20 +290,25 @@ export class Particles {
   /**
    * Additive glow particle. `a` is the starting alpha; it fades linearly to 0; size lerps s0 -> s1 (metres).
    * `steal`: when the pool is full, overwrite a live particle instead of dropping this one (explosion cores).
+   * `tile`: atlas tile (T_*; default soft glow). `stretch` > 0: velocity-aligned streak of `s0..s1` thickness and
+   * `size + stretch * screenSpeed` length (sparks). `spin`: roll rate rad/s. `flip` > 0: noise flipbook with that many
+   * frames starting at `tile` (use FIRE_FRAMES + T_FIRE), with a heat colour ramp.
    */
   emitAdditive(
     x: number, y: number, z: number, vx: number, vy: number, vz: number,
     life: number, s0: number, s1: number, r: number, g: number, b: number, a = 1, grav = 0, drag = 0, steal = false,
+    tile = 0, stretch = 0, spin = 0, flip = 0,
   ): void {
-    this.add.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag, steal);
+    this.add.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag, steal, tile, stretch, spin, flip);
   }
 
-  /** Alpha-blended particle (smoke). `steal` as for emitAdditive. */
+  /** Alpha-blended particle (smoke). Same parameters as emitAdditive. */
   emitAlpha(
     x: number, y: number, z: number, vx: number, vy: number, vz: number,
     life: number, s0: number, s1: number, r: number, g: number, b: number, a = 0.5, grav = 0, drag = 0, steal = false,
+    tile = 4, stretch = 0, spin = 0, flip = 0,
   ): void {
-    this.alpha.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag, steal);
+    this.alpha.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag, steal, tile, stretch, spin, flip);
   }
 
   update(dt: number): void {
@@ -266,3 +335,4 @@ export function hexRgb(hex: number, out: { r: number; g: number; b: number }): v
   out.g = ((hex >> 8) & 255) / 255;
   out.b = (hex & 255) / 255;
 }
+

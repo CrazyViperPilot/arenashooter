@@ -278,3 +278,15 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - `new GameAudio(engine, bus, world, {getOwnMuzzle: o => viewmodel.getMuzzleWorld(o)})` — **construct BEFORE `world.start()`**; `update(dt)`, `dispose()`.
 - `App.onUiSound = id => engine.play(id, {bus: 'ui', noJitter: true})`.
 - 47 SFX ids, normalised −1 dBFS with per-recipe gain; 24 spatial voices (10 HRTF) + 6 flat; priority/proximity/age stealing, per-sound caps, impact rate limit. Untuned by ear.
+
+## T4.2 Effects polish (M4)
+- Effects add 7 draw calls total (Beams, GlowSprites, 2 particle pools, rocket mesh, pickup BatchedMesh, FloorDiscs). No runtime material creation.
+- `FxDirector(scene, camera, bus)` unchanged API: `playerMuzzle`, `sync`, `update`, `clear`, `dispose`, `debugSpawnAll`.
+- New: `fx.setQuality('performance'|'balanced'|'quality')` — call at session creation BEFORE precompile (adds/removes pooled `fx.light`; light count change recompiles lit materials; 'performance' = 60% particle density). Also `setLightEnabled`, `getQuality`, public `deathBurst(x,y,z,hex)`, `peaks()`, `fx.particles.atlas/additivePeak/alphaPeak`.
+- `MuzzleFlash` is `new MuzzleFlash(camera)`, `update(dt, ownMuzzle, glow)`, owns no mesh. `ProjectileViews.plasma` removed (plasma = sprites). PickupViews/JumpPadViews constructors changed; only FxDirector builds them.
+- `window.__fx` debug handle (cleared on dispose).
+- Precompile must cover: GlowSprites/FloorDiscs/Particles ShaderMaterials, pickup BatchedMesh, rocket mesh, point light.
+- BatchedMesh needs WEBGL_multi_draw (else 1 call per pickup) — verify `renderer.info` on Quest.
+- `GameSession.onBotDeath` feet flash now redundant with FxDirector chest death burst → T4.7 may remove it.
+- Beams: rail glow beam skipped when >20 live beams (cap 32). Firefight peaks: additive 452/512, alpha 60/64, beams 29.
+- Open: explosion billboards can clip floors; light intensities (explosion 110, rocket 16) tuned against pre-art bright arenas — recheck after T4.1.

@@ -1,146 +1,118 @@
-// JumpPadViews (ARCHITECTURE §9.1): one InstancedMesh (1 draw call) of unit discs scaled to each pad radius, with an
-// animated shader: dark base, bright rim and concentric rings pulsing outward (uniform time). A faint upward particle
-// stream and a burst on the `jumpPad` event come from the shared particle pool.
-import {
-  AdditiveBlending,
-  CircleGeometry,
-  InstancedMesh,
-  Matrix4,
-  Quaternion,
-  ShaderMaterial,
-  Vector3,
-  type Object3D,
-} from 'three';
+// JumpPadViews (ARCHITECTURE §9.1): pads are discs in the shared FloorDiscs mesh (animated rings + rotating chevron
+// wedges, no draw call of their own), a faint pulsing light column (two crossed glow sprites per pad) and a stream of
+// upward streaks from the shared particle pool; the `jumpPad` event fires a launch burst with a shock ring.
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { EventBus } from '../core/events';
 import type { GameEvent } from '../sim/events';
 import type { World } from '../sim/World';
+import type { FloorDiscs } from './effects/FloorDiscs';
+import { T_DOT, T_STREAK, T_WAVE } from './effects/FxAtlas';
+import type { GlowSprites } from './effects/GlowSprites';
 import { fxRand, type Particles } from './effects/Particles';
 
 const MAX_PADS = 16;
-const STREAM_RATE = 5; // particles / s / pad
+const STREAM_RATE = 7; // particles / s / pad
 const LIFT = 0.04;
-
-const VERT = /* glsl */ `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  vec4 p = vec4(position, 1.0);
-  #ifdef USE_INSTANCING
-  p = instanceMatrix * p;
-  #endif
-  gl_Position = projectionMatrix * modelViewMatrix * p;
-}`;
-const FRAG = /* glsl */ `
-uniform float time;
-varying vec2 vUv;
-void main() {
-  float r = length(vUv - 0.5) * 2.0;
-  if (r > 1.0) discard;
-  float rim = smoothstep(0.82, 0.93, r) * (1.0 - smoothstep(0.96, 1.0, r));
-  float wave = fract(r * 3.0 - time * 1.4);
-  float rings = smoothstep(0.0, 0.15, wave) * (1.0 - smoothstep(0.15, 0.55, wave)) * (1.0 - r * 0.6);
-  float core = (1.0 - r) * 0.18;
-  float v = rim * 1.1 + rings * 0.8 + core;
-  vec3 col = mix(vec3(0.1, 0.55, 0.9), vec3(0.6, 1.0, 1.0), clamp(v, 0.0, 1.0));
-  gl_FragColor = vec4(col * v, 0.35 + 0.65 * clamp(v, 0.0, 1.0));
-}`;
+const PAD_RGB = [0.12, 0.72, 1.0] as const;
+const COLUMN_HEIGHT = 2.4;
+const ROLL90 = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
 
 export class JumpPadViews {
-  readonly mesh: InstancedMesh;
-  private readonly geo = new CircleGeometry(1, 32);
-  private readonly mat: ShaderMaterial;
   private readonly unsub: () => void;
   private readonly stream = new Float32Array(MAX_PADS);
+  private readonly flash = new Float32Array(MAX_PADS); // seconds left of the launch column flare
   private time = 0;
   private world: World | null = null;
-  private built = -1;
 
   private readonly m = new Matrix4();
   private readonly p = new Vector3();
   private readonly s = new Vector3();
-  private readonly q = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2); // circle faces +Y
+  private readonly qFlat = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2); // disc faces +Y
+  private readonly qUp = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2); // streak long axis -> +Y
+  private readonly qB = new Quaternion();
 
-  static readonly DRAW_CALLS = 1;
+  static readonly DRAW_CALLS = 0; // draws through FloorDiscs / GlowSprites
 
-  constructor(private readonly parent: Object3D, private readonly particles: Particles, bus: EventBus<GameEvent>) {
-    this.mat = new ShaderMaterial({
-      uniforms: { time: { value: 0 } },
-      vertexShader: VERT,
-      fragmentShader: FRAG,
-      transparent: true,
-      depthWrite: false,
-      blending: AdditiveBlending,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    });
-    this.mesh = new InstancedMesh(this.geo, this.mat, MAX_PADS);
-    this.mesh.name = 'fx.pads';
-    this.mesh.count = 0;
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 1;
-    parent.add(this.mesh);
+  constructor(private readonly particles: Particles, bus: EventBus<GameEvent>) {
     this.unsub = bus.on('jumpPad', (e) => this.burst(e.index));
   }
 
   private burst(index: number): void {
     const pad = this.world?.pads[index];
     if (!pad) return;
-    for (let i = 0; i < 14; i++) {
+    this.flash[index] = 0.35;
+    for (let i = 0; i < 16; i++) {
       const a = fxRand() * Math.PI * 2, rr = fxRand() * pad.radius * 0.8;
       this.particles.emitAdditive(
         pad.pos.x + Math.cos(a) * rr, pad.pos.y + LIFT, pad.pos.z + Math.sin(a) * rr,
-        0, 3 + fxRand() * 3, 0, 0.45, 0.14, 0.02, 0.5, 0.95, 1, 0.8, 0, 1,
+        0, 5 + fxRand() * 5, 0, 0.5, 0.07, 0.03, 0.55, 0.95, 1, 0.9, 0, 0.8, false, T_STREAK, 0.03,
       );
     }
+    // expanding shock ring at the pad
+    this.particles.emitAdditive(pad.pos.x, pad.pos.y + 0.1, pad.pos.z, 0, 0.6, 0, 0.35, pad.radius * 0.9, pad.radius * 2.6, 0.4, 0.85, 1, 0.8, 0, 0, false, T_WAVE);
   }
 
   sync(world: World, _alpha: number): void {
     this.world = world;
-    const n = Math.min(world.pads.length, MAX_PADS);
-    if (n === this.built) return; // pads are static
-    this.built = n;
-    for (let i = 0; i < n; i++) {
-      const pad = world.pads[i]!;
-      this.p.set(pad.pos.x, pad.pos.y + LIFT, pad.pos.z);
-      this.s.set(pad.radius, pad.radius, 1);
-      this.m.compose(this.p, this.q, this.s);
-      this.mesh.setMatrixAt(i, this.m);
-    }
-    this.mesh.count = n;
-    this.mesh.instanceMatrix.needsUpdate = true;
   }
 
+  /** Render-clock update: particle stream + timers. */
   update(dt: number): void {
-    // Wrap (50 s · 1.4 = 70 whole ring periods: seamless) so the shader never sees a large float on long sessions.
-    this.time = (this.time + dt) % 50;
-    this.mat.uniforms.time!.value = this.time;
+    this.time += dt;
     const w = this.world;
     if (w === null) return;
     const n = Math.min(w.pads.length, MAX_PADS);
     for (let i = 0; i < n; i++) {
+      if (this.flash[i]! > 0) this.flash[i] = Math.max(0, this.flash[i]! - dt);
       this.stream[i]! += dt * STREAM_RATE;
       while (this.stream[i]! >= 1) {
         this.stream[i]! -= 1;
         const pad = w.pads[i]!;
-        const a = fxRand() * Math.PI * 2, rr = Math.sqrt(fxRand()) * pad.radius * 0.8;
+        const a = fxRand() * Math.PI * 2, rr = Math.sqrt(fxRand()) * pad.radius * 0.85;
         this.particles.emitAdditive(
           pad.pos.x + Math.cos(a) * rr, pad.pos.y + LIFT, pad.pos.z + Math.sin(a) * rr,
-          0, 1.2 + fxRand() * 0.8, 0, 0.9, 0.08, 0.02, 0.45, 0.9, 1, 0.5, 0, 0.3,
+          0, 1.4 + fxRand() * 1.2, 0, 1.0, 0.05, 0.02, 0.45, 0.9, 1, 0.6, 0, 0.2, false, T_STREAK, 0.12,
         );
+        if (fxRand() < 0.25) {
+          this.particles.emitAdditive(
+            pad.pos.x + Math.cos(a) * rr, pad.pos.y + LIFT, pad.pos.z + Math.sin(a) * rr,
+            0, 0.8 + fxRand(), 0, 1.3, 0.06, 0.01, 0.7, 1, 1, 0.8, 0, 0, false, T_DOT,
+          );
+        }
       }
     }
   }
 
+  /** Writes the pad discs (FloorDiscs) and light columns (GlowSprites); call between their begin() / end(). */
+  write(discs: FloorDiscs, glow: GlowSprites): void {
+    const w = this.world;
+    if (w === null) return;
+    const n = Math.min(w.pads.length, MAX_PADS);
+    for (let i = 0; i < n; i++) {
+      const pad = w.pads[i]!;
+      this.p.set(pad.pos.x, pad.pos.y + LIFT, pad.pos.z);
+      this.s.set(pad.radius, pad.radius, 1);
+      this.m.compose(this.p, this.qFlat, this.s);
+      discs.add(this.m, PAD_RGB[0], PAD_RGB[1], PAD_RGB[2], -1);
+      // light column: two crossed vertical streaks rising from the pad
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 3 + i * 2.1);
+      const k = 0.16 + 0.07 * pulse + this.flash[i]! * 1.6;
+      const h = COLUMN_HEIGHT * (1 + this.flash[i]! * 1.5);
+      this.p.set(pad.pos.x, pad.pos.y + LIFT + h * 0.5, pad.pos.z);
+      this.s.set(h, pad.radius * 1.5, 1);
+      this.m.compose(this.p, this.qUp, this.s);
+      glow.add(this.m, PAD_RGB[0] * k, PAD_RGB[1] * k, PAD_RGB[2] * k, T_STREAK);
+      this.qB.copy(ROLL90).multiply(this.qUp);
+      this.m.compose(this.p, this.qB, this.s);
+      glow.add(this.m, PAD_RGB[0] * k, PAD_RGB[1] * k, PAD_RGB[2] * k, T_STREAK);
+    }
+  }
+
   clear(): void {
-    this.built = -1; // rebuild transforms on next sync (new map / restart)
+    this.flash.fill(0);
   }
 
   dispose(): void {
     this.unsub();
-    this.parent.remove(this.mesh);
-    this.mesh.dispose();
-    this.geo.dispose();
-    this.mat.dispose();
   }
 }

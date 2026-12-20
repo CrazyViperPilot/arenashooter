@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import type { App, AppState } from '../app/App';
 import type { ScriptedInput } from '../app/GameSession';
 import type { MatchConfig } from '../config/match';
-import type { ActorId, MapId, MatchPhase, Vec3T, WeaponId } from '../core/types';
+import type { ActorId, DifficultyId, MapId, MatchPhase, Vec3T, WeaponId } from '../core/types';
 import type { ActorKind } from '../sim/Actor';
 import type { ActorCommand } from '../sim/ActorCommand';
 import type { GameEvent } from '../sim/events';
@@ -62,7 +62,7 @@ export interface GameDebugApi {
   showScoreboard(on: boolean | null): void;
   setPlayerCommand(cmd: Partial<Pick<ActorCommand, 'moveForward' | 'moveRight' | 'fireHeld' | 'jumpHeld'>> & { aimAt?: Vec3T }): void;
   clearPlayerCommand(): void;
-  runSmoke(opts?: { map?: MapId; bots?: number; seconds?: number }): Promise<SmokeStats>;
+  runSmoke(opts?: { map?: MapId; bots?: number; seconds?: number; difficulty?: DifficultyId; renderEverySec?: number }): Promise<SmokeStats>;
   recentEvents(n?: number): GameEvent[];
   give(weapon: WeaponId): void; setGod(on: boolean): void; teleport(x: number, y: number, z: number): void;
   /** Moves any actor by id (bots included). */
@@ -452,15 +452,18 @@ export function installDebugHook(app: App): GameDebugApi {
   /**
    * M3 behaviour: `map` (default foundry), `bots` (default 3), `seconds` (default 90) of spectated sim (no player).
    * The map is loaded twice (leak check: renderer.info geometries / textures after each load), then simulated with the
-   * real BotManager; views update at 15 Hz of sim time, a real render every 5 s of sim time.
+   * real BotManager; views update at 15 Hz of sim time, a real render every `renderEverySec` (default 5) s of sim time.
+   * `difficulty` defaults to medium (`npm run smoke -- --perf`: 7 nightmare bots).
    */
-  const runArenaSmoke = async (opts: { map?: MapId; bots?: number; seconds?: number }): Promise<SmokeStats> => {
+  const runArenaSmoke = async (
+    opts: { map?: MapId; bots?: number; seconds?: number; difficulty?: DifficultyId; renderEverySec?: number },
+  ): Promise<SmokeStats> => {
     const errors: string[] = [];
     const map = opts.map ?? 'foundry';
     const bots = opts.bots ?? 3;
     const seconds = opts.seconds ?? 90;
     const cfg: Partial<MatchConfig> = {
-      mapId: map, botCount: bots, difficulty: 'medium', spectate: true, dummies: 0, seed: app.params.seed ?? 1,
+      mapId: map, botCount: bots, difficulty: opts.difficulty ?? 'medium', spectate: true, dummies: 0, seed: app.params.seed ?? 1,
       fragLimit: 0, timeLimitMin: 20,
     };
     const leakGeo: number[] = [], leakTex: number[] = [];
@@ -484,7 +487,7 @@ export function installDebugHook(app: App): GameDebugApi {
     const t0 = performance.now();
     const total = Math.round(seconds * SIM_HZ);
     const viewEvery = 4;
-    const renderEvery = 5 * SIM_HZ;
+    const renderEvery = Math.max(1, Math.round((opts.renderEverySec ?? 5) * SIM_HZ));
     for (let i = 0; i < total; i++) {
       session.stepSim(1);
       ticks++;

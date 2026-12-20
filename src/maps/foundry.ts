@@ -188,7 +188,11 @@ const prims: Prim[] = [...half, ...rotated, ...bridgeAndShell];
 
 /** Yaw (degrees) that faces the arena centre from (x, z). forward(θ) = (−sin θ, −cos θ). */
 const faceCentre = (x: number, z: number): number => Math.round((Math.atan2(x, z) * 180) / Math.PI);
-const spawn = (x: number, y: number, z: number): { pos: Vec3T; yawDeg: number } => ({ pos: [x, y, z], yawDeg: faceCentre(x, z) });
+/** Spawn facing the arena centre, or `yawOffset` degrees further (to keep a pillar out of the first view). */
+const spawn = (x: number, y: number, z: number, yawOffset = 0): { pos: Vec3T; yawDeg: number } => ({
+  pos: [x, y, z],
+  yawDeg: faceCentre(x, z) + yawOffset,
+});
 const rot = (v: Vec3T): Vec3T => [-v[0], v[1], -v[2]];
 const withRot = <T extends { pos: Vec3T }>(items: T[]): T[] => [...items, ...items.map((i) => ({ ...i, pos: rot(i.pos) }))];
 
@@ -204,11 +208,12 @@ export const foundry: MapDef = {
   prims,
   spawns: [
     [-18, 0, -10], // floor, under the west catwalk
-    [-8, 0, -18], // floor, under the north catwalk
+    [-9.5, 0, -15, 23], // floor, in front of the north catwalk support (M3 review: at -8/-18 under the deck the support
+    //                     column filled the first view); turned 23° east so the (-9, -9) pillar is not dead ahead
     [-2, 0, -11.5], // floor, north of the pit
     [-18, DECK_Y, -13], // west catwalk, beside the NW ramp
     [8, DECK_Y, -18], // north catwalk
-  ].flatMap(([x, y, z]) => [spawn(x!, y!, z!), spawn(-x!, y!, -z!)]),
+  ].flatMap(([x, y, z, off]) => [spawn(x!, y!, z!, off), spawn(-x!, y!, -z!, off)]),
   pickups: [
     // Power items
     { kind: 'mega', pos: [0, BRIDGE_Y, 0] },

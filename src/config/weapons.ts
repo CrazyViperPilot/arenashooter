@@ -50,7 +50,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
     splashRadius: 0, splashDamage: 0, selfDamageScale: SELF_DAMAGE_SCALE,
     knockback: 3, pierce: false,
     bot: { minRange: 0, idealRange: 12, maxRange: 40, preference: 0.45 },
-    haptic: { intensity: 0.25, ms: 20 }, recoil: 0.02,
+    haptic: { intensity: 0.15, ms: 20 }, recoil: 0.02, // M3 review: 0.25 numbed the hand at 11 Hz
   },
   shotgun: {
     id: 'shotgun', name: 'Breacher Shotgun', shortName: 'BREACHER', slot: 2, color: 0xffa630,
@@ -65,7 +65,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
   },
   plasma: {
     id: 'plasma', name: 'Ion Plasma Gun', shortName: 'ION', slot: 3, color: 0xa65bff,
-    kind: 'projectile', damage: 14, pellets: 1, spreadRad: 0, range: 0, cooldown: 0.1,
+    kind: 'projectile', damage: 12, pellets: 1, spreadRad: 0, range: 0, cooldown: 0.1, // M3 review: 14 → 12 (120 DPS + splash)
     magSize: 40, reloadTime: 1.6, ammoPerShot: 1,
     spawnAmmo: 0, pickupWeaponAmmo: 50, pickupAmmo: 40, maxAmmo: 200,
     projectileSpeed: 38, projectileRadius: 0.1, projectileLifetime: 3.0,
@@ -87,7 +87,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
   },
   rail: {
     id: 'rail', name: 'Lancer Railgun', shortName: 'LANCER', slot: 5, color: 0x6dff7a,
-    kind: 'hitscan', damage: 100, pellets: 1, spreadRad: 0, range: 200, cooldown: 1.5,
+    kind: 'hitscan', damage: 90, pellets: 1, spreadRad: 0, range: 200, cooldown: 1.5, // M3 review: no one-shot on a fresh spawn
     magSize: 0, reloadTime: 0, ammoPerShot: 1,
     spawnAmmo: 0, pickupWeaponAmmo: 8, pickupAmmo: 5, maxAmmo: 20,
     projectileSpeed: 0, projectileRadius: 0, projectileLifetime: 0,

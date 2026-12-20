@@ -24,11 +24,11 @@ function touch(t: ReturnType<typeof setup>, x = 10): void {
 }
 
 describe('pickup table', () => {
-  it('matches §4.9', () => {
+  it('matches §4.9 (+ M3 review weapon respawn)', () => {
     expect(PICKUPS.mega.initialDelay).toBe(20);
     expect(PICKUPS.armorHeavy.initialDelay).toBe(20);
     expect(PICKUPS.health.respawn).toBe(20);
-    expect(PICKUPS.weaponRail.respawn).toBe(12);
+    expect(PICKUPS.weaponRail.respawn).toBe(5); // M3 review: 12 → 5 (Q3-style weapon respawn)
     expect(PICKUPS.ammoSlugs.ammo).toBe('rail');
   });
 });

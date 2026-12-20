@@ -340,17 +340,17 @@ describe('plasma', () => {
     expect(p.radius).toBe(0.1);
   });
 
-  it('a direct hit deals 14 and has no splash on the victim', () => {
+  it('a direct hit deals 12 and has no splash on the victim', () => {
     const { world, shooter } = setup([], 'plasma');
     const b = addBot(world, 0, -5);
     shooter.cmd.firePressed = true;
     const ev = collect(world, 40);
-    expect(b.health).toBe(86);
+    expect(b.health).toBe(88);
     expect(ofType(ev, 'damage').filter((d) => d.victim === b.id)).toHaveLength(1);
     expect(ofType(ev, 'projectileHit')[0]!.hitActor).toBe(b.id);
   });
 
-  it('8 direct hits kill a 100 hp target', () => {
+  it('9 direct hits kill a 100 hp target', () => {
     const { world, shooter } = setup([], 'plasma');
     const b = addBot(world, 0, -5);
     shooter.cmd.fireHeld = true;

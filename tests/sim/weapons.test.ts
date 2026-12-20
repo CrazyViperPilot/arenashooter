@@ -546,11 +546,14 @@ describe('hitscan', () => {
     const a = target(world, 4);
     const b = target(world, -3);
     const c = target(world, -12); // behind the wall
+    a.health = WEAPONS.rail.damage; // rail no longer one-shots 100 hp (M3 review: 90 dmg)
+    b.health = WEAPONS.rail.damage;
+    c.health = WEAPONS.rail.damage;
     shooter.cmd.firePressed = true;
     const ev = collect(world, 1);
     expect(a.alive).toBe(false);
     expect(b.alive).toBe(false);
-    expect(c.health).toBe(100);
+    expect(c.health).toBe(WEAPONS.rail.damage);
     const hs = ofType(ev, 'hitscan');
     expect(hs).toHaveLength(1);
     expect(hs[0]!.hitActor).toBe(a.id); // nearest

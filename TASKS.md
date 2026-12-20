@@ -128,51 +128,51 @@ Goal: all 5 weapons, damage/health/armor, pickups with respawn timers, jump pads
 Goal: full matches vs. 1–7 bots on 3 arenas with menus, match rules, scoreboard, kill feed, results and rematch.
 
 ### Wave A (parallel)
-- [ ] **T3.1 Navigation graph and A*** `[Opus-xhigh]`
+- [x] **T3.1 Navigation graph and A*** `[Opus-xhigh]`
   - Owns: `src/ai/navgraph/{NavGraph,generate,astar}.ts`, `tests/ai/{navgraph,astar}.test.ts`.
   - Do: ARCHITECTURE §8.1–8.2 completely (sampling, merge, special nodes, walk/drop/jump/pad links validated by traces and simulated movement, hints, costs, nearest-node grid, A* with reusable buffers, `pathCost`); `DebugDraw` data accessor (`navDebugLines(graph): Float32Array`).
   - Done when: A* optimality and cap tests; for every map in the registry: 100–500 nodes, all spawn and pickup nodes in one strongly connected component, generation time logged (< 150 ms on desktop Node).
-- [ ] **T3.2 Match rules and spawn logic** `[Sonnet-med]`
+- [x] **T3.2 Match rules and spawn logic** `[Sonnet-med]`
   - Owns: `src/sim/{match,spawns}.ts`, `src/config/match.ts`, `tests/sim/{match,spawns}.test.ts`.
   - Do: §4.13 rules completely (countdown events, frag/time limits, overtime, draw, suicide, void credit, first blood, multi-kills, sprees, lead changes, frags left, time warnings, `matchEnd`); spawn selection (score = min distance to living enemies + jitter, pick randomly among the best 3, never occupied, avoid the actor's previous spawn).
   - Done when: all match/spawn tests from ARCHITECTURE §11.1 pass.
-- [ ] **T3.3 Arena: SLAGWORKS** `[Sonnet-high]`
+- [x] **T3.3 Arena: SLAGWORKS** `[Sonnet-high]`
   - Owns: `src/maps/foundry.ts`, `tests/maps/foundry.test.ts`.
   - Do: build ARCHITECTURE §9.3 with the helpers, following §9.2 rules; greybox materials are fine (theme art comes in M4) but assign the right `MatSlot`s and `edgeGlow`; 10 spawns; `lights` list for M4 bake.
   - Done when: `validateMap` passes (incl. simulated pad landings), triangles ≤ 60 k, item placement matches §9.3; include a top-down `minimap` sanity log in the report.
-- [ ] **T3.4 Arena: CRYO REACTOR** `[Sonnet-high]` — same as T3.3 for `src/maps/reactor.ts` (§9.4), `tests/maps/reactor.test.ts`.
-- [ ] **T3.5 Arena: VOID SPIRE** `[Sonnet-high]` — same as T3.3 for `src/maps/spire.ts` (§9.5), `tests/maps/spire.test.ts`; additionally verify `killY` and that every walkable edge facing the void has no clip brush (falling is intended).
-- [ ] **T3.6 Menus: pointer, UI manager, main/settings/pause menus, lobby** `[Sonnet-high]`
+- [x] **T3.4 Arena: CRYO REACTOR** `[Sonnet-high]` — same as T3.3 for `src/maps/reactor.ts` (§9.4), `tests/maps/reactor.test.ts`.
+- [x] **T3.5 Arena: VOID SPIRE** `[Sonnet-high]` — same as T3.3 for `src/maps/spire.ts` (§9.5), `tests/maps/spire.test.ts`; additionally verify `killY` and that every walkable edge facing the void has no clip brush (falling is intended).
+- [x] **T3.6 Menus: pointer, UI manager, main/settings/pause menus, lobby** `[Sonnet-high]`
   - Owns: `src/ui/{Pointer,UiManager,MainMenu,SettingsMenu,PauseMenu,minimap}.ts`, `src/render/LobbyView.ts`.
   - Do: laser pointer (both hands, active hand switching, hover/click haptics + `ui_*` sound hooks via callbacks), `UiManager` screen stack and placement (§6.7), main menu (arena cards with minimap thumbnails, bots 1–7, difficulty, frag limit, time limit, move speed, Start, Settings; proto only with `?debug=1`), settings menu (every `Settings` field, grouped Comfort / Controls / Graphics / Audio; "applies on next Enter VR" note for framebuffer scale; seated height calibration button), pause menu (Resume, Settings, Restart, Quit), lobby scene. Menus emit typed callbacks (`onStart(config)`, `onSettingsChanged(s)`, `onResume()`, `onRestart()`, `onQuit()`); they never touch the App directly.
   - Done when: menus fully usable with the desktop mouse ray; all widgets have hit areas ≥ 64 px; redraw only on change.
-- [ ] **T3.7 Scoreboard, kill feed, announcements panel, results screen** `[Sonnet-med]`
+- [x] **T3.7 Scoreboard, kill feed, announcements panel, results screen** `[Sonnet-med]`
   - Owns: `src/ui/{Scoreboard,KillFeed,Announcements,ResultsScreen}.ts`.
   - Do: kill feed (last 5 entries, 6 s lifetime, `Killer [weapon colour glyph] Victim`, player highlighted, suicides/void phrasing), announcements panel (`show(text: string, style: 'big' | 'small', seconds: number)`, countdown digits, subtitles), scoreboard (rank, name, frags, deaths, accuracy %, ping-free; player row highlighted), results (winner banner, table, Rematch / Menu buttons with callbacks `onRematch()`, `onMenu()`).
   - Done when: panels follow §6.7 placement rules and redraw only on change.
-- [ ] **T3.8 Bot visuals** `[Sonnet-med]`
+- [x] **T3.8 Bot visuals** `[Sonnet-med]`
   - Owns: `src/render/BotViews.ts`.
   - Do: §9.1 robots: instanced part meshes shared by all bots, identity colours, procedural walk/aim animation from interpolated state, held weapon instanced per weapon id (uses `buildBotWeapon`), hit flash, death hide + `onDeath` hook for FxDirector, name/colour from `config/botNames.ts` (read-only; created by T3.9 — use the actor's `name`/`color` fields instead of importing it).
   - Done when: 7 bots cost ≤ 12 draw calls and ≤ 1.5 k tris each.
 
 ### Wave B
-- [ ] **T3.9 Bot brain** `[Opus-xhigh]`
+- [x] **T3.9 Bot brain** `[Opus-xhigh]`
   - Owns: `src/ai/{BotManager,BotBrain,perception,aim,combat,goals,steering}.ts`, `src/config/{difficulty,botNames}.ts`, `tests/ai/{aim,goals,combat,steering}.test.ts`, `tests/ai/bots.sim.test.ts`.
   - Do: ARCHITECTURE §8.3–8.6 completely; deterministic with the bot Rng (`seed` fork); reload, weapon choice, item timers for hard+, ledge safety, stuck recovery, hearing, memory; `BotManager.debug()`.
   - Done when: unit tests (aim error statistics per difficulty, lead calculation, goal scoring, weapon choice by range, ledge probe) and the headless integration test (§11.1: per arena, 4 medium bots, 120 s, frags ≥ 6, travel ≥ 150 m each, no stuck > 6 s, ≤ 2 ms per tick) pass.
 
 ### Wave C
-- [ ] **T3.10 Integration: full match flow** `[Sonnet-high]`
+- [x] **T3.10 Integration: full match flow** `[Sonnet-high]`
   - Owns: `src/app/{App,GameSession}.ts`, `src/main.ts`, `src/debug/*`, `src/maps/registry.ts`, `scripts/smoke.mjs`.
   - Do: App state machine (§5.1) with lobby + menus, loading behind the fader in steps (`await nextFrame()`), BotManager per tick, all M3 panels, scoreboard hold, pause/resume/restart/quit, results → rematch (seed + 1) / menu, last match config persisted; `runSmoke` M3 behaviour (each arena, 3 bots, spectate, 90 s); smoke asserts frags ≥ 1 per arena, budgets, and the geometry/texture leak check (load each map twice).
   - Done when: smoke passes; a full desktop match on each arena from menu to rematch works.
 
 ### M3 Review & test loop — T3.R `[Opus-high]` (AI issues → `[Opus-xhigh]`)
-- [ ] All checks green; headless bot matches on all arenas and difficulties (log frags, deaths, accuracy per bot, stuck events).
-- [ ] Map review per arena: flow, sightlines, item circuits, spawn safety, pad landings; fix list for map owners.
-- [ ] Bot behaviour review from `BotManager.debug()` traces (state durations, path failures, ledge falls on spire).
-- [ ] Perf: 7 nightmare bots on each arena — sim ≤ 2 ms per tick average, draw calls ≤ 80.
-- [ ] Manual Quest checklist 1–8 if available; playtest notes below.
+- [x] All checks green; headless bot matches on all arenas and difficulties (log frags, deaths, accuracy per bot, stuck events). **typecheck, 563 tests, build, `npm run smoke -- --perf --firefight` green; 3 arenas × 4 difficulties × 120 s (5 bots, nightmare 7) in playtest notes.**
+- [x] Map review per arena: flow, sightlines, item circuits, spawn safety, pad landings; fix list for map owners. **Foundry spawn 2/3 moved + turned (support column filled the first view); reactor / spire spawns OK.**
+- [x] Bot behaviour review from `BotManager.debug()` traces (state durations, path failures, ledge falls on spire). **0–1 path failures, max stuck 2.9 s, 0–2 void deaths per 120 s, pads and power items used on every arena.**
+- [x] Perf: 7 nightmare bots on each arena — sim ≤ 2 ms per tick average, draw calls ≤ 80. **Node 0.035–0.046 ms/tick; browser peak 33–36 calls (`npm run smoke -- --perf`).**
+- [ ] Manual Quest checklist 1–8 if available; playtest notes below. **Pending — no headset; listed in Playtest notes (2026-12-20, M3).**
 
 ---
 
@@ -264,6 +264,17 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - **Pending (no headset)**: ARCHITECTURE §11.3 items 1–5 on a Quest 3 — (1) 72 Hz steady incl. the firefight load (rocket spam, 8 actors), no stutter on first explosion / first pickup (shader warm-up); (2) floor height standing/seated, left-handed mirroring (HUD moves to the right wrist, wheel to the left hand); (3) snap/smooth turn, vignette visibility at low/medium/high with the new ramp, no camera motion on death/respawn; (4) gun aligned with the controller with `XR_PITCH = 0`, reticle on target, haptics; (5) wrist HUD readable at a glance (orientation assumes grip +Y = top of the fist, panel tilted 0.35 rad toward the wrist), look-to-expand triggers, weapon wheel readable and facing the head.
 - Headset-only risks: wrist HUD mount orientation (grip-space axes); vignette ramp now 37°–54° off-axis (verify it is visible but not distracting); XR billboards and hit indicators use the camera pose of the previous frame (three updates the XR camera inside `render`) — 1 frame, negligible; the weapon wheel ignores depth, so the off hand passing in front of it reads oddly in stereo.
 - Follow-ups for M3: rerun `npm run smoke -- --firefight` with real bot AI (7 Nightmare bots) and keep the 0-dropped / ≤ 60 calls assertions; add an `amount` field to the `damage` event (haptics/vignette currently derive it from health + armor deltas); settings menu to drive `App.applySettings()` (vignette, knockback, haptics); still open from M1: in-VR pause menu + explicit Resume, hand-tracking "use controllers" notice, bot `viewYaw` interpolation.
+
+### 2026-12-20 — M3 review (T3.R)
+- Green: typecheck, 563 unit tests (48 files), build, `npm run smoke -- --perf --firefight` (new `--perf`: 7 Nightmare bots per arena, 60 s, render every 0.5 s of sim time). Smoke M3 (3 medium bots, 90 s): foundry / reactor / spire frags 14 / 14 / 10, peak 34 / 32 / 32 calls, 22.5k / 25.7k / 15.7k tris, 28 programs, nav 42 / 62 / 17 ms, no geometry / texture growth on reload. Firefight (proto): peak 44 calls, 0 dropped.
+- **Perf, 7 Nightmare bots**: Node sim (bots + world) 0.035–0.046 ms/tick average, worst ≈ 1.2 ms (GC); browser (SwiftShader, views at 15 Hz) peak 36 / 33 / 32 draw calls, particles ≤ 212/512 additive, ≤ 29/64 alpha, beams ≤ 20/32.
+- **Headless bot sweep** (3 arenas × easy/medium/hard 5 bots, nightmare 7 bots, 120 s, seed 3, after the tuning below): kills foundry 10 / 27 / 43 / 105, reactor 19 / 30 / 46 / 104, spire 16 / 23 / 40 / 102; accuracy easy 7–14 %, medium 14–22 %, hard 18–28 %, nightmare 31–41 %; travel 255–460 m per bot; max stuck 2.9 s (easy foundry), 0 stuck-goal resets; path failures 0 (1 on reactor nightmare); void deaths 0–2 (spire); spawn deaths < 2 s after spawn 0–6 per match (nightmare foundry 6 / 105 kills); mega 1–2 and heavy armor 2 per 120 s (≈ every respawn); pads used on every arena (spire easy can be 0 — easy bots only seek health and weapons ≤ 25 m). State shares: engage 55–85 %, roam 2–23 %, seekItem 0–8 % — bots fight almost all the time on 40 m arenas; nothing idle or oscillating.
+- **Weapon findings**: kill shares were pulse 54–77 % at easy/medium and 85–99 % at hard/nightmare. Not a choice bug (time holding a power weapon ≈ time owning one with ammo); bots simply owned a power weapon only 2–5 % of their alive time: one spawn per weapon per arena, 12 s respawn, ~8 s lives at Nightmare. **Applied**: weapon pickups respawn 12 → 5 s (Q3 standard), plasma 14 → 12 dmg (120 DPS + splash), rail 100 → 90 (no one-shot on a fresh 100 hp spawn; VR fairness), pulse haptic 0.25 → 0.15. Result (same seeds): pulse share easy/medium 32–75 %, hard 78–88 %, Nightmare 89–96 % (lives too short) → T5.2; time holding a power weapon ×1.1–1.6 at hard and ×2–3.5 at Nightmare.
+- **Map review**: foundry spawn 2/3 sat under the north catwalk 1.4 m behind a support column that filled the first view (the M3 screenshot) → moved to (∓9.5, 0, ∓15) and turned 23° past the centre so the (∓9, ∓9) pillar is not dead ahead; all foundry spawn tests still hold. Reactor spawns 0/2 have a coolant tank 2.7 m away 35–45° to the left (cover, acceptable) and 8/9 sit among the balcony columns (open view ahead) — left. Spire spawns face the island pillar 6.6 m off-axis, open. Pad landings / item circuits validated by `validateMap`; power items get taken on cooldown on all arenas.
+- **Code review (M3 integration)**: no leaks on repeated load / rematch / quit (smoke reload check + dispose paths), pause/back/results input routing correct in XR and desktop (Y/Esc → pause, back from settings → pause menu, results ignores back), XR panels re-placed on XR start/end and on 100° look-away. Fixed: damage haptics / vignette pulse now use the `damage.amount` field (they derived it from health + armor deltas). Added `runSmoke({difficulty, renderEverySec})` + `npm run smoke -- --perf`.
+- **Pending (no headset)**: ARCHITECTURE §11.3 items 1–8 on a Quest 3 — (1) HTTPS load, Enter VR, 72 Hz with 7 Nightmare bots on each arena; (2) floor height, left-handed mirroring; (3) snap/smooth turn + vignette; (4) gun / reticle / haptics (pulse now 0.15); (5) wrist HUD, weapon wheel; (6) menus with the laser pointer: lobby main menu, settings (seated calibration), pause via Y and via the Oculus button (visibility blur → pause menu, explicit Resume), results Rematch / Menu; (7) announcements / kill feed lazy follow and the held scoreboard (world-locked) readable at 2 m / 1.5 m; (8) full match per arena from lobby to rematch, spawn views, pad arcs and void edges on spire.
+- Headset-only risks: pause / results panels are world-space at the scene root with depth test off — in stereo a panel that ends up inside a wall still draws on top (intended) but may look odd; the menu pointer clicks on trigger release, so a trigger held through Resume does not fire (verify no shot on resume); announcements follow head yaw only after > 35° (may feel laggy or jumpy); visibility blur pauses even for a quick Oculus-button peek; spectate chase cam is not meant for XR (debug only).
+- Follow-ups for M4/M5: (T5.2) Nightmare pulse dominance — second rocket/plasma spawn per arena, pulse 7 dmg, or bots holding only the pulse prioritising a weapon pickup after spawning; shotgun is owned but rarely held (bots fight at 9–20 m, shotgun ideal 5 m) — consider idealRange 7 / maxRange 15 or a closing-in behaviour with the shotgun; rail 90 + plasma 12 need a VR feel check. (T5.4) The damage event allocates `dir` / `point` tuples per hit (events allocate by design; fine at current rates). (M4) foundry is dark in the floor-level spawn views (theme art + bake).
 
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.

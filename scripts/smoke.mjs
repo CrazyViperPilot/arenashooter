@@ -21,6 +21,9 @@ const LEAK_TOLERANCE = 1.1; // geometries / textures after load #2 vs load #1
 // `npm run smoke -- --firefight`: additionally runs the 60 s scripted firefight (M2 review perf soak, ~30 s wall time).
 const FIREFIGHT = process.argv.includes('--firefight');
 const FIREFIGHT_MAX_DRAW_CALLS = 60; // proto with every effect live (TASKS T2.R)
+// `npm run smoke -- --perf`: additionally 7 Nightmare bots per arena for 60 s, a render every 0.5 s of sim time
+// (TASKS T3.R perf: draw calls <= 80, particle pools not exhausted).
+const PERF = process.argv.includes('--perf');
 
 const log = (...args) => console.log('[smoke]', ...args);
 
@@ -137,6 +140,22 @@ async function main() {
       console.log(JSON.stringify(a));
       for (const e of assertArena(a)) pageErrors.push(`stats: ${e}`);
       for (const e of a.errors ?? []) pageErrors.push(`runSmoke(${map}): ${e}`);
+    }
+
+    if (PERF) {
+      for (const map of ARENAS) {
+        log(`Perf ${map}: 7 nightmare bots, 60 s...`);
+        const a = await page.evaluate(
+          (m) => window.__game.runSmoke({ map: m, bots: 7, seconds: 60, difficulty: 'nightmare', renderEverySec: 0.5 }),
+          map,
+        );
+        log(
+          `${a.map} perf: kills ${a.kills} drawCalls ${a.drawCalls} (peak ${a.drawCallsPeak}) tris ${a.triangles} programs ${a.programs} ` +
+            `${a.msPerSimSecond.toFixed(1)} ms/sim-s particles ${JSON.stringify(a.particlePeak)} beams ${a.beamPeak}`,
+        );
+        for (const e of assertArena(a)) pageErrors.push(`perf: ${e}`);
+        for (const e of a.errors ?? []) pageErrors.push(`perf(${map}): ${e}`);
+      }
     }
 
     if (FIREFIGHT) {

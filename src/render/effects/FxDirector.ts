@@ -65,6 +65,24 @@ interface Impact {
   age: number;
   tile: number;
   billboard: boolean;
+  /** Surface-bound flash that fades out as the view gets grazing (explosion shock ring / scorch, T5.4). */
+  graze: boolean;
+}
+
+/**
+ * T5.4 comfort: brightness multiplier for a camera-facing additive sprite of `size` m at `dist` m from the eye. Sprites that
+ * would cover more than ~60 % of the view depth (ratio size / dist) dim down to 40 %, so a rocket going off next to the head
+ * flashes instead of whiting out the view. 1 for anything farther away than 1.7 x its size.
+ */
+export function nearFlashFade(size: number, dist: number): number {
+  const t = Math.min(1, Math.max(0, (size / Math.max(dist, 0.05) - 0.6) / 0.6));
+  return 1 - 0.6 * t * t * (3 - 2 * t);
+}
+
+/** T5.4: fade of a flat surface quad by view angle; `cosView` = |normal . direction to the eye|. 0 edge-on, 1 face-on. */
+export function grazeFade(cosView: number): number {
+  const t = Math.min(1, Math.max(0, (cosView - 0.12) / 0.28));
+  return t * t * (3 - 2 * t);
 }
 
 const Z_AXIS = new Vector3(0, 0, 1);
@@ -102,6 +120,7 @@ export class FxDirector {
   private readonly u = new Vector3();
   private readonly v = new Vector3();
   private readonly cq = new Quaternion();
+  private readonly camPos = new Vector3();
   private readonly rgb = { r: 1, g: 1, b: 1 };
   // quality / light
   private quality: FxQuality = 'balanced';
@@ -129,7 +148,7 @@ export class FxDirector {
     this.light = new PointLight(0xffffff, 0, LIGHT_DISTANCE, 2);
     this.light.name = 'fx.light';
     for (let i = 0; i < IMPACT_CAPACITY; i++) {
-      this.impacts.push({ x: 0, y: 0, z: 0, q: new Quaternion(), r: 1, g: 1, b: 1, size0: 0.2, size1: 0.2, life: 0.14, age: 0, tile: T_GLOW, billboard: false });
+      this.impacts.push({ x: 0, y: 0, z: 0, q: new Quaternion(), r: 1, g: 1, b: 1, size0: 0.2, size1: 0.2, life: 0.14, age: 0, tile: T_GLOW, billboard: false, graze: false });
     }
     this.unsub.push(
       bus.on('hitscan', (e) => this.onHitscan(e)),
@@ -393,8 +412,9 @@ export class FxDirector {
       );
     }
     // flash sprites: surface-bound shock wave + scorch glow, plus a camera-facing hot core
-    this.addImpact(x, y, z, nx, ny, nz, T_WAVE, 0xffa860, radius * 0.5, radius * 3.2, 0.32, false);
-    this.addImpact(x, y, z, nx, ny, nz, T_GLOW, 0xff8030, radius * 1.2, radius * 2.4, 0.3, false);
+    // (T5.4: capped at 2 x blast radius across and faded by view angle; before: 10 m ring / 7.7 m scorch at grazing angles)
+    this.addImpact(x, y, z, nx, ny, nz, T_WAVE, 0xffa860, radius * 0.5, radius * 2.0, 0.32, false, true);
+    this.addImpact(x, y, z, nx, ny, nz, T_GLOW, 0xff8030, radius * 1.0, radius * 1.9, 0.3, false, true);
     this.addImpact(px, py, pz, 0, 0, 0, T_STAR, 0xffe0b0, radius * 0.9, radius * 1.7, 0.14, true);
     this.pulse(px, py + 0.4, pz, 1, 0.62, 0.28, LIGHT_EXPLOSION, 0.3);
   }
@@ -452,7 +472,7 @@ export class FxDirector {
 
   private addImpact(
     x: number, y: number, z: number, nx: number, ny: number, nz: number,
-    tile: number, color: number, size0: number, size1: number, life: number, billboard: boolean,
+    tile: number, color: number, size0: number, size1: number, life: number, billboard: boolean, graze = false,
   ): void {
     let im: Impact;
     if (this.impactCount < IMPACT_CAPACITY) im = this.impacts[this.impactCount++]!;
@@ -476,6 +496,7 @@ export class FxDirector {
     im.age = 0;
     im.tile = tile;
     im.billboard = billboard;
+    im.graze = graze;
   }
 
   // ---- frame ----------------------------------------------------------------------------------------------------
@@ -505,6 +526,7 @@ export class FxDirector {
     this.jumpPads.write(this.discs, glow);
     // impacts / flashes / shock rings
     const cq = this.camera.getWorldQuaternion(this.cq);
+    const cam = this.camera.getWorldPosition(this.camPos);
     let i = 0;
     while (i < this.impactCount) {
       const im = this.impacts[i]!;
@@ -519,11 +541,27 @@ export class FxDirector {
       }
       const t = im.age / im.life;
       const f = 1 - t;
-      const sc = im.size0 + (im.size1 - im.size0) * Math.sqrt(t); // fast out, slow settle
+      let sc = im.size0 + (im.size1 - im.size0) * Math.sqrt(t); // fast out, slow settle
       this.p.set(im.x, im.y, im.z);
+      let k = f * f * (im.tile === T_WAVE || im.tile === T_RING ? 1.2 : 1.6);
+      if (im.billboard) {
+        // camera-facing flash: never wider than 0.8 x its distance and dimmed when it would cover most of the view
+        const dx = im.x - cam.x, dy = im.y - cam.y, dz = im.z - cam.z;
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (sc > 1) {
+          sc = Math.min(sc, Math.max(0.8 * dist, 1));
+          k *= nearFlashFade(sc, dist);
+        }
+      } else if (im.graze && sc > 1) {
+        const dx = cam.x - im.x, dy = cam.y - im.y, dz = cam.z - im.z;
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist > 0.05) {
+          const sn = this.u.set(0, 0, 1).applyQuaternion(im.q); // surface normal of the quad
+          k *= grazeFade(Math.abs(dx * sn.x + dy * sn.y + dz * sn.z) / dist);
+        }
+      }
       this.s.set(sc, sc, 1);
       this.m.compose(this.p, im.billboard ? cq : im.q, this.s);
-      const k = f * f * (im.tile === T_WAVE || im.tile === T_RING ? 1.2 : 1.6);
       glow.add(this.m, im.r * k, im.g * k, im.b * k, im.tile);
       i++;
     }
@@ -546,6 +584,11 @@ export class FxDirector {
   }
 
   private impactPeak = 0;
+
+  /** Debug / screenshots: one rocket explosion at a point with a surface normal (default blast radius). */
+  debugExplosion(x: number, y: number, z: number, nx: number, ny: number, nz: number): void {
+    this.explosion(x, y, z, nx, ny, nz, WEAPONS.rocket.splashRadius > 0 ? WEAPONS.rocket.splashRadius : 3);
+  }
 
   /**
    * Debug (`?debug=1`, key F; bound by T2.8): spawns every effect once in a row 4-6 m in front of `origin`

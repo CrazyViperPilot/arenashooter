@@ -48,7 +48,7 @@ export interface DebugSnapshot {
   appState: AppState; paused: boolean;
   match: { map: MapId; phase: MatchPhase; time: number } | null;
   actors: { id: ActorId; name: string; kind: ActorKind; alive: boolean; pos: Vec3T; health: number; armor: number; frags: number; weapon: WeaponId }[];
-  fps: number; drawCalls: number; triangles: number; programs: number;
+  fps: number; drawCalls: number; triangles: number; programs: number; geometries: number; textures: number;
 }
 export interface GameDebugApi {
   ready: boolean; version: string;
@@ -82,6 +82,8 @@ export interface GameDebugApi {
   showWheel(stick: { x: number; y: number } | null): void;
   /** Spawns every effect in front of the camera (same as ?debug=1 + F). */
   spawnFx(): void;
+  /** One rocket explosion effect at a world point with a surface normal (screenshots; no damage). */
+  explodeAt(x: number, y: number, z: number, nx: number, ny: number, nz: number): void;
   /**
    * Perf soak: proto, the god-mode player plus `bots` scripted shooters (kind 'bot', no AI) strafing, jumping and firing
    * every weapon at each other for `seconds` of sim time. Views run at `viewHz` (sim clock), a real render every 4 ticks.
@@ -144,6 +146,8 @@ export function installDebugHook(app: App): GameDebugApi {
         drawCalls: stats.calls,
         triangles: stats.triangles,
         programs: stats.programs,
+        geometries: stats.geometries,
+        textures: stats.textures,
       };
     },
 
@@ -217,6 +221,10 @@ export function installDebugHook(app: App): GameDebugApi {
       const s = needSession();
       const cam = app.gr.camera;
       s.fx.debugSpawnAll(cam.getWorldPosition(new Vector3()), cam.getWorldDirection(new Vector3()));
+    },
+
+    explodeAt(x, y, z, nx, ny, nz): void {
+      needSession().fx.debugExplosion(x, y, z, nx, ny, nz);
     },
 
     async runSmoke(opts = {}): Promise<SmokeStats> {

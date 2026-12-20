@@ -152,10 +152,11 @@ const half: Prim[] = [
   box([-12, 0, 6.2], [-10, 1.4, 8.2], 'dark', { edgeGlow: true }),
   box([-10.7, 0, 2.6], [-9.3, 1.4, 3.9], 'metal', { edgeGlow: true }),
 
-  // Outer wall ribs along the north and west walls (every 8 m).
+  // Outer wall ribs along the north and west walls (every 8 m). Visual only (T5.4 soak: the rib at 16 m pinned strafing bots against
+  // the outer wall of the catwalk, 5 stuck events in 30 min; 0.4 m of rib is not worth a collider).
   ...[-16, -8, 0, 8, 16].flatMap((t) => [
-    box([t - 0.3, 0, -H], [t + 0.3, WALL_TOP, -H + 0.4], 'dark'),
-    box([-H, 0, t - 0.3], [-H + 0.4, WALL_TOP, t + 0.3], 'dark'),
+    box([t - 0.3, 0, -H], [t + 0.3, WALL_TOP, -H + 0.4], 'dark', { collide: false }),
+    box([-H, 0, t - 0.3], [-H + 0.4, WALL_TOP, t + 0.3], 'dark', { collide: false }),
   ]),
   // Emissive wall bands.
   box([-H, 9, -H + 0.4], [H, 9.3, -H + 0.45], 'trim', { collide: false }),

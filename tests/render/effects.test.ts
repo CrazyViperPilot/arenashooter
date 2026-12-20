@@ -4,7 +4,7 @@ import { Group, InstancedMesh, Matrix4, Mesh, Object3D, PerspectiveCamera, Quate
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../../src/core/events';
 import type { GameEvent } from '../../src/sim/events';
-import { FxDirector } from '../../src/render/effects/FxDirector';
+import { FxDirector, grazeFade, nearFlashFade } from '../../src/render/effects/FxDirector';
 import { makeFxAtlas, ATLAS_SIZE, T_FIRE, T_GLOW, T_SMOKE, T_STREAK, FIRE_FRAMES } from '../../src/render/effects/FxAtlas';
 import { GlowSprites } from '../../src/render/effects/GlowSprites';
 import { MuzzleFlash, SPRITES_PER_FLASH } from '../../src/render/effects/MuzzleFlash';
@@ -218,5 +218,24 @@ describe('FxDirector budget', () => {
     }
     expect(fx.glow.count).toBeLessThanOrEqual(fx.glow.capacity);
     fx.dispose();
+  });
+});
+
+describe('T5.4 explosion comfort helpers', () => {
+  it('nearFlashFade dims sprites that would cover the view and leaves distant ones alone', () => {
+    expect(nearFlashFade(3, 10)).toBe(1);
+    expect(nearFlashFade(5.4, 3)).toBeCloseTo(0.4, 5);
+    expect(nearFlashFade(5.4, 0.5)).toBeCloseTo(0.4, 5);
+    const mid = nearFlashFade(5.4, 7);
+    expect(mid).toBeGreaterThan(0.4);
+    expect(mid).toBeLessThan(1);
+  });
+  it('grazeFade removes edge-on quads and keeps face-on ones', () => {
+    expect(grazeFade(0)).toBe(0);
+    expect(grazeFade(0.1)).toBe(0);
+    expect(grazeFade(0.4)).toBe(1);
+    expect(grazeFade(1)).toBe(1);
+    expect(grazeFade(0.27)).toBeGreaterThan(0.4);
+    expect(grazeFade(0.27)).toBeLessThan(0.8);
   });
 });

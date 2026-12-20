@@ -330,6 +330,23 @@ export function getGlowTexture(): DataTexture {
   return t;
 }
 
+/**
+ * T5.4: the same pattern stretched to 4 m per repeat (panels read as 2 m instead of 1 m, so big wall / pillar / crate surfaces do not
+ * show a visible 1 m locker grid). A cached clone sharing the pixel data (`repeat` 0.5): same shader program, no new draw call;
+ * costs one extra texture object (the GPU upload is shared through the common `Source`).
+ */
+export function getWideTexture(pattern: TexturePattern): DataTexture {
+  const key = `${pattern}:wide`;
+  let t = cache.get(key);
+  if (!t) {
+    t = getTexture(pattern).clone();
+    t.repeat.set(0.5, 0.5);
+    t.name = `tex:${pattern}:wide`;
+    cache.set(key, t);
+  }
+  return t;
+}
+
 /** Every texture created so far (for `renderer.initTexture` after a map load, ARCHITECTURE §2.4 rule 5). */
 export function allTextures(): readonly DataTexture[] {
   return [...cache.values()];

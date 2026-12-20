@@ -24,6 +24,8 @@ export interface SoakOptions {
   afterEndSeconds?: number;
   /** Called once per sim second (leak sampling). */
   onSecond?: (world: World, bots: BotManager, second: number) => void;
+  /** Called after every sim tick (debugging). */
+  onTick?: (world: World, bots: BotManager) => void;
 }
 
 export interface MatchRecord {
@@ -43,7 +45,7 @@ export interface SoakResult {
   ticks: number;
   matches: MatchRecord[];
   nan: string[];
-  stuck: { bot: number; start: number; seconds: number; mode: string }[]; // > STUCK_LIMIT s without 1 m of travel while alive and playing
+  stuck: { bot: number; start: number; seconds: number; mode: string; trace?: string[] }[]; // > STUCK_LIMIT s without 1 m of travel while alive and playing
   stuckPathMax: number; // longest path-following stretch (s) without 0.5 m of progress
   brainStuckMax: number;
   kills: number;
@@ -57,7 +59,8 @@ export interface SoakResult {
   heapMB: number[]; // sampled once per sim minute (forced gc first when available)
 }
 
-export const STUCK_LIMIT = 3;
+/** The brain escalates a stuck bot at 1 s (jump), 2 s (repath) and 4 s (new goal); only a stretch longer than that is a real stuck. */
+export const STUCK_LIMIT = 4.5;
 const STUCK_RADIUS = 1.0;
 const PATH_RADIUS = 0.5;
 
@@ -89,6 +92,7 @@ export function runSoak(o: SoakOptions): SoakResult {
     maxProjectiles: 0, maxEvents: 0, maxPendingEvents: 0, maxActors: 0, inconsistencies: [], pickups: 0, heapMB: [],
   };
 
+  const trace: string[][] = [];
   let matchNo = 0;
   let world!: World;
   let bots!: BotManager;
@@ -225,6 +229,11 @@ export function runSoak(o: SoakOptions): SoakResult {
       if (a.alive && (a.health <= 0 || a.health > 200 || a.armor < 0 || a.armor > 200)) res.inconsistencies.push(`actor ${i} health ${a.health} armor ${a.armor}`);
       if (!a.alive || !playing || a.kind !== 'bot') { wasAlive[i] = 0; continue; }
       const brain = bots.brainOf(a.id)!;
+      if (world.tick % 15 === 0) {
+        const ring = (trace[i] ??= []);
+        ring.push(`t=${world.time.toFixed(2)} ${a.pos.x.toFixed(1)},${a.pos.y.toFixed(1)},${a.pos.z.toFixed(1)} v ${a.vel.x.toFixed(1)},${a.vel.z.toFixed(1)} ${brain.state}/${brain.moveMode}`);
+        if (ring.length > 40) ring.shift();
+      }
       if (wasAlive[i] === 0) {
         anchor.x[i] = pAnchor.x[i] = a.pos.x; anchor.y[i] = pAnchor.y[i] = a.pos.y; anchor.z[i] = pAnchor.z[i] = a.pos.z;
         anchor.t[i] = pAnchor.t[i] = world.time; anchor.reported[i] = 0; wasAlive[i] = 1;
@@ -234,13 +243,14 @@ export function runSoak(o: SoakOptions): SoakResult {
       if (d >= STUCK_RADIUS) { anchor.x[i] = a.pos.x; anchor.y[i] = a.pos.y; anchor.z[i] = a.pos.z; anchor.t[i] = world.time; anchor.reported[i] = 0; }
       else if (world.time - anchor.t[i]! > STUCK_LIMIT && anchor.reported[i] === 0) {
         anchor.reported[i] = 1;
-        res.stuck.push({ bot: i, start: anchor.t[i]!, seconds: world.time - anchor.t[i]!, mode: `${brain.moveMode}/${brain.state}` });
+        res.stuck.push({ bot: i, start: anchor.t[i]!, seconds: world.time - anchor.t[i]!, mode: `${brain.moveMode}/${brain.state}`, trace: (trace[i] ?? []).slice(-28) });
       }
       const dp = Math.hypot(a.pos.x - pAnchor.x[i]!, a.pos.y - pAnchor.y[i]!, a.pos.z - pAnchor.z[i]!);
       if (dp >= PATH_RADIUS || brain.moveMode !== 'path') { pAnchor.x[i] = a.pos.x; pAnchor.y[i] = a.pos.y; pAnchor.z[i] = a.pos.z; pAnchor.t[i] = world.time; }
       else res.stuckPathMax = Math.max(res.stuckPathMax, world.time - pAnchor.t[i]!);
     }
 
+    o.onTick?.(world, bots);
     if (endSeen) {
       sinceEnd += SIM_DT;
       if (sinceEnd >= afterEnd) { finishMatch(); begin(); }

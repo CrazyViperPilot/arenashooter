@@ -87,6 +87,11 @@ export class AppAudio {
     this.engine.setSuspended(suspended);
   }
 
+  /** Immersive session presenting: the engine then ignores `document.hidden`. */
+  setXrActive(active: boolean): void {
+    this.engine.setXrActive(active);
+  }
+
   /** Per frame (menus and matches): engine voices, announcer queue, ambience wander. */
   update(dt: number): void {
     this.engine.update(dt);

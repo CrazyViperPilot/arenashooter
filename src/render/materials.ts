@@ -9,7 +9,7 @@ import type { Material, WebGLProgramParametersWithUniforms } from 'three';
 import type { Settings } from '../config/settings';
 import type { ThemeId } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
-import { getTexture } from './textures';
+import { getTexture, getWideTexture } from './textures';
 import { THEMES } from './themes';
 import type { LevelAnim, MaterialSpec } from './themes';
 
@@ -79,7 +79,8 @@ export function shareGlowProgram(m: Material): void {
 const cache = new Map<string, Record<MatSlot, Material>>();
 
 function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality, anim: LevelAnim): Material {
-  const map = spec.pattern === 'plain' ? null : getTexture(spec.pattern);
+  // T5.4: big wall / dark surfaces use the 4 m repeat of the panel pattern (no 1 m locker repetition); other slots keep 2 m.
+  const map = spec.pattern === 'plain' ? null : (slot === 'wall' || slot === 'dark') && spec.pattern === 'panels' ? getWideTexture(spec.pattern) : getTexture(spec.pattern);
   // Glow slots and pad discs are unlit; the emissive intensity is baked into the colour (> 1 burns to white under ACES).
   if (slot === 'trim' || slot === 'pad') {
     const m = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.emissiveIntensity ?? 1), vertexColors: true });

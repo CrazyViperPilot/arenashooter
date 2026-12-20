@@ -28,6 +28,11 @@ export const ALPHA_CAPACITY = 64;
  * Sprites farther away than 1.25 x their size are unaffected. The comfort side of the flash is T5.4's.
  */
 export const PARTICLE_SCREEN_CAP = 0.8;
+/** T5.4: round sprites wider than ~0.6 x view depth dim down to this opacity multiplier (full at <= 0.6, min at >= 1.2). */
+export const PARTICLE_NEAR_DIM = 0.4;
+/** T5.4: billboards are lifted toward the eye by this fraction of their size (max PARTICLE_LIFT_MAX m): soft wall clipping. */
+export const PARTICLE_LIFT_FRAC = 0.35;
+export const PARTICLE_LIFT_MAX = 1.2;
 
 let seed = 0x9e3779b9;
 /** Cheap render-side random in [0, 1) (visual variation only; the sim never sees it). */
@@ -63,8 +68,10 @@ attribute vec4 vel;  // world velocity, stretch (metres of streak per m/s of scr
 varying vec4 vColor;
 varying vec2 vUv;
 varying vec3 vMisc;
+varying float vFade;
 void main() {
   vColor = color;
+  vFade = 1.0;
   vUv = position.xy + 0.5;
   vMisc = vec3(misc.x, misc.z, misc.w);
   vec4 mv = modelViewMatrix * vec4(posSize.xyz, 1.0);
@@ -76,7 +83,16 @@ void main() {
     float len = s + vel.w * sp;
     mv.xy += d * (position.x * len) + vec2(-d.y, d.x) * (position.y * s);
   } else {
-    s = min(s, ${PARTICLE_SCREEN_CAP.toFixed(2)} * max(-mv.z, 0.05));
+    float depth = max(-mv.z, 0.05);
+    // T5.4 comfort: a sprite wider than ~0.6 x its view depth dims to ${PARTICLE_NEAR_DIM.toFixed(2)} (a close rocket flashes instead of whiting out)
+    vFade = 1.0 - (1.0 - ${PARTICLE_NEAR_DIM.toFixed(2)}) * smoothstep(0.6, 1.2, s / depth);
+    s = min(s, ${PARTICLE_SCREEN_CAP.toFixed(2)} * depth);
+    // T5.4 soft clip: lift the billboard toward the eye (screen position and size unchanged) so it does not hard-cut into the
+    // wall / pillar it sits in front of; at most ${PARTICLE_LIFT_MAX.toFixed(1)} m, never past half the view depth
+    float lift = min(min(${PARTICLE_LIFT_FRAC.toFixed(2)} * s, ${PARTICLE_LIFT_MAX.toFixed(1)}), 0.5 * depth);
+    float k = (depth - lift) / depth;
+    mv.xyz *= k;
+    s *= k;
     float c = cos(misc.y), sn = sin(misc.y);
     mv.xy += vec2(c * position.x - sn * position.y, sn * position.x + c * position.y) * s;
   }
@@ -87,6 +103,7 @@ uniform sampler2D map;
 varying vec4 vColor;
 varying vec2 vUv;
 varying vec3 vMisc;
+varying float vFade;
 ${ATLAS_GLSL}
 void main() {
   float a;
@@ -102,7 +119,7 @@ void main() {
   } else {
     a = texture2D(map, atlasUv(vMisc.x, vUv)).a;
   }
-  gl_FragColor = vec4(rgb, vColor.a * a);
+  gl_FragColor = vec4(rgb, vColor.a * a * vFade);
 }`;
 
 class ParticlePool {

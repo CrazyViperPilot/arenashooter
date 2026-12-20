@@ -204,6 +204,44 @@ describe('AudioEngine voice pool', () => {
     engine.setSuspended(false);
     expect(ctx.state).toBe('running');
   });
+
+  it('ignores document.hidden while an XR session is presenting', async () => {
+    const g = globalThis as unknown as { document?: unknown };
+    const prev = g.document;
+    let hidden = false;
+    let handler: (() => void) | null = null;
+    g.document = {
+      get hidden() { return hidden; },
+      addEventListener: (_: string, h: () => void) => { handler = h; },
+      removeEventListener: () => {},
+    };
+    try {
+      const e2 = new AudioEngine();
+      await e2.prepare({ ids: SUBSET });
+      await e2.init(); // registers the visibilitychange handler
+      {
+        const c2 = FCtx.last!;
+        expect(handler).not.toBeNull();
+        e2.setXrActive(true);
+        expect(c2.state).toBe('running');
+        hidden = true;
+        handler!();
+        expect(c2.state).toBe('running'); // Quest reports hidden in VR: stay audible
+        e2.setSuspended(true); // XR visibilityState != visible still suspends
+        expect(c2.state).toBe('suspended');
+        e2.setSuspended(false);
+        expect(c2.state).toBe('running');
+        e2.setXrActive(false); // leaving VR with a hidden tab follows the document again
+        expect(c2.state).toBe('suspended');
+        hidden = false;
+        handler!();
+        expect(c2.state).toBe('running');
+        e2.dispose();
+      }
+    } finally {
+      g.document = prev;
+    }
+  });
 });
 
 // ---- GameAudio mapping ---------------------------------------------------------------------------------------

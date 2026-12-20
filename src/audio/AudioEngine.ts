@@ -108,6 +108,8 @@ export class AudioEngine {
   private suspended = false;
   private wasRunningBeforeSuspend = false;
   private visHandler: (() => void) | null = null;
+  /** True while an immersive XR session is presenting: `document.hidden` is then meaningless (Quest Browser may report it). */
+  private xrActive = false;
   // listener cache (for distance scoring)
   private lx = 0; private ly = 0; private lz = 0;
   readonly stats: AudioStats = { active: 0, activeHrtf: 0, activeFlat: 0, played: 0, stolen: 0, dropped: 0, culled: 0 };
@@ -193,6 +195,17 @@ export class AudioEngine {
     }
   }
 
+  /**
+   * Immersive XR session start/end. While presenting, tab visibility (`document.hidden`) is ignored and only the XR session's
+   * `visibilityState` (via `setSuspended`) decides; on leaving, the suspend state is re-synced to the document.
+   */
+  setXrActive(active: boolean): void {
+    if (this.xrActive === active) return;
+    this.xrActive = active;
+    // Entering: the tab may have been flagged hidden (stale suspend) -> resume; leaving: follow the document again.
+    this.setSuspended(active ? false : typeof document !== 'undefined' && document.hidden);
+  }
+
   /** Match pause: ducks sfx and ambience (rendering and the context keep running). */
   setPaused(p: boolean): void {
     this.paused = p;
@@ -271,7 +284,9 @@ export class AudioEngine {
     if (this.bankReady) this.prewarmBuffers();
 
     if (typeof document !== 'undefined') {
-      this.visHandler = (): void => this.setSuspended(document.hidden);
+      this.visHandler = (): void => {
+        if (!this.xrActive) this.setSuspended(document.hidden);
+      };
       document.addEventListener('visibilitychange', this.visHandler);
     }
   }

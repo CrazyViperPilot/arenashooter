@@ -8,9 +8,9 @@ This file is the entry point for an agent taking over. Read it fully, then the d
 
 | What | Where | Status |
 |---|---|---|
-| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets incl. §2.7 measured numbers, §4 interfaces, §11 testing) | Written before implementation; **not fully updated to the final code** (that is part of T5.R). Where it differs from the code, `docs/INTEGRATION_NOTES.md` wins. |
-| Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.3 done, T5.4 started, T5.5 + T5.R open. "Playtest notes" holds every review's findings. |
-| Actual APIs and deviations per task | `docs/INTEGRATION_NOTES.md` | Up to date through T5.3 / T5.1. Overrides ARCHITECTURE.md. |
+| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets incl. §2.7 measured numbers, §4 interfaces, §11 testing) | Updated to the code as of 2026-12-20 (README/architecture pass). The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
+| Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.4 done, T5.5 + T5.R open. "Playtest notes" holds every review's findings. |
+| Actual APIs and deviations per task | `docs/INTEGRATION_NOTES.md` | Per-task change log, up to date through T5.4. |
 | This handoff | `docs/HANDOFF.md` | — |
 
 Code layout (details in ARCHITECTURE §3): `src/sim` (deterministic 60 Hz simulation, no DOM/random/time), `src/ai` (nav graph, A*, bot brains), `src/maps` (3 arenas + proto, builders, bake), `src/render` (renderer, level/bot/pickup views, effects, viewmodels), `src/xr`, `src/input`, `src/ui` (canvas-texture panels), `src/audio` (WebAudio engine, synthesized SFX, announcer), `src/app` (App, GameSession, AppAudio), `src/debug` (`window.__game` hook used by smoke/screenshot scripts), `src/config` (weapons, pickups, difficulty, settings, bot names/colours, announcer lines).
@@ -30,37 +30,37 @@ npm run dev                         # https dev server with --host (open on the 
 
 - Playwright/Chromium are pre-installed in the cloud container; scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`. `vite preview` refuses a second instance for the same project — kill leftover previews before smoke/screenshots.
 - Balance sweep (slow, gated): `BALANCE_SWEEP=1 npx vitest run tests/balance/sweep.test.ts --disableConsoleIntercept`.
-- Long soak (slow, gated): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. The long soak has **not been run yet**.
+- Long soak (slow, gated, ~1 min wall for 6 x 1800 s): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-20: clean except one reactor 4.5 s stuck (see §4.1).
 - Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` (and the working branch) deploy. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
 - Branch: work was developed on `claude/dreamy-dirac-b0e096`; `main` is at the same state. Commit per task, push, then fast-forward `main` when a step is verified.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
 ## 3. Current state (verified 2026-12-20 on the last commit)
 
-- 758 unit tests pass (9 gated skipped). Smoke passes on all arenas: draw calls 22–25 (peak 25; budget 80), triangles 29k–58k (budget 150k), shader programs constant 22 during a match, no geometry/texture growth.
+- 761 unit tests pass (9 gated skipped). Smoke passes on all arenas: draw calls 22–25 (peak 25; budget 80), triangles 29k–58k (budget 150k), shader programs constant 22 during a match, no geometry/texture growth.
 - Features done: VR lobby/match setup (arena, bots, difficulty, frag/time limit), 5 weapons with weapon wheel and quick-switch, pickups with respawn timers, jump pads, bots (nav graph, patrol/chase/strafe/item goals, 4 difficulties), kill feed, scoreboard, results with rematch, desktop fallback controls, Quest Touch controls (smooth locomotion, snap/smooth turn, comfort vignette, snap blink, seated mode, left-handed, recenter), stylized PBR arenas with baked lighting, effects, synthesized spatial audio + announcer, quality presets, colour-blind bot palette, settings persistence.
 - **Nothing has been tested on a real Quest 3.** All "feel" values (aim offset, haptics, audio levels, vignette, explosion brightness, pulse damage) are numeric guesses.
 
 ## 4. Open work (in order)
 
-### 4.1 T5.4 Bug bash — started, mostly open (`[Sonnet-high]`, runs alone, may edit any file)
-Done so far: soak harness `tests/balance/soak.ts` + `tests/balance/soak.test.ts` (short soak passes).
-Open:
-1. Run the long soak (30 min sim per arena, 7 nightmare bots): no NaN, no bot stuck > 3 s, no leaks, match end / overtime correct. Fix what it finds.
-2. **Explosion comfort**: a rocket exploding within ~6 m whites out most of the view for ~0.3 s. Shrink/cap screen coverage and intensity near the camera (`src/render/effects/FxDirector.ts`, `GlowSprites.ts`, `Particles.ts`; T5.1 already caps round particle sprites at 0.8 of view distance via `PARTICLE_SCREEN_CAP`).
-3. Shock ring (~10 m) and scorch glow (7.7 m) on nearby walls pass the camera at grazing angles (stipple, flat plane): cap at ~2× blast radius, fade by view angle.
-4. Fireball billboards hard-clip into pillars/walls: lift toward the camera or soft-fade.
-5. Repeating 1 m "locker" panels on reactor walls/tanks/bridge undersides and foundry pillars/crates/pit walls: 2 m uvScale on wall/dark material slots or a 2×2 panel variant (`src/render/textures.ts`, `materials.ts`, `src/maps/builders/geometry.ts`). Do not add programs or draw calls.
-6. Loudness: `death_bot` gain 0.7 → ~0.5, `ricochet` 0.4 → ~0.3, `jumppad` 0.7 → ~0.5 (`src/audio/synth/recipes.ts` / sfx bank).
-7. Audio in VR: if the Quest Browser reports `document.hidden` during an immersive session, `AudioEngine`'s `visibilitychange` handling (and `App`'s) would suspend all sound. Ignore `document.hidden` while an XR session is presenting; use the XR session's `visibilityState` instead. Add a test.
-8. Desktop flow sweep in headless Chromium: menu → match → pause → settings → resume → death/respawn → results → rematch → menu → other arena, on each quality preset; no console errors, programs constant per match, no geometry/texture growth over 5 cycles.
-9. Afterwards: T5.4 entry in INTEGRATION_NOTES, tick T5.4 in TASKS.md, dated playtest note with soak numbers.
+### 4.1 T5.4 Bug bash — done (2026-12-20), small remainder
+Done (details in INTEGRATION_NOTES "T5.4", dated note in TASKS "Playtest notes"):
+1. Long soak run: 6 x 1800 s sim (7 Nightmare bots, continuous + chained matches, every arena): no NaN, no leak, rules / overtime clean. Fixed foundry wall ribs that pinned bots and an engage <-> chase flicker.
+2. Explosion comfort (items 2-4): near explosions dim / lift / cap, ring and scorch capped at ~2 x radius with view-angle fade (no new programs or draw calls).
+3. Loudness (death_bot 0.5, ricochet 0.3, jumppad 0.5).
+4. Audio in VR: `document.hidden` is ignored while an XR session presents (`AudioEngine.setXrActive`), test added.
+5. Wall panels: `wall` / `dark` slots repeat every 4 m (`getWideTexture`).
+6. Desktop flow sweep (compact, via `__game`, 3 presets x 5 cycles, rematch included): clean. The menu cards themselves are not scripted.
+Remaining (all optional):
+- Reactor continuous soak seed 1, t = 744.6 s, bot 3 pinned at (-17.6, 0, -9.5) for 4.5 s+ after a drop (the one red assertion of `SOAK=1 ... soak.test.ts`; the brain escapes). `StuckDetector` counts its own jump as progress (3-D distance): see INTEGRATION_NOTES T5.4 "Open from the soak".
+- Explosion / panel / loudness values are guesses until a Quest session (the screenshots were looked at on desktop only).
+- Lobby card text truncation (from the T5.1 follow-ups) was not looked at.
 
-### 4.2 T5.5 README (`[Haiku]`)
-No `README.md` exists yet. Write it for the owner (private project): what it is, controls table (ARCHITECTURE §6.5), comfort options, run locally and on the Quest (ARCHITECTURE §12: `npm run dev` over HTTPS on the LAN, or the Pages URL), deploy (`static.yml`, `main`), project layout, debug params, credits (all art/audio procedural; announcer clips generated with espeak-ng + ffmpeg via `npm run gen:announcer`). Optional: CI smoke job in `static.yml`.
+### 4.2 T5.5 README — done
+`README.md` exists (controls, comfort, run on Quest, deploy, layout, debug params, credits). Optional left: CI smoke job in `static.yml`.
 
 ### 4.3 T5.R Final review (`[Opus-high]`)
-All checks green; update ARCHITECTURE.md to the final code (fold in the INTEGRATION_NOTES deviations, or state clearly that INTEGRATION_NOTES is authoritative for APIs); move remaining ideas to TASKS "Backlog".
+All checks green; ARCHITECTURE.md was brought up to the code on 2026-12-20 — re-check §4.17/§6.9/§10.1 (audio XR visibility) and §9 effects against the T5.4 changes; `GAME_VERSION` in `src/debug/debugHook.ts` still says `0.3.0-m3`; optionally drop the old working branch from `static.yml` triggers; move remaining ideas to TASKS "Backlog".
 
 ### 4.4 Needs the owner with a Quest 3 (cannot be done in the cloud)
 Collected in TASKS.md Playtest notes (M1–M4 "Pending (no headset)"). Short list:

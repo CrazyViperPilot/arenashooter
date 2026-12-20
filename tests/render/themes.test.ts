@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
 import { THEME_IDS } from '../../src/core/types';
 import { MAT_SLOTS } from '../../src/render/materials';
-import { generatePattern, getGlowTexture, getNoiseTexture, getTexture, disposeTextures, TEX_SIZE } from '../../src/render/textures';
+import { generatePattern, getGlowTexture, getNoiseTexture, getTexture, getWideTexture, disposeTextures, TEX_SIZE } from '../../src/render/textures';
 import { THEMES } from '../../src/render/themes';
 import type { TexturePattern } from '../../src/render/themes';
 
@@ -67,6 +67,12 @@ describe('procedural textures', () => {
     const t = getTexture('panels');
     expect(t.image.width).toBe(TEX_SIZE);
     expect(getTexture('panels')).toBe(t);
+    // T5.4: the wide variant shares the pixel data and repeats every 4 m
+    const w = getWideTexture('panels');
+    expect(getWideTexture('panels')).toBe(w);
+    expect(w).not.toBe(t);
+    expect(w.source).toBe(t.source);
+    expect(w.repeat.x).toBe(0.5);
     expect(getNoiseTexture().image.width).toBe(128);
     expect(getGlowTexture().image.width).toBe(64);
     disposeTextures();

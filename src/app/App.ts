@@ -558,6 +558,7 @@ export class App {
   private onXRStart(): void {
     this.rig.setDesktopMode(false);
     this.controllerModels.setDominantHand(this.settings.dominantHand);
+    this.audio.setXrActive(true);
     void this.audio.unlock();
     this.session?.attachToRig(true);
     this.overlay.hide();
@@ -576,6 +577,7 @@ export class App {
   }
 
   private onXREnd(): void {
+    this.audio.setXrActive(false);
     this.rig.setDesktopMode(true);
     this.ui.setDesktop(true);
     this.ui.recenter();

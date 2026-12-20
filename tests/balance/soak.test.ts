@@ -14,7 +14,7 @@ function summarize(r: SoakResult): string {
   const heap = r.heapMB.length > 0 ? ` heap ${r.heapMB[1]?.toFixed(1) ?? r.heapMB[0]!.toFixed(1)} -> ${r.heapMB[r.heapMB.length - 1]!.toFixed(1)} MB` : '';
   const matches = r.matches.filter((m) => m.endedAt >= 0);
   return `[soak] ${r.mapId.padEnd(8)} ${(r.seconds / 60).toFixed(0)} min: ${r.matches.length} matches (${matches.length} ended, ${matches.filter((m) => m.overtime).length} overtime, ${matches.filter((m) => m.draw).length} draw), ` +
-    `kills ${r.kills} (suicides ${r.suicides}), pickups ${r.pickups}, stuck>3s ${r.stuck.length}, path-stuck max ${r.stuckPathMax.toFixed(2)} s, brain-stuck max ${r.brainStuckMax.toFixed(2)} s, ` +
+    `kills ${r.kills} (suicides ${r.suicides}), pickups ${r.pickups}, stuck>4.5s ${r.stuck.length}, path-stuck max ${r.stuckPathMax.toFixed(2)} s, brain-stuck max ${r.brainStuckMax.toFixed(2)} s, ` +
     `nan ${r.nan.length}, max projectiles ${r.maxProjectiles}, max events/tick ${r.maxEvents}, actors ${r.maxActors}${heap}`;
 }
 

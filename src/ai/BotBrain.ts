@@ -98,6 +98,7 @@ const WEAPON_FILTER: ItemFilter = { weaponsOnly: true, maxCost: ENGAGE_WEAPON_RA
 const HOLD_RELOCATE_STUCK = 2; // s of strafing without 0.5 m of progress after which an engaged bot relocates (§8.5 waits 4 s)
 const HOLD_BACKOFF_STUCK = 0.6; // s without progress after which an engaged bot stops backing away from a target that is too close
 const TARGET_SWITCH_HOLD = 0.5; // §8.4 hysteresis
+const ENGAGE_GRACE = 0.9; // s: an engaging bot that just lost sight of its target keeps the engage state (T5.4: engage<->chase flicker at long range)
 const REACQUIRE_WINDOW = 0.8; // s: a target lost this recently is re-acquired with a shorter reaction
 const PATH_RETRY = 0.35; // s between path requests for the same goal
 const PUSH_REPATH_DIST = 4; // m the push target must move before the push path is renewed
@@ -322,6 +323,7 @@ export class BotBrain {
     if (visible && a.health < p.retreatHealth && this.retreatItem.pickup >= 0) next = 'retreat';
     else if (reacted) next = 'engage';
     else if (visible) next = this.state === 'dead' ? 'roam' : this.state; // noticing: keep going for a moment
+    else if (this.state === 'engage' && this.lostTarget >= 0 && now - this.lostAt < ENGAGE_GRACE && ctx.world.actors[this.lostTarget]!.alive) next = 'engage';
     else if (this.wantsChase(ctx, now)) next = 'chase';
     else if (this.item.pickup >= 0 && this.item.score >= SEEK_ITEM_THRESHOLD) next = 'seekItem';
     else next = 'roam';

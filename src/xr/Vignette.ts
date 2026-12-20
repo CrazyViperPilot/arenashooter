@@ -6,7 +6,7 @@ export type VignetteLevel = Settings['vignette'];
 
 export const VIGNETTE_LEVEL_MAX: Readonly<Record<VignetteLevel, number>> = { off: 0, low: 0.35, medium: 0.55, high: 0.75 };
 export const VIGNETTE_ATTACK = 0.08;
-export const VIGNETTE_RELEASE = 0.25;
+export const VIGNETTE_RELEASE = 0.2; // 0.75 -> hidden (<0.01) in ~0.86 s: no head-locked element stays > 1 s after input stops
 export const SNAP_PULSE_SECONDS = 0.12;
 export const DAMAGE_PULSE_SECONDS = 0.35;
 const HIDE_BELOW = 0.01;
@@ -16,6 +16,14 @@ const HIDE_BELOW = 0.01;
  * Quest 3 per-eye field (~±50°). The M2 value 0.45 (48°..60°) sat almost entirely outside the visible field.
  */
 export const VIGNETTE_INNER = 0.3;
+/** Per-level inner ramp edge: low starts late (narrow, subtle), high starts early (wide tunnel). */
+export const VIGNETTE_INNER_BY_LEVEL: Readonly<Record<VignetteLevel, number>> = { off: 0.3, low: 0.4, medium: VIGNETTE_INNER, high: 0.22 };
+export const SNAP_BLINK_SECONDS = 0.1;
+export const SNAP_BLINK_STRENGTH = 0.9;
+/** Damage flash strength 0.15..0.5 from damage amount (10 -> 0.15+, 60+ -> 0.5). */
+export function damageFlashIntensity(amount: number): number {
+  return Math.min(1, Math.max(0, (amount - 10) / 50));
+}
 
 /** Target comfort strength 0..levelMax from locomotion state. Monotonic in speed/turnRate, capped by level. */
 export function vignetteTarget(speed: number, moveSpeed: number, turnRate: number, airborne: boolean, level: VignetteLevel): number {
@@ -53,6 +61,7 @@ export class Vignette {
   private readonly material: ShaderMaterial;
   private strength = 0;
   private snapT = 0;
+  private blinkT = 0;
   private damageT = 0;
   private damageStrength = 0;
   private level: VignetteLevel;
@@ -67,7 +76,7 @@ export class Vignette {
       transparent: true,
       depthTest: false,
       depthWrite: false,
-      uniforms: { uColor: { value: new Color(0x000000) }, uStrength: { value: 0 }, uInner: { value: VIGNETTE_INNER } },
+      uniforms: { uColor: { value: new Color(0x000000) }, uStrength: { value: 0 }, uInner: { value: VIGNETTE_INNER_BY_LEVEL[level] ?? VIGNETTE_INNER } },
     });
     this.mesh = new Mesh(new PlaneGeometry(1, 1), this.material);
     this.mesh.name = 'comfort.vignette';
@@ -84,6 +93,17 @@ export class Vignette {
 
   setLevel(level: VignetteLevel): void {
     this.level = level;
+    (this.material.uniforms.uInner as { value: number }).value = VIGNETTE_INNER_BY_LEVEL[level] ?? VIGNETTE_INNER;
+  }
+
+  /** Optional snap-turn blink: brief near-full edge darkening (0.1 s), independent of level. Call instead of / with snapTurnPulse. */
+  snapTurnBlink(): void {
+    this.blinkT = SNAP_BLINK_SECONDS;
+  }
+
+  /** Damage flash from the damage amount (health + armor lost). */
+  damageFlash(amount: number): void {
+    this.damagePulse(damageFlashIntensity(amount));
   }
 
   /** Short pulse on snap turns (no-op when level is 'off'). */
@@ -103,6 +123,10 @@ export class Vignette {
     if (this.snapT > 0) {
       this.snapT = Math.max(0, this.snapT - dt);
       target = Math.max(target, VIGNETTE_LEVEL_MAX[this.level] * 0.8);
+    }
+    if (this.blinkT > 0) {
+      this.blinkT = Math.max(0, this.blinkT - dt);
+      target = Math.max(target, SNAP_BLINK_STRENGTH);
     }
     const tc = target > this.strength ? VIGNETTE_ATTACK : VIGNETTE_RELEASE;
     this.strength += (target - this.strength) * Math.min(1, dt / tc);

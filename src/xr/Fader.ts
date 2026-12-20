@@ -3,6 +3,9 @@ import { Mesh, MeshBasicMaterial, PlaneGeometry, type Object3D } from 'three';
 
 export const FADE_BLACK = 0x000000;
 export const FADE_RED = 0x300404;
+export const DEATH_FADE_IN = 0.6;
+export const DEATH_HOLD = 0.2;
+export const DEATH_FADE_OUT = 0.2;
 
 export class Fader {
   readonly mesh: Mesh;
@@ -12,6 +15,7 @@ export class Fader {
   private to = 0;
   private dur = 0;
   private t = 0;
+  private hold = -1; // seconds left of a timed hold before auto fade-out; <0 = none
   private resolve: (() => void) | null = null;
 
   constructor() {
@@ -38,6 +42,7 @@ export class Fader {
    * Colour applies immediately; fade-ins (opacity 0) keep the existing colour while fading out.
    */
   fadeTo(color: number, opacity: number, seconds: number): Promise<void> {
+    this.hold = -1;
     this.finish();
     if (opacity > 0) this.material.color.setHex(color);
     this.to = Math.min(1, Math.max(0, opacity));
@@ -53,9 +58,33 @@ export class Fader {
     });
   }
 
+  /** Death: fade to red 0.5 over 0.6 s, hold 0.2 s, auto fade out over 0.2 s (head-locked for <= 1 s total). */
+  death(): Promise<void> {
+    const p = this.fadeTo(FADE_RED, 0.5, DEATH_FADE_IN);
+    this.hold = DEATH_HOLD;
+    return p;
+  }
+
+  /** Respawn blink: black in 0.1 s, out 0.25 s. Resolves when fully clear (call teleport after the first stage via onDark). */
+  respawn(onDark?: () => void): Promise<void> {
+    return this.fadeTo(FADE_BLACK, 1, 0.1).then(() => {
+      onDark?.();
+      return this.fadeTo(FADE_BLACK, 0, 0.25);
+    });
+  }
+
   /** Per frame. */
   update(dt: number): void {
-    if (!this.resolve) return;
+    if (!this.resolve) {
+      if (this.hold >= 0 && this.opacity > 0) {
+        this.hold -= dt;
+        if (this.hold < 0) {
+          this.hold = -1;
+          void this.fadeTo(FADE_BLACK, 0, DEATH_FADE_OUT);
+        }
+      }
+      return;
+    }
     this.t += dt;
     const k = Math.min(1, this.t / this.dur);
     this.apply(this.from + (this.to - this.from) * k);

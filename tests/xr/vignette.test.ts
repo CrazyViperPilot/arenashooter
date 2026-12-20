@@ -108,3 +108,101 @@ describe('Haptics', () => {
     expect(calls.length).toBe(4);
   });
 });
+
+describe('M4 comfort polish', () => {
+  const idle = { speed: 0, moveSpeed: 5, turnRate: 0, airborne: false };
+  const FRAME = 1 / 72;
+
+  /** Seconds the mesh stays visible after `trigger`, stepping at 72 Hz with idle input. */
+  function visibleSeconds(mesh: { visible: boolean }, step: () => void, limit = 5): number {
+    let t = 0;
+    while (t < limit) {
+      step();
+      if (!mesh.visible) return t;
+      t += FRAME;
+    }
+    return limit;
+  }
+
+  it('comfort vignette hides < 1 s after input stops at every level', () => {
+    for (const level of ['low', 'medium', 'high'] as const) {
+      const v = new Vignette(level);
+      for (let i = 0; i < 100; i++) v.update(FRAME, { speed: 5, moveSpeed: 5, turnRate: 3, airborne: true });
+      expect(v.mesh.visible).toBe(true);
+      expect(visibleSeconds(v.mesh, () => v.update(FRAME, idle))).toBeLessThan(1);
+    }
+  });
+  it('damage flash, snap pulse and blink are all < 1 s', () => {
+    const v = new Vignette('off');
+    v.damageFlash(100);
+    expect(visibleSeconds(v.mesh, () => v.update(FRAME, idle))).toBeLessThan(1);
+    const w = new Vignette('high');
+    w.snapTurnBlink();
+    w.update(FRAME, idle);
+    expect(w.mesh.visible).toBe(true);
+    expect(w.currentStrength).toBeGreaterThan(0);
+    expect(visibleSeconds(w.mesh, () => w.update(FRAME, idle))).toBeLessThan(1);
+  });
+  it('blink works even at level off', () => {
+    const v = new Vignette('off');
+    v.snapTurnBlink();
+    v.update(FRAME, idle);
+    expect(v.mesh.visible).toBe(true);
+  });
+  it('per-level inner edge: high starts earlier than low', async () => {
+    const m = await import('../../src/xr/Vignette');
+    expect(m.VIGNETTE_INNER_BY_LEVEL.high).toBeLessThan(m.VIGNETTE_INNER_BY_LEVEL.medium);
+    expect(m.VIGNETTE_INNER_BY_LEVEL.medium).toBeLessThan(m.VIGNETTE_INNER_BY_LEVEL.low);
+  });
+  it('fader death fade is gone within 1 s; respawn blink clears', async () => {
+    const f = new Fader();
+    void f.death();
+    f.update(FRAME);
+    expect(f.mesh.visible).toBe(true);
+    expect(visibleSeconds(f.mesh, () => f.update(FRAME), 3)).toBeLessThanOrEqual(1.05);
+    expect(f.current).toBe(0);
+    let dark = false;
+    const p = f.respawn(() => (dark = true));
+    for (let i = 0; i < 100; i++) {
+      f.update(FRAME);
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    await p;
+    expect(dark).toBe(true);
+    expect(f.mesh.visible).toBe(false);
+  });
+  it('pause dim persists (explicit fadeTo has no auto hold)', () => {
+    const f = new Fader();
+    void f.fadeTo(0, 0.4, 0.15);
+    for (let i = 0; i < 300; i++) f.update(FRAME);
+    expect(f.current).toBeCloseTo(0.4);
+  });
+  it('haptic patterns are distinct per weapon, damage scales, detent/ready/pickup fire', async () => {
+    const calls: Array<[number, number]> = [];
+    const gp = { hapticActuators: [{ pulse: (v: number, ms: number) => (calls.push([v, ms]), Promise.resolve(true)) }] } as unknown as Gamepad;
+    const h = new Haptics(() => gp, () => ({ haptics: 1 }));
+    const ids = ['pulse', 'shotgun', 'plasma', 'rocket', 'rail'] as const;
+    for (const id of ids) h.fire('right', id);
+    const keys = new Set(calls.map((c) => `${c[0]}/${c[1]}`));
+    expect(keys.size).toBe(5);
+    expect(calls[1]![0]).toBeGreaterThan(calls[0]![0]);
+    calls.length = 0;
+    h.damage(10);
+    h.damage(60);
+    expect(calls[calls.length - 1]![0]).toBeGreaterThan(calls[0]![0]);
+    expect(calls[calls.length - 1]![1]).toBeGreaterThan(calls[0]![1]);
+    calls.length = 0;
+    h.railReady('right');
+    h.wheelDetent('right');
+    h.pickup('left');
+    expect(calls.length).toBe(3);
+  });
+  it('hit indicator intensity scales with damage and fades < 1 s', async () => {
+    const { hitIntensity, INDICATOR_FADE } = await import('../../src/ui/HitIndicators');
+    expect(hitIntensity(5)).toBeCloseTo(0.45);
+    expect(hitIntensity(100)).toBe(1);
+    expect(hitIntensity(30)).toBeGreaterThan(hitIntensity(15));
+    expect(INDICATOR_FADE).toBeLessThan(1);
+  });
+});

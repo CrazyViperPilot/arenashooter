@@ -247,3 +247,14 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - **Damage feedback**: `GameSession` uses `damage.amount` (health + armor removed) for the damage haptic and vignette pulse (min 10); the health / armor delta bookkeeping is gone.
 - **Smoke**: `runSmoke({ map, bots, seconds, difficulty?, renderEverySec? })` (arena run; defaults medium / 5 s). `npm run smoke -- --perf` runs 7 Nightmare bots per arena for 60 s with a render every 0.5 s of sim time and applies the arena budgets (≤ 80 calls). Measured: peak 36 / 33 / 32 calls, Node sim 0.035–0.046 ms/tick.
 - Review harness (not committed): `runBotMatch` from `tests/ai/bots.sim.test.ts` plus per-weapon kill / fire / hold time, pickups by kind, pad uses, spawn deaths < 2 s; spawn view probe = eye-height ray fan ±45° per spawn (flag < 5 m within ±30°).
+
+## T4.5a Announcer clips
+- `src/config/announcer.ts`: 27 `AnnouncerLineId`s (three/two/one/engage, first_blood, double/triple/quad_kill, massacre, streak_5/10/15, lead_taken/tied/lost, frags_3/2/1, time_5min/1min/10s, sudden_death, victory, defeat, draw, prepare, respawn_ready), `ANNOUNCER_LINES` {text, priority 1–10, file `audio/announcer/<id>.ogg`}, MIN_GAP 0.3 s, MAX_AGE 2 s, MAX_QUEUE 4, fallback rate 1.0 / pitch 0.6.
+- `npm run gen:announcer` (espeak-ng en-us+m3 -s 145 -p 30 → ffmpeg pitch ×0.9, EQ, compressor, aecho, trim, loudnorm −16 LUFS, Opus 36k). 131 KB total, 0.46–1.65 s.
+
+## T4.6 Comfort and feedback polish
+- Vignette ramp start per level (`VIGNETTE_INNER_BY_LEVEL` low 0.40 / med 0.30 / high 0.22), release 0.2 s. `vignette.damageFlash(amount)` (works at level off), `vignette.snapTurnBlink()` (0.1 s).
+- `fader.death()` (red 0.5, auto-clears within 1 s) replaces `fadeTo(FADE_RED,0.5,1)`; `fader.respawn(onDark?)` → promise.
+- Haptics: `haptics.fire(hand, weaponId)` (pulse 0.15/18, shotgun 1.0/70, plasma 0.3/45, rocket 0.8/110, rail 1.0/22), `railReady(hand)`, `wheelDetent(hand)`, `damage(amount)` scales duration; `pulse(..., weak?)`.
+- HitIndicators intensity `hitIntensity(amount)` 0.45→1.0.
+- T4.7 TODO: add `Settings.snapBlink` and call `snapTurnBlink()` when on; replace GameSession call sites (death/respawn fades, damagePulse→damageFlash, h.pulse→haptics.fire).

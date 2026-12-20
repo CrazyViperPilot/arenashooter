@@ -31,6 +31,11 @@ export function indicatorAlpha(age: number, intensity: number): number {
   return age >= INDICATOR_FADE ? 0 : intensity * (1 - age / INDICATOR_FADE);
 }
 
+/** Arc starting alpha from damage amount: 0.45 at <=10 up to 1 at 50+. */
+export function hitIntensity(amount: number): number {
+  return Math.min(1, Math.max(0.45, 0.45 + (0.55 * (amount - 10)) / 40));
+}
+
 export class HitIndicators {
   readonly mesh: Mesh;
   private readonly geometry = new BufferGeometry();
@@ -103,7 +108,7 @@ export class HitIndicators {
 
   private onDamage(e: Extract<GameEvent, { type: 'damage' }>): void {
     if (e.victim !== this.ownerId || e.attacker === e.victim || e.dir === null) return;
-    this.addHit(e.dir[0], e.dir[2], 1);
+    this.addHit(e.dir[0], e.dir[2], hitIntensity(e.amount));
   }
 
   /** Once per render frame (works in XR and desktop; reads the camera's world matrix for the head yaw). */

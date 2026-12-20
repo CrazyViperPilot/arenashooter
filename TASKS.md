@@ -310,6 +310,14 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Extend automated coverage and review [paired fixed-step captures](docs/enemy-animation/README.md) across the three arenas with `npm run screenshots:animations`.
 - [ ] Profile seven active opponents in stereo on a physical Quest 3 in Balanced at 72 Hz and Performance at 90 Hz. Inspect floor contact, aim and comfort at speed and after sustained play.
 
+## Graphics package 3 — Lighting, materials and atmosphere
+
+- [x] Tune the three arena palettes, static lighting, AO, fog and emissive hierarchy while preserving gameplay and enemy contacts.
+- [x] Add deterministic deck, steel, ceramic and grating detail. Pack normals and roughness for selected Standard surfaces. Keep Lambert on Performance.
+- [x] Stabilise the light count across Quality map transitions. Exercise 15 seven-bot loads with `npm run test:lighting` after building.
+- [x] Capture and visually review [paired lighting plates](docs/lighting-materials/README.md) with `npm run screenshots:lighting`, plus movement, animation and range checks.
+- [ ] Measure sustained 72 Hz Balanced and 90 Hz Performance on Quest 3. Verify stereo highlights, temporal aliasing, actual GPU memory, load times, first XR shaders and thermal stability with seven bots.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

@@ -3,7 +3,9 @@
 Game title **ArenaShooter** (repo/package `arenashooter`; the title lives in `GAME_TITLE` in src/core/types.ts). Private hobby project for the owner only — no public release, store listing or marketing work.
 A fast, single-player VR arena shooter (deathmatch vs. bots) for **Meta Quest 3**, running as a **WebXR app in the Quest Browser**, with a full desktop fallback (mouse + keyboard) used for development and headless tests.
 
-This document is the contract for all implementation agents. **File names, type names, function signatures and numbers in here are binding.** If something is missing, choose the simplest solution consistent with this document and mention it in your task report. Contract changes are made by the coordinator, in this file, in the same commit as the code change.
+**Status (2026-12-20): this document now reflects the code as of 2026-12-20** (M1–M5 implemented; file names, signatures and numbers were checked against `src/`). `docs/INTEGRATION_NOTES.md` is the per-task change log: it records, task by task, why and when something deviated from the original design; its content is folded in below, so read it only for history and rationale. Where the two differ, the code wins. Areas the bug-bash task (T5.4) may still change (explosion and glow comfort caps, SFX loudness, audio / visibility handling in XR) are described generically; check the code for exact numbers there. Nothing has been tested on a real Quest 3 yet; all "feel" values (aim offset, haptics, loudness, vignette, explosion brightness) are guesses.
+
+Originally this document was the contract for all implementation agents: file names, type names, function signatures and numbers in here are binding, and a contract change goes into this file in the same commit as the code change.
 
 Conventions used below: units are **metres, seconds, radians** (degrees only where a field name ends in `Deg`). Y is up, three.js right-handed coordinates, "forward" is −Z. **Yaw** is rotation about +Y as in `Object3D.rotation.y` (positive = counter-clockwise seen from above). Forward vector for yaw θ: `(-sin θ, 0, -cos θ)`; right vector: `(cos θ, 0, -sin θ)`.
 
@@ -15,11 +17,11 @@ Conventions used below: units are **metres, seconds, radians** (degrees only whe
 - Deathmatch vs. 1–7 bots on 3 original arenas (plus a greybox test map), difficulty Easy / Medium / Hard / Nightmare, frag limit and/or time limit, rematch.
 - 5 weapons (Pulse Rifle, Shotgun, Plasma Gun, Rocket Launcher, Railgun), pickups (health, mega health, 3 armor tiers, weapons, ammo) with respawn timers, jump pads, multi-level arenas.
 - Bots with nav-graph pathfinding, item seeking, strafing, skill-scaled aim.
-- VR comfort: snap/smooth turn, comfort vignette, seated mode, left-handed mode, selectable locomotion speed.
-- Original look and sound: everything (geometry, textures, SFX) is generated in code; announcer clips are generated offline with espeak-ng and committed.
+- VR comfort: snap/smooth turn (snap blink), comfort vignette, seated mode with height calibration, left-handed mode, selectable locomotion speed, reduced knockback by default, colour-blind bot palette.
+- Original look and sound: everything (geometry, textures, SFX, ambience) is generated in code; announcer clips are generated offline with espeak-ng + ffmpeg and committed.
 
 ### 1.2 Goals (priority order)
-1. **Stable 72 Hz on Quest 3** in the Quest Browser (90 Hz with the "performance" preset). Frame rate beats visual richness.
+1. **Stable 72 Hz on Quest 3** in the Quest Browser (90 Hz with the "performance" preset). Frame rate beats visual richness. Load time does not matter much: 1–5 s for the menu or an arena is fine (owner decision, 2026-12-20); what counts is no hitch during a match.
 2. **Comfort**: no forced camera motion, no head bob, no camera shake in VR, short acceleration ramps, optional vignette.
 3. **Arena feel**: fast, readable fights, strong audio-visual feedback, item control, verticality.
 4. **Testability**: the simulation runs headless in Node (Vitest) and in headless Chromium via a debug hook; it is deterministic for a given seed.
@@ -36,9 +38,9 @@ Multiplayer / netcode, teams / CTF, hand-tracking gameplay (controllers only; ha
 - **Use the classic `THREE.WebGLRenderer`** (WebGL2) with `renderer.xr`.
 - **No multiview.** In r187, `OVR_multiview2` multiview exists only in the node-based renderer (`three/webgpu` `WebGPURenderer` with the WebGL fallback backend, option `multiview: true`; see `src/renderers/common/XRManager.js`). That renderer needs node materials (no `ShaderMaterial` / `onBeforeCompile`), is less proven on Quest and its WebGPU-XR path does not support multiview yet. The classic `WebXRManager` renders the `ArrayCamera` **once per eye**: every draw call is issued twice. **All draw-call budgets below are per eye.**
 - The classic manager automatically uses `XRProjectionLayer` (WebXR Layers) when available, so `fixedFoveation` and the framebuffer scale work. We request `'layers'` as an optional feature.
-- Context attributes: `antialias: true` (4× MSAA on the XR layer, cheap on the tiled Adreno GPU), `alpha: false`, `stencil: false`, `depth: true`, `powerPreference: 'high-performance'`.
+- Context attributes: `antialias: true` (MSAA on the XR layer, cheap on the tiled Adreno GPU), `alpha: false`, `stencil: false`, `depth: true`, `powerPreference: 'high-performance'`.
 - `renderer.outputColorSpace = SRGBColorSpace`, `toneMapping = ACESFilmicToneMapping`, exposure from theme (default 1.0). Tone mapping is applied in-shader for XR render targets; no post-processing passes. UI materials use `toneMapped: false`.
-- Revisit the multiview decision only if the M5 performance pass misses the budget after the instancing and merging rules are followed (see §13).
+- The M5 performance pass met the desktop budgets with the instancing and merging rules (§2.7), so the multiview decision stays closed unless the Quest GPU measurements say otherwise (§13).
 
 ### 2.2 Frame time budget
 | | 72 Hz (13.9 ms) | 90 Hz (11.1 ms) |
@@ -58,8 +60,8 @@ Multiplayer / netcode, teams / CTF, hand-tracking gameplay (controllers only; ha
 | Draw calls per eye (×2 issued in XR) | ≤ 80 | 120 |
 | Triangles per eye (visible) | ≤ 150 k | 250 k |
 | Static level triangles per arena | ≤ 60 k | 90 k |
-| Bot triangles (each, incl. held weapon) | ≤ 1.5 k | 2.5 k |
-| Viewmodel triangles | ≤ 4 k | 6 k |
+| Bot triangles (each, incl. held weapon) | ≤ 1.5 k (≈ 0.6 k built) | 2.5 k |
+| Viewmodel triangles | ≤ 4 k (≈ 0.6–0.7 k built, LOD ≤ 216) | 6 k |
 | Shader programs (`renderer.info.programs.length`) | ≤ 24 | 32 |
 | GPU texture memory | ≤ 48 MB | 64 MB |
 | Realtime lights | 1 `HemisphereLight` + 1 `DirectionalLight` (no shadows) | + 1 pooled `PointLight` in "quality" preset only |
@@ -67,18 +69,18 @@ Multiplayer / netcode, teams / CTF, hand-tracking gameplay (controllers only; ha
 | Simultaneous audio voices | 24 (10 HRTF) | — |
 | Bots | 7 | 7 |
 | JS heap | ≤ 150 MB | — |
-| Load time to menu / map load on Quest | ≤ 4 s / ≤ 2 s | — |
+| Load time to menu / map load on Quest | 1–5 s is fine (no hard target; the earlier ≤ 4 s / ≤ 2 s and ≤ 150 ms nav targets were dropped) | — |
 
-Draw-call allocation guide (per eye): static level ≤ 10 (one merged mesh per material slot), sky 1, jump pads 2, pickups ≤ 14, bots ≤ 12 (6 instanced body parts + 5 instanced held weapons + 1 visor), projectiles + trails + particles + beams + muzzle flashes ≤ 7, viewmodel + controllers ≤ 6, UI (HUD, feed, announcements, reticle, laser, vignette, fader) ≤ 8. Sum ≈ 60.
+Draw-call allocation guide (per eye), as built: static level ≈ 7 (one merged mesh per used material slot), sky ≤ 1 (no dome in the roofed arenas), jump pads and pedestal rings 1 (`FloorDiscs`), pickups 1 (one `BatchedMesh`; falls back to one call per pickup if the browser lacks `WEBGL_multi_draw`, to be checked on Quest), bots 10 (5 instanced body-part meshes + 5 instanced held weapons, for any bot count), effects 7 (`Beams`, `GlowSprites`, additive and alpha particle pools, rocket mesh, plus the two above), viewmodel + controllers ≤ 6, UI panels (HUD, feed, announcements, wheel, reticle, laser, vignette, fader) ≤ 8. Measured totals are 22–25 calls per eye in a match, peak ≤ 28 (§2.7); the budget above leaves ample headroom.
 
 ### 2.4 Rules (mandatory)
-1. **Merged static geometry**: one `Mesh` per material slot per arena (`BufferGeometryUtils.mergeGeometries` from `three/addons/utils/BufferGeometryUtils.js`), `matrixAutoUpdate = false`, `matrixWorldAutoUpdate` disabled after placement.
-2. **Instancing** for everything that repeats: bot body parts, held weapons, pickups, projectiles, muzzle flashes, particles, jump-pad rings. Dynamic `InstancedMesh` uses `frustumCulled = false` (arenas are compact) and only uploads changed ranges.
+1. **Merged static geometry**: one `Mesh` per material slot per arena (`mergeGeometries` from `three/examples/jsm/utils/BufferGeometryUtils.js`), `matrixAutoUpdate = false` on the level group and its meshes.
+2. **Instancing** for everything that repeats: bot body parts and held weapons (`InstancedMesh`), pickups (`BatchedMesh`), glow sprites (muzzle flashes, impact flashes, rings, pickup halos, plasma bolts), floor discs (pad rings, pedestal respawn rings), particles. Dynamic instanced meshes use `frustumCulled = false` (arenas are compact) and upload only the active range (`render/effects/updateRange.ts: persistentRange()` for attributes always uploaded as `[0, count)`).
 3. **Pools** for projectiles, particles, beams, audio voices, events consumers. Everything is allocated at load / map load.
 4. **Zero allocations in per-tick and per-frame hot paths** (physics, AI tick, view sync, particles, audio update): use module-level scratch objects named `_v1`, `_q1`, … that are never returned to callers. Allowed allocations: `GameEvent` objects (< 200 / s), `AudioBufferSourceNode`s (WebAudio requires new ones), UI redraw strings.
-5. **No shader compiles or texture uploads during play**: after building a map, call `renderer.compileAsync(scene, camera)` with all pooled effects present (hidden via `count = 0`, not `visible = false` alone), and `renderer.initTexture()` for every texture.
-6. **No long tasks while presenting**: map loading is split into steps with `await nextFrame()` between them, behind the fader (§6.9).
-7. Materials: `MeshStandardMaterial` (roughness/metalness, small PMREM env map) for the "balanced"/"quality" presets; `MeshLambertMaterial` for "performance"; emissive trims, holograms and effects use `MeshBasicMaterial` or small `ShaderMaterial`s. Avoid transparency on large surfaces (overdraw). No `MeshPhysicalMaterial`.
+5. **No shader compiles or texture uploads during play**: `GameRenderer.precompile()` (env map ensured at construction, then `compileAsync` with a `compile` fallback, then `initTexture` over `allTextures()` and every scene material / uniform texture) runs after the map is built, with all pooled effects present (hidden via `count = 0`, not `visible = false` alone). Anything created lazily afterwards (instance colour / matrix textures of `InstancedMesh` / `BatchedMesh`, a light-count change) causes a mid-match compile: create such resources before the precompile. three r187 keeps every compiled program until `material.dispose()`, so `GameRenderer.releasePrograms()` is called before a recompile whose program keys change (quality change, direct start with a different quality). The smoke test asserts `programsStart === programs`.
+6. **No long tasks while presenting**: map loading is split into steps with `await nextFrame()` (60 ms timeout fallback) between them, behind the fader (§6.9). Nav generation stays one synchronous call (cold 63–95 ms in Node); time-slicing it was dropped with the load-time target.
+7. Materials: `MeshStandardMaterial` (roughness/metalness, small PMREM env map) for the "balanced"/"quality" presets; `MeshLambertMaterial` for "performance"; emissive trims, holograms and effects use `MeshBasicMaterial` or small `ShaderMaterial`s. Avoid transparency on large surfaces (overdraw). No `MeshPhysicalMaterial`. Transparent `DoubleSide` materials set `forceSinglePass = true` (no second program). Persistent materials that outlive a match register with `registerPersistentMaterial`; never share one material between an `InstancedMesh` and a plain `Mesh` (three keeps both programs). Geometries that should share a program carry the same attribute set (e.g. glow / trim / pad / visor geometries have no normals).
 8. Fog (`THREE.Fog`, linear) per theme; camera `near = 0.05`, `far = 150`.
 9. No `scene.traverse` per frame, no `Raycaster` against the level (use `CollisionWorld`), UI raycasts only against the handful of panel meshes.
 
@@ -89,10 +91,10 @@ Draw-call allocation guide (per eye): static level ≤ 10 (one merged mesh per m
 | `balanced` (default) | 1.0 | 0.6 | Standard + env | no | 512 / 64 | yes |
 | `quality` | 1.2 | 0.3 | Standard + env | yes | 512 / 64 | yes |
 
-`setFramebufferScaleFactor` only applies to the next XR session (UI says "applies on next Enter VR"). `Settings.refreshRate` (72 | 90) is applied via `session.updateTargetFrameRate()` if `session.supportedFrameRates` contains it.
+Foveation and framebuffer scale come from `XR_QUALITY` in `xr/XRSession.ts`; `setFramebufferScaleFactor` only applies to the next XR session. Quality changes made in the menu apply to the next match (`App.syncMenuQuality`). `Settings.refreshRate` (72 | 90) is applied via `session.updateTargetFrameRate()` if `session.supportedFrameRates` contains it, live in XR. The pooled point light of the `quality` preset is added by `FxDirector.setQuality()` before the precompile; `App` keeps a zero-intensity `menuLight` in the lobby in that preset so lobby and match have the same light count (a changed light count recompiles every lit material).
 
 ### 2.6 Measuring
-- `debug/StatsPanel.ts`: FPS / frame ms (CPU), sim ms, draw calls, triangles, programs, geometries, textures; DOM overlay on desktop, small world-space panel in VR (toggle in settings `showStats`).
+- `debug/StatsPanel.ts`: FPS / frame ms (CPU), sim ms, draw calls, triangles, programs, geometries, textures; DOM overlay on desktop, small world-space panel in VR (toggle in settings `showStats` or `?stats=1`).
 - `renderer.info.render.calls` after a desktop render equals the **per-eye** count; the smoke test asserts it (§11).
 
 ### 2.7 Measured (desktop headless, 2026-12-20) - T5.1
@@ -110,7 +112,7 @@ Environment: headless Chromium (SwiftShader, so **no GPU timings**), Node 22 for
 | Particle peak, 7 nightmare bots (additive / alpha) | 512 / 64 | 314-469 / 46-60 | 315-403 / 46-57 (firefight 481 / 54); **0 dropped, 0 stolen** on every arena, seeds 1-4 | - |
 | Allocation rate, firefight proto (8 shooters, 30 s window, V8 sampling heap profiler, per sim-second) | ~0 in hot paths | 1.56 MB/s | **~0.97 MB/s (-38 %)** (includes the harness and three.js uniform upload boxing at ~15 renders / s) | JS heap / GC pauses in the Chrome timeline |
 | Allocation rate, 7 nightmare bots on foundry (per sim-second) | - | not measured | 1.3 MB/s, dominated by the AI tick and V8 number boxing in cold (non-optimised) code | - |
-| Nav generation, first call in a fresh process (Node; foundry / reactor / spire) | <= 150 ms on Quest | 127 / 212 / 148 ms | **94 / 95 / 63 ms** (browser first build: 26 / 43 / 13 ms vs 43 / 71 / 21 ms before) | desktop x 3-4: warm 70-90 ms, cold 190-380 ms; **measure** |
+| Nav generation, first call in a fresh process (Node; foundry / reactor / spire) | no hard target (was <= 150 ms on Quest; dropped, 1-5 s load is fine) | 127 / 212 / 148 ms | **94 / 95 / 63 ms** (browser first build: 26 / 43 / 13 ms vs 43 / 71 / 21 ms before) | desktop x 3-4: warm 70-90 ms, cold 190-380 ms; **measure** |
 | Nav generation, warm median | - | 34 / 48 / 18 ms | 24 / 22 / 15 ms | - |
 | Geometry build (1 m cells; foundry / reactor / spire) | - | 18 / 19 / 9 ms (2 m cells 10 / 8 / 5 ms) | unchanged | x 3-4 |
 | Vertex bake (foundry / reactor / spire) | <= 800 ms on Quest | 65 / 40 / 16 ms | unchanged | x 3-4 = 60-230 ms expected |
@@ -126,7 +128,7 @@ Overdraw: `Particles` caps round sprites at 0.8 of the view distance in size (`P
 
 **Expected 90 Hz headroom (to confirm on Quest).** CPU per frame, desktop: view update 0.08 ms (firefight), simulation plus views 3.7-4.4 ms per sim-second with 3 medium bots and 9-14 ms per sim-second with 7 nightmare bots (0.15-0.25 ms per 60 Hz tick), 22-28 draw calls per eye. Even x4 for the Quest CPU this is well inside the 11.1 ms budget of §2.2; the open question is the GPU: 29-60 k triangles per eye, 0.81x-1.44x of the base resolution and the additive overdraw. Expectation: `performance` holds 90 Hz with margin (fewest pixels, fewest triangles, Lambert), `balanced` is the 72 Hz default with likely 90 Hz headroom in the smaller arenas (spire), `quality` is expected to need 72 Hz.
 
-**Still needs Quest measurement:** GPU frame time per preset and arena at 72 / 90 Hz; real nav / bake / map-build times on the device (nav is a single long task of 60-300 ms behind the fader; time-slicing it into frames is the fix if the Quest figure exceeds 150 ms); first-XR-frame shader compile (XR render target colour space); GC pauses and JS heap in a 10 minute match; overdraw cost of explosions and ring / glow sprites (GPU) and whether the 0.8 screen cap is enough; foveation level and framebuffer scale per preset; BatchedMesh multi-draw support for the pickups.
+**Still needs Quest measurement:** GPU frame time per preset and arena at 72 / 90 Hz; real nav / bake / map-build times on the device (nav is a single long task of 60-300 ms behind the fader; acceptable under the 1-5 s load-time decision, so no time-slicing is planned); first-XR-frame shader compile (XR render target colour space); GC pauses and JS heap in a 10 minute match; overdraw cost of explosions and ring / glow sprites (GPU) and whether the 0.8 screen cap is enough; foveation level and framebuffer scale per preset; BatchedMesh multi-draw support for the pickups.
 
 ---
 
@@ -136,13 +138,18 @@ Overdraw: `Particles` caps round sprites at 0.8 of the view distance in size (`P
 src/
   main.ts                    Bootstrap: create App, parse URL params, install debug hook.
   app/
-    App.ts                   Owns GameRenderer, XRSessionManager, PlayerRig, inputs, UiManager, AudioEngine;
-                             top-level state machine (boot→menu→loading→match→results); the frame loop (§5).
-    GameSession.ts           One match: CollisionWorld, World, NavGraph, BotManager and all match views/HUD;
-                             create(config) / step / sync / dispose(); rematch = dispose + create.
-    playerCommand.ts         PlayerCommandBuilder: InputActions (per frame) → ActorCommand (per tick), edge latching.
+    App.ts                   Owns GameRenderer, XRSessionManager, PlayerRig, inputs, UiManager, AppAudio, menus, lobby;
+                             top-level state machine (boot→menu→loading→match→results); the frame loop (§5);
+                             settings persistence and application; per-map collider + nav cache.
+    GameSession.ts           One match: World, BotManager, level / bot / pickup / projectile views, FxDirector, Viewmodel,
+                             HUD, wheel, kill feed, announcements, scoreboard, results, vignette, fader, GameAudio, haptics
+                             wiring; buildMapAssets(mapId) (colliders + nav, reused across rematches); advance / stepSim /
+                             updateViews / dispose; rematch = dispose + new session.
+    AppAudio.ts              App-lifetime audio: AudioEngine + Ambience + Announcer; prepare() at boot, unlock() on the first gesture.
+    ControllerNotice.ts      "Use your controllers" panel (hand tracking only / no controller).
+    playerCommand.ts         PlayerCommandBuilder: InputActions (per frame) → ActorCommand (per tick), edge latching, recenter.
   core/
-    types.ts                 Shared string unions & ids (ActorId, MapId, WeaponId, …), Vec3T, WEAPON_ORDER.
+    types.ts                 Shared string unions & ids (ActorId, MapId, WeaponId, …), Vec3T, WEAPON_ORDER, MAP_IDS / THEME_IDS / DIFFICULTY_IDS / MOVE_SPEED_IDS.
     loop.ts                  FixedStepper (accumulator, max steps, alpha).
     events.ts                EventBus<E> (typed, generic, no sim imports).
     pool.ts                  Pool<T>, RingBuffer<T>.
@@ -182,7 +189,7 @@ src/
     navgraph/NavGraph.ts     Nodes, links, nearest-node grid, findPath (wraps AStar).
     navgraph/generate.ts     generateNavGraph(map, col): sampling + link tests + pad links + hints.
     navgraph/astar.ts        AStar with binary heap and reusable typed-array buffers.
-    BotManager.ts            Owns brains; per-tick scheduling of think slices, LOS budget, path budget.
+    BotManager.ts            Owns brains and the PathQueue; per-tick scheduling of think slices, LOS budget, path budget.
     BotBrain.ts              State machine (roam / seekItem / engage / chase / retreat / dead) → ActorCommand.
     perception.ts            Time-sliced LOS checks, visibility cache, memory, hearing.
     aim.ts                   Aim model (reaction delay, error process, turn-rate limit, leading).
@@ -193,40 +200,44 @@ src/
     MapDef.ts                Map definition types (§4.12).
     helpers.ts               Authoring helpers: box(), ramp(), platform(), rotate180(), mirrorX(), ring8(), …
     registry.ts              MAPS: Record<MapId, MapDef>, MENU_MAPS list.
-    proto.ts                 Greybox test map (M1/M2).
+    proto.ts                 Greybox test map (debug only).
     foundry.ts               Arena "SLAGWORKS".
     reactor.ts               Arena "CRYO REACTOR".
     spire.ts                 Arena "VOID SPIRE".
     validate.ts              validateMap(map, col): structural checks used by tests and ?debug.
     builders/colliders.ts    MapDef → Brush[].
     builders/geometry.ts     MapDef → merged BufferGeometry per MatSlot (uv, normals, vertex colours, edge glow).
-    builders/bake.ts         Vertex lighting / AO bake into vertex colours (M4).
+    builders/bake.ts         Vertex lighting / AO bake into vertex colours.
   render/
     Renderer.ts              GameRenderer: WebGLRenderer, scene, camera, quality, stats, precompile.
     themes.ts                Theme table per ThemeId (palette, fog, lights, material specs).
     materials.ts             Shared material library per theme & quality.
-    textures.ts              Procedural CanvasTextures (panels, grate, hazard, tiles, grid, noise, glow sprite).
-    environment.ts           Lights, fog, PMREM env map (from three's RoomEnvironment), per theme.
-    Sky.ts                   Gradient sky dome ShaderMaterial (+ stars for spire).
+    textures.ts              Procedural DataTextures built from greyscale buffers, no canvas needed (panels, grate, hazard, tiles, grid, plain, noise, glow).
+    environment.ts           Lights, fog, shared PMREM env map (from three's RoomEnvironment), per theme; exposure.
+    Sky.ts                   Gradient sky dome ShaderMaterial (+ stars, nebula, ringed planet for spire; no dome in the roofed arenas).
     LevelView.ts             Builds / disposes the arena meshes from MapDef + theme.
     LobbyView.ts             Menu environment (small platform + sky).
     BotViews.ts              Instanced robot parts, procedural animation, hit flash, death burst trigger.
-    PickupViews.ts           Instanced pickup holograms, bob/spin, respawn visibility.
-    JumpPadViews.ts          Instanced animated pad rings.
-    ProjectileViews.ts       Instanced rockets / plasma bolts + trail emission.
+    PickupViews.ts           One BatchedMesh of pickup holograms, bob/spin, respawn visibility; halos / pedestal rings via GlowSprites / FloorDiscs.
+    JumpPadViews.ts          Animated pad rings (FloorDiscs).
+    ProjectileViews.ts       Rocket mesh, plasma bolts (sprites), trail emission.
     Reticle.ts               Aim dot at hit point, optional laser beam, hit marker.
     interp.ts                Interpolation helpers (lerpVec3, lerpAngle).
-    effects/Particles.ts     Instanced billboard particle systems (additive + alpha).
-    effects/Beams.ts         Rail beams and hitscan tracers (ribbon pool).
-    effects/MuzzleFlash.ts   Instanced muzzle flash sprites.
-    effects/FxDirector.ts    GameEvent → effect spawning (impacts, explosions, beams, flashes).
+    effects/Particles.ts     Instanced billboard particle systems (additive 512 + alpha 64).
+    effects/GlowSprites.ts   One additive InstancedMesh for every non-simulated glow quad (flashes, rings, halos, plasma, rocket flares).
+    effects/FloorDiscs.ts    One additive InstancedMesh of floor discs (jump-pad rings, pedestal respawn rings).
+    effects/FxAtlas.ts       Procedural 4×4 effect atlas shared by particles and glow sprites.
+    effects/Beams.ts         Rail beams and hitscan tracers (ribbon pool, 32).
+    effects/MuzzleFlash.ts   Muzzle flashes (drawn through GlowSprites).
+    effects/updateRange.ts   persistentRange(): allocation-free partial attribute uploads.
+    effects/FxDirector.ts    Owns the effect objects plus Pickup/Pad/ProjectileViews; GameEvent → effect spawning (impacts, explosions, beams, flashes).
     viewmodels/weaponModels.ts  Procedural geometry for the 5 weapons (viewmodel, pickup and bot LODs).
     viewmodels/Viewmodel.ts  Player weapon: attachment, switch/recoil/reload animation, on-gun ammo display.
   xr/
     XRSession.ts             XRSessionManager: support check, enter/exit, frame rate, foveation, visibility.
     PlayerRig.ts             Rig hierarchy (root / offset / camera), follows the player actor, tracking↔world.
     XRInput.ts               XRInputSource gamepads → InputActions (handedness, deadzones, snap turn, wheel).
-    ControllerModels.ts      Procedural controller stand-ins (off-hand) — no CDN models.
+    ControllerModels.ts      Procedural off-hand controller ("bracer wand" with wrist dock under the HUD) — no CDN models.
     Vignette.ts              Comfort vignette mesh + strength model.
     Fader.ts                 Full-view fade (black / red) for respawn, loading, pause.
     haptics.ts               Haptic pulse helper (gamepad.hapticActuators[0].pulse).
@@ -257,8 +268,8 @@ src/
   audio/
     AudioEngine.ts           AudioContext, buses, listener, voice pool with priorities.
     GameAudio.ts             GameEvent → positioned SFX; footsteps; local player feedback sounds.
-    Announcer.ts             Queue + priorities + cooldowns; clip playback; speechSynthesis fallback.
-    Ambience.ts              Per-theme looping ambience.
+    Announcer.ts             Queue + priorities + cooldowns; clip playback (WebAudioAnnouncerPlayer); speechSynthesis fallback.
+    Ambience.ts              Per-theme looping ambience (lobby + 3 arenas).
     synth/dsp.ts             Pure DSP on Float32Array (oscillators, noise, envelopes, biquads, distortion).
     synth/recipes.ts         SfxId union + parametric recipe per sound.
     synth/sfxBank.ts         Renders all recipes into AudioBuffers at load.
@@ -268,13 +279,15 @@ src/
     StatsPanel.ts            Performance overlay.
     DebugDraw.ts             Line rendering of nav graph, colliders, bot paths.
   types/
-    webxr-augment.d.ts       Missing typings: XRSession.updateTargetFrameRate/supportedFrameRates, GamepadHapticActuator.pulse.
+    webxr-augment.d.ts       Reserved for missing XR typings; currently empty (`@types/webxr` covers what is used).
 scripts/
-  smoke.mjs                  Headless Playwright smoke test (exists).
+  smoke.mjs                  Headless Playwright smoke test (§11.2).
   gen-announcer.mjs          Offline announcer clip generation (espeak-ng + ffmpeg).
-  screenshots.mjs            Headless per-map screenshots for visual review (M4).
-public/audio/announcer/*.ogg Generated announcer clips (Ogg Opus, mono, 48 kbps).
-tests/                       Vitest, mirrors src/ (tests/sim/movement.test.ts …), environment "node".
+  screenshots.mjs            Headless per-arena screenshots (11 PNGs) for visual review.
+public/audio/announcer/*.ogg Generated announcer clips (27 files, Ogg Opus, mono, 36 kbps, ≈ 131 KB).
+tests/                       Vitest, mirrors src/ (tests/sim/…, tests/ai/…, tests/balance/… incl. gated soak / sweep), environment "node".
+docs/                        HANDOFF.md (state, open work), INTEGRATION_NOTES.md (per-task change log).
+.github/workflows/static.yml Typecheck + test + build → GitHub Pages on push to main (§12).
 ```
 
 ### 3.1 Dependency rules
@@ -314,6 +327,7 @@ export type PickupKind =
 export type DamageCause = WeaponId | 'void' | 'world';
 export type MatchPhase = 'countdown' | 'playing' | 'overtime' | 'ended';
 export const GAME_TITLE = 'ArenaShooter';
+// Also exported: MAP_IDS, THEME_IDS, DIFFICULTY_IDS, MOVE_SPEED_IDS (validation / menus).
 ```
 
 ### 4.2 Constants — `config/constants.ts`
@@ -334,7 +348,7 @@ export const GRAVITY = 18;
 export const MOVE_SPEED: Readonly<Record<MoveSpeedId, number>> = { comfort: 3.5, standard: 5.0, fast: 6.5 };
 export const GROUND_ACCEL = 30;
 export const AIR_ACCEL = 3;
-export const FRICTION = 10;
+export const FRICTION = 20;                    // M1 review (VR comfort): stop from 5 m/s in ≈ 0.1 s; was 10 (≈ 0.21 s)
 export const STOP_SPEED = 1.5;
 export const JUMP_VELOCITY = 5.4;              // apex ≈ 0.81 m, airtime ≈ 0.6 s
 export const STEP_HEIGHT = 0.45;
@@ -409,10 +423,10 @@ export interface InputActions {
   readonly dominantGrip: TrackedPose;
   readonly offhandGrip: TrackedPose;
   // UI pointer (menus). XR: last hand that pulled its trigger; desktop: mouse ray. Tracking space.
-  readonly pointer: TrackedRay & { hand: Hand | 'mouse'; selectPressed: boolean; selectHeld: boolean };
+  readonly pointer: PointerRay;    // TrackedRay & { hand: Hand | 'mouse'; selectPressed: boolean; selectHeld: boolean }
 }
 export function createInputActions(): InputActions;
-export function resetFrameEdges(a: InputActions): void;   // clears edge fields, turnDelta, pitchDelta, selectWeapon
+export function resetFrameEdges(a: InputActions): void;   // clears edge fields, turnDelta + snapTurn, pitchDelta, selectWeapon, pointer.selectPressed
 ```
 
 ### 4.4 ActorCommand — `sim/ActorCommand.ts`
@@ -454,8 +468,11 @@ export class PlayerCommandBuilder {
   accumulate(a: InputActions): void;
   /** Per sim tick: write into cmd. Edges and turnDelta go to the first tick after they happened, then reset. */
   writeTo(cmd: ActorCommand): void;
-  /** While menus / wheel are open: suppress fire, movement, weapon edges. */
-  setSuppressed(s: { fire?: boolean; move?: boolean; weapons?: boolean }): void;
+  /** While menus / wheel are open: suppress fire, movement, weapon edges (turning is never suppressed). */
+  setSuppressed(s: Suppression): void;                 // Suppression = { fire?, move?, weapons? }
+  /** Recenter (reference-space reset): the head jump is absorbed by the rig, not read as roomscale walking. */
+  markRecenter(): void;
+  takeRecenter(): RecenterDelta | null;                // consumed by GameSession → applyRecenter(player, delta) (xr/PlayerRig.ts)
 }
 ```
 
@@ -493,6 +510,10 @@ export class Actor {
   stepAccum = 0;                          // footstep distance accumulator
   readonly cmd: ActorCommand = createCommand();
   readonly home = new Vector3(); homeYaw = 0;   // dummies: fixed spot
+  // Additions to the original design: movement bookkeeping and bot speed scale
+  readonly lastFreePos = new Vector3();   // last position known to be outside solid (stuck recovery)
+  lastSpawn = -1;                         // index into map.spawns of the previous spawn (no immediate repeat)
+  moveSpeedScale = 1;                     // bots: DifficultyProfile.moveSpeedScale; multiplies world.moveSpeed
 
   constructor(id: ActorId, kind: ActorKind, name: string, color: number);
   savePrev(): void;                      // prevPos, prevRigOrigin, prevRigYaw
@@ -537,7 +558,7 @@ export class World {
 ```ts
 step(): void {
   this.tick++; this.time = this.tick * SIM_DT;
-  for (const a of this.actors) a.savePrev();
+  for (const a of this.actors) a.savePrev();             // (the code uses indexed loops instead of for…of: no iterator allocation)
   for (const p of this.projectiles) if (p.active) p.prevPos.copy(p.pos);
   updateMatch(this);                                     // sim/match.ts: phase timers, countdown events
   const frozen = this.match.phase === 'countdown' || this.match.phase === 'ended';
@@ -556,18 +577,18 @@ step(): void {
   for (const a of this.actors) clearEdges(a.cmd);
 }
 ```
-Commands are written into `actor.cmd` **before** `step()` (player by `GameSession`, bots by `BotManager.update()`).
+Commands are written into `actor.cmd` **before** `step()` (player by `GameSession`, bots by `BotManager.update()`). `World` has no `Settings`: the player's auto-switch on pickup is done by `GameSession` on the `pickup` event (`autoSwitchOnPickup(player, PICKUPS[kind].weapon, settings.autoSwitch)`); bots use `'better'`. `start()` creates the player (id 0, unless `config.spectate`) and dummies only when no actors were added beforehand; callers that add actors themselves add the player first.
 
-Subsystem exports (exact names; stubs created in M1 use these signatures):
+Subsystem exports (exact names):
 | File | Exports |
 |---|---|
 | `sim/tracking.ts` | `resolveView(world, actor, frozen)`, `followRig(actor, delta: Vector3)`, `placeRigAtSpawn(actor, pos: Vector3, yawRad: number)` |
 | `sim/movement.ts` | `moveActor(world, actor)` |
-| `sim/weapons.ts` | `updateWeapon(world, actor)`, `giveWeapon(actor, id: WeaponId, ammo: number): boolean`, `giveAmmo(actor, id: WeaponId, amount: number): boolean` |
+| `sim/weapons.ts` | `updateWeapon(world, actor)`, `giveWeapon(actor, id: WeaponId, ammo: number): boolean`, `giveAmmo(actor, id: WeaponId, amount: number): boolean`, `requestWeaponSwitch(actor, id)`, `autoSwitchOnPickup(actor, id, 'never' \| 'better' \| 'always')`, `totalAmmo(actor, id)`; pulse ammo regen lives in `updateWeapon` |
 | `sim/hitscan.ts` | `fireHitscan(world, actor, def: WeaponDef)` |
 | `sim/projectiles.ts` | `spawnProjectile(world, owner: Actor, def: WeaponDef, origin: Vector3, dir: Vector3): Projectile \| null`, `updateProjectiles(world)` |
 | `sim/damage.ts` | `applyDamage(world, victim, info)`, `createDamageInfo(): DamageInfo` |
-| `sim/pickups.ts` | `createPickupStates(map): PickupState[]`, `updatePickups(world)` |
+| `sim/pickups.ts` | `createPickupStates(map): PickupState[]`, `updatePickups(world)`, `canTakePickup(actor, def)` (also used by bot goals) |
 | `sim/jumpPads.ts` | `createPadStates(map): JumpPadState[]`, `updateJumpPads(world)`, `computeLaunch(from, to, apex, g, out)` |
 | `sim/spawns.ts` | `pickSpawn(world, actor): SpawnDef`, `respawnActor(world, actor)` |
 | `sim/status.ts` | `updateStatus(world, frozen)` |
@@ -602,6 +623,7 @@ export function pointInBrush(b: Brush, p: Vector3): boolean;
 export class CollisionWorld {
   constructor(brushes: Brush[], cellSize?: number);   // default cell 4 m, 2D grid over XZ
   readonly brushes: readonly Brush[];
+  // also: traceBoxBruteForce(...) (test reference)
   /** start/end are box CENTRES. half = box half extents. */
   traceBox(start: Vector3, end: Vector3, half: Vector3, out: TraceResult): TraceResult;
   traceRay(start: Vector3, end: Vector3, out: TraceResult): TraceResult;
@@ -613,7 +635,9 @@ export class CollisionWorld {
 export function rayCapsule(origin: Vector3, dir: Vector3, maxDist: number, a: Vector3, b: Vector3, radius: number): number;
 export function closestPointOnSegment(a: Vector3, b: Vector3, p: Vector3, out: Vector3): Vector3;
 ```
-`maps/builders/colliders.ts`: `export function buildColliders(map: MapDef): Brush[]` — box → box, ramp → ramp, stairs → **ramp** (smooth in VR), cylinder → 12-sided prism, obb → obb; prims with `collide === false` are skipped; `visible === false` prims (clip brushes) are included. Surface per `MatSlot`: `grate → 'grate'`, `pad → 'energy'`, `floor`/`wall`/`dark` → theme-defined (default `'metal'`), others `'metal'`.
+`maps/builders/colliders.ts`: `export function buildColliders(map: MapDef): Brush[]` and `surfaceForMat(mat)` — box → box, ramp → ramp, stairs → **ramp** (smooth in VR), cylinder → 12-sided prism (always 12 sides, whatever the render sides), obb → obb; prims with `collide === false` are skipped; `visible === false` prims (clip brushes) are included. Surface per `MatSlot`: `grate → 'grate'`, `pad → 'energy'`, everything else `'metal'` (the theme's `surfaces` table is used for the footstep / impact sounds, not for collision).
+
+Trace result conventions: a start inside a brush gives `startSolid`, `fraction = 0`, `endPos = start`, `normal = (0,0,0)` (so velocity clipping does nothing and movement must handle `startSolid` explicitly); `allSolid` when start and end are inside the same brush. A miss gives `fraction = 1`, `brush = -1`, zero normal. Touching counts as overlap (`dist <= 0`); a box `TRACE_EPSILON` in front of a surface is not solid; ties go to the lowest brush index. `rayCapsule` returns 0 if the origin is inside, −1 on miss.
 
 ### 4.8 Weapons — `config/weapons.ts`
 ```ts
@@ -650,11 +674,13 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>>;
 ```
 | id | name / short | kind | dmg × pellets | spread | range | cooldown | mag / reload | spawn / pickupW / pickup / max | projectile speed / radius / life | splash r / dmg / self | knock | bot min/ideal/max/pref | colour | haptic |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| pulse | VX-9 Pulse Rifle / PULSE | hitscan | 8 × 1 | 0.012 | 120 | 0.09 | 40 / 1.3 | 80 / 0 / 60 / 240 | — | — | 3 | 0 / 12 / 40 / 0.45 | `0x3ef0ff` | 0.25 / 20 |
-| shotgun | Breacher Shotgun / BREACHER | hitscan | 6 × 12 | 0.07 | 60 | 0.95 | 0 / — | 0 / 12 / 10 / 40 | — | — | 6 | 0 / 5 / 12 / 0.7 | `0xffa630` | 0.9 / 60 |
-| plasma | Ion Plasma Gun / ION | projectile | 14 | 0.0 | — | 0.10 | 40 / 1.6 | 0 / 50 / 40 / 200 | 38 / 0.10 / 3.0 | 0.8 / 10 / 0.5 | 3 | 2 / 10 / 25 / 0.7 | `0xa65bff` | 0.3 / 25 |
-| rocket | Hammerhead Rocket Launcher / HAMMERHEAD | projectile | 100 direct | 0.0 | — | 0.85 | 0 / — | 0 / 8 / 5 / 25 | 22 / 0.12 / 6.0 | 3.2 / 85 / 0.5 | 10 | 4 / 12 / 30 / 0.85 | `0xff4a3d` | 0.7 / 80 |
-| rail | Lancer Railgun / LANCER | hitscan | 100 × 1 | 0.0 | 200 | 1.5 | 0 / — | 0 / 8 / 5 / 20 | — | — | 4 | 10 / 30 / 200 / 0.8 | `0x6dff7a` | 1.0 / 90 |
+| pulse | VX-9 Pulse Rifle / PULSE | hitscan | 4 × 1 | 0.012 | 120 | 0.09 | 40 / 1.3 | 80 / 0 / 60 / 240 | — | — | 3 | 0 / 12 / 40 / 0.25 | `0x3ef0ff` | 0.15 / 20 |
+| shotgun | Breacher Shotgun / BREACHER | hitscan | 7 × 12 | 0.07 | 60 | 0.95 | 0 / — | 0 / 12 / 10 / 40 | — | — | 6 | 0 / 6 / 15 / 0.8 | `0xffa630` | 0.9 / 60 |
+| plasma | Ion Plasma Gun / ION | projectile | 12 | 0.0 | — | 0.10 | 40 / 1.6 | 0 / 50 / 40 / 200 | 38 / 0.10 / 3.0 | 0.8 / 10 / 0.5 | 3 | 2 / 10 / 25 / 0.8 | `0xa65bff` | 0.3 / 25 |
+| rocket | Hammerhead Rocket Launcher / HAMMERHEAD | projectile | 85 direct | 0.0 | — | 0.95 | 0 / — | 0 / 8 / 5 / 25 | 22 / 0.12 / 6.0 | 3.2 / 50 / 0.5 | 16 | 4 / 12 / 30 / 0.75 | `0xff4a3d` | 0.7 / 80 |
+| rail | Lancer Railgun / LANCER | hitscan | 90 × 1 | 0.0 | 200 | 1.5 | 0 / — | 0 / 8 / 5 / 20 | — | — | 4 | 6 / 22 / 200 / 0.8 | `0x6dff7a` | 1.0 / 90 |
+
+The table is the balanced result of the M3 and M5 reviews (the original design had pulse 8, plasma 14, rocket 100 / splash 85 / cooldown 0.85 / knockback 10, rail 100): no weapon one-shots a fresh 100 hp spawn (the rocket needs a direct hit plus splash or chip damage, two rails or rail + chip damage), the pulse rifle is a 44 DPS sidearm so that bots do not over-use it, and `tests/balance/*` pins the numbers (after tuning, run the balance tests and the gated sweep). `WeaponDef.haptic` is the nominal value; the per-weapon fire pulses actually played are in `xr/haptics.ts` (`FIRE_PATTERNS`: pulse 0.15 / 18 ms, shotgun 1.0 / 70, plasma 0.3 / 45, rocket 0.8 / 110, rail 1.0 / 22). `range` is 0 for projectile weapons, `projectile*` / `splash*` are 0 for hitscan, `reloadTime` is 0 without a magazine.
 
 Ammo rules: with `magSize > 0`, shots consume `mag`; reload moves `min(magSize - mag, reserve)` from reserve to mag (auto-reload when mag is 0 and reserve > 0; manual reload when mag < magSize). With `magSize = 0` shots consume `reserve` directly (the long Railgun cooldown is its "reload"; Viewmodel shows a charge bar). No firing while lowering/raising/reloading. When a weapon is fully empty: `dryFire` event, then auto-switch to the first owned weapon with ammo in `AUTO_SWITCH_PRIORITY`. Weapon pickups set `owned` and add `pickupWeaponAmmo` (clamped to `maxAmmo`); new weapons auto-switch per `Settings.autoSwitch` (player) or bot logic.
 
@@ -669,19 +695,20 @@ export interface PickupDef {
   readonly botValue: number;              // base desirability 0..1
 }
 export const PICKUP_FLOAT_HEIGHT = 0.6;   // item centre above its floor spot
+export const PICKUP_TOUCH_RADIUS = 0.8;
 export const PICKUPS: Readonly<Record<PickupKind, PickupDef>>;
 ```
 | kind | effect | respawn | initial delay | botValue |
 |---|---|---|---|---|
 | health | +25 hp, cap 100 | 20 | 0 | 0.5 |
-| mega | +100 hp, cap 200 (decays to 100) | 60 | 20 | 1.0 |
+| mega | +100 hp, cap 200 (decays to 100) | 45 | 20 | 1.0 |
 | armorShard | +5 armor, cap 200 | 20 | 0 | 0.15 |
 | armorLight | +50 armor, cap 200 | 25 | 0 | 0.6 |
-| armorHeavy | +100 armor, cap 200 | 45 | 20 | 0.9 |
-| weaponShotgun / Plasma / Rocket / Rail | weapon + ammo | 12 | 0 | 0.7 / 0.75 / 0.85 / 0.8 |
+| armorHeavy | +100 armor, cap 200 | 35 | 20 | 0.9 |
+| weaponShotgun / Plasma / Rocket / Rail | weapon + ammo | 5 | 0 | 0.7 / 0.75 / 0.85 / 0.8 |
 | ammoPulse / Shells / Cells / Rockets / Slugs | ammo for pulse / shotgun / plasma / rocket / rail | 20 | 0 | 0.3 |
 
-Touch radius 0.8 m around `pos` (distance from the actor's capsule segment). "Can take" rules: health only if hp < cap; mega/armor if below cap; weapon if not owned or ammo < max; ammo if ammo < max (ammo is stored even without the weapon). Overcap health/armor decays by `DECAY_PER_SEC` toward 100.
+The initial delay counts from `world.time` 0, i.e. it includes the 3 s countdown. `PickupState.pos` is already the item centre (floor spot + `PICKUP_FLOAT_HEIGHT`); views use it as is. Weapon pickups respawn quickly (5 s) on purpose, and every arena has at least three of each weapon pickup placed 4–8 m from the spawns, so a fresh spawn is armed within a few seconds (with one pickup per weapon, bots held a power weapon only ~5 % of their life and the pulse rifle took 85–99 % of the kills). Touch radius 0.8 m around `pos` (distance from the actor's capsule segment); dead actors and dummies do not pick up. "Can take" rules: health only if hp < cap; mega/armor if below cap; weapon if not owned or ammo < max; ammo if ammo < max (ammo is stored even without the weapon). Overcap health/armor decays by `DECAY_PER_SEC` toward 100.
 
 ### 4.10 Damage — `sim/damage.ts`
 ```ts
@@ -697,7 +724,7 @@ export interface DamageInfo {
 /** Returns health damage actually dealt. Emits 'damage'; calls killActor() from sim/match.ts on death. */
 export function applyDamage(world: World, victim: Actor, info: DamageInfo): number;
 ```
-Order: ignore if victim dead or `god`; ignore damage from others during spawn protection; self-inflicted → `amount *= weapon.selfDamageScale` (knockback unscaled); `armorTake = min(armor, ceil(amount * ARMOR_ABSORB))`; `health -= amount - armorTake`; knockback `vel += dir * knockback * receiverScale` where `receiverScale = config.playerKnockbackScale` for the player, 1 for bots; record `lastAttacker` / `lastAttackerTime`; stats (`damageDealt`, `shotsHit` counted once per shot per victim).
+Order: ignore if victim dead or `god`; ignore damage from others during spawn protection; self-inflicted → `amount *= weapon.selfDamageScale` (knockback unscaled); `armorTake = min(armor, ceil(amount * ARMOR_ABSORB))`; `health -= amount - armorTake`; knockback `vel += dir * knockback * receiverScale` where `receiverScale = config.playerKnockbackScale` for the player, 1 for bots; record `lastAttacker` / `lastAttackerTime`; stats (`damageDealt` = armor absorbed + health lost, no overkill, others only; `shotsHit` counted once per shot per victim). Knockback sets `vel` **and** `takeoffSpeed = |vel.xz|` (otherwise the air speed clamp eats it). Health may be fractional (round for display). A shot whose aim origin lies inside geometry hits nothing.
 
 ### 4.11 Game events — `sim/events.ts`, bus — `core/events.ts`
 ```ts
@@ -713,7 +740,7 @@ export type GameEvent =
   | { type: 'hitscan'; actor: ActorId; weapon: WeaponId; from: Vec3T; to: Vec3T; hitActor: ActorId; normal: Vec3T; surface: SurfaceKind | null }
   | { type: 'projectileFired'; id: number; weapon: WeaponId; owner: ActorId; pos: Vec3T }
   | { type: 'projectileHit'; id: number; weapon: WeaponId; owner: ActorId; pos: Vec3T; normal: Vec3T; hitActor: ActorId; radius: number }
-  | { type: 'damage'; victim: ActorId; attacker: ActorId; cause: DamageCause; health: number; armor: number; dir: Vec3T | null; point: Vec3T | null }
+  | { type: 'damage'; victim: ActorId; attacker: ActorId; cause: DamageCause; amount: number; health: number; armor: number; dir: Vec3T | null; point: Vec3T | null }  // amount = health + armor actually removed; dir = direction the damage travelled (HUD indicators invert it)
   | { type: 'kill'; victim: ActorId; killer: ActorId; cause: DamageCause; suicide: boolean }
   | { type: 'firstBlood'; actor: ActorId }
   | { type: 'multiKill'; actor: ActorId; count: number }      // 2, 3, 4, 5+
@@ -731,7 +758,7 @@ export type GameEvent =
 export type GameEventType = GameEvent['type'];
 export type EventOf<T extends GameEventType> = Extract<GameEvent, { type: T }>;
 ```
-Events about an actor do not carry its position; consumers read `world.actors[id]` (events are drained right after the tick that produced them). Shotgun emits one `hitscan` event per pellet.
+Events about an actor do not carry its position; consumers read `world.actors[id]` (events are drained right after the tick that produced them). `hitscan` is emitted once per ray (shotgun: one per pellet); damage is aggregated per victim per shot (one `damage` event, one knockback); `matchEnd` is always preceded by `matchPhase: ended`. `projectileHit.radius` is the splash radius (rocket 3.2, plasma 0.8), `hitActor` is −1 for wall / expiry.
 ```ts
 // core/events.ts — generic, knows nothing about the sim
 export class EventBus<E extends { type: string }> {
@@ -763,9 +790,9 @@ export type Prim = BoxPrim | RampPrim | StairsPrim | CylinderPrim | ObbPrim;
 export interface SpawnDef { pos: Vec3T; yawDeg: number }
 export interface PickupSpot { kind: PickupKind; pos: Vec3T }           // floor point; item floats at +PICKUP_FLOAT_HEIGHT
 export interface JumpPadDef { pos: Vec3T; radius: number; target: Vec3T; apex: number } // apex: metres above max(pos.y, target.y)
-export interface BakeLight { pos: Vec3T; color: number; intensity: number; range: number } // baked into vertex colours (M4)
+export interface BakeLight { pos: Vec3T; color: number; intensity: number; range: number } // baked into vertex colours
 export interface NavHints {
-  spacing?: number;                                                    // default 2.0
+  spacing?: number;                                                    // default 2.0 (auto-grows above ~420 nodes); the three arenas pin explicit values (the auto-spacing result), so generation does one build. Re-derive or delete if a map's geometry changes
   links?: { from: Vec3T; to: Vec3T; kind: 'walk' | 'jump' | 'drop' }[];
   exclude?: { min: Vec3T; max: Vec3T }[];
 }
@@ -785,7 +812,7 @@ export interface MapDef {
 ```
 Jump-pad launch velocity (`sim/jumpPads.ts`, `export function computeLaunch(from: Vector3, to: Vector3, apex: number, g: number, out: Vector3): Vector3`):
 `apexY = max(from.y, to.y) + apex; vy = sqrt(2g(apexY − from.y)); T = vy/g + sqrt(2(apexY − to.y)/g); vxz = (to.xz − from.xz)/T`.
-Use `apex ≥ 1.5` when the landing is on a platform whose edge is crossed from below.
+Use `apex ≥ 1.5` when the landing is on a platform whose edge is crossed from below. `createPadStates` precomputes `launch`; `updateJumpPads` triggers on actors that are alive, off cooldown, within `radius` horizontally and −0.1..`PAD_TRIGGER_HEIGHT` (0.6) vertically, grounded or falling.
 
 ### 4.13 Match — `config/match.ts`, `sim/match.ts`
 ```ts
@@ -801,9 +828,10 @@ export interface MatchConfig {
   dummies: number;                         // debug: target dummies at map.dummySpots
 }
 export const DEFAULT_MATCH: MatchConfig;   // foundry, 4 bots, medium, 15 frags, 10 min, standard, seed 1, 0.5, false, 0
+// `MatchState` is declared in config/match.ts (next to MatchConfig); sim/match.ts imports it and owns the functions below.
 export const FRAG_LIMIT_OPTIONS = [0, 5, 10, 15, 20, 25, 30, 50] as const;
 export const TIME_LIMIT_OPTIONS = [0, 3, 5, 10, 15, 20] as const;
-export function validateMatchConfig(c: Partial<MatchConfig>): MatchConfig;  // clamps; both limits 0 → fragLimit 15
+export function validateMatchConfig(c: Partial<MatchConfig>): MatchConfig;  // clamps; both limits 0 → fragLimit 15; dummies clamped so player + bots + dummies ≤ MAX_ACTORS
 
 export interface MatchState {
   phase: MatchPhase; phaseStart: number; playTime: number;
@@ -819,30 +847,49 @@ export function postStepMatch(world: World): void;
 export function killActor(world: World, victim: Actor, killer: ActorId, cause: DamageCause): void;
 export function standings(world: World): Actor[];   // sorted: frags desc, deaths asc, id asc
 ```
-Rules: countdown 3 s (movement and firing frozen, turning allowed) → `playing`. Kill: killer +1 frag; suicide or world death −1 frag, except a `void` death within `VOID_CREDIT_WINDOW` of being damaged by another actor credits that actor. Multi-kill: kills by the same actor within `MULTIKILL_WINDOW` of the previous one. Spree: kills without dying, events at 5/10/15. First blood: first kill of the match by an actor on another actor. Frag limit reached → `ended`. Time limit reached: unique leader → `ended`; tie → `overtime` (sudden death: next frag that breaks the tie ends it; after `OVERTIME_MAX` → draw). `timeWarning` at 300 / 60 / 10 s left (only if the limit is longer than that), `fragsLeft` 3/2/1 for the leader.
+Rules: countdown 3 s (movement and firing frozen, turning allowed; the rig still follows roomscale) → `playing`. Kill: killer +1 frag; suicide or world death −1 frag, except a `void` death within `VOID_CREDIT_WINDOW` of being damaged by another actor credits that actor. Multi-kill: kills by the same actor within `MULTIKILL_WINDOW` of the previous one. Spree: kills without dying, events at 5/10/15. First blood: first kill of the match by an actor on another actor. Frag limit reached → `ended`. Time limit reached: unique leader → `ended`; tie → `overtime` (sudden death: next frag that breaks the tie ends it; after `OVERTIME_MAX` → draw). `timeWarning` at 300 / 60 / 10 s left (only if the limit is longer than that), `fragsLeft` 3/2/1 for the leader. Dummies are excluded from leader / limits but count for first blood, multi-kill and spree. Respawn delays: bot and dummy 2 s, player may respawn with fire after 1.5 s and automatically after 5 s. Spawn choice (`pickSpawn`): score = distance to the nearest living non-dummy enemy + up to 4 m jitter, random among the best 3, never an occupied spawn or the previous one; `respawnActor` sets `spawnProtectUntil = time + 1`. A rematch builds a new `World` with seed + 1.
 
 ### 4.14 Bots — `ai/*`
 ```ts
 // navgraph/NavGraph.ts
 export type NavLinkKind = 'walk' | 'jump' | 'drop' | 'pad';
-export interface NavNode { readonly id: number; readonly pos: Vector3; readonly links: number[]; pickup: number; spawn: number } // pos = floor point; -1 = none
-export interface NavLink { readonly from: number; readonly to: number; readonly kind: NavLinkKind; readonly cost: number; readonly pad: number }
-export class NavGraph {
-  readonly nodes: NavNode[]; readonly links: NavLink[];
-  constructor(nodes: NavNode[], links: NavLink[]);
-  nearest(p: Vector3, maxDist?: number): number;           // -1 if none (grid accelerated, prefers nodes with LOS-free vertical)
-  findPath(start: number, goal: number, out: number[]): boolean; // out = node ids start..goal
-  pathCost(start: number, goal: number): number;           // Infinity if unreachable (cached per query)
+export interface NavNode {
+  readonly id: number; readonly pos: Vector3;            // pos = floor point (feet)
+  readonly links: number[];                              // outgoing link ids
+  pickup: number; spawn: number;                         // index into map.pickups / map.spawns at this node, -1 = none
+  pad: number; padTarget: number;                        // pad index whose centre / landing target this node is, -1 = none
+  cover: number; exposure: number; ledge: number;        // tactics: 8-direction bitmasks (NAV_DIRS) and 0..1 exposure
+}
+export interface NavLink {
+  readonly id: number; readonly from: number; readonly to: number; readonly kind: NavLinkKind;
+  readonly cost: number; readonly pad: number;           // pad index for 'pad' links, else -1
+  readonly length: number; readonly action: Vector3;     // where the traversal action happens (jump take-off, ledge exit, pad centre)
+  readonly speed: number;                                // validated horizontal approach speed (Infinity for walk / pad)
+  readonly hint: boolean;                                // came from map.nav.links
+}
+export class NavGraph {                                  // implements NavAdjacency (CSR arrays linkStart / linkTo / linkCost / linkId, posX/Y/Z)
+  readonly nodes: NavNode[]; readonly links: NavLink[]; readonly stats: NavGenStats | null;
+  readonly pickupNode: Int32Array; readonly spawnNode: Int32Array; readonly padNode: Int32Array; readonly padTargetNode: Int32Array;
+  readonly mainScc: number; readonly mainNodes: Int32Array;   // largest strongly connected component (nodes outside are pruned)
+  constructor(nodes: NavNode[], links: NavLink[], opts?: NavGraphOptions);
+  nearest(p: Vector3, maxDist = 6, checkLos = true): number;  // -1 if none (grid accelerated, vertical-weighted, LOS-checked)
+  findPath(start: number, goal: number, out: number[], outLinks?: number[]): boolean; // out = node ids start..goal, zero-alloc
+  searchPath(start: number, goal: number, out: number[], outLinks?: number[]): number; // cost or -1
+  pathCost(start: number, goal: number): number;         // Infinity if unreachable (cached Dijkstra)
+  costsFrom(start: number): Float64Array;
+  linkBetween(from: number, to: number): number;         // link id or -1
+  sameComponent(a: number, b: number): boolean; inMain(id: number): boolean;
 }
 // navgraph/generate.ts
-export function generateNavGraph(map: MapDef, col: CollisionWorld): NavGraph;
+export function generateNavGraph(map: MapDef, col: CollisionWorld, opts?: { moveSpeed?: number; spacing?: number; maxNodes?: number }): NavGraph;
 // navgraph/astar.ts
-export class AStar { constructor(graph: NavGraph); search(start: number, goal: number, out: number[]): number /* cost or -1 */ }
+export class AStar { constructor(graph: NavAdjacency); search(start: number, goal: number, out: number[], outLinks?: number[]): number /* cost or -1 */; dijkstra(start: number, dist: Float64Array): void }
 
 // BotBrain.ts
 export type BotState = 'roam' | 'seekItem' | 'engage' | 'chase' | 'retreat' | 'dead';
-export interface BotContext { readonly world: World; readonly nav: NavGraph; readonly perception: Perception; readonly paths: PathService; readonly rng: Rng; readonly dt: number }
 export interface PathService { request(actor: ActorId, goalNode: number): void; result(actor: ActorId): readonly number[] | null }
+export interface BotPathService extends PathService { resultLinks(actor: ActorId): readonly number[] | null; version(actor: ActorId): number; pending(actor: ActorId): boolean }
+export interface BotContext { readonly world: World; readonly nav: NavGraph; readonly perception: Perception; readonly paths: BotPathService; readonly rng: Rng; readonly dt: number; readonly goals: GoalTables }
 export class BotBrain {
   readonly actor: Actor; readonly profile: DifficultyProfile; state: BotState;
   constructor(actor: Actor, profile: DifficultyProfile, rng: Rng);
@@ -854,21 +901,28 @@ export class BotBrain {
 // perception.ts
 export class Perception {
   constructor(world: World);
+  addObserver(id: ActorId, p: DifficultyProfile): void;
   request(observer: ActorId, target: ActorId): void;         // queued LOS check
-  process(maxChecks: number): void;                          // called by BotManager each tick
+  process(maxChecks: number): number;                        // called by BotManager each tick
   canSee(observer: ActorId, target: ActorId): boolean;       // cached (age ≤ 1/thinkHz)
-  lastSeen(observer: ActorId, target: ActorId): { time: number; readonly pos: Vector3 } | null;
-  hear(observer: ActorId, pos: Vector3, time: number): void;
+  lastSeen(observer: ActorId, target: ActorId): SeenRecord | null;   // { time, pos, … }
+  hear(observer: ActorId, pos: Vector3 | Vec3T, time: number, source?: ActorId): void;
+  lastHeard(observer: ActorId): HeardRecord | null;          // also noteDamage / sinceDamage / forget / resetObserver
 }
 // BotManager.ts
 export class BotManager {
   constructor(world: World, nav: NavGraph, difficulty: DifficultyId, seed: number);
-  addBot(actor: Actor): void;
-  update(): void;                                   // before world.step(): perception budget, think slices, tick → actor.cmd
-  onEvents(events: readonly GameEvent[]): void;     // after world.step()
-  debug(): { actor: ActorId; state: BotState; target: ActorId; goal: number; path: readonly number[] }[];
+  addBot(actor: Actor, difficulty?: DifficultyId): BotBrain;
+  addBots(count: number, difficulty?: DifficultyId): Actor[];   // creates the actors (names / colours from config/botNames.ts)
+  brainOf(actor: ActorId): BotBrain | null;
+  update(): void;                                   // before world.step(): perception budget, think slices, tick → actor.cmd (no args)
+  onEvents(events: readonly GameEvent[]): void;     // after world.step(), every tick: hearing, damage, deaths, spawns
+  debug(): BotDebugInfo[];                          // per bot: name, state, target, goal, goalKind, moveMode, path, weapon, health, armor, stuckFor, metrics
 }
 ```
+Wiring order per match (also documented in the `BotManager.ts` header): nav graph generated once per map load (`buildMapAssets`, cached across rematches) → `new World(...)` → add the player first (unless spectating) → `new BotManager(world, nav, difficulty, seed)` → `bots.addBots(botCount)` → `new GameAudio(...)` (before `start()`) → `world.start()`. Per tick: `builder.writeTo(player.cmd)` → `bots.update()` → `world.step()` → `world.drainEvents` → `bus.emit` each → `bots.onEvents(events)`. A new `BotManager` is created for every match including rematches.
+
+Nav link traversal (steering): `walk` → steer to `to`; `drop` → speed ≤ `link.speed`, push past `action`, ledge safety off; `jump` → speed ≤ `link.speed`, press jump within `JUMP_TAKEOFF_RADIUS` (0.25 m) of `action` (or once past it), steer to `to`; `pad` → walk onto the pad node, zero input until grounded near `to`.
 
 ### 4.15 Settings — `config/settings.ts`
 ```ts
@@ -877,6 +931,7 @@ export interface Settings {
   dominantHand: Hand;                              // default 'right'
   turnMode: 'snap' | 'smooth';                     // default 'snap'
   snapAngleDeg: 30 | 45 | 60 | 90;                 // default 45
+  snapBlink: boolean;                              // brief edge darkening on snap turns, default true
   smoothTurnDegPerSec: number;                     // 60..180, default 120
   moveDirection: 'head' | 'controller';            // default 'controller' (off-hand controller)
   vignette: 'off' | 'low' | 'medium' | 'high';     // default 'medium'
@@ -888,7 +943,8 @@ export interface Settings {
   quality: 'performance' | 'balanced' | 'quality'; // default 'balanced'
   refreshRate: 72 | 90;                            // default 72
   masterVolume: number; sfxVolume: number; announcerVolume: number; ambienceVolume: number; // 0..1; 0.8/1/1/0.5
-  subtitles: boolean;                              // default true (announcer text on the announcement panel)
+  subtitles: boolean;                              // default true (subtitle-only announcer lines: sudden_death, prepare, respawn_ready)
+  botPalette: 'standard' | 'colorblind';           // bot identity colours (config/botNames.ts), default 'standard', applies to the next match
   haptics: number;                                 // 0..1, default 1
   mouseSensitivity: number;                        // default 1
   invertY: boolean;
@@ -899,12 +955,13 @@ export const LAST_MATCH_KEY = 'arenashooter.match.v1';
 export interface KeyValueStore { getItem(key: string): string | null; setItem(key: string, value: string): void }
 export const DEFAULT_SETTINGS: Settings;
 export function validateSettings(raw: unknown): Settings;           // merge onto defaults, clamp, drop unknown keys
+export function defaultSettings(): Settings;                        // fresh copy of the defaults ("Reset defaults")
 export function loadSettings(store: KeyValueStore | null): Settings; // never throws; null store → defaults
 export function saveSettings(s: Settings, store: KeyValueStore | null): void;
 export function loadLastMatch(store: KeyValueStore | null): MatchConfig;
 export function saveLastMatch(c: MatchConfig, store: KeyValueStore | null): void;
 ```
-`App` passes `window.localStorage` (wrapped in try/catch; private mode → null). Settings are saved on every change in the settings menu (debounced 300 ms).
+`App` passes `window.localStorage` (wrapped in try/catch; private mode → null; `?autotest=1` uses no store at all). Settings are saved immediately on every change from either menu (`App.changeSettings`); the last match config is saved when a match starts. Older saves load with defaults for new keys; `tests/config/settings.test.ts` round-trips every key. The settings menu has "RESET DEFAULTS" on every tab (two-step confirm) and a 3 s seated-height calibration. Runtime-changeable settings (vignette, knockback, dominant hand, stats panel, seated height, volumes) apply live; quality applies to the next match (menu) and refresh rate live in XR.
 
 ### 4.16 Theme — `render/themes.ts`
 ```ts
@@ -912,12 +969,14 @@ export type TexturePattern = 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' |
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
 export interface Theme {
   id: ThemeId;
-  sky: { top: number; horizon: number; bottom: number; stars: boolean };
+  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean }; // dome false = no sky pass (roofed arenas)
   fog: { color: number; near: number; far: number };
   hemi: { sky: number; ground: number; intensity: number };
   sun: { color: number; intensity: number; dir: Vec3T };
   accent: number; secondary: number; padColor: number;
   exposure: number;
+  envIntensity: number;                               // scale of the shared PMREM env map; 0 = off
+  anim: 'none' | 'slag' | 'core' | 'pulse';           // animated emissive style of the trim / accent slots (shared time uniform)
   surfaces: Partial<Record<MatSlot, SurfaceKind>>;    // footstep / impact sound per slot
   materials: Record<MatSlot, MaterialSpec>;
 }
@@ -927,21 +986,39 @@ export const THEMES: Readonly<Record<ThemeId, Theme>>;
 ### 4.17 Audio — `audio/*`
 ```ts
 export type Bus = 'sfx' | 'ui' | 'announcer' | 'ambience';
-export interface PlayOptions { pos?: Vector3; follow?: Object3D; volume?: number; rate?: number; priority?: number; bus?: Bus; loop?: boolean }
+export interface PlayOptions {
+  pos?: Vector3;            // static world position (spatialised)
+  follow?: Object3D;        // object whose world position the voice follows every update()
+  followPos?: Vector3;      // live position reference followed every update() (e.g. Projectile.pos; never mutated)
+  volume?: number; rate?: number; priority?: number; bus?: Bus; loop?: boolean;
+  delay?: number;           // start after this many seconds (audio clock)
+  variant?: number;         // fixed variant index (default random, never the same twice in a row)
+  ref?: number;             // panner refDistance override
+  noJitter?: boolean;       // skip rate / gain randomisation
+}
 export type VoiceHandle = number;          // -1 = not played
 export class AudioEngine {
-  readonly ready: boolean;
-  init(): Promise<void>;                   // call from a user gesture; creates/resumes AudioContext, renders sfxBank
+  constructor(bank?: SfxBank);
+  readonly ready: boolean; readonly context: AudioContext | null; readonly now: number; readonly stats: AudioStats;
+  prepare(opts?): Promise<void>;           // pure-DSP bank render (≈ 0.8 s in 5 ms slices); run at boot / loading, no gesture needed
+  init(): Promise<void>;                   // MUST run in a user gesture handler (desktop click, Enter VR): creates / resumes the AudioContext, then prepare(); idempotent
+  resume(): Promise<void>;                 // resumes a suspended context (any user gesture)
+  setSuspended(s: boolean): void;          // system menu / hidden tab: suspend / resume the context
+  setXrActive(active: boolean): void;      // while an immersive session presents, document.hidden is ignored (XR visibilityState decides)
+  setPaused(p: boolean): void;             // ducks sfx (0.2) and ambience (0.4); rendering and the context keep running
+  setVolumes(s: Pick<Settings, 'masterVolume' | 'sfxVolume' | 'announcerVolume' | 'ambienceVolume'>): void;
   setListenerFromMatrix(m: Matrix4): void; // every frame from camera.matrixWorld
   play(id: SfxId, opts?: PlayOptions): VoiceHandle;
   playBuffer(buf: AudioBuffer, opts?: PlayOptions): VoiceHandle; // announcer clips
-  stop(h: VoiceHandle, fadeSec?: number): void;
-  setVolumes(s: Settings): void;
+  stop(h: VoiceHandle, fadeSec?: number): void; stopId(id: SfxId, fadeSec?: number): void;
+  isPlaying(h: VoiceHandle): boolean; setVoicePosition(h: VoiceHandle, p: Vector3): void;
+  busNode(b: Bus): GainNode | null;        // the announcer player connects to the announcer bus
   update(dt: number): void;                // follow targets, recycle ended voices
-  setPaused(p: boolean): void;             // ducks sfx/ambience during pause
+  playAll() / cancelPlayAll(): …           // debug (?debug=1, key G)
+  dispose(): void;
 }
 ```
-`SfxId` is the string-literal union exported by `audio/synth/recipes.ts` (list in §10.3).
+`SfxId` is the string-literal union exported by `audio/synth/recipes.ts` (list in §10.3). The engine reads a `PlayOptions` object synchronously and never keeps it, so callers (`GameAudio`) may reuse one scratch object. App-level wiring is in `app/AppAudio.ts` (§10.1). `GameAudio(engine, bus, world, { getOwnMuzzle })` must be constructed **before** `world.start()`, otherwise the first events (countdown, spawn) are missed. Which audio details are tuned (loudness, caps, XR visibility handling) is still being adjusted by the bug-bash task; see the code.
 
 ### 4.18 UI panel — `ui/Panel.ts`
 ```ts
@@ -951,74 +1028,76 @@ export abstract class Panel {
   readonly mesh: Mesh;                     // PlaneGeometry(widthM, widthM * h / w), MeshBasicMaterial(toneMapped false)
   protected readonly ctx: CanvasRenderingContext2D;
   protected widgets: Widget[];
-  constructor(opts: { widthPx: number; heightPx: number; widthM: number; maxHz?: number; transparent?: boolean });
+  constructor(opts: { widthPx: number; heightPx: number; widthM: number; maxHz?: number; transparent?: boolean; mipmaps?: boolean });
   markDirty(): void;
-  update(dt: number): void;                // redraw via draw() if dirty and allowed by maxHz; sets texture.needsUpdate
+  update(dt: number): boolean;             // redraw via draw() if dirty and allowed by maxHz (pure RedrawGate); sets texture.needsUpdate; true if it redrew
   protected abstract draw(ctx: CanvasRenderingContext2D): void;
   hitTest(uv: Vector2): string | null;     // widget id under uv (uv from raycast, origin bottom-left)
   onPointer(e: PointerEvent3D): void;      // default: hover highlight + markDirty
   dispose(): void;
 }
 ```
-Canvas sizes: menus 1024×768 (1.6 m wide at 1.8 m), HUD 512×256 (0.14 m), kill feed 1024×256, announcements 1024×256, wheel 512×512, scoreboard 1024×768. Fonts: `system-ui, sans-serif` (bold for headings) and `ui-monospace, monospace` for numbers; no web fonts. Texture: `colorSpace = SRGBColorSpace`, mipmaps on for menus, `anisotropy = 4`.
+Canvas sizes (`ui/theme.ts: PANEL_SIZES`): menus 1024×768 (1.6 m wide), HUD 512×256 (0.14 m), kill feed 1024×256 (0.9 m), announcements 1024×256 (0.9 m), wheel 512×512 (0.25 m), scoreboard 1024×768 (1.2 m); the pause menu is 1.2 m wide, results 1.3× the scoreboard width. Menus implement `UiScreen` (per-frame `tick`) and are pushed on `UiManager`; `ResultsScreen` is pushed as a bare panel and its callbacks are routed by `App`. Fonts: `system-ui, sans-serif` (bold for headings) and `ui-monospace, monospace` for numbers; no web fonts. Texture: `colorSpace = SRGBColorSpace`, mipmaps on for menus, `anisotropy = 4`.
 
 ### 4.19 Debug hook — `debug/debugHook.ts`
-`scripts/smoke.mjs` waits for `window.__game.ready === true` and calls `runSmoke()` if present.
+`scripts/smoke.mjs` waits for `window.__game.ready === true` and drives the API below. `GAME_VERSION` in the file is a debug label only (`'0.3.0-m3'`, not kept in step with the milestones). Shapes are abbreviated; see the file for the full types.
 ```ts
-export interface SmokeStats {
+export interface SmokeStats {            // returned by runSmoke
   map: MapId; simSeconds: number; ticks: number; msPerSimSecond: number;
   frags: number; kills: number; deaths: number; eventCounts: Record<string, number>;
-  nan: boolean; drawCalls: number; triangles: number; programs: number; geometries: number; textures: number;
-  errors: string[];
-}
-export interface DebugSnapshot {
-  appState: 'boot' | 'menu' | 'loading' | 'match' | 'results'; paused: boolean;
-  match: { map: MapId; phase: MatchPhase; time: number } | null;
-  actors: { id: ActorId; name: string; kind: ActorKind; alive: boolean; pos: Vec3T; health: number; armor: number; frags: number; weapon: WeaponId }[];
-  fps: number; drawCalls: number; triangles: number;
+  nan: boolean; drawCalls: number; drawCallsPeak: number; triangles: number;
+  programs: number; programsStart: number;               // programs after the load-time precompile; must equal `programs`
+  geometries: number; textures: number;
+  bots?: number; navMs?: number; leak?: { geometries: [number, number]; textures: [number, number] };
+  particlePeak: { additive: number; alpha: number }; beamPeak: number;
+  particleDropped?: …; particleStolen?: …; errors: string[];
 }
 export interface GameDebugApi {
   ready: boolean; version: string;
-  getState(): DebugSnapshot;
+  getState(): DebugSnapshot;             // { appState, paused, match, actors[], fps, drawCalls, triangles, programs }
   startMatch(cfg?: Partial<MatchConfig>): Promise<void>;     // builds the map; the countdown runs as normal (use step() to fast-forward)
-  endMatch(): void;
-  step(seconds: number): void;                               // synchronous sim fast-forward incl. bots, no rendering
-  renderFrame(): void;                                       // one desktop render now (updates stats)
-  setPaused(paused: boolean): void;
-  setPlayerCommand(cmd: Partial<Pick<ActorCommand, 'moveForward' | 'moveRight' | 'fireHeld' | 'jumpHeld'>> & { aimAt?: Vec3T }): void; // scripted player input
-  runSmoke(opts?: { map?: MapId; bots?: number; seconds?: number }): Promise<SmokeStats>;
+  endMatch(): void; step(seconds: number): void;             // step: synchronous sim fast-forward incl. bots, no rendering
+  renderFrame(): void; setPaused(paused: boolean): void;
+  setPlayerCommand(cmd): void; clearPlayerCommand(): void;   // scripted player input (moveForward/Right, fireHeld, jumpHeld, aimAt)
+  runSmoke(opts?: { map?, bots?, seconds?, difficulty?, renderEverySec? }): Promise<SmokeStats>;
+  runFirefight(opts?: { seconds?, bots?, viewHz? }): Promise<FirefightStats>;   // 8 scripted shooters on proto (perf)
   recentEvents(n?: number): GameEvent[];                     // ring buffer of the last 512 events
-  give(weapon: WeaponId): void; setGod(on: boolean): void; teleport(x: number, y: number, z: number): void;
+  give(weapon), setGod(on), teleport(x, y, z), teleportActor(id, x, y, z), selectWeapon(w), setYaw(rad), setPitch(rad | null), holdSim(on), showWheel(stick | null), showScoreboard(on | null), spawnFx(), explodeAt(x, y, z, nx, ny, nz);
+  getUi(), uiClick(widget), sceneInfo();                     // menu / flow driving for the desktop flow tests
+  setSettings(partial: Partial<Settings>): void;             // like a menu change (quality applies to the next match / the lobby)
+  audioStats(), audioReady();
+  sceneReport(), programReport();                            // diagnostics: matrix cost, compiled programs and their materials
 }
-declare global { interface Window { __game?: GameDebugApi } }
+declare global { interface Window { __game?: GameDebugApi; __fx?: …; __perfMark?: (label: string) => void } }
 ```
-URL parameters (`debug/params.ts`): `autotest=1` (mute, skip menu, start match with `spectate` unless `player=1`, seed 1), `map=<MapId>`, `bots=<n>`, `difficulty=<id>`, `seed=<n>`, `dummies=<n>`, `mute=1`, `stats=1`, `nav=1` (draw nav graph), `god=1`, `debug=1` (shows proto map in menu, enables DebugDraw toggles).
+URL parameters (`debug/params.ts`): `autotest=1` (mute, no menu, start a match directly with `spectate` unless `player=1`, 3 bots, seed 1, no localStorage), `player=1`, `map=<MapId>`, `bots=<n>`, `difficulty=<id>`, `seed=<n>`, `dummies=<n>`, `mute=1` (master 0, all audio code still runs), `stats=1`, `nav=1` (draw nav graph), `god=1`, `debug=1` (proto map selectable in the menu, collider wireframe, key F spawns every effect, key G plays every sound). The map / bots / difficulty / seed / dummies parameters also set the default match config of the menu.
 
-`runSmoke` behaviour: M1–M2: proto map, player present, 1 dummy, scripted aim at the dummy and fire for 6 s → `kills ≥ 1`. M3+: `map` (default `foundry`), `bots` (default 3), `seconds` (default 90), spectate → `frags ≥ 1`. Always renders 3 frames at the end to fill draw-call stats.
+`runSmoke` behaviour: `map: 'proto'` keeps the scripted run (player present, 1 dummy, aim at the dummy and fire for 6 s → `kills ≥ 1`, plus pickup / jump pad / projectile events). Arena runs use `map` (default `foundry`), `bots` (default 3), `seconds` (default 5 via the API, 90 s in `npm run smoke`), spectate → `frags ≥ 1`; the smoke script loads each arena twice for the leak check. Always renders at the end to fill draw-call stats. `npm run smoke -- --perf` runs 7 Nightmare bots per arena for 60 s with a render every 0.5 sim-s.
 
 ---
 
 ## 5. Game loop and data flow
 
 ```
-requestAnimationFrame (renderer.setAnimationLoop; XR or desktop)
+requestAnimationFrame (renderer.setAnimationLoop; XR or desktop) → App.frame(time, xrFrame)
  │
- ├─ 1. input:   XRInput.sample(frame) | DesktopInput.sample()      → InputActions (tracking space)
- ├─ 2. ui:      UiManager.update(actions)  (pointer rays, menu clicks, wheel/scoreboard visibility)
- ├─ 3. command: PlayerCommandBuilder.accumulate(actions)
- ├─ 4. sim (only in state 'match' and not paused):
- │      stepper.advance(frameDt) → n ticks (0..4):
- │        for each tick:
- │          builder.writeTo(player.cmd)
- │          botManager.update()                 → bot cmds
+ ├─ 1. input:   XRInput.sample(frame, dt) | DesktopInput.sample()   → InputActions (tracking space)
+ ├─ 2. ui:      pause / back handling (pausePressed); lobby update in the menu; UiManager.update(dt, actions, rig)
+ │              (pointer rays, menu clicks)
+ ├─ 3. command: session.builder.accumulate(actions)   (state 'match', not paused)
+ ├─ 4. sim (only in state 'match', not paused):
+ │      session.advance(frameDt) = stepper.advance(frameDt) → n ticks (0..4), each:
+ │          builder.writeTo(player.cmd)        (+ recenter delta → applyRecenter)
+ │          botManager.update()                → bot cmds
  │          world.step()
  │          world.drainEvents(tickEvents) → bus.emit(e) for each; botManager.onEvents(tickEvents)
- │      alpha = stepper.alpha
- ├─ 5. views:   rig.followActor(player, alpha, frameDt); botViews/pickupViews/padViews/projectileViews.sync(world, alpha);
- │              viewmodel.update(); reticle.update(); fx.update(frameDt); particles.update(frameDt)
- ├─ 6. hud/ui:  hud, killFeed, announcements, hitIndicators .update(frameDt) (throttled canvas redraws)
- ├─ 7. audio:   audio.setListenerFromMatrix(camera.matrixWorld); gameAudio.update(); audio.update(frameDt)
- └─ 8. render:  renderer.render(scene, camera)
+ │      alpha = stepper.alpha; matchEnd → results screen after RESULTS_DELAY (2.5 s)
+ ├─ 5. views:   session.updateViews(alpha, frameDt, pitch, actions): rig.followActor(player, alpha, frameDt);
+ │              bot / pickup / pad / projectile views sync(world, alpha); viewmodel, reticle, fx (particles, beams, flashes),
+ │              vignette, fader, hit indicators, wheel, HUD, kill feed, announcements, scoreboard (throttled canvas redraws)
+ ├─ 6. audio:   audio.engine.setListenerFromMatrix(camera.matrixWorld); gameAudio.update(dt); audio.update(dt)
+ │              (engine voices, announcer, ambience)
+ └─ 7. render:  gameRenderer.render() (renderer.render(scene, camera)); stats panel update
 ```
 - `FixedStepper` (`core/loop.ts`):
   ```ts
@@ -1029,19 +1108,19 @@ requestAnimationFrame (renderer.setAnimationLoop; XR or desktop)
     reset(): void;
   }
   ```
-- **Event consumers** subscribe to the `EventBus` owned by `GameSession`: `FxDirector`, `GameAudio`, `Announcer`, `KillFeed`, `Hud`, `HitIndicators`, `Viewmodel` (recoil/reload), `BotViews` (hit flash), `haptics`. They must tolerate several ticks of events arriving in one frame.
-- **Interpolation**: render state = `lerp(prev, curr, alpha)` for actor positions, rig origin/yaw (§6.3) and projectiles. Effects are spawned at event positions (no interpolation). The display lags the sim by ≤ 1 tick (16.7 ms); head and controllers are never delayed (they are tracking-space children of the rig).
-- **Pause**: no ticks; rendering, UI and audio continue (an XR app must keep submitting frames).
-- **Headless**: `GameSession.stepSim(n)` runs steps 4's inner loop n times without rendering; used by `__game.step()` and Vitest integration tests (which construct `World` + `BotManager` directly, without `GameSession`).
+- **Event consumers** subscribe to the `EventBus` owned by `GameSession`: `FxDirector` (and through it the pickup / pad / projectile views), `GameAudio`, `Announcer` (via AppAudio), `KillFeed`, `Announcements`, `Hud`, `HitIndicators`, `Reticle` (hit marker), `Viewmodel` (recoil / reload), `BotViews` (hit flash, death pose), `Haptics`, vignette / fader. They must tolerate several ticks of events arriving in one frame. `fx.clear()` and `hitIndicators.clear()` run only on the player's own `spawn` event (not on every spawn: it would wipe live particles and beams).
+- **Interpolation**: render state = `lerp(prev, curr, alpha)` for actor positions, rig origin/yaw (§6.3) and projectiles (`render/interp.ts`; positions snap beyond 4 m). Effects are spawned at event positions (no interpolation). The display lags the sim by ≤ 1 tick (16.7 ms); head and controllers are never delayed (they are tracking-space children of the rig). Any camera-facing effect must read the camera's **world** quaternion (the camera is a child of the yawed rig, so `camera.quaternion` is local).
+- **Pause**: no ticks; rendering, UI and audio continue (an XR app must keep submitting frames). Triggers: Esc / Y, pointer-lock loss, hidden tab, XR visibility change; the pause menu has an explicit Resume (XR and desktop).
+- **Headless**: `GameSession.stepSim(n)` runs step 4's inner loop n times without rendering; used by `__game.step()`. Vitest integration tests construct `World` + `BotManager` directly, without `GameSession`.
 
 ### 5.1 App state machine (`app/App.ts`)
 ```
-boot ──(textures, SFX bank, lobby, precompile)──► menu
-menu ──Start──► loading ──(colliders, world, nav graph, level view, bots, precompile; fader black)──► match
+boot ──(textures, SFX bank, lobby, precompile)──► menu     (lobby + main menu behind the DOM overlay; "Play on desktop" hides it, "Enter VR" starts XR)
+menu ──Start──► loading ──(colliders + nav graph (cached per map), session build, precompile, start, fade in; fader black)──► match
 match ──pause (Y / Esc / session blur)──► match[paused] ──resume──► match | ──quit──► menu | ──restart──► loading
 match ──matchEnd event──► results (world frozen, still rendered) ──Rematch──► loading (same config, seed+1) | ──Menu──► menu
 ```
-Leaving a match calls `GameSession.dispose()`: dispose geometries, materials owned by the session, textures, unsubscribe the bus. `renderer.info.memory` must return to the pre-match baseline (smoke-tested).
+Leaving a match calls `GameSession.dispose()`: dispose geometries (materials and textures are shared caches and are not disposed per match), unsubscribe the bus. `renderer.info.memory` must return to the pre-match baseline (smoke-tested). On XR end the DOM overlay shows "Resume in VR"; the last match config and the settings are persisted. Spectate (debug / autotest) uses a chase camera behind the first bot with the HUD hidden.
 
 ---
 
@@ -1062,7 +1141,7 @@ scene
 - Head pose for input sampling: `frame.getViewerPose(renderer.xr.getReferenceSpace())` (tracking space, current frame). Controller poses: `controllerRay.position/quaternion` (three updates them before our frame callback).
 
 ### 6.2 Height
-- Standing: eye height is the real head height. Seated: `Settings.seated = true` shows a "Calibrate height" button that sets `heightOffset = 1.65 − currentHeadY` (clamped to −0.5..1.0). The hit capsule follows the tracked eye height (`PLAYER_EYE_MIN..MAX`), so physically ducking makes the player harder to hit; the movement hull stays 1.7 m (maps keep ≥ 2.4 m clearance where walkable).
+- Standing: eye height is the real head height. Seated: the settings menu has a "Calibrate seated height" action: a 3 s countdown (hold still) averages the head height and sets `seated` plus `heightOffset` (clamped to −0.5..1.0); turning `seated` off resets the offset. The hit capsule follows the tracked eye height (`PLAYER_EYE_MIN..MAX`), so physically ducking makes the player harder to hit; the movement hull stays 1.7 m (maps keep ≥ 2.4 m clearance where walkable).
 
 ### 6.3 Rig, turning and roomscale (`sim/tracking.ts`, `xr/PlayerRig.ts`)
 `resolveView(world, actor, frozen)` for the tracked player, per tick (R = rotation by `rigYaw`, h = `cmd.head`):
@@ -1076,10 +1155,12 @@ scene
 
 `placeRigAtSpawn` (from `sim/tracking.ts`) is called by `spawns.ts` for the player.
 
+**Recenter** (system recenter / reference-space `reset` event): `XRSessionManager` emits `recenter`; `PlayerCommandBuilder.markRecenter()` / `takeRecenter()` hand the head jump to `applyRecenter(player, delta)` (`xr/PlayerRig.ts`), which absorbs it in the rig instead of the roomscale follow reading it as walking; menus are re-placed in front of the head.
+
 Render side, `PlayerRig.followActor(actor, alpha, dt)`: `root.position = lerp(prevRigOrigin, rigOrigin, alpha)`, `root.rotation.y = lerpAngle(prevRigYaw, rigYaw, alpha)`; **vertical smoothing**: when grounded and the per-frame rig height change is < 0.6 m (steps, ramps), smooth `root.position.y` with a critically damped spring (time constant 0.06 s); snap when airborne or for larger jumps. In menus `PlayerRig.setFree(pos, yaw)` plus `applyFreeTurn(delta)` (no sim).
 
 ### 6.4 Turning and locomotion input (`xr/XRInput.ts`, `input/stick.ts`)
-- Deadzone 0.15 radial, rescaled to 0..1.
+- Deadzone 0.15 radial, rescaled to 0..1 (`MOVE_DEADZONE`).
 - Snap turn: dominant stick x ≥ 0.7 inside ±45° of the x-axis fires one snap of `snapAngleDeg` (right stick right = turn right = negative yaw); re-arm when |x| < 0.3. Smooth turn: `turnDelta = −x · smoothTurnDegPerSec · dt` (deadzone 0.2).
 - Weapon cycle: dominant stick flick ≥ 0.75 inside ±35° of the y-axis: up = next, down = previous; re-arm < 0.3. Disabled while the wheel is open (the stick drives the wheel).
 - Locomotion: off-hand stick; `moveBasisYaw` = yaw of the head (`'head'`) or of the off-hand controller ray (`'controller'`). The sim's world wish direction is `forward(rigYaw + moveBasisYaw) · y + right(…) · x`.
@@ -1104,30 +1185,30 @@ Render side, `PlayerRig.followActor(actor, alpha, dt)`: `root.position = lerp(pr
 The left controller's ≡ button and the Meta button are reserved by the system and never used.
 
 ### 6.6 Weapon holding and aiming
-- The Viewmodel is parented to the **dominant controller's target-ray space** (`getController`), offset so its grip sits in the hand (start: `position (0, −0.035, 0.07)`, tuned in M4). This guarantees the barrel is exactly the gameplay aim ray (`InputActions.aim` = target ray origin and −Z).
+- The Viewmodel is parented to the **dominant controller's target-ray space** (`getController`), offset so its grip sits in the hand: `XR_OFFSET = (0, 0, 0.07)` plus a per-weapon y offset of `−WEAPON_MUZZLE[id].y`, so the muzzle lies exactly on the aim ray (unit-tested), `XR_PITCH = 0`, and the pistol grip of every model raked by `GRIP_RAKE = −0.52` (~30°). This guarantees the barrel is exactly the gameplay aim ray (`InputActions.aim` = target ray origin and −Z). The headset tuning knobs are `XR_OFFSET[2]` and `GRIP_RAKE` in `render/viewmodels/`, never the pitch.
 - Hitscan rays start at the aim origin; tracers are drawn from the visual muzzle point. Projectiles spawn at `aimOrigin + aimDir·0.25`; if that point is inside geometry, they spawn at the aim origin.
-- Reticle: dot on the first surface/actor hit along the aim ray (`CollisionWorld.traceRay` + actor capsules once per frame), constant angular size (0.3°), red over enemies. `dotBeam` adds a thin fading beam from the muzzle.
-- Haptics: firing (`WeaponDef.haptic`, dominant hand), taking damage (both hands, intensity ∝ damage), pickups (off-hand, 0.2/30 ms), UI hover (0.1/10 ms) — all scaled by `Settings.haptics`.
-- Desktop: viewmodel attached to the camera at `(0.18, −0.16, −0.35)`; aim = camera forward.
+- Reticle: dot on the first surface/actor hit along the aim ray (`CollisionWorld.traceRay` + actor capsules once per frame, max 120 m), constant angular size (0.3°), red over enemies; hit marker X (120 ms, kill 240 ms red). `dotBeam` adds a thin fading beam from the muzzle.
+- Haptics (`xr/haptics.ts`, feature-detected, best effort): firing (per-weapon `FIRE_PATTERNS`, dominant hand; rail ready tick; weapon wheel detents), taking damage (both hands, intensity and duration scale with `damage.amount`), pickups (off-hand, 0.2 / 30 ms), UI hover (0.1 / 10 ms) — all scaled by `Settings.haptics`.
+- Desktop: viewmodel attached to the camera, scale 0.45, offset `(0.17, −0.16, −0.22)`, 0.05 rad yaw inward; aim = camera forward.
 
 ### 6.7 Menus and HUD placement
-- **Menus**: world-space panels 1.8 m in front of the head at eye height −0.1 m, placed when the screen opens and re-placed on "recenter". Laser pointer from either controller; the hand whose trigger was pulled last becomes the active pointer. Ray-vs-panel via `Raycaster` against the panel meshes of the active screen only.
-- **Wrist HUD** on the off-hand grip, inner side of the wrist, tilted toward the face; it brightens and scales 1 → 1.4 when the user looks at it (head forward · panel normal < −0.8).
+- **Menus**: world-space panels at scene root, 1.9 m in front of the head (desktop 1.52 m), 0.1 m below the eyes, placed when the screen opens, re-placed on "recenter" and after the head has been > 100° away for 3 s. Laser pointer from either controller; the hand whose trigger was pulled last becomes the active pointer. Ray-vs-panel is analytic (`rayPanelHit`, no `Raycaster`) against the panels of the active screen only. `UiManager` has `push / pop / replace / clear / back`; Pause (Y / Esc) calls `back()`.
+- **Wrist HUD** on the off-hand grip, inner side of the wrist, tilted toward the face (`HUD_TILT = 0.35`, must match `ControllerModels` dock); it brightens and scales 1 → 1.4 when the user looks at it (head forward · panel normal between −0.7 and −0.9). Desktop: camera child, bottom-left, scale 1.9, always expanded, depth test off.
 - **On-gun display**: ammo (mag / reserve) or rail charge bar on the viewmodel.
-- **Announcements + kill feed**: world-locked near-field panels at 2.0 m, head height −0.15 m; they lazily follow the head yaw (re-centre over 0.4 s when the yaw difference exceeds 35°). Kill feed above the announcement panel.
+- **Announcements + kill feed**: world-locked near-field panels at 2.0 m, head height −0.15 m; they lazily follow the head yaw (start following when the yaw difference exceeds 35°, rate 8 / s). Kill feed above the announcement panel. Both hide while a modal (pause / results) is open.
 - **Scoreboard** (hold): appears 1.5 m in front of the head, world-locked while held.
-- **Weapon wheel**: 0.25 m panel in front of the dominant controller, facing the head.
+- **Weapon wheel**: 0.25 m panel in front of the dominant controller, facing the head (scene root in XR, camera child on desktop); it ignores depth (transient modal). The selection is committed by `InputActions.selectWeapon` on release.
 - **Damage indicators**: head-locked ring of 8 arc segments at 1.0 m, visible only briefly (fade 0.6 s). Only transient feedback is head-locked; nothing persistent.
 
 ### 6.8 Comfort vignette (`xr/Vignette.ts`)
-- A head-locked quad (child of the camera, z = −0.2 m, 1.0 × 1.0 m, `depthTest: false`, `renderOrder: 999`, transparent) with a radial `ShaderMaterial`: `alpha = smoothstep(inner, inner + 0.25, r) · strength`, tint colour uniform (black; red pulse for damage).
-- Target strength = `clamp(horizontalSpeed / moveSpeed · 0.6 + |turnRate| / 3 · 0.6 + (airborne ? 0.3 : 0), 0, 1) × levelMax` with `levelMax` low 0.35 / medium 0.55 / high 0.75; attack 0.08 s, release 0.25 s. Snap turns add a 0.12 s pulse. `off` keeps only damage flashes. Hidden (`visible = false`) when strength < 0.01.
+- A head-locked quad (child of the camera, z = −0.2 m, `depthTest: false`, `renderOrder: 999`, transparent) with a radial `ShaderMaterial`: `alpha = smoothstep(inner, inner + 0.25, r) · strength`, tint colour uniform (black; red pulse for damage). `inner` per level: low 0.40, medium 0.30, high 0.22 (`VIGNETTE_INNER_BY_LEVEL`).
+- Target strength = `clamp(horizontalSpeed / moveSpeed · 0.6 + |turnRate| / 3 · 0.6 + (airborne ? 0.3 : 0), 0, 1) × levelMax` with `levelMax` low 0.35 / medium 0.55 / high 0.75; attack 0.08 s, release 0.2 s. Snap turns add a 0.12 s pulse; with `Settings.snapBlink` a snap also triggers a 0.1 s edge blink (`snapTurnBlink`, strength 0.9). Damage adds a red flash (`damageFlash(amount)`, 0.35 s) that also works at level `off`. Hidden (`visible = false`) when strength < 0.01. On desktop the comfort vignette is forced off (damage flash only).
 - Pure function `export function vignetteTarget(speed: number, moveSpeed: number, turnRate: number, airborne: boolean, level: Settings['vignette']): number` (unit-tested).
 
 ### 6.9 Fader, session lifecycle, desktop parity
-- `xr/Fader.ts`: same quad technique, full opacity colour fade (black or dark red). Used for: loading (fade to black, build, fade in), respawn (0.15 s out / 0.25 s in), death (to dark red 50 % over 1 s; the camera never moves on death), pause dim (40 %).
-- **Session start**: apply refresh rate and foveation, place menu panels in front of the head, switch PlayerRig from desktop mode (camera reset to tracking control), resume `AudioContext`. **Session end**: pause the match, restore desktop camera (position (0, 1.6, 0), pitch 0), show the DOM overlay ("Resume in VR" / "Continue on desktop"). **`session.visibilityState !== 'visible'`** (system menu): pause and duck audio; resume needs an explicit "Resume" click.
-- **Desktop parity**: the same App, menus (3D panels, mouse ray with the cursor unlocked), HUD (panels attached to the camera in desktop mode), sim and bots. Pointer lock on click in a match; losing pointer lock opens the pause menu. Screen shake only on desktop (never in XR). The DOM overlay is limited to: Enter VR (if `navigator.xr.isSessionSupported('immersive-vr')`), Play on desktop, error messages.
+- `xr/Fader.ts`: same quad technique, full opacity colour fade (black or dark red). Used for: loading (fade to black, build, fade in), respawn (`fader.respawn()`: 0.1 s to black / 0.25 s back), death (`fader.death()`: dark red 50 % in 0.6 s, hold 0.2 s, clears within 1 s total; the camera never moves on death), pause dim (40 %, `session.setPauseDim`). `toneMapped: false`, no allocation per fade.
+- **Session start**: apply refresh rate and foveation, place menu panels in front of the head, switch PlayerRig from desktop mode (camera reset to tracking control), resume `AudioContext`. **Session end**: pause the match, restore desktop camera (position (0, 1.6, 0), pitch 0), show the DOM overlay ("Resume in VR" / "Continue on desktop"). **`session.visibilityState !== 'visible'`** (system menu): pause and suspend / duck audio; resume needs an explicit "Resume" click. While an immersive session presents, `document.hidden` must not suspend audio (the Quest Browser may report it); the XR session's own `visibilityState` decides (`AudioEngine.setXrActive`, being finalised by the bug-bash task).
+- **Desktop parity**: the same App, menus (3D panels, mouse ray with the cursor unlocked), HUD (panels attached to the camera in desktop mode), sim and bots. Pointer lock on click in a match; losing pointer lock opens the pause menu. No screen shake or head bob anywhere. The DOM overlay is limited to: Enter VR (if `navigator.xr.isSessionSupported('immersive-vr')`), Play on desktop, error messages.
 
 ---
 
@@ -1153,33 +1234,33 @@ Hull: AABB centred at `pos + (0, 0.85, 0)`, half `(0.3, 0.85, 0.3)`. Per tick:
 9. **Footsteps**: grounded horizontal distance accumulates in `stepAccum`; every 2.2 m (comfort speed: 1.8 m) emit `footstep` with the ground surface.
 10. Tracked actor: `followRig(actor, displacement)` (§6.3).
 
-Feel defaults (`MOVE_SPEED.standard = 5.0 m/s`): full speed within ~2 ticks, stop within ~0.1 s (short acceleration ramps are more comfortable than inertia in VR), jump 0.81 m, gravity 18 m/s² (snappy, short airtime). Quake-speed (≈ 8 m/s) is intentionally not offered; `fast` (6.5 m/s) is for experienced VR players. **No fall damage.** Falling below `killY` kills with cause `'void'`.
+Feel defaults (`MOVE_SPEED.standard = 5.0 m/s`): full speed within ~3 ticks, stop from 5 m/s within 6 ticks (0.1 s, ~0.13 m slide; `FRICTION = 20`, short acceleration ramps are more comfortable than inertia in VR; side effect: analog wish speeds below 1.0 m/s settle at about half, only affecting stick deflections < 0.2), jump 0.81 m, gravity 18 m/s² (snappy, short airtime). Grounded means `vel.y ≤ 1` or `vel · normal ≤ 1` against a walkable normal; grounded velocity is projected onto the ground plane keeping its speed; gravity uses the averaged velocity; stuck recovery nudges 3 mm when exactly touching. Quake-speed (≈ 8 m/s) is intentionally not offered; `fast` (6.5 m/s) is for experienced VR players. **No fall damage.** Falling below `killY` kills with cause `'void'`.
 
 ### 7.3 Jump pads, knockback, splash
 - Pad trigger: cylinder `radius` × 0.6 m above the pad top; grounded or falling actors entering it get `vel = launch` (precomputed with `computeLaunch`), `padLockUntil = time + PAD_AIR_LOCK`, `padCooldownUntil = time + PAD_RETRIGGER`, `takeoffSpeed = |launch.xz|`; emit `jumpPad`. Air control stays enabled (small corrections).
-- **Splash** (`projectiles.ts`): on impact, for each living actor: `dist` = distance from the explosion point to the actor's capsule segment, minus `HIT_RADIUS`, clamped ≥ 0; if `dist < splashRadius` and `traceRay(explosion + normal·0.05 → actor hull centre)` is clear: `dmg = splashDamage · (1 − dist/splashRadius)`; direct-hit victim takes `damage` instead and no splash. Knockback direction = `normalize(hullCentre − explosion + (0, 0.3, 0))`, magnitude `knockback · dmg / 100`. Self-damage scaled by `selfDamageScale` (rocket jumping works with `knockback: 'full'`; the player's knockback is scaled by settings, bots always full).
+- **Splash** (`projectiles.ts`): on impact, for each living actor: `dist` = distance from the explosion point to the actor's capsule segment, minus `HIT_RADIUS`, clamped ≥ 0; if `dist < splashRadius` and `traceRay(explosion + normal·0.05 → actor hull centre)` is clear: `dmg = splashDamage · (1 − dist/splashRadius)`; direct-hit victim takes `damage` instead and no splash. Knockback direction = `normalize(hullCentre − explosion + (0, 0.3, 0))`, magnitude `knockback · dmg / 100`. Self-damage scaled by `selfDamageScale` (rocket jumping works with `knockback: 'full'`, apex ≈ 2 m; the default `'reduced'` (×0.5) gives ≈ 0.5 m; the player's knockback is scaled by settings, bots always full; bots do not rocket-jump). Constants: `PROJECTILE_OWNER_GRACE = 0.1`, `KNOCKBACK_UP_BIAS = 0.3`. `spawnProjectile` returns null when the 64-projectile pool is full (ammo is still consumed) and emits `projectileFired`.
 - **Projectiles**: per tick, swept from `pos` to `pos + vel·dt`: world via `traceBox(half = radius)`, actors via `rayCapsule(…, HIT_RADIUS + radius)` excluding the owner during the first 0.1 s; nearest hit wins. Lifetime expiry explodes rockets in place and silently removes plasma.
 
 ---
 
 ## 8. Bot AI
 
-The detailed design is owned by the senior AI task (M3); this section fixes the structure, budgets and numbers.
+This section fixes the structure, budgets and numbers; tuning from the M5 balance pass is folded in (see "As built" in §8.5 and the table in §8.6).
 
 ### 8.1 Navigation graph (`ai/navgraph/generate.ts`)
 1. **Walkable surfaces**: top faces of box / cylinder / obb prims and ramp/stairs slopes with `normal.y ≥ MIN_WALK_NORMAL_Y`, excluding `nav.exclude` boxes and `visible: false` clip brushes.
 2. **Sampling**: grid with `nav.spacing` (2.0 m) per surface, inset 0.4 m from edges; drop a sample to the floor via `traceBox` down; keep if the standing hull fits (`!testBox`) and the floor is walkable. Merge samples closer than 0.8 m. Add one node at every pickup spot, spawn point, pad centre and pad target (flags `pickup` / `spawn`).
 3. **Links** between nodes within 1.5 × spacing horizontally:
    - `walk`: |Δy| ≤ STEP_HEIGHT or along a ramp: hull trace along the segment at +STEP_HEIGHT, plus ground probes every 0.5 m (no gaps, no drop > STEP_HEIGHT). Bidirectional.
-   - `drop`: one-way down, Δy ≤ 8 m, horizontal ≤ 3 m, clear arc (trace out horizontally, then down).
-   - `jump`: one-way up to 0.75 m Δy and ≤ 2.5 m gap, verified by simulating `moveActor` with a jump command (headless, ≤ 60 ticks).
+   - `drop`: one-way down, Δy ≤ 8 m (`NAV_MAX_DROP`), horizontal ≤ 4 m (`NAV_MAX_DROP_HORIZONTAL`), clear arc (trace out horizontally, then down); `link.speed` is the approach speed at which the ballistic fall lands on `to`.
+   - `jump`: one-way up to 0.75 m Δy and ≤ 2.5 m gap, verified by simulating `moveActor` with a jump command (headless, ≤ 60 ticks), validated at `NAV_SAFE_SPEED` (= comfort speed × 0.85, the slowest bot).
    - `pad`: from the pad node to the node nearest the pad target (verify by simulating the launch).
    - `nav.links` hints are added as given (validated the same way; failures are logged, not fatal).
 4. **Costs**: walk = distance; jump = distance + 1; drop = 0.8 · distance + 0.5; pad = horizontal distance + 1.
-5. Target 150–400 nodes per arena; generation ≤ 150 ms on Quest (measured in M5). A unit test asserts that all spawn and pickup nodes of every map lie in one strongly connected component.
+5. Nodes outside the main strongly connected component are pruned; `NODE_SOFT_MAX = 420` (auto spacing grows until the count fits, unless `nav.spacing` is given: the arenas pin explicit values, ≈ 390–420 nodes each). Nodes also carry tactical data (`cover`, `exposure`, `ledge`). Generation is one synchronous call per map load (cold 63–95 ms in Node, 23–54 ms warm; the old ≤ 150 ms Quest target was dropped). A unit test asserts that all spawn and pickup nodes of every map lie in one strongly connected component; `graph.stats.warnings` lists failed hints and pads that miss.
 
 ### 8.2 A* (`astar.ts`)
-Binary heap over node ids; `Float64Array` g-scores, `Int32Array` parents, `Uint32Array` visit stamps (no clearing between searches); Euclidean heuristic; `ASTAR_MAX_EXPANSIONS` cap (returns −1). `PathService` queues requests and runs at most `MAX_PATHS_PER_TICK` searches per tick.
+Binary heap over node ids (lazy deletion); `Float64Array` g-scores, `Int32Array` parents, `Uint32Array` visit stamps (no clearing between searches); Euclidean heuristic scaled by the graph's `heuristicScale` (keeps it admissible); `ASTAR_MAX_EXPANSIONS` cap (returns −1); `dijkstra()` for `NavGraph.costsFrom` / `pathCost`. `PathQueue` (in `BotManager.ts`) queues path requests and runs at most `MAX_PATHS_PER_TICK` searches per tick.
 
 ### 8.3 Scheduling and perception
 - `BotManager.update()` per tick: `perception.process(MAX_LOS_CHECKS_PER_TICK)`; run `think()` for at most `MAX_THINKS_PER_TICK` bots whose `nextThink ≤ time` (staggered start offsets, interval `1/thinkHz`); then `tick()` for every bot (cheap: steering, aim, fire).
@@ -1206,6 +1287,8 @@ Target selection: visible enemies scored by `1/distance + recently damaged me + 
 - **Steering** (`steering.ts`): follow path nodes, skip ahead when the hull trace to node i+2 is clear (checked at think rate); arrive radius 0.6 m; **ledge safety**: before moving/strafing in a direction, probe ground 1.0 m ahead (trace down 3 m); unsafe directions are zeroed unless the current link is a `drop`/`pad`. Stuck: no progress 0.5 m in 1.0 s → jump; 2.0 s → repath from the nearest node; 4.0 s → new goal.
 - **Goals** (`goals.ts`): `score = def.botValue · need · awareness / (1 + pathCost / 15)`; need: health `(cap − hp)/cap`, mega `0.6 + (200 − hp)/200`, armor `(200 − armor)/200`, weapon 1 if not owned / 0.2 if owned with < 50 % ammo / else 0, ammo `1 − ammo/max` (0.1 if weapon not owned). With `tracksItemTimers` a pickup that respawns before the bot can arrive is treated as available.
 
+As built (T3.9, T5.2): the aim is a damped spring (`aimDamping` ζ < 1 overshoots on flicks) with a turn-rate limit; part of the target's angular velocity is fed forward (`aimFeedForward`) and the perceived target velocity is smoothed (`velEstimateTime`), so direction changes fool the lead for a moment. Each hitscan shot gets an independent trigger flinch (`shotJitterDeg`, `railJitterDeg` for the rail) that caps hit rates for VR fairness (pulse at 15 m ≈ 11 / 25 / 40 / 50 %, rail at 25 m ≈ 5 / 9 / 20 / 27 % easy → nightmare against a VR-like strafing target; `tests/ai/aim.test.ts` pins the bands). An engaged bot that strafes in place for 2 s without progress relocates (`HOLD_RELOCATE_STUCK`) and stops backing away from a too-close target after 0.6 s without progress (`HOLD_BACKOFF_STUCK`). Bots aim at the chest (~1.1 m), not the eyes. Bot + world cost: ≤ 0.042 ms / tick for 7 Nightmare bots (desktop Node).
+
 ### 8.6 Difficulty profiles — `config/difficulty.ts`
 ```ts
 export interface DifficultyProfile {
@@ -1216,16 +1299,18 @@ export interface DifficultyProfile {
   strafeSkill: number; strafeMin: number; strafeMax: number; jumpDodgeChance: number;
   aggression: number; retreatHealth: number; itemAwareness: number; tracksItemTimers: boolean;
   splashAimAtFeet: boolean; weaponChoiceSkill: number; moveSpeedScale: number;
+  // added in T3.9: aim dynamics and VR-fairness accuracy caps (see §8.5 "As built")
+  aimDamping: number; aimFeedForward: number; velEstimateTime: number; shotJitterDeg: number; railJitterDeg: number;
 }
 export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultyProfile>>;
 ```
 | field | easy | medium | hard | nightmare |
 |---|---|---|---|---|
 | reactionTime (s, ±20 % jitter) | 0.75 | 0.45 | 0.28 | 0.15 |
-| aimErrorDeg (σ) | 6.0 | 3.5 | 2.0 | 1.0 |
+| aimErrorDeg (σ) | 6.0 | 3.9 | 2.0 | 1.0 |
 | aimMovingPenalty (per m/s) | 0.25 | 0.16 | 0.10 | 0.05 |
-| aimTurnSpeedDeg (/s) | 160 | 260 | 420 | 640 |
-| aimSmoothing (s) | 0.22 | 0.14 | 0.09 | 0.05 |
+| aimTurnSpeedDeg (/s) | 160 | 260 | 420 | 800 |
+| aimSmoothing (s) | 0.22 | 0.14 | 0.09 | 0.04 |
 | aimSettleTime (s) | 1.5 | 1.0 | 0.7 | 0.4 |
 | leadAccuracy | 0.2 | 0.5 | 0.8 | 0.95 |
 | fireConeDeg | 9 | 6 | 4 | 2.5 |
@@ -1244,7 +1329,11 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultyProfile>>;
 | splashAimAtFeet | false | false | true | true |
 | weaponChoiceSkill | 0.4 | 0.7 | 0.9 | 1.0 |
 | moveSpeedScale | 0.85 | 0.95 | 1.0 | 1.0 |
-`aggression` scales chase duration, willingness to push into a target's range and item-vs-fight priority. Easy bots with `itemAwareness 0.3` only consider health and weapons within 25 m path distance. Bots never cheat (no wallhacks, same weapons/damage as the player). Bot names/colours: `config/botNames.ts` — Rivet `0xff9f3a`, Gloam `0x9a6bff`, Sable `0x34d6c4`, Torque `0xffd23a`, Nyx-9 `0xff5fb7`, Halcyon `0x5ab8ff`, Brakk `0x7be05a`, Ember `0xff5a4a`; the player is `0xe8f4ff`.
+| aimDamping (ζ) | 0.5 | 0.58 | 0.66 | 0.74 |
+| aimFeedForward | 0.45 | 0.65 | 0.8 | 0.9 |
+| velEstimateTime (s) | 0.4 | 0.28 | 0.18 | 0.1 |
+| shotJitterDeg / railJitterDeg | 2.0 / 3.2 | 2.0 / 2.4 | 1.6 / 1.8 | 1.5 / 1.5 |
+`aggression` scales chase duration, willingness to push into a target's range and item-vs-fight priority. Easy bots with `itemAwareness 0.3` only consider health and weapons within 25 m path distance. Bots never cheat (no wallhacks, same weapons/damage as the player). Bot names (`config/botNames.ts`, original call signs): Kerf, Gloam, Patina, Shim, Ostra-9, Halcyon, Lichen, Scoria (the player is `PLAYER_COLOR` `0xe8f4ff` in `config/botNames.ts`; the world creates the player actor with `0x3ef0ff`). Identity colours are arena-aware: every arena has its own table whose hues stay ≥ 35° away from that arena's accent / secondary / pad colours with pairwise ΔE ≥ 18, and a colour-blind table (Okabe-Ito based) selected by `Settings.botPalette`, where `BotViews` also draws per-identity pattern masks; `GameSession` calls `setBotPalette(settings.botPalette, map.theme)` before creating the bots (`tests/config/botNames.test.ts`).
 
 ---
 
@@ -1252,21 +1341,22 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultyProfile>>;
 
 ### 9.1 Look
 "Clean stylised industrial sci-fi": large readable shapes, dark low-saturation bases, **strong emissive trims** in each arena's accent colour, crisp silhouettes against fogged backgrounds. PBR-ish via `MeshStandardMaterial` with procedural textures; light comes from hemisphere + one directional light + baked vertex colour pools (M4) — no realtime shadows; contact darkness comes from baked AO.
-- **Procedural textures** (`render/textures.ts`, 512² CanvasTextures, mipmapped, anisotropy 4): `panels` (panel seams, bevel highlights, bolts), `grate` (diagonal mesh, alpha-free — dark gaps painted), `hazard` (diagonal stripes), `tiles`, `grid` (greybox, 1 m lines), `noise` (fireball/smoke), `glow` (radial sprite). Albedo textures stay mid-grey and are tinted by `MaterialSpec.color`.
-- **Geometry builder** (`maps/builders/geometry.ts`): per prim: positions, normals, world-space box-projected UVs (`uvScale` metres per repeat), vertex colours (1.0 until baked). Faces are subdivided to ≤ 2 m cells (≤ 1 m when `bake` is on) so vertex lighting has resolution. Faces whose centre lies inside another solid brush are dropped (hidden-face culling). `edgeGlow` adds 0.05 m emissive strips along top outer edges (into the `trim` slot). Each pickup spot gets a small pedestal (0.9 m disc, 0.08 m high, `metal` + `accent` ring) — authors don't place them. Output: `Map<MatSlot, BufferGeometry>`.
-- **Bake** (`maps/builders/bake.ts`, balanced/quality): vertex colour = `AO × (1 + Σ local lights)`, clamped to 2.5. AO: 6 short rays (1.5 m) over the hemisphere via `CollisionWorld.traceRay`, `ao = 1 − 0.55·hits/6`. Local light: `max(0, n·l) · intensity · (1 − (d/range)²)²`, tinted. Budget ≤ 800 ms per map on Quest (else lower the subdivision).
-- **Sky** (`render/Sky.ts`): inside-out sphere (radius 120, 24×12 segments) with a gradient ShaderMaterial (`depthWrite: false`, rendered first); `stars` adds hash-based stars in the fragment shader.
-- **Materials per slot**: `floor` (panels/tiles), `grate`, `wall` (panels), `metal` (plain, metalness 0.6), `dark` (near-black structure), `trim` (`MeshBasicMaterial`, accent colour, the "glow"), `accent` (secondary emissive), `hazard`, `pad` (animated pad shader, in JumpPadViews).
-- **Bots** (`render/BotViews.ts`): segmented humanoid robots (~1.75 m) from boxes/cylinders: pelvis+torso, head with emissive visor, 2 arms, 2 legs; each part type is one `InstancedMesh` shared by all bots (instance colour = identity colour on stripes; dark gunmetal base). Procedural animation: legs swing with speed, torso yaws to the movement direction, head and weapon arm follow the aim pitch/yaw. Held weapon: 5 `InstancedMesh`es (low-poly weapon models). Hit flash: instance colour → white for 80 ms. Death: hide instances, FxDirector spawns a spark/debris burst in the bot colour.
-- **Weapons** (`render/viewmodels/weaponModels.ts`): each has a distinct silhouette and its identity colour (§4.8): Pulse Rifle — long rectangular body, top rail, cyan coils; Breacher — chunky twin-barrel block, amber accents, pump slide animates on cooldown; Ion — bulbous canister with 3 prongs, violet glowing core; Hammerhead — wide tube with box magazine, red bands; Lancer — long slim twin rails, green coils filling with the cooldown. Viewmodel ≤ 4 k tris; pickup and bot-held versions are simplified (≤ 600 tris).
+- **Procedural textures** (`render/textures.ts`, 512² `DataTexture`s generated from greyscale buffers, no canvas or DOM needed, mipmapped, repeat wrapping): `panels` (panel seams, bevel highlights, bolts), `grate` (diagonal mesh, alpha-free — dark gaps painted), `hazard` (diagonal stripes), `tiles`, `grid` (greybox, 1 m lines), `plain`, plus `noise` and `glow` (`getNoiseTexture()`, `getGlowTexture()`); effect sprites come from the 256² `FxAtlas`. Albedo textures stay light grey and are tinted by `MaterialSpec.color`. Known look issue (bug bash): a repeating 1 m "locker" panel look on some walls; the fix is a larger `uvScale` or a 2×2 panel variant, without adding programs or draw calls.
+- **Geometry builder** (`maps/builders/geometry.ts`): per prim: positions, normals, world-space box-projected UVs (`uvScale` metres per repeat), vertex colours (1.0 until baked). Faces are subdivided to ≤ `MAX_CELL` = 2 m cells (1 m when baking; 2 m in the `performance` preset); faces buried inside another solid prim are dropped and vertices compacted (hidden-face culling). The geometry is built with `buildMapGeometry(map, options)`. `edgeGlow` adds 0.05 m emissive strips along top outer edges (into the `trim` slot). Each pickup spot gets a small pedestal (0.9 m disc, 0.08 m high, `metal` + `accent` ring) — authors don't place them. Output: `Map<MatSlot, BufferGeometry>`.
+- **Bake** (`maps/builders/bake.ts`, all presets; 2 m cells in `performance`): vertex colour = `AO × (1 + Σ local lights)` (`lightGain` 0.6) plus a 5 m canopy ray; AO is distance-weighted from short rays via `CollisionWorld.traceRay`. Local light: `max(0, n·l) · intensity · (1 − (d/range)²)²`, tinted. Measured 17–64 ms per map on the desktop (budget ≤ 800 ms on Quest).
+- **Sky** (`render/Sky.ts`): inside-out sphere dome (24×12 segments) with a gradient ShaderMaterial (`depthWrite: false`, rendered first); `stars` adds hashed stars, `glow` a horizon band / nebula, `planet` the ringed planet of the spire. Not drawn (`dome: false`) in the roofed arenas.
+- **Materials per slot** (`render/materials.ts`, `getLevelMaterials(themeId, quality)`, shared caches that are never disposed per match): `floor` (panels/tiles), `grate`, `wall` (panels), `metal`, `dark` (structure), `trim` and `pad` (unlit `MeshBasicMaterial`, accent colour, the "glow"), `accent` (secondary emissive), `hazard`. Glow animation (`Theme.anim`: slag flicker, rising core bands, slow pulse) runs on a shared `LEVEL_TIME` uniform. Do not reassign the `trim` / `accent` slots per object.
+- **Bots** (`render/BotViews.ts`): segmented robots (~1.8 m, ≈ 470 triangles + weapon): torso, head, visor, arm (×2), leg (×2); each part type is one `InstancedMesh` shared by all bots (vertex-coloured dark base with identity-colour trim via the instance colour; emissive visor), plus 5 instanced held-weapon meshes: 10 draw calls for any bot count. Procedural animation: legs swing with the smoothed speed and turn toward the movement direction, torso / head / arms follow the aim pitch, displayed yaw smoothed. Hit flash: instance colour → white for 80 ms. Death: topple and sink pose (~0.8 s) while `FxDirector` spawns a burst in the bot colour; `botViews.onDeath` fires once per death.
+- **Weapons** (`render/viewmodels/weaponModels.ts`): each has a distinct silhouette and its identity colour (§4.8): Pulse Rifle — long rectangular body, top rail, cyan coils; Breacher — chunky twin-barrel block, amber accents, pump slide animates on cooldown; Ion — bulbous canister with 3 prongs, violet glowing core; Hammerhead — wide tube with box magazine, red bands; Lancer — long slim twin rails, green coils filling with the cooldown. Chamfered viewmodels (pulse 632, shotgun 616, plasma ~680, rocket 676, rail 564 triangles; LOD ≤ 216); pickup and bot-held versions are simplified (≤ 600 tris, one merged vertex-colour mesh each). Procedural animations: shotgun pump on cooldown, pulse magazine drop on reload, Lancer charge bar, on-gun ammo plate (128×64 canvas, redrawn on change only).
 - **Effects** (`render/effects/*`):
-  - `Particles`: one additive and one alpha `InstancedMesh` of a quad, billboarded in the vertex shader in view space (correct per eye), per-instance `vec4 posSize` and `vec4 color` attributes updated for the active range only; CPU struct-of-arrays simulation (velocity, gravity, drag, life).
-  - Muzzle flash: two crossed quads + star sprite in the weapon colour, 50 ms, random roll/scale; viewmodel emissive boost.
-  - Tracers: pulse — short bright streak travelling at 150 m/s; shotgun — 12 faint streaks (40 ms); rail — full-length beam ribbon (camera-facing), fades over 0.7 s, plus up to 60 spiral sparkles; plasma — glowing sphere sprite + velocity-stretched streak.
-  - Impacts: 8–12 sparks + small flash (surface-tinted); plasma impact: violet burst; rocket explosion: expanding fireball billboard (noise texture), 24 sparks, 6 smoke puffs (alpha), ground ring flash; in the `quality` preset also the pooled `PointLight` (intensity envelope 0.25 s). Rockets emit smoke puffs every 30 ms + an exhaust sprite.
-  - Pickups: floating, rotating hologram-tinted models with an additive halo; health = white/teal cross capsule, mega = large pulsing magenta-white orb, armor = angular plates (shard small yellow, light amber, heavy crimson), ammo = small boxes in weapon colours. When taken: hidden; the pedestal ring dims and refills as the respawn timer runs (M4).
-  - Jump pads: emissive disc with animated concentric rings (uniform time) and a faint upward particle stream.
-  - Hit feedback: reticle hit marker (X, 120 ms; bigger + red on kill); damage flash = red vignette pulse; damage direction arcs (`ui/HitIndicators.ts`).
+  - `Particles`: one additive (512) and one alpha (64) `InstancedMesh` of a quad, billboarded in the vertex shader in view space (correct per eye), per-instance attributes uploaded for the active range only (`persistentRange`); CPU struct-of-arrays simulation (velocity, gravity, drag, life). Round sprites are capped at 0.8 of the view distance (`PARTICLE_SCREEN_CAP`). When a pool is full an emit is dropped, or `steal` recycles a live slot (explosion cores and smoke steal; counted in `*Dropped` / `*Stolen`).
+  - `GlowSprites`: one additive `InstancedMesh` for muzzle flashes, impact flashes and shock rings, pickup halos and light shafts, plasma bolts, rocket flares; written once per frame between `begin()` / `end()`. `FloorDiscs`: one additive mesh of floor discs (jump-pad rings, pedestal respawn rings), animated by a time uniform.
+  - Muzzle flash: burst sprite + soft glow + two crossed streaks in the weapon colour, ~60 ms, random roll / scale, drawn through `GlowSprites`; the player's own flash follows the gun (`own` flag).
+  - Tracers and beams (`Beams`, 32-ribbon pool, one additive mesh): pulse and shotgun streaks, rail full-length ribbon with spiral sparkles (the rail glow beam is skipped above 20 live beams), plasma as sprite bolts.
+  - Impacts: sparks + flash (surface-tinted); plasma impact: violet burst; rocket explosion: fireball billboard, sparks, smoke puffs (alpha), ground ring flash; in the `quality` preset also the pooled `PointLight`. Rockets emit smoke puffs and an exhaust sprite. Explosion brightness, ring / glow coverage near the camera and clipping into walls are being capped by the bug-bash task for comfort; check `FxDirector`, `GlowSprites` and `Particles` for the current limits.
+  - Pickups (`PickupViews`, one `BatchedMesh`): floating, spinning hologram-tinted models with additive halos; health = white / teal cross, mega = large pulsing orb, armor = angular plates, ammo = small boxes in weapon colours, weapons = their pickup model. Taken pickups are invisible instances; the pedestal ring refills as the respawn timer runs. The batch's colour texture is created in the constructor (before the precompile).
+  - Jump pads (`JumpPadViews`): emissive disc with animated concentric rings (shader time wraps every 50 s).
+  - Hit feedback: reticle hit marker; damage flash = red vignette pulse; damage direction arcs (`ui/HitIndicators.ts`: ring of 8 arcs at 1.0 m, one draw call).
 
 ### 9.2 Arena rules (all maps)
 - Playable footprint ≤ 44 × 44 m, 2–4 vertical levels, every level reachable by ≥ 2 routes, no dead ends deeper than 8 m.
@@ -1276,7 +1366,9 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultyProfile>>;
 - Item philosophy: power items (mega, heavy armor, rocket, rail) in exposed, high-value spots, ≥ 25 m path apart, forming a circuit; +25 health in pairs near spawn clusters and route junctions; armor shards in trails of 3–5 along the risky route to a power item; ammo next to its weapon plus one extra elsewhere; shotgun and plasma in tighter areas, rail on a long sightline.
 - 2–4 jump pads per arena with flat landing zones ≥ 3 × 3 m.
 - Prefer 180° rotational symmetry (`rotate180()` helper) for fairness; deliberate asymmetry only for item variety.
-- `maps/validate.ts` checks (unit-tested for every map): spawns and dummy spots free and grounded (≤ 0.2 m), pickups grounded (≤ 1.0 m), pads land within 1.0 m of their target (simulated with `moveActor`), all prims inside `bounds`, `killY < bounds.min.y`, ≥ 8 spawns. Nav connectivity (§8.1) is checked per map in `tests/ai/navgraph.test.ts`.
+- `maps/validate.ts` checks (`validateMap(map, col?) → string[]`, unit-tested for every map): spawns and dummy spots free and grounded (≤ 0.2 m), pickups grounded (≤ 1.0 m), pads and targets grounded and each pad simulated with a real `World` (lands within 1.0 m horizontally / 0.5 m vertically within 4 s), all prims inside `bounds`, `killY < bounds.min.y`, ≥ 8 spawns (proto ≥ 4). Nav connectivity (§8.1) is checked per map in `tests/ai/navgraph.test.ts`.
+
+The arena sections below keep the original concept (layout sketch, palette idea). **As built** lines give the real numbers; the item lists were replaced by the T5.2 rule "every arena has at least three of each weapon pickup, 4–8 m from every spawn", with the central power-item set listed first in each `pickups` array (the map tests use the first of each kind for the "power items ≥ 6 m from spawns / rail ≥ 25 m from heavy armor" rules).
 
 ### 9.3 Arena 1 — SLAGWORKS (`foundry`, theme `foundry`)
 Enclosed smelting hall, 40 × 40 m (x, z ∈ [−20, 20]), walls 12 m, roof at 12 m with emissive skylight strips.
@@ -1298,6 +1390,7 @@ Enclosed smelting hall, 40 × 40 m (x, z ∈ [−20, 20]), walls 12 m, roof at 1
 ```
 - Levels: pit −2.5, floor 0, catwalk 3.5, bridge 7. Pit exits: stair flights inside the pit on its west and east sides (rising outward). Pit pads at ≈ (−3, −2.5, −4) and (3, −2.5, 4) launch onto the bridge (apex ≥ 1.5). Floor pads NE ≈ (12, 0, −12) and SW ≈ (−12, 0, 12) launch onto the catwalk corners. Ramps NW (along the west catwalk, rising north) and SE (rotated copy).
 - Items: Mega on the bridge centre (0, 7, 0) above the Rocket Launcher on the pit floor (0, −2.5, 0); Heavy Armor in the north catwalk alcove; Light Armor in the south alcove; Railgun on the west catwalk (long sightline over the hall); Plasma on the east catwalk; Shotgun on the floor among the crates (west); 6 health (2 per level), shards on both bridge stairs, ammo per §9.2.
+- **As built**: interior 40×40, roof 12, bounds x/z ±21, y −3.5..13, `killY` −8, 180° symmetric; levels pit −2.5 (15×12), floor 0, catwalk ring 3.5, bridge 7 (E–W over the pit, Mega on it); NW / SE ramps floor → catwalk, stairs pit → floor and catwalk → bridge; invisible 1.1 m clips with glowing rails on catwalk / bridge edges, deliberate drop gaps. 4 pads (pit → bridge ×2, apex 3; floor → catwalk corners ×2, apex 2.5), 10 spawns (spawns 2 / 3 at (∓9.5, 0, ∓15) with a +23° yaw offset so the (∓9, ∓9) pillar is off-axis), 45 pickups, 17 bake lights, `nav.exclude` volumes on crate / canopy / roof tops, `recommendedBots` [3, 6], 49 k triangles per eye measured.
 - Palette: gunmetal walls `0x2a2d33`, rust-brown floor panels `0x5a3a28`, grate catwalks `0x3a3f46`, accent amber `0xff8a1f`, secondary hot yellow `0xffd27a`, hazard stripes around the pit rim, glowing slag channels (emissive orange) at the pit walls; fog `0x1a120c` 25–70 m; hemi `0xffd2a0`/`0x2a1a10`; sun dim orange from the skylights. Surfaces: floor metal, catwalks grate. Ambience: machine hum, distant clanks, steam hiss.
 
 ### 9.4 Arena 2 — CRYO REACTOR (`reactor`, theme `reactor`)
@@ -1318,6 +1411,7 @@ Octagonal reactor chamber, 44 × 44 m (x, z ∈ [−22, 22]), octagonal outer wa
 ```
 - Levels: trench −1.5, ground ring 0, mid ring 4, core cap 8. Four ground→mid ramps (one per side, parallel to the wall, 90° rotational pattern). Bridge-ramps from the north and south mid ring rise to the core cap (≈ 20°). Pads: ground east/west → core cap (apex ≥ 1.5); two trench pads on diagonals → mid ring. Trench exits: ramps at the 4 trench corners.
 - Items: Mega on the core cap; Heavy Armor in the west trench; Railgun on the north mid ring; Rocket Launcher on the south ground ring; Plasma on the east mid ring; Shotgun in the east trench; Light Armor at the far ends of the mid ring; 6 health; shards along the bridge-ramps.
+- **As built**: octagon ~43 m, roof 16, bounds x/z ±22, y −3..17, `killY` −8; levels trench −1.5 (ring around the core), ground 0, continuous balcony ring 4, core cap 8 (Mega); pinwheel ground → balcony ramps (28°), N / S bridge-ramps balcony → cap (20.9°), trench exit ramps NE / SW; balcony railings are invisible clips with glow bars. 4 pads (two ground → cap, two trench → balcony), 10 spawns, 43 pickups, 17 bake lights, `recommendedBots` [3, 5], 58 k triangles per eye measured. Its own grid-walk connectivity test (`tests/maps/reactor.test.ts`).
 - Palette: white/light-grey panels `0xc9d2dc` with darker `0x4b5663` structure, accent cyan `0x3ee8ff`, secondary ice blue `0x9fdcff`, core with pulsing cyan bands (emissive, animated via `emissiveIntensity`); fog `0x0b1a24` 30–80 m; hemi `0xd8f0ff`/`0x1a2430`; cool white sun from above. Surfaces: floor metal, trench grate. Ambience: deep reactor drone, coolant hiss, occasional electrical crackle.
 
 ### 9.5 Arena 3 — VOID SPIRE (`spire`, theme `spire`)
@@ -1335,11 +1429,12 @@ Floating platforms in open space, starfield sky, no outer walls; `killY = −20`
 ```
 - Levels: islands/bridges 0, mid platforms 3, spire 6, perch 11. Each island has a pad to the spire (4 pads) — the spire has a pad to the perch; drops back down are free. Falling is the main hazard: knock-offs into the void are credited to the last attacker (`VOID_CREDIT_WINDOW`).
 - Items: Mega on the south bridge landing, Heavy Armor on the north landing (pulling players across the void), Rocket Launcher on the spire, Railgun on the perch, Plasma east landing, Shotgun west landing, Light Armor on mid platforms, health on islands (2 per island pair), shards along bridges.
+- **As built**: 48×48, bounds x/z ±24, y −10..14, `killY` −20, no clip brushes (void edges open); four 14×14 islands (y 0) at (±16.5, ±16.5), four 7×7 landings, eight 3.2 m bridges, four 26.6° ramps to the mid decks (y 3), 10×10 spire (y 6), 5×5 rail perch (y 11). 6 pads (4 mid deck → spire, apex 2; 2 spire → perch, radius 0.7, apex 4), 10 spawns, 48 pickups, 14 bake lights, `recommendedBots` [3, 6], 29 k triangles per eye measured. No `nav.links` hints: the spire → mid deck, perch → spire and mid deck → landing drops rely on generated drop links (checked in the navgraph test).
 - Palette: graphite platforms `0x24212b`, dark violet structure `0x2e2340`, accent magenta `0xff3ec8`, secondary gold `0xffc857`, `edgeGlow` on all platform edges (silhouettes against the sky), sky violet-to-black gradient with stars; fog `0x120a1e` 40–110 m (keeps the void readable); hemi `0xc8a8ff`/`0x0a0610`; pale gold sun. Surfaces: metal, bridges grate. Ambience: low wind, slow shimmering pad, distant hum. Bots must respect ledge safety (§8.5).
 
 ### 9.6 Proto (`proto`, theme `grey`) and lobby
-- `proto`: 30 × 30 m greybox (grid texture): floor, 4 walls (4 m), a 2 × 1.5 × 2 m box, a 6 m ramp to a 6 × 6 m platform at 3 m, stairs (8 steps) to a 2 m ledge, a pillar, a 0.4 m and a 0.6 m step (step-up tests), 4 spawns, 2 dummy spots. M2 adds 2 jump pads (one to the platform, one onto a 7 m tower) and one pickup of every kind. Selectable in the menu only with `?debug=1`.
-- Lobby (`render/LobbyView.ts`, theme `lobby`): an 8 m round platform with emissive rim, starfield sky, slowly rotating holographic arena minimap; no locomotion (turning only).
+- `proto`: 30 × 30 m greybox (grid texture), bounds y −1..12, `killY` −6: floor, 4 walls (4 m), a pillar, a crate, a ramp (x 0..6) to a 3 m platform, stairs (8 steps) to a 2 m ledge, a 7 m tower, a 0.4 m and a 0.6 m step (step-up tests); 6 spawns, 2 dummy spots, 2 jump pads (to the 3 m platform and onto the tower), 14 pickups (one of every kind). Selectable in the menu only with `?debug=1`.
+- Lobby (`render/LobbyView.ts`, theme `lobby`): an 8 m round platform with emissive rim, starfield sky, title sign, slowly rotating holographic arena minimap (`ui/minimap.ts`); ~12 draw calls; no locomotion (turning only). Its programs (about 5) stay compiled during a match.
 
 ---
 
@@ -1353,29 +1448,30 @@ announcer clips (non-spatial)                                               ─�
 ambience loops (stereo, slow random gain/filter modulation)                ─► ambience bus ┘
 ```
 - `AudioContext` is created/resumed in the first user gesture (desktop click or Enter VR). The listener is updated every frame from `camera.matrixWorld` (position, forward −Z, up +Y) via `listener.positionX.value` etc.
-- **Voice pool**: 24 persistent voices (gain + panner nodes created at init); voices 0–9 use `panningModel 'HRTF'`, 10–23 `'equalpower'`. Allocation: highest priority first into HRTF slots; when full, steal the lowest priority / most distant / oldest voice. Priorities: announcer (separate bus) > own weapon & own damage 90 > explosions 80 > enemy fire 70 > impacts 50 > pickups 40 > jump pads 40 > footsteps 20.
+- **Voice pool**: 24 persistent spatial voices (gain + panner nodes created at init); voices 0–9 use `panningModel 'HRTF'`, 10–23 `'equalpower'`, plus 6 flat (non-spatial) voices. Allocation: highest priority first into HRTF slots; when full, steal the lowest priority / most distant / oldest voice (priority / proximity / age scoring); per-id caps (`maxVoices`) and an impact rate limit apply; sounds below ≈ −48 dB effective gain are not given a voice. Master → compressor → limiter → destination. Priorities: announcer (separate bus) > own weapon & own damage 90 > explosions 80 > enemy fire 70 > impacts 50 > pickups 40 > jump pads 40 > footsteps 20.
 - Distance model `'inverse'`, `refDistance 2`, `rolloffFactor 1.1`, `maxDistance 60`. No occlusion in v1.
 - Player's own weapon sound is spatialised at the dominant controller (strong VR presence), others at the event position; footsteps of the player at −12 dB.
-- Each play gets `rate` jitter ±4 % and gain jitter ±1.5 dB; frequently repeated sounds have 2–4 rendered variants.
+- Each play gets `rate` jitter ±4 % and gain jitter ±1.5 dB (unless `noJitter`); frequently repeated sounds have 2–4 rendered variants.
+- `AppAudio` owns the engine, `Ambience` (`setTheme('lobby' | themeId, fade)`) and the announcer for the app lifetime: `prepare()` at boot, `unlock()` on the first pointerdown / click / keydown, the Play-desktop / Enter-VR click or XR start; `?mute=1` / autotest force master 0 but run all audio code. Per frame: `setListenerFromMatrix(camera.matrixWorld)` → `gameAudio.update(dt)` → `engine.update(dt)`; `ambience.update(dt)`. UI sounds are routed through `App.onUiSound` → `engine.play(id, { bus: 'ui', noJitter: true })`.
 
 ### 10.2 Synthesis (`audio/synth/*`)
 - `dsp.ts`: pure functions on `Float32Array` (no WebAudio): oscillators (sine, saw, square, triangle with phase accumulator), seeded white/pink noise, ADSR and exponential envelopes, pitch sweeps, RBJ biquads (lowpass, highpass, bandpass, peaking), one-pole filters, tanh distortion, bit-crush, simple comb/allpass reverb tail, mix/normalise. Unit-testable in Node.
-- `recipes.ts`: `export type SfxId = …` and `export const RECIPES: Record<SfxId, { duration: number; variants: number; render(sr: number, rng: Rng, variant: number): Float32Array }>`. Peak normalised to −1 dBFS.
-- `sfxBank.ts`: renders all recipes at 44.1 kHz mono into `AudioBuffer`s at boot (target < 300 ms on Quest; time-sliced across frames behind the boot screen).
+- `recipes.ts`: `export type SfxId = …` and `RECIPES: Record<SfxId, Recipe>` with `{ duration, variants, render(sr, rng, variant), loop?, sampleRate?, gain?, priority? }`. Peak normalised to −1 dBFS, then a per-recipe `gain` trim balances loudness (levels are untuned by ear; the bug-bash task adjusts a few).
+- `sfxBank.ts`: renders all recipes into float buffers at boot (≈ 0.8 s, pure DSP, time-sliced in 5 ms slices behind the boot screen, no AudioContext needed); the engine turns them into `AudioBuffer`s once the context exists.
 
 ### 10.3 Sound list (`SfxId`)
 `pulse_fire`(3), `shotgun_fire`, `shotgun_pump`, `plasma_fire`(2), `plasma_impact`, `rocket_fire`, `rocket_flight` (loop, ≤ 4 voices), `explosion`(2), `rail_fire`, `rail_charge` (rising whine during cooldown, own weapon only), `rail_ready`, `impact_metal`(3), `impact_energy`, `ricochet`(2), `weapon_switch`, `weapon_raise`, `dry_fire`, `reload_start`, `reload_end`, `footstep_metal`(4), `footstep_grate`(4), `footstep_concrete`(4), `jump`, `land`, `jumppad`, `pickup_health`, `pickup_mega`, `pickup_armor`, `pickup_shard`, `pickup_weapon`, `pickup_ammo`, `item_respawn`, `hit_marker`, `kill_confirm`, `hurt`, `death_bot`, `respawn`, `ui_hover`, `ui_click`, `ui_back`, `countdown_beep`, `match_start`, `match_end`, `ambience_foundry`, `ambience_reactor`, `ambience_spire`, `ambience_lobby` (8–12 s seamless loops, crossfaded at the loop point). Design notes: weapons layer a transient click + body (filtered noise / oscillator sweep) + tail; explosions = low sine thump + noise burst with lowpass sweep + reverb tail; pickups are bright arpeggios (health rising major, armor metallic ping, mega a chord); UI sounds are short sine blips.
 
 ### 10.4 Announcer
 - Lines (`config/announcer.ts`, `AnnouncerLineId` → text): `three` "Three", `two` "Two", `one` "One", `engage` "Engage!", `first_blood` "First blood", `double_kill` "Double kill", `triple_kill` "Triple kill", `quad_kill` "Quad kill", `massacre` "Massacre", `streak_5` "Killing streak", `streak_10` "Relentless", `streak_15` "Untouchable", `lead_taken` "You have the lead", `lead_tied` "Tied for the lead", `lead_lost` "Lead lost", `frags_3` "Three frags left", `frags_2` "Two frags left", `frags_1` "One frag left", `time_5min` "Five minutes remaining", `time_1min` "One minute remaining", `time_10s` "Ten seconds", `sudden_death` "Sudden death", `victory` "Victory", `defeat` "Defeat", `draw` "Draw", `prepare` "Combat imminent", `respawn_ready` "Ready to respawn".
-- Generation (`scripts/gen-announcer.mjs`, run locally, output committed): `espeak-ng -v en-us+m3 -s 145 -p 30 -w tmp.wav "<text>"` → `ffmpeg` filter chain (pitch down ≈ 0.9 via `asetrate`+`aresample`, `highpass=f=90`, `lowpass=f=7500`, light `acompressor`, short `aecho` arena slap, `loudnorm`), encoded to `public/audio/announcer/<id>.ogg` (Ogg Opus, mono, 48 kbps). The script skips existing files unless `--force`; it is the only place that needs espeak-ng/ffmpeg.
-- Playback (`audio/Announcer.ts`): fetch + `decodeAudioData` at boot (`import.meta.env.BASE_URL + 'audio/announcer/' + id + '.ogg'`); missing clips fall back to `speechSynthesis` (rate 1.0, pitch 0.6). Triggers: countdown, first blood (global), multi-kills / sprees / lead changes only for the local player, frags left (global), time warnings, sudden death, match end (victory/defeat/draw from the player's view). Queue with priority, drop lines older than 2 s, min gap 0.3 s. Subtitles go to `ui/Announcements.ts` when `Settings.subtitles`.
+- Generation (`scripts/gen-announcer.mjs`, `npm run gen:announcer`, run locally, output committed): `espeak-ng -v en-us+m3 -s 145 -p 30 -w tmp.wav "<text>"` → `ffmpeg` filter chain (pitch down ≈ 0.9, `highpass`, EQ, `acompressor`, short `aecho` arena slap, trim, `loudnorm` −16 LUFS), encoded to `public/audio/announcer/<id>.ogg` (Ogg Opus, mono, 36 kbps; 27 clips, 0.46–1.65 s, ≈ 131 KB total). The script skips existing files unless `--force`; it is the only place that needs espeak-ng / ffmpeg.
+- Playback (`audio/Announcer.ts`, `WebAudioAnnouncerPlayer`): clips are fetched and decoded at `AppAudio.unlock()` (`import.meta.env.BASE_URL + 'audio/announcer/' + id + '.ogg'`) on the announcer bus; missing clips fall back to `speechSynthesis` (rate 1.0, pitch 0.6). Mapping (`announcerLineFor`): countdown 3/2/1/0 → three / two / one / engage; first blood, multi-kills and sprees only for the player; lead taken / lost / tied relative to the player (silent when bots trade the lead); frags left and time warnings direct; overtime → sudden_death; match end → victory / defeat / draw from the player's view. `prepare` and `respawn_ready` are not mapped to events. Queue with priority, `MAX_QUEUE` 4, drop lines older than 2 s, min gap 0.3 s. The announcer is reset on pause / results / dispose. Subtitles are shown only for lines without on-screen text (sudden_death, prepare, respawn_ready) when `Settings.subtitles`; the big centre text for the other events comes from `Announcements`.
 
 ---
 
 ## 11. Testing strategy
 
-### 11.1 Unit tests (Vitest, `tests/**/*.test.ts`, environment `node`)
+### 11.1 Unit tests (Vitest, `tests/**/*.test.ts`, environment `node`; 758 tests pass, 9 gated ones skipped, as of 2026-12-20)
 | Area | Tests |
 |---|---|
 | core | FixedStepper (tick counts for 72/90 Hz frame sequences, max steps, alpha range), Rng determinism + distribution sanity, EventBus (typed subscribe/unsubscribe), Pool/RingBuffer |
@@ -1392,13 +1488,15 @@ ambience loops (stereo, slow random gain/filter modulation)                ─�
 | maps | `validateMap` for every map in the registry (§9.2) |
 | navgraph / A* | A* optimal on synthetic grids, unreachable → −1, expansions cap; per map: node count 100–500, strong connectivity of spawns/pickups, generation time logged |
 | bots (integration) | `tests/ai/bots.sim.test.ts`: per arena, 4 medium bots, seed 1, 120 s headless: total frags ≥ 6, every bot travelled ≥ 150 m, no NaN, no bot stuck > 6 s, ≤ 2 ms average per tick; nightmare beats easy in a 1v1 over 180 s (M5) |
-| input | deadzone, snap-turn state machine, flick detection, wheel sectors, PlayerCommandBuilder latching (edges reach exactly one tick, turnDelta summed) |
-| settings | validate/merge/clamp, corrupted JSON → defaults, round trip |
+| input | deadzone, snap-turn state machine, flick detection, wheel sectors, XR and desktop input adapters, left-handed mirroring, PlayerCommandBuilder latching (edges reach exactly one tick, turnDelta summed) |
+| settings | validate/merge/clamp, corrupted JSON → defaults, round trip of every key (a new key without a test value fails the suite), older saves load with defaults |
+| balance (`tests/balance/`) | always-on `balance.test.ts` (~12 s, `runTournament` harness: difficulty ladder, weapon share, item control, stuck time, accuracy bands); gated `BALANCE_SWEEP=1` sweep and `SOAK=1` long soak (`SOAK_SECONDS` default 1800 per arena); a short soak runs in `npm test` |
+| render / ui / xr | effects (billboard rotation, own-flash follow, particle drop / steal), bot views and palettes, themes, update ranges, controller models, vignette and fader math, panel redraw gate and widgets |
 | audio dsp | recipes render finite samples, peak ≤ 1, expected lengths; biquad stability |
 | vignette | `vignetteTarget` monotonic and level-capped |
 
 ### 11.2 Headless smoke test (`npm run smoke`, `scripts/smoke.mjs`)
-Builds, serves `dist/` via `vite preview`, opens `/?autotest=1` in headless Chromium (SwiftShader), waits for `__game.ready`, runs `__game.runSmoke()` and fails on any console error or page error. From M1 it also asserts on `SmokeStats` (M1/M2: `kills ≥ 1`; M3+: `frags ≥ 1` on each arena, `nan === false`, `drawCalls ≤ 120`, `triangles ≤ 250000`, `programs ≤ 32`), and (M3+) that `geometries`/`textures` after loading each map twice return to within 10 % of the first load (leak check). FPS in SwiftShader is informational only (printed, never asserted). M4 adds `scripts/screenshots.mjs` (per-arena PNGs from fixed cameras into `test-results/screenshots/`) for visual review.
+Builds, serves `dist/` via `vite preview` (port 4173, plain HTTP), opens `/?autotest=1` in headless Chromium (SwiftShader), waits for `__game.ready`, runs `__game.runSmoke()` and fails on any console error or page error. Assertions: proto scripted run `kills ≥ 1`, `pickup` / `jumpPad` / `projectileHit` events ≥ 1, draw calls (and peak) ≤ 120, no NaN; per arena (foundry / reactor / spire, 3 bots, 90 s) `frags ≥ 1`, draw calls (and peak) ≤ 80, triangles ≤ 250 000, programs ≤ 24 and constant during the match (`programsStart === programs`), and `geometries` / `textures` after loading each map twice within 10 % of the first load (leak check). `--firefight` adds the 60 s proto firefight (draw call peak ≤ 60, no dropped particles, beams < 32); `--perf` runs 7 Nightmare bots per arena for 60 s with the arena budgets and asserts no particle drops. FPS in SwiftShader is informational only (never asserted). `scripts/screenshots.mjs` (`npm run screenshots`, port 4195) writes 11 PNGs (3 per arena, effects, lobby) into `test-results/screenshots/` for visual review. Both scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`; only one `vite preview` per project can run at a time.
 
 ### 11.3 Manual Quest 3 checklist (per milestone, recorded in the task report)
 1. Page loads over HTTPS, Enter VR works, 72 Hz steady (Quest developer HUD / OVR Metrics Tool, or the in-game stats panel), no stutter when firing, exploding or picking up items.
@@ -1409,15 +1507,16 @@ Builds, serves `dist/` via `vite preview`, opens `/?autotest=1` in headless Chro
 6. Spatial audio direction correct (close eyes, locate a bot); announcer audible.
 7. Session blur (Meta button) pauses; resume works; exit VR returns to the desktop overlay.
 8. 15-minute match at 7 Nightmare bots without frame drops, heat warnings or memory growth.
+9. Specific open checks (see `docs/HANDOFF.md` §4.4): hitch on the first XR frame (possible shader compile for the XR render target), first explosion and first pickup; `BatchedMesh` multi-draw support for the pickups; foveation / framebuffer scale / refresh rate per preset; audio survives entering and leaving VR; explosion flash comfort.
 Without a headset, the Immersive Web Emulator browser extension can be used for manual desktop checks (not in CI).
 
 ---
 
 ## 12. Build and deploy
 
-npm scripts (already scaffolded): `dev` (`vite --host`, HTTPS via `@vitejs/plugin-basic-ssl`; `HTTPS=0` for plain HTTP), `build` (`tsc --noEmit && vite build` → `dist/`), `preview`, `typecheck`, `test` (`vitest run`), `smoke`. Added later: `gen:announcer` (`node scripts/gen-announcer.mjs`, M4), `screenshots` (`node scripts/screenshots.mjs`, M4).
+npm scripts: `dev` (`vite --host`, HTTPS via `@vitejs/plugin-basic-ssl`, port 5173; `HTTPS=0` for plain HTTP), `build` (`tsc --noEmit && vite build` → `dist/`), `preview` (`vite preview --host`), `typecheck`, `test` (`vitest run`), `smoke`, `gen:announcer` (`node scripts/gen-announcer.mjs`), `screenshots` (`node scripts/screenshots.mjs`). Vite has `build.target: 'es2022'`, source maps on. `README.md` is the owner-facing summary of this section.
 - `vite.config.ts` uses `base: './'` (relative asset URLs work on any GitHub Pages path). Runtime asset URLs use `import.meta.env.BASE_URL`.
-- **GitHub Pages**: `.github/workflows/deploy.yml` runs typecheck, tests and build on push to `main` (and manual dispatch) and deploys `dist/` with `actions/deploy-pages`. One-time repo setting: Settings → Pages → Source: "GitHub Actions". URL: `https://<owner>.github.io/<repo>/`. HTTPS is provided by Pages (required for WebXR).
+- **GitHub Pages**: `.github/workflows/static.yml` (Node 22) runs `npm ci`, typecheck, tests and build on push to `main` (the old working branch `claude/dreamy-dirac-b0e096` is still listed as a trigger too) and on manual dispatch, then uploads `dist/` and deploys it with `actions/deploy-pages`. One-time repo setting: Settings → Pages → Source: "GitHub Actions". URL: `https://crazyviperpilot.github.io/arenashooter/`. HTTPS is provided by Pages (required for WebXR). No smoke job in CI.
 - **Local Quest testing**:
   1. Same Wi-Fi: `npm run dev`, open `https://<PC-LAN-IP>:5173` in the Quest Browser, accept the self-signed certificate warning once.
   2. USB (developer mode): `adb reverse tcp:5173 tcp:5173`, then `https://localhost:5173` (or `HTTPS=0 npm run dev` and `http://localhost:5173` — localhost is a secure context).
@@ -1429,13 +1528,13 @@ npm scripts (already scaffolded): `dev` (`vite --host`, HTTPS via `@vitejs/plugi
 ## 13. Risks and mitigations
 | Risk | Impact | Mitigation |
 |---|---|---|
-| No multiview → every draw call twice | GPU/CPU over budget at 90 Hz | Strict merging/instancing budgets (§2.3), smoke-test draw-call assertions, `performance` preset; last resort M5 spike: `WebGPURenderer({ forceWebGL: true, multiview: true })` behind a flag (needs node-material ports of the custom shaders). |
+| No multiview → every draw call twice | GPU/CPU over budget at 90 Hz | Strict merging/instancing budgets (§2.3), smoke-test draw-call assertions, `performance` preset; last resort spike (not started): `WebGPURenderer({ forceWebGL: true, multiview: true })` behind a flag (needs node-material ports of the custom shaders). |
 | Fill rate / overdraw (MSAA + standard materials + transparent effects) | GPU frame > 11 ms | Fixed foveation, framebuffer scale presets, Lambert fallback, few large transparent surfaces, particle caps, smoke limited to 64. |
-| Shader compile / texture upload hitches | Visible stutter in VR | `compileAsync` + `initTexture` at load with all effects present; no new materials at runtime. |
-| GC pauses | Periodic frame drops | Pools, scratch vectors, no closures/arrays in hot loops; allocation profiling in M5. |
+| Shader compile / texture upload hitches | Visible stutter in VR | `precompile()` (`compileAsync` + `initTexture`) at load with all effects present; no new materials or lazily created instance textures at runtime; smoke asserts a constant program count; the first XR frame (XR render target colour space) is still unverified on a headset. |
+| GC pauses | Periodic frame drops | Pools, scratch vectors, no closures/arrays in hot loops; allocation pass done in T5.1 (≈ 1 MB per sim-second left, mostly V8 number boxing and three.js uniform uploads); JS heap / GC pauses over a 10 minute match still need a Quest timeline. |
 | Motion sickness | Players quit | Comfort defaults (snap turn, medium vignette, 5 m/s, short accel, no shake/bob, reduced knockback), comfort speed option, fades instead of camera moves. |
 | Custom physics bugs (tunnelling, sticking, edge snags) | Broken feel, bots stuck | Swept traces only, axial bevels, extensive unit tests, stuck recovery, map validation tests. |
-| Bot quality / CPU cost | Boring or expensive bots | Time-sliced perception & planning with hard budgets, headless bot-match tests, tuning pass in M5. |
+| Bot quality / CPU cost | Boring or expensive bots | Time-sliced perception & planning with hard budgets, headless bot-match tests, balance tuning pass done in M5 (T5.2). |
 | Canvas UI cost / blurriness | Frame spikes, unreadable text | Dirty flags + max redraw rates, panel sizes sized for Quest pixel density, mipmaps + anisotropy. |
 | HRTF CPU cost | Audio glitches | 10 HRTF voices max, voice stealing, equalpower fallback. |
 | espeak-ng voice sounds robotic | Weak announcer | Embrace a synthetic "arena AI" voice with processing; `speechSynthesis` fallback; clips replaceable later without code changes. |

@@ -1,0 +1,104 @@
+// AppAudio: owns the audio engine, the ambience and the announcer for the whole app lifetime (sessions come and go).
+//
+// Lifecycle: `prepare()` at boot (pure DSP, no gesture needed) -> `unlock()` from the first user gesture (desktop click /
+// key, Enter VR) creates the AudioContext and then the announcer player (clips preloaded). Every call before the gesture
+// is a silent no-op, so the rest of the app never has to check.
+import type { Settings } from '../config/settings';
+import { Announcer, WebAudioAnnouncerPlayer } from '../audio/Announcer';
+import { Ambience } from '../audio/Ambience';
+import { AudioEngine } from '../audio/AudioEngine';
+import type { AnnouncerLineId } from '../config/announcer';
+import type { ThemeId } from '../core/types';
+
+export class AppAudio {
+  readonly engine: AudioEngine;
+  readonly ambience: Ambience;
+  /** Null until the AudioContext exists (first gesture). */
+  announcer: Announcer | null = null;
+  /** Subtitle sink (the running session's announcement panel); null between matches. */
+  onSubtitle: ((text: string, id: AnnouncerLineId) => void) | null = null;
+
+  private unlocking: Promise<void> | null = null;
+  private player: WebAudioAnnouncerPlayer | null = null;
+
+  /** `muted` (`?mute=1` / autotest): everything runs, but the master volume is forced to 0. */
+  constructor(private readonly getSettings: () => Settings, private readonly muted = false, engine: AudioEngine = new AudioEngine()) {
+    this.engine = engine;
+    this.ambience = new Ambience(engine);
+  }
+
+  /** Renders the SFX bank (time-sliced). Safe to call repeatedly; never rejects. */
+  prepare(): Promise<void> {
+    return this.engine.prepare().catch((err: unknown) => {
+      console.warn('audio prepare failed', err);
+    });
+  }
+
+  /**
+   * Call from a user gesture (click / key / Enter VR). Idempotent: the first call creates the context synchronously
+   * (browsers require that), later calls only resume it.
+   */
+  unlock(): Promise<void> {
+    if (this.unlocking !== null) {
+      void this.engine.resume();
+      return this.unlocking;
+    }
+    // `init()` creates the AudioContext (and the bus graph) synchronously, so the announcer can be built right away; the
+    // returned promise only waits for the bank / context resume.
+    const init = this.engine.init();
+    this.setVolumes();
+    this.createAnnouncer();
+    this.unlocking = init.then(
+      () => this.setVolumes(),
+      (err: unknown) => {
+        console.warn('audio init failed', err);
+      },
+    );
+    return this.unlocking;
+  }
+
+  private createAnnouncer(): void {
+    const ctx = this.engine.context;
+    const bus = this.engine.busNode('announcer');
+    if (ctx === null || bus === null || this.announcer !== null) return;
+    this.player = new WebAudioAnnouncerPlayer(ctx, bus);
+    void this.player.preload().catch(() => undefined); // missing clips fall back to speechSynthesis
+    this.announcer = new Announcer(this.player, {
+      onSubtitle: (text, id): void => this.onSubtitle?.(text, id),
+    });
+  }
+
+  setVolumes(s: Settings = this.getSettings()): void {
+    this.engine.setVolumes(this.muted ? { ...s, masterVolume: 0 } : s);
+  }
+
+  setTheme(theme: ThemeId | null): void {
+    this.ambience.setTheme(theme);
+  }
+
+  /** Match pause: duck sfx / ambience and drop queued announcer lines. */
+  setPaused(paused: boolean): void {
+    this.engine.setPaused(paused);
+    if (paused) this.announcer?.reset();
+  }
+
+  /** XR visibility / tab hidden. */
+  setSuspended(suspended: boolean): void {
+    this.engine.setSuspended(suspended);
+  }
+
+  /** Per frame (menus and matches): engine voices, announcer queue, ambience wander. */
+  update(dt: number): void {
+    this.engine.update(dt);
+    this.announcer?.update();
+    this.ambience.update(dt);
+  }
+
+  dispose(): void {
+    this.announcer?.dispose();
+    this.announcer = null;
+    this.player = null;
+    this.ambience.dispose();
+    this.engine.dispose();
+  }
+}

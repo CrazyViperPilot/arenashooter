@@ -17,6 +17,7 @@ import { DesktopInput } from '../input/DesktopInput';
 import type { InputActions } from '../input/InputActions';
 import { LOBBY_SPAWN, LobbyView } from '../render/LobbyView';
 import { GameRenderer } from '../render/Renderer';
+import { MAPS } from '../maps/registry';
 import { THEMES } from '../render/themes';
 import { DesktopOverlay } from '../ui/DesktopOverlay';
 import { MainMenu } from '../ui/MainMenu';
@@ -29,6 +30,7 @@ import { PlayerRig } from '../xr/PlayerRig';
 import { Haptics } from '../xr/haptics';
 import { XRInput } from '../xr/XRInput';
 import { XRSessionManager } from '../xr/XRSession';
+import { AppAudio } from './AppAudio';
 import { ControllerNotice } from './ControllerNotice';
 import { buildMapAssets, GameSession, RESULTS_DELAY, type MapAssets } from './GameSession';
 
@@ -64,7 +66,7 @@ export class App {
   lastConfig: MatchConfig;
   simMs = 0;
   settings: Settings;
-  /** UI sound hook (M4 wires the audio engine here). */
+  /** UI sound hook (menu hover / click / back); wired to the audio engine's `ui` bus. */
   onUiSound: ((id: 'ui_hover' | 'ui_click' | 'ui_back') => void) | null = null;
   /** Last map assets (colliders + nav graph): reused by rematches / restarts of the same map. */
   mapAssets: MapAssets | null = null;
@@ -75,6 +77,7 @@ export class App {
   readonly xrInput: XRInput;
   readonly desktopInput: DesktopInput;
   readonly haptics: Haptics;
+  readonly audio: AppAudio;
   readonly fps = new FpsMeter(0.5);
   readonly ui: UiManager;
   readonly lobby: LobbyView;
@@ -95,6 +98,8 @@ export class App {
   private readonly dbgPos = new Vector3();
   private readonly dbgDir = new Vector3();
   private readonly lobbyPos = new Vector3(LOBBY_SPAWN.x, LOBBY_SPAWN.y, LOBBY_SPAWN.z);
+  /** Quality preset the shared environment (env map / ambient boost) currently reflects. */
+  private envQuality: Settings['quality'];
   private busy = false;
   private lastDt = 0;
   private endTimer = 0;
@@ -106,6 +111,14 @@ export class App {
     this.store = params.autotest ? null : getStore();
     this.settings = loadSettings(this.store);
     this.gr = new GameRenderer(container);
+    // Env map first (T4.1): every program compiled later must already see it. Performance preset: no env map.
+    this.envQuality = this.settings.quality;
+    this.gr.environment.setQuality(this.envQuality);
+    this.gr.environment.ensureEnvMap(this.gr.renderer);
+    this.audio = new AppAudio(() => this.settings, params.mute);
+    this.onUiSound = (id): void => {
+      this.audio.engine.play(id, { bus: 'ui', noJitter: true });
+    };
     this.canvas = this.gr.renderer.domElement;
     this.rig = new PlayerRig(this.gr.camera, this.gr.renderer.xr);
     this.rig.addTo(this.gr.scene);
@@ -125,11 +138,15 @@ export class App {
       onEnterVR: (): void => {
         // Must stay synchronous inside the click handler (user gesture).
         document.exitPointerLock?.();
+        this.audio.unlock();
         this.xr.enter(this.settings).catch((err: unknown) => {
           this.overlay.showError(err instanceof Error ? err.message : String(err));
         });
       },
-      onPlayDesktop: (): void => this.overlay.hide(),
+      onPlayDesktop: (): void => {
+        this.audio.unlock();
+        this.overlay.hide();
+      },
     });
     this.lastConfig = this.defaultConfig();
 
@@ -194,9 +211,13 @@ export class App {
         this.desktopInput.requestLock(this.canvas);
       }
     });
+    // Audio needs a user gesture: the first click / key / pointer press creates (or resumes) the AudioContext.
+    const unlockAudio = (): void => void this.audio.unlock();
+    for (const type of ['pointerdown', 'click', 'keydown'] as const) window.addEventListener(type, unlockAudio, { capture: true });
     if (params.debug) {
       window.addEventListener('keydown', (e) => {
         if (e.code === 'KeyF' && !e.repeat) this.debugSpawnFx();
+        if (e.code === 'KeyG' && !e.repeat) void this.audio.unlock().then(() => this.audio.engine.playAll());
       });
     }
     document.addEventListener('visibilitychange', () => {
@@ -244,9 +265,22 @@ export class App {
   /** Re-applies runtime-changeable settings (vignette level, knockback, dominant hand, stats panel, seated height). */
   applySettings(): void {
     this.session?.applySettings();
+    this.audio.setVolumes(this.settings);
+    if (this.xr.presenting) this.xr.setRefreshRate(this.settings.refreshRate);
+    // Quality applies in the menu only (the session keeps its preset until the next match is built).
+    if (this.state === 'menu') this.syncMenuQuality();
     this.controllerModels.setDominantHand(this.settings.dominantHand);
     this.statsPanel.setVisible(this.params.stats || this.params.debug || this.settings.showStats);
     if (this.state === 'menu') this.rig.setHeightOffset(this.settings.heightOffset);
+  }
+
+  /** Menu / lobby: re-apply the quality preset to the shared environment and recompile (a match builds its own). */
+  private syncMenuQuality(): void {
+    const q = this.settings.quality;
+    if (q === this.envQuality) return;
+    this.envQuality = q;
+    this.gr.environment.setQuality(q);
+    void this.gr.precompile();
   }
 
   private openSettings(): void {
@@ -261,7 +295,9 @@ export class App {
   async boot(): Promise<void> {
     this.xr.isSupported().then((ok) => this.overlay.setVRSupported(ok), () => undefined);
     this.gr.renderer.setAnimationLoop((time, frame) => this.frame(time, frame));
+    void this.audio.prepare();
     if (this.params.autotest) {
+      void this.audio.unlock(); // headless: no gesture available; exercises the audio paths in the smoke test
       this.overlay.hide();
       await this.loadMatch({});
     } else {
@@ -282,6 +318,9 @@ export class App {
     this.paused = false;
     this.endTimer = 0;
     const presenting = this.xr.presenting;
+    this.audio.setPaused(false);
+    this.audio.setTheme('lobby');
+    this.syncMenuQuality();
     this.gr.setEnvironment(THEMES.lobby);
     this.lobby.setMap(this.lastConfig.mapId);
     this.lobby.setVisible(true);
@@ -365,23 +404,25 @@ export class App {
           haptics: this.haptics,
           getDominantRay: () => this.dominantRay(),
           getOffhandGrip: () => this.offhandGrip(),
+          audio: this.audio,
         },
         config,
         this.mapAssets,
       );
       session.debugDraw.setVisible(this.params.debug);
       session.debugDraw.setNavVisible(this.params.debug || this.params.nav);
+      this.envQuality = this.settings.quality; // LevelView applied the preset to the shared environment
       session.attachToRig(this.xr.presenting);
       this.session = session;
       this.rig.setDesktopMode(!this.xr.presenting);
       this.rig.setHeightOffset(0);
       this.rig.resetSmoothing();
       await this.nextFrame();
-      try {
-        await this.gr.precompile();
-      } catch {
-        // precompile is an optimisation only
-      }
+      // Everything pooled / mounted exists now: compile + upload textures (no shader compile may happen mid-match).
+      await this.gr.precompile();
+      session.programsAtStart = this.gr.stats().programs;
+      this.audio.setPaused(false);
+      this.audio.setTheme(MAPS[config.mapId].theme);
       session.start();
       if (this.params.god) {
         const p = session.world.player();
@@ -442,6 +483,7 @@ export class App {
     if (this.state !== 'match' || s === null || paused === this.paused) return;
     const presenting = this.xr.presenting;
     this.paused = paused;
+    this.audio.setPaused(paused);
     if (paused) {
       s.builder.setSuppressed({ fire: true, move: true, weapons: true });
       s.setMenuOpen(true);
@@ -467,6 +509,7 @@ export class App {
     if (s === null) return;
     this.state = 'results';
     this.paused = false;
+    this.audio.announcer?.reset();
     s.builder.setSuppressed({ fire: true, move: true, weapons: true });
     s.fillResults();
     s.setMenuOpen(true);
@@ -500,6 +543,7 @@ export class App {
   private onXRStart(): void {
     this.rig.setDesktopMode(false);
     this.controllerModels.setDominantHand(this.settings.dominantHand);
+    void this.audio.unlock();
     this.session?.attachToRig(true);
     this.overlay.hide();
     this.overlay.showError('');
@@ -534,6 +578,7 @@ export class App {
   }
 
   private onXRVisibility(state: XRVisibilityState): void {
+    this.audio.setSuspended(state !== 'visible');
     // System menu / headset off: pause. Resuming needs an explicit click on Resume in the pause menu (ARCHITECTURE §6.9).
     if (state !== 'visible' && this.state === 'match' && !this.paused) this.setPaused(true);
   }
@@ -596,6 +641,11 @@ export class App {
       session.updateViews(session.stepper.alpha, dt, this.desktopInput.currentPitch, this.state === 'match' && !this.paused ? actions : null);
     }
 
+    // Audio: listener = camera, then sim-event sounds (own muzzle position), then the engine voices / announcer / ambience.
+    this.audio.engine.setListenerFromMatrix(this.gr.camera.matrixWorld);
+    session?.gameAudio?.update(dt);
+    this.audio.update(dt);
+
     // "Please use your controllers": a session with hand tracking only (or no controller) for a few seconds.
     if (presenting) {
       this.noControllerFor = this.xrInput.handTrackingOnly || (this.handIndex[0] === null && this.handIndex[1] === null) ? this.noControllerFor + dt : 0;
@@ -635,6 +685,7 @@ export class App {
   dispose(): void {
     this.gr.renderer.setAnimationLoop(null);
     this.disposeSession();
+    this.audio.dispose();
     this.ui.dispose();
     this.lobby.dispose();
     this.mainMenu.dispose();

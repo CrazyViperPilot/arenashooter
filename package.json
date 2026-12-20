@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
-    "gen:announcer": "node scripts/gen-announcer.mjs"
+    "gen:announcer": "node scripts/gen-announcer.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

@@ -51,6 +51,14 @@ describe('settings', () => {
     expect(() => saveSettings(DEFAULT_SETTINGS, bad)).not.toThrow();
     expect(() => saveSettings(DEFAULT_SETTINGS, null)).not.toThrow();
   });
+  it('snapBlink defaults on, validates as a boolean and round-trips', () => {
+    expect(DEFAULT_SETTINGS.snapBlink).toBe(true);
+    expect(validateSettings({ snapBlink: false }).snapBlink).toBe(false);
+    expect(validateSettings({ snapBlink: 'no' }).snapBlink).toBe(true);
+    const st = memStore();
+    saveSettings({ ...DEFAULT_SETTINGS, snapBlink: false }, st);
+    expect(loadSettings(st).snapBlink).toBe(false);
+  });
   it('returns fresh objects (no shared mutable defaults)', () => {
     const a = validateSettings(undefined);
     a.seated = true;

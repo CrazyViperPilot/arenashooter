@@ -7,6 +7,7 @@ export interface Settings {
   dominantHand: Hand; // default 'right'
   turnMode: 'snap' | 'smooth'; // default 'snap'
   snapAngleDeg: 30 | 45 | 60 | 90; // default 45
+  snapBlink: boolean; // brief edge darkening on snap turns, default true
   smoothTurnDegPerSec: number; // 60..180, default 120
   moveDirection: 'head' | 'controller'; // default 'controller' (off-hand controller)
   vignette: 'off' | 'low' | 'medium' | 'high'; // default 'medium'
@@ -40,6 +41,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   dominantHand: 'right',
   turnMode: 'snap',
   snapAngleDeg: 45,
+  snapBlink: true,
   smoothTurnDegPerSec: 120,
   moveDirection: 'controller',
   vignette: 'medium',
@@ -80,6 +82,7 @@ export function validateSettings(raw: unknown): Settings {
     dominantHand: oneOf(r.dominantHand, ['left', 'right'] as const, d.dominantHand),
     turnMode: oneOf(r.turnMode, ['snap', 'smooth'] as const, d.turnMode),
     snapAngleDeg: oneOf(r.snapAngleDeg, [30, 45, 60, 90] as const, d.snapAngleDeg),
+    snapBlink: bool(r.snapBlink, d.snapBlink),
     smoothTurnDegPerSec: num(r.smoothTurnDegPerSec, d.smoothTurnDegPerSec, 60, 180),
     moveDirection: oneOf(r.moveDirection, ['head', 'controller'] as const, d.moveDirection),
     vignette: oneOf(r.vignette, ['off', 'low', 'medium', 'high'] as const, d.vignette),

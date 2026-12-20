@@ -52,6 +52,7 @@ function assertStats(stats) {
   if (!(stats.drawCallsPeak <= MAX_DRAW_CALLS)) failures.push(`drawCallsPeak ${stats.drawCallsPeak} > ${MAX_DRAW_CALLS}`);
   if (!(stats.particlePeak.additive < 512 && stats.particlePeak.alpha < 64)) failures.push(`particle pool exhausted ${JSON.stringify(stats.particlePeak)}`);
   if (!(stats.drawCalls <= MAX_DRAW_CALLS)) failures.push(`drawCalls ${stats.drawCalls} > ${MAX_DRAW_CALLS}`);
+  if (stats.programs !== stats.programsStart) failures.push(`shader programs changed during the match: ${stats.programsStart} -> ${stats.programs}`);
   return failures;
 }
 
@@ -63,6 +64,7 @@ function assertArena(stats) {
   if (!(stats.drawCalls <= ARENA_MAX_DRAW_CALLS)) failures.push(`${stats.map}: drawCalls ${stats.drawCalls} > ${ARENA_MAX_DRAW_CALLS}`);
   if (!(stats.triangles <= ARENA_MAX_TRIANGLES)) failures.push(`${stats.map}: triangles ${stats.triangles} > ${ARENA_MAX_TRIANGLES}`);
   if (!(stats.programs <= ARENA_MAX_PROGRAMS)) failures.push(`${stats.map}: programs ${stats.programs} > ${ARENA_MAX_PROGRAMS}`);
+  if (stats.programs !== stats.programsStart) failures.push(`${stats.map}: shader programs changed during the match: ${stats.programsStart} -> ${stats.programs}`);
   if (!(stats.particlePeak.additive < 512 && stats.particlePeak.alpha < 64)) failures.push(`${stats.map}: particle pool exhausted ${JSON.stringify(stats.particlePeak)}`);
   const { geometries: g, textures: t } = stats.leak;
   if (!(g[1] <= Math.ceil(g[0] * LEAK_TOLERANCE))) failures.push(`${stats.map}: geometry leak ${g[0]} -> ${g[1]}`);
@@ -134,7 +136,7 @@ async function main() {
       const a = await page.evaluate((m) => window.__game.runSmoke({ map: m, bots: 3, seconds: 90 }), map);
       log(
         `${a.map}: frags ${a.frags} deaths ${a.deaths} drawCalls ${a.drawCalls} (peak ${a.drawCallsPeak}) tris ${a.triangles} ` +
-          `programs ${a.programs} ${a.msPerSimSecond.toFixed(1)} ms/sim-s nav ${a.navMs.toFixed(0)} ms ` +
+          `programs ${a.programsStart}->${a.programs} ${a.msPerSimSecond.toFixed(1)} ms/sim-s nav ${a.navMs.toFixed(0)} ms ` +
           `geo ${a.leak.geometries.join('->')} tex ${a.leak.textures.join('->')}`,
       );
       console.log(JSON.stringify(a));
@@ -163,6 +165,7 @@ async function main() {
       const ff = await page.evaluate(() => window.__game.runFirefight({ seconds: 60 }));
       console.log(JSON.stringify(ff, null, 2));
       if (ff.nan) pageErrors.push('firefight: NaN');
+      if (ff.programs !== ff.programsStart) pageErrors.push(`firefight: shader programs changed during the match: ${ff.programsStart} -> ${ff.programs}`);
       if (!(ff.drawCallsPeak <= FIREFIGHT_MAX_DRAW_CALLS)) pageErrors.push(`firefight: drawCallsPeak ${ff.drawCallsPeak} > ${FIREFIGHT_MAX_DRAW_CALLS}`);
       if (ff.particleDropped.additive > 0 || ff.particleDropped.alpha > 0) pageErrors.push(`firefight: particle pool exhausted ${JSON.stringify(ff.particleDropped)}`);
       if (!(ff.beamPeak < 32)) pageErrors.push(`firefight: beam pool exhausted (${ff.beamPeak})`);

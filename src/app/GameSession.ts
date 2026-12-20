@@ -1,22 +1,22 @@
 // GameSession: everything that lives for one match (ARCHITECTURE §5): collision, world, event bus, views, fx.
 // App owns the renderer, rig, input and the frame loop; the session owns the match and its presentation objects.
-import { Color, Vector3, type MeshBasicMaterial, type Object3D } from 'three';
+import { Vector3, type MeshBasicMaterial, type Object3D } from 'three';
 import { MAX_ACTORS, MAX_STEPS_PER_FRAME, SIM_DT } from '../config/constants';
 import { BotManager } from '../ai/BotManager';
+import { GameAudio } from '../audio/GameAudio';
+import type { AnnouncerLineId } from '../config/announcer';
 import { generateNavGraph } from '../ai/navgraph/generate';
 import type { NavGraph } from '../ai/navgraph/NavGraph';
 import { PLAYER_COLOR } from '../config/botNames';
 import { PICKUPS } from '../config/pickups';
 import type { MatchConfig } from '../config/match';
 import type { Settings } from '../config/settings';
-import { WEAPONS } from '../config/weapons';
 import { EventBus } from '../core/events';
 import { FixedStepper } from '../core/loop';
 import type { Hand, MapId, Vec3T } from '../core/types';
 import type { InputActions } from '../input/InputActions';
 import { DebugDraw } from '../debug/DebugDraw';
 import { buildColliders } from '../maps/builders/colliders';
-import type { BotDeathInfo } from '../render/BotViews';
 import { MAPS } from '../maps/registry';
 import { BotViews } from '../render/BotViews';
 import { FxDirector } from '../render/effects/FxDirector';
@@ -37,10 +37,11 @@ import type { GameEvent } from '../sim/events';
 import { CollisionWorld } from '../sim/collision/CollisionWorld';
 import { autoSwitchOnPickup } from '../sim/weapons';
 import { World } from '../sim/World';
-import { FADE_BLACK, FADE_RED, Fader } from '../xr/Fader';
+import { FADE_BLACK, Fader } from '../xr/Fader';
 import type { PlayerRig } from '../xr/PlayerRig';
 import { Vignette, type VignetteState } from '../xr/Vignette';
-import { damageHapticIntensity, type Haptics } from '../xr/haptics';
+import type { Haptics } from '../xr/haptics';
+import type { AppAudio } from './AppAudio';
 import { PlayerCommandBuilder } from './playerCommand';
 
 const EVENT_RING = 512;
@@ -64,6 +65,8 @@ export interface SessionDeps {
   getDominantRay: () => Object3D;
   /** The grip space of the off hand (wrist HUD mount). */
   getOffhandGrip: () => Object3D;
+  /** App-wide audio (engine, ambience, announcer); null in tests. */
+  audio: AppAudio | null;
 }
 
 /** Per-map data that survives rematches: static collision and the bot navigation graph (generated once per map load). */
@@ -90,6 +93,9 @@ export const RESULTS_DELAY = 2.5;
 const FOLLOW_SNAP = (35 * Math.PI) / 180;
 const FOLLOW_RATE = 8;
 const PANEL_ORDER = 50;
+/** Announcer lines whose sim event has no on-screen announcement (`announcementFor`): shown as a subtitle when enabled. */
+const SUBTITLE_ONLY: ReadonlySet<AnnouncerLineId> = new Set<AnnouncerLineId>(['sudden_death', 'prepare', 'respawn_ready']);
+const SUBTITLE_SECONDS = 2.5;
 
 /** Debug override for the weapon wheel (desktop has no wheel input). */
 export interface WheelOverride {
@@ -113,6 +119,7 @@ export class GameSession {
   readonly viewmodel: Viewmodel;
   readonly reticle: Reticle;
   readonly fx: FxDirector;
+  readonly gameAudio: GameAudio | null;
   readonly bots: BotManager;
   readonly hud = new Hud();
   readonly wheel = new WeaponWheel();
@@ -128,6 +135,8 @@ export class GameSession {
   readonly stepper = new FixedStepper(SIM_DT, MAX_STEPS_PER_FRAME);
   readonly eventCounts: Record<string, number> = {};
   scripted: ScriptedInput | null = null;
+  /** Debug / screenshots: desktop camera pitch (rad) that replaces the mouse pitch while set. */
+  pitchOverride: number | null = null;
   wheelOverride: WheelOverride | null = null;
   /** Debug: force the scoreboard on / off (null = follow the input). */
   scoreboardOverride: boolean | null = null;
@@ -151,7 +160,11 @@ export class GameSession {
   private followInit = false;
   private scoreboardShown = false;
   private menuOpen = false;
-  private readonly deathColor = new Color();
+  private lastWheelHighlight: string | null = null;
+  /** The first `spawn` of the match (inside `start()`) must not blink: the App fade covers it. */
+  private started = false;
+  /** `renderer.info.programs.length` right after the precompile (set by the App; smoke compares it with the match end). */
+  programsAtStart = 0;
 
   private readonly o = new Vector3();
   private readonly d = new Vector3();
@@ -187,12 +200,15 @@ export class GameSession {
     this.debugDraw.setMap(map);
     this.debugDraw.setNav(assets.nav);
     this.botViews = new BotViews(gr.scene, this.bus);
-    this.botViews.onDeath = (info): void => this.onBotDeath(info);
     this.viewmodel = new Viewmodel(this.bus);
     this.reticle = new Reticle(gr.scene, gr.camera);
     this.fx = new FxDirector(gr.scene, gr.camera, this.bus);
+    this.fx.setQuality(deps.getSettings().quality); // before the precompile: the pooled light changes the light count
     this.fx.playerMuzzle = (out): boolean => this.viewmodel.getMuzzleWorld(out);
     this.reticle.connect(this.bus, 0);
+    // Audio: GameAudio must exist BEFORE `world.start()` drains the first events (countdown 3 / spawn).
+    const audio = deps.audio;
+    this.gameAudio = audio === null ? null : new GameAudio(audio.engine, this.bus, world, { getOwnMuzzle: (o): boolean => this.viewmodel.getMuzzleWorld(o) });
     this.hitIndicators = new HitIndicators(gr.camera, this.bus, 0);
     this.vignette = new Vignette(deps.getSettings().vignette);
     this.vignette.attachTo(gr.camera);
@@ -210,6 +226,7 @@ export class GameSession {
     this.unsubs.push(
       this.bus.onAny((e) => this.announcements.onEvent(e, nameOf, this.world.player()?.id ?? -1)),
       this.bus.on('kill', (e) => this.killFeed.pushKill(e, this.world.actors, this.world.player()?.id ?? -1)),
+      this.bus.onAny((e) => audio?.announcer?.onEvent(e, this.world.player()?.id ?? -1)),
       this.bus.on('matchEnd', (e) => {
         this.matchEnded = { winner: e.winner, draw: e.draw };
       }),
@@ -222,12 +239,12 @@ export class GameSession {
         this.fx.clear();
         this.hitIndicators.clear();
         rig.resetSmoothing();
-        // Respawn: snap to black, then fade the new body in.
-        void this.fader.fadeTo(FADE_BLACK, 1, 0).then(() => this.fader.fadeTo(FADE_BLACK, 0, 0.25));
+        // Respawn blink (not for the match-start spawn: the App fade-in covers that).
+        if (this.started) void this.fader.respawn();
       }),
       this.bus.on('kill', (e) => {
         const p = this.world.player();
-        if (p !== null && e.victim === p.id) void this.fader.fadeTo(FADE_RED, 0.5, 1);
+        if (p !== null && e.victim === p.id) void this.fader.death();
       }),
       this.bus.on('pickup', (e) => {
         const p = this.world.player();
@@ -239,12 +256,16 @@ export class GameSession {
         const p = this.world.player();
         if (p === null || e.victim !== p.id) return;
         // `amount` = health + armor actually removed (armor absorbs part of every hit); floor keeps chip damage felt.
-        const lost = Math.max(10, e.amount);
-        this.vignette.damagePulse(damageHapticIntensity(lost));
-        this.deps.haptics?.damage(lost);
+        this.vignette.damageFlash(e.amount);
+        this.deps.haptics?.damage(Math.max(10, e.amount));
       }),
     );
     if (deps.haptics !== null) this.subscribeHaptics(deps.haptics);
+    if (audio !== null) {
+      audio.onSubtitle = (text, id): void => {
+        if (SUBTITLE_ONLY.has(id) && this.deps.getSettings().subtitles) this.announcements.show(text, 'small', SUBTITLE_SECONDS);
+      };
+    }
     this.applySettings();
   }
 
@@ -252,6 +273,7 @@ export class GameSession {
   start(): void {
     this.world.start();
     this.drain();
+    this.started = true;
   }
 
   private subscribeHaptics(h: Haptics): void {
@@ -264,8 +286,10 @@ export class GameSession {
     this.unsubs.push(
       this.bus.on('fire', (e) => {
         if (!isPlayer(e.actor)) return;
-        const hp = WEAPONS[e.weapon].haptic;
-        h.pulse(hand(), hp.intensity, hp.ms);
+        h.fire(hand(), e.weapon);
+      }),
+      this.bus.on('weaponReady', (e) => {
+        if (isPlayer(e.actor) && e.weapon === 'rail') h.railReady(hand());
       }),
       this.bus.on('pickup', (e) => {
         if (isPlayer(e.actor)) h.pickup(other());
@@ -474,13 +498,6 @@ export class GameSession {
     this.results.setResults(world.actors, world.player()?.id ?? -1, e?.winner ?? -1, e?.draw ?? true, sub);
   }
 
-  /** `botViews.onDeath`: a quick flash at the feet of a falling bot (the chest burst comes from the kill event). */
-  private onBotDeath(info: BotDeathInfo): void {
-    this.deathColor.setHex(info.color);
-    const c = this.deathColor;
-    this.fx.particles.emitAdditive(info.pos.x, info.pos.y + 0.1, info.pos.z, 0, 0.4, 0, 0.35, 0.3, 1.6, c.r, c.g, c.b, 0.7);
-  }
-
   /** Applies settings that can change at runtime: vignette level (XR only), player knockback scale. */
   applySettings(): void {
     const st = this.deps.getSettings();
@@ -550,7 +567,7 @@ export class GameSession {
     const player = world.player();
     if (player !== null) {
       rig.followActor(player, alpha, dt);
-      if (!this.xr) rig.setPitch(pitch);
+      if (!this.xr) rig.setPitch(this.pitchOverride ?? pitch);
     } else {
       this.spectate(dt);
     }
@@ -594,6 +611,11 @@ export class GameSession {
     const sy = wo !== null ? wo.y : actions !== null ? actions.wheelStick.y : 0;
     this.wheel.sync(dt, held, sx, sy, player ?? undefined, this.xr ? this.o : null, this.xr ? this.head : null);
     this.hitIndicators.update(dt);
+    const hl = held ? this.wheel.highlighted : null;
+    if (hl !== this.lastWheelHighlight) {
+      this.lastWheelHighlight = hl;
+      if (hl !== null && this.xr) this.deps.haptics?.wheelDetent(this.deps.getSettings().dominantHand);
+    }
     this.updatePanels(dt, actions);
 
     // Comfort: vignette from player horizontal speed / turn rate / airborne; fader.
@@ -601,7 +623,10 @@ export class GameSession {
       const speed = Math.hypot(player.vel.x, player.vel.z);
       let turnRate = 0;
       if (actions !== null && dt > 0) {
-        if (actions.snapTurn && actions.turnDelta !== 0) this.vignette.snapTurnPulse();
+        if (actions.snapTurn && actions.turnDelta !== 0) {
+          this.vignette.snapTurnPulse();
+          if (this.xr && this.deps.getSettings().snapBlink) this.vignette.snapTurnBlink();
+        }
         else turnRate = Math.abs(actions.turnDelta) / dt;
       }
       this.vignetteState.speed = speed;
@@ -651,7 +676,11 @@ export class GameSession {
     this.disposed = true;
     for (const u of this.unsubs) u();
     this.unsubs.length = 0;
-    this.botViews.onDeath = null;
+    this.gameAudio?.dispose();
+    if (this.deps.audio !== null) {
+      this.deps.audio.onSubtitle = null;
+      this.deps.audio.announcer?.reset();
+    }
     this.fx.dispose();
     this.killFeed.dispose();
     this.announcements.dispose();

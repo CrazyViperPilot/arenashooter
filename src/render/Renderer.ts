@@ -6,8 +6,11 @@ import {
   SRGBColorSpace,
   WebGLRenderer,
   type Camera,
+  type Material,
+  type Texture,
 } from 'three';
 import { Environment, DEFAULT_ENVIRONMENT, type EnvironmentParams } from './environment';
+import { allTextures } from './textures';
 
 export interface RenderStats {
   calls: number;
@@ -89,9 +92,51 @@ export class GameRenderer {
     return s;
   }
 
-  /** Compile every material in the scene now (ARCHITECTURE §2.4 rule 5). */
+  /**
+   * Compile every material in the scene now and upload every texture (ARCHITECTURE §2.4 rule 5). Call after the map, the
+   * pooled effects, the views and the viewmodels exist and after the quality preset was applied (light count, env map):
+   * `renderer.info.programs.length` must not grow during the match afterwards. Builds the shared env map first so the
+   * programs are compiled with it (a late env map would invalidate the lit programs). Never throws.
+   */
   async precompile(camera: Camera = this.camera): Promise<void> {
-    await this.renderer.compileAsync(this.scene, camera);
+    const r = this.renderer;
+    try {
+      this.environment.ensureEnvMap(r);
+      try {
+        await r.compileAsync(this.scene, camera);
+      } catch {
+        r.compile(this.scene, camera); // no KHR_parallel_shader_compile / async unsupported: blocking compile
+      }
+      this.initTextures();
+    } catch (err) {
+      console.warn('precompile failed', err);
+    }
+  }
+
+  /** `renderer.initTexture` over the shared procedural textures and every texture referenced by a scene material. */
+  initTextures(): void {
+    const r = this.renderer;
+    const seen = new Set<Texture>();
+    const init = (t: unknown): void => {
+      const tex = t as Texture | null | undefined;
+      if (tex === null || tex === undefined || !(tex as { isTexture?: boolean }).isTexture || seen.has(tex)) return;
+      seen.add(tex);
+      r.initTexture(tex);
+    };
+    for (const t of allTextures()) init(t);
+    const mats = new Set<Material>();
+    this.scene.traverse((o) => {
+      const m = (o as { material?: Material | Material[] }).material;
+      if (m === undefined) return;
+      if (Array.isArray(m)) for (const x of m) mats.add(x);
+      else mats.add(m);
+    });
+    for (const m of mats) {
+      const mm = m as Material & { map?: unknown; emissiveMap?: unknown; uniforms?: Record<string, { value: unknown }> };
+      init(mm.map);
+      init(mm.emissiveMap);
+      if (mm.uniforms !== undefined) for (const k of Object.keys(mm.uniforms)) init(mm.uniforms[k]!.value);
+    }
   }
 
   dispose(): void {

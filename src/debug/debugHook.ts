@@ -18,6 +18,8 @@ export interface SmokeStats {
   map: MapId; simSeconds: number; ticks: number; msPerSimSecond: number;
   frags: number; kills: number; deaths: number; eventCounts: Record<string, number>;
   nan: boolean; drawCalls: number; triangles: number; programs: number; geometries: number; textures: number;
+  /** `renderer.info.programs.length` right after the load-time precompile (before any render of the match); must equal `programs`. */
+  programsStart: number;
   /** M3 arena smoke: bots in the match, nav graph generation time and the leak check (renderer.info after load #1 / #2). */
   bots?: number; navMs?: number;
   leak?: { geometries: [number, number]; textures: [number, number] };
@@ -31,7 +33,7 @@ export interface SmokeStats {
 export interface FirefightStats {
   simSeconds: number; shooters: number; viewHz: number; renders: number;
   msPerSimSecond: number; msPerViewUpdate: number;
-  drawCallsPeak: number; drawCallsAvg: number; trianglesPeak: number; programs: number;
+  drawCallsPeak: number; drawCallsAvg: number; trianglesPeak: number; programs: number; programsStart: number;
   particlePeak: { additive: number; alpha: number }; particleDropped: { additive: number; alpha: number };
   /** Live particles recycled by high-priority emits (explosions) while a pool was full: graceful, not a failure. */
   particleStolen: { additive: number; alpha: number };
@@ -42,7 +44,7 @@ export interface DebugSnapshot {
   appState: AppState; paused: boolean;
   match: { map: MapId; phase: MatchPhase; time: number } | null;
   actors: { id: ActorId; name: string; kind: ActorKind; alive: boolean; pos: Vec3T; health: number; armor: number; frags: number; weapon: WeaponId }[];
-  fps: number; drawCalls: number; triangles: number;
+  fps: number; drawCalls: number; triangles: number; programs: number;
 }
 export interface GameDebugApi {
   ready: boolean; version: string;
@@ -70,6 +72,9 @@ export interface GameDebugApi {
   /** Extras for scripted screenshots: switch weapon, face a world yaw (rad, 0 = −Z), show the weapon wheel (null hides). */
   selectWeapon(weapon: WeaponId): void;
   setYaw(yawRad: number): void;
+  /** Desktop camera pitch in rad (null = mouse); with `holdSim(true)` the frame loop stops stepping the sim (screenshots). */
+  setPitch(pitchRad: number | null): void;
+  holdSim(on: boolean): void;
   showWheel(stick: { x: number; y: number } | null): void;
   /** Spawns every effect in front of the camera (same as ?debug=1 + F). */
   spawnFx(): void;
@@ -119,6 +124,7 @@ export function installDebugHook(app: App): GameDebugApi {
         fps: app.fps.fps,
         drawCalls: stats.calls,
         triangles: stats.triangles,
+        programs: stats.programs,
       };
     },
 
@@ -183,6 +189,8 @@ export function installDebugHook(app: App): GameDebugApi {
       if (p !== null) requestWeaponSwitch(p, weapon);
     },
     setYaw: (yawRad) => needSession().setPlayerYaw(yawRad),
+    setPitch: (pitchRad) => { needSession().pitchOverride = pitchRad; },
+    holdSim: (on) => { app.holdSim = on; },
     showWheel(stick): void {
       needSession().wheelOverride = stick === null ? null : { held: true, x: stick.x, y: stick.y };
     },
@@ -319,6 +327,7 @@ export function installDebugHook(app: App): GameDebugApi {
         drawCalls: r.calls,
         triangles: r.triangles,
         programs: r.programs,
+        programsStart: session.programsAtStart,
         geometries: r.geometries,
         textures: r.textures,
         drawCallsPeak,
@@ -439,7 +448,7 @@ export function installDebugHook(app: App): GameDebugApi {
         simSeconds: ticks * SIM_DT, shooters: nBots + 1, viewHz, renders,
         msPerSimSecond: elapsed / (ticks * SIM_DT), msPerViewUpdate: viewMs / Math.max(1, viewUpdates),
         drawCallsPeak: callsPeak, drawCallsAvg: callsSum / Math.max(1, renders), trianglesPeak: trisPeak,
-        programs: app.gr.stats().programs,
+        programs: app.gr.stats().programs, programsStart: session.programsAtStart,
         particlePeak: { additive: session.peaks.additive, alpha: session.peaks.alpha },
         particleDropped: { additive: fx.particles.additiveDropped - drop0.additive, alpha: fx.particles.alphaDropped - drop0.alpha },
         particleStolen: { additive: fx.particles.additiveStolen - steal0.additive, alpha: fx.particles.alphaStolen - steal0.alpha },
@@ -467,8 +476,10 @@ export function installDebugHook(app: App): GameDebugApi {
       fragLimit: 0, timeLimitMin: 20,
     };
     const leakGeo: number[] = [], leakTex: number[] = [];
+    let programsStart = 0;
     for (let i = 0; i < 2; i++) {
       await app.loadMatch(cfg);
+      if (i === 0) programsStart = needSession().programsAtStart;
       for (let k = 0; k < 3; k++) app.renderNow();
       const r0 = app.gr.stats();
       leakGeo.push(r0.geometries);
@@ -522,6 +533,7 @@ export function installDebugHook(app: App): GameDebugApi {
       drawCalls: r.calls,
       triangles: r.triangles,
       programs: r.programs,
+      programsStart,
       geometries: r.geometries,
       textures: r.textures,
       drawCallsPeak,

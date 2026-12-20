@@ -180,33 +180,33 @@ Goal: full matches vs. 1–7 bots on 3 arenas with menus, match rules, scoreboar
 Goal: final arena looks, effects, viewmodels, bots, spatial SFX, ambience, announcer, comfort polish — within the performance budget.
 
 ### Wave A (parallel)
-- [ ] **T4.1 Arena art: themes, textures, materials, sky, bake** `[Sonnet-high]` (concept: ARCHITECTURE §9; reviewed by `[Opus-high]`)
+- [x] **T4.1 Arena art: themes, textures, materials, sky, bake** `[Sonnet-high]` (concept: ARCHITECTURE §9; reviewed by `[Opus-high]`)
   - Owns: `src/render/{themes,materials,textures,environment,Sky,LevelView,LobbyView}.ts`, `src/maps/builders/{geometry,bake}.ts`, `tests/maps/bake.test.ts`.
   - Do: full themes for foundry/reactor/spire/lobby/grey (§9.3–9.6 palettes), procedural textures (panels, grate, hazard, tiles, noise, glow), PMREM env from `RoomEnvironment` (once, shared), quality-dependent materials (Standard vs Lambert), sky dome + stars, geometry builder upgrades (hidden-face culling, edge glow strips, pickup pedestals, ≤ 1 m subdivision when baking), vertex AO + light bake (§9.1 budget), animated emissive (reactor core bands, foundry slag) via shared uniforms.
   - Done when: per-arena triangles ≤ 60 k, static draw calls ≤ 10, bake ≤ 800 ms per map measured in Node (report numbers), bake test checks AO range and determinism.
-- [ ] **T4.2 Effects polish** `[Sonnet-med]`
+- [x] **T4.2 Effects polish** `[Sonnet-med]`
   - Owns: `src/render/effects/*`, `src/render/{ProjectileViews,PickupViews,JumpPadViews}.ts`.
   - Do: final effect looks per §9.1 (fireball noise flipbook, rail spiral, surface-tinted sparks, pickup halos and pedestal respawn rings, pad particles, bot death burst), pooled `PointLight` in `quality` preset (always in the scene, intensity 0 when idle).
   - Done when: effect draw calls ≤ 10 total; no new materials at runtime; particle high-water marks logged.
-- [ ] **T4.3 Viewmodel, bot and controller model polish** `[Sonnet-med]`
+- [x] **T4.3 Viewmodel, bot and controller model polish** `[Sonnet-med]`
   - Owns: `src/render/viewmodels/*`, `src/render/BotViews.ts`, `src/xr/ControllerModels.ts`.
   - Do: final weapon detailing (bevels via chamfered boxes, emissive inserts), grip offset tuning constants, bot proportions/visor glow/stripe colours, death pose, off-hand controller model with wrist HUD mount.
   - Done when: triangle budgets from ARCHITECTURE §2.3 hold (tests updated).
-- [ ] **T4.4 Audio engine, SFX synthesis, game audio, ambience** `[Sonnet-high]` (sound concept: ARCHITECTURE §10)
+- [x] **T4.4 Audio engine, SFX synthesis, game audio, ambience** `[Sonnet-high]` (sound concept: ARCHITECTURE §10)
   - Owns: `src/audio/{AudioEngine,GameAudio,Ambience}.ts`, `src/audio/synth/{dsp,recipes,sfxBank}.ts`, `tests/audio/{dsp,recipes}.test.ts`.
   - Do: §10.1–10.3 completely: buses, compressor, 24-voice pool (10 HRTF), priorities and stealing, listener updates, follow targets (rocket flight loops), all `SfxId` recipes with variants, time-sliced bank rendering, GameAudio event mapping (own weapon at controller, footsteps per surface, hit marker / kill confirm / hurt for the player), ambience loops per theme with crossfade.
   - Done when: DSP and recipe tests pass (finite, peak ≤ 1, lengths); a `?debug=1` key (`G`) plays every SFX in sequence.
-- [ ] **T4.5 Announcer** `[Haiku]` (script) + `[Sonnet-med]` (playback)
+- [x] **T4.5 Announcer** `[Haiku]` (script) + `[Sonnet-med]` (playback)
   - Owns: `scripts/gen-announcer.mjs`, `public/audio/announcer/*.ogg`, `src/config/announcer.ts`, `src/audio/Announcer.ts`, `tests/audio/announcer.test.ts`; may add one line to `package.json` scripts: `"gen:announcer": "node scripts/gen-announcer.mjs"`.
   - Do: §10.4 lines, generation pipeline (espeak-ng + ffmpeg, `--force`), committed clips (all lines), Announcer queue/priority/drop/min-gap logic as a pure class (testable with a fake clock and fake player), `speechSynthesis` fallback, subtitle callback.
   - Done when: every `AnnouncerLineId` has a clip; queue tests pass; total clip size ≤ 600 KB.
-- [ ] **T4.6 Comfort and feedback polish** `[Sonnet-med]`
+- [x] **T4.6 Comfort and feedback polish** `[Sonnet-med]`
   - Owns: `src/xr/{Vignette,Fader,haptics}.ts`, `src/ui/HitIndicators.ts`.
   - Do: tune vignette curves per level, damage edge flash, death/respawn fades, snap-turn blink option, haptic patterns (fire per weapon, damage scaled, pickup tick, wheel detent).
   - Done when: vignette tests updated; no head-locked element stays visible > 1 s.
 
 ### Wave B
-- [ ] **T4.7 Integration, quality presets, precompile, screenshots** `[Sonnet-high]`
+- [x] **T4.7 Integration, quality presets, precompile, screenshots** `[Sonnet-high]`
   - Owns: `src/app/*`, `src/render/Renderer.ts`, `scripts/screenshots.mjs`; may add `"screenshots": "node scripts/screenshots.mjs"` to `package.json`.
   - Do: wire audio (init on first gesture, volumes from settings, pause ducking), announcer + subtitles, ambience per arena, quality presets (§2.5: framebuffer scale, foveation, materials rebuild in menu only, particle caps, point light), refresh rate, `compileAsync` + `initTexture` after map build with all pooled effects present; `screenshots.mjs` (each arena from 3 fixed cameras + lobby + an effects test shot → `test-results/screenshots/*.png`).
   - Done when: smoke passes; screenshots generated; no shader compile happens during a 90 s smoke match (count `renderer.info.programs` before/after).

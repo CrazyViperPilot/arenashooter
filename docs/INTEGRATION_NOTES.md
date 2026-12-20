@@ -301,3 +301,12 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - T4.7 MUST: call `gr.environment.ensureEnvMap(gr.renderer)` right after creating GameRenderer and before `precompile()` (else 2–3 stale programs); after map build call `renderer.initTexture` over `allTextures()`.
 - Numbers: tris 42.7k/51.0k/21.6k (foundry/reactor/spire), bake 17–64 ms, level draw calls 7, whole scene 27–30 (peak 32). Programs 29/31/31 (limit 32) → T5.1 prune programs.
 - Open: repeating 1 m "locker" panel look on reactor walls / foundry pit walls.
+
+## T4.7 Integration (M4)
+- `src/app/AppAudio.ts` owns AudioEngine + Ambience + Announcer for app lifetime: `prepare()` at boot, `unlock()` (idempotent) on first pointerdown/click/keydown, Play-desktop / Enter-VR click, XR start; `setVolumes`, `setPaused`, `setSuspended`, `setTheme`, `onSubtitle`. `?mute=1`/autotest force master 0 but run all audio code (autotest unlocks at boot).
+- GameSession builds GameAudio before start (getOwnMuzzle from viewmodel), forwards bus events to `announcer.onEvent`, resets announcer on pause/results/dispose. Subtitles only for lines without on-screen text (sudden_death, prepare, respawn_ready) when `settings.subtitles`.
+- T4.6 call sites wired; `Settings.snapBlink` (default true; comfort tab — Knockback row moved to controls tab to keep ≤10 rows). Bot-death feet flash removed. First-spawn respawn blink skipped (App fade covers it). HUD_TILT matches Hud.attachToGrip.
+- Renderer: env map ensured at construction; `precompile()` = ensureEnvMap → compileAsync (fallback compile) → initTextures (allTextures + all scene material/uniform textures). Quality changes apply in menu only (`syncMenuQuality`); refresh rate applies live in XR.
+- Smoke asserts `programsStart === programs` (29→29 all arenas + firefight). debugHook: `programsStart`, `getState().programs`, `setPitch(rad|null)`, `holdSim(bool)`.
+- `npm run screenshots` → test-results/screenshots/ (11 PNGs: 3 per arena, effects, lobby), port 4195.
+- Headset-only: foveation/framebuffer/refresh rate, possible first-XR-frame program compile (XR render target colour space), BatchedMesh multi-draw, audio/haptics by ear/hand.

@@ -9,7 +9,8 @@ export interface Settings {
   snapAngleDeg: 30 | 45 | 60 | 90; // default 45
   snapBlink: boolean; // brief edge darkening on snap turns, default true
   smoothTurnDegPerSec: number; // 60..180, default 120
-  moveDirection: 'head' | 'controller'; // default 'controller' (off-hand controller)
+  // VR only: forward of the move stick is the body heading turned with the turn stick ('stick'), or the gaze ('head').
+  moveDirection: 'stick' | 'head'; // default 'stick'
   vignette: 'off' | 'low' | 'medium' | 'high'; // default 'medium'
   seated: boolean; // default false
   heightOffset: number; // m, -0.5..1.0, default 0
@@ -44,7 +45,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   snapAngleDeg: 45,
   snapBlink: true,
   smoothTurnDegPerSec: 120,
-  moveDirection: 'controller',
+  moveDirection: 'stick',
   vignette: 'medium',
   seated: false,
   heightOffset: 0,
@@ -86,7 +87,8 @@ export function validateSettings(raw: unknown): Settings {
     snapAngleDeg: oneOf(r.snapAngleDeg, [30, 45, 60, 90] as const, d.snapAngleDeg),
     snapBlink: bool(r.snapBlink, d.snapBlink),
     smoothTurnDegPerSec: num(r.smoothTurnDegPerSec, d.smoothTurnDegPerSec, 60, 180),
-    moveDirection: oneOf(r.moveDirection, ['head', 'controller'] as const, d.moveDirection),
+    // 'controller' (the former off-hand-controller basis) maps onto the default.
+    moveDirection: oneOf(r.moveDirection, ['stick', 'head'] as const, d.moveDirection),
     vignette: oneOf(r.vignette, ['off', 'low', 'medium', 'high'] as const, d.vignette),
     seated: bool(r.seated, d.seated),
     heightOffset: num(r.heightOffset, d.heightOffset, -0.5, 1.0),

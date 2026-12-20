@@ -107,6 +107,12 @@ describe('settings persistence (T5.3)', () => {
     expect(s.snapBlink).toBe(true);
   });
 
+  it('moveDirection is stick or head; the former off-hand-controller value falls back to stick', () => {
+    expect(validateSettings({ moveDirection: 'head' }).moveDirection).toBe('head');
+    expect(validateSettings({ moveDirection: 'stick' }).moveDirection).toBe('stick');
+    expect(validateSettings({ moveDirection: 'controller' }).moveDirection).toBe('stick');
+  });
+
   it('botPalette accepts only the two palettes', () => {
     expect(validateSettings({ botPalette: 'colorblind' }).botPalette).toBe('colorblind');
     expect(validateSettings({ botPalette: 'neon' }).botPalette).toBe('standard');

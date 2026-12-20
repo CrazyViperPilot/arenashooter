@@ -253,12 +253,9 @@ describe('XRInput sources and pointer', () => {
     expect(a.pointer.hand).toBe('right');
   });
 
-  it('move basis follows the off-hand controller or the head', () => {
-    const { input, rays, settings } = setup();
-    // off-hand (left, index 0) rotated 90° left about Y → forward = (-1,0,0) → yaw = π/2
+  it('move basis is the gaze, not the off-hand controller', () => {
+    const { input, rays } = setup();
     rays[0].quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
-    expect(input.sample(null, 0.011).moveBasisYaw).toBeCloseTo(Math.PI / 2);
-    settings.moveDirection = 'head';
     expect(input.sample(null, 0.011).moveBasisYaw).toBe(0); // no head pose
     void Quaternion;
   });

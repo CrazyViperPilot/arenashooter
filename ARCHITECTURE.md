@@ -400,7 +400,7 @@ export interface InputActions {
   source: 'desktop' | 'xr';
   // Locomotion / turning
   readonly move: Vector2;          // x = strafe right, y = forward; deadzoned, |v| ≤ 1
-  moveBasisYaw: number;            // tracking-space yaw of the locomotion reference (head or off-hand controller)
+  moveBasisYaw: number;            // tracking-space yaw of the gaze (XR) or 0 (desktop); the builder may swap in the body heading
   turnDelta: number;               // rad to turn this frame (snap step, smooth-turn rate × dt, desktop mouse X)
   snapTurn: boolean;               // turnDelta came from a snap
   pitchDelta: number;              // desktop only (mouse Y); XR: 0
@@ -935,7 +935,7 @@ export interface Settings {
   snapAngleDeg: 30 | 45 | 60 | 90;                 // default 45
   snapBlink: boolean;                              // brief edge darkening on snap turns, default true
   smoothTurnDegPerSec: number;                     // 60..180, default 120
-  moveDirection: 'head' | 'controller';            // default 'controller' (off-hand controller)
+  moveDirection: 'stick' | 'head';                 // VR only, default 'stick' (body heading turned by the turn stick); legacy 'controller' → default
   vignette: 'off' | 'low' | 'medium' | 'high';     // default 'medium'
   seated: boolean;                                 // default false
   heightOffset: number;                            // m, -0.5..1.0, default 0
@@ -1165,7 +1165,7 @@ Render side, `PlayerRig.followActor(actor, alpha, dt)`: `root.position = lerp(pr
 - Deadzone 0.15 radial, rescaled to 0..1 (`MOVE_DEADZONE`).
 - Snap turn: dominant stick x ≥ 0.7 inside ±45° of the x-axis fires one snap of `snapAngleDeg` (right stick right = turn right = negative yaw); re-arm when |x| < 0.3. Smooth turn: `turnDelta = −x · smoothTurnDegPerSec · dt` (deadzone 0.2).
 - Weapon cycle: dominant stick flick ≥ 0.75 inside ±35° of the y-axis: up = next, down = previous; re-arm < 0.3. Disabled while the wheel is open (the stick drives the wheel).
-- Locomotion: off-hand stick; `moveBasisYaw` = yaw of the head (`'head'`) or of the off-hand controller ray (`'controller'`). The sim's world wish direction is `forward(rigYaw + moveBasisYaw) · y + right(…) · x`.
+- Locomotion: off-hand stick; `moveBasisYaw` = gaze yaw. `PlayerCommandBuilder` writes `cmd.moveYaw` = gaze yaw (`'head'`), or for `'stick'` a body heading fixed in tracking space, so only the turn stick (`rigYaw`) rotates it in the world; it is re-anchored to the gaze on spawn (`anchorBodyToHead`), on recenter and when the mode is switched on. The sim's world wish direction is `forward(rigYaw + moveYaw) · y + right(…) · x`.
 - No acceleration curves beyond the movement constants; no head bob, no camera shake, no FOV change in VR.
 
 ### 6.5 Controller mapping (Quest Touch Plus, xr-standard gamepad: buttons 0 trigger, 1 squeeze, 3 stick press, 4 A/X, 5 B/Y; axes 2/3 stick)

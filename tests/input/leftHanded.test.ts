@@ -53,7 +53,7 @@ describe('left-handed sticks and poses', () => {
     expect(a.prevWeaponPressed).toBe(false);
   });
 
-  it('aim and wheel use the left controller; the move basis follows the right (off-hand) controller', () => {
+  it('aim and wheel use the left controller; the off-hand controller does not steer the move basis', () => {
     const { input, pads, rays } = setup({ dominantHand: 'left' });
     rays[0]!.position.set(-0.3, 1.2, -0.2); // left ray (index 0)
     rays[0]!.visible = true;
@@ -66,6 +66,6 @@ describe('left-handed sticks and poses', () => {
     expect(a.aim.origin.x).toBeCloseTo(-0.3);
     expect(a.wheelHeld).toBe(true);
     expect(a.wheelStick.x).toBeGreaterThan(0.5);
-    expect(a.moveBasisYaw).toBeCloseTo(-Math.PI / 2, 5);
+    expect(a.moveBasisYaw).toBe(0); // gaze basis, no head pose
   });
 });

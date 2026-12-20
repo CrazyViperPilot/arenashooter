@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PlayerCommandBuilder } from '../../src/app/playerCommand';
-import { DEFAULT_SETTINGS } from '../../src/config/settings';
+import { DEFAULT_SETTINGS, type Settings } from '../../src/config/settings';
 import { createInputActions, resetFrameEdges } from '../../src/input/InputActions';
 import { createCommand } from '../../src/sim/ActorCommand';
 
@@ -133,5 +133,85 @@ describe('PlayerCommandBuilder suppression', () => {
     b.writeTo(cmd);
     expect(cmd.firePressed).toBe(false);
     expect(cmd.moveForward).toBe(1); // held move state resumes after suppression
+  });
+});
+
+describe('PlayerCommandBuilder VR move direction', () => {
+  function xrSetup(moveDirection: Settings['moveDirection']) {
+    const settings: Settings = { ...DEFAULT_SETTINGS, moveDirection };
+    const b = new PlayerCommandBuilder(() => settings);
+    const a = createInputActions();
+    a.source = 'xr';
+    a.move.set(0, 1);
+    const cmd = createCommand();
+    const look = (yaw: number): void => {
+      a.head.valid = true;
+      a.head.quaternion.setFromAxisAngle({ x: 0, y: 1, z: 0 } as never, yaw);
+      a.moveBasisYaw = yaw; // XRInput: gaze basis
+      b.accumulate(a);
+    };
+    return { b, a, cmd, settings, look };
+  }
+
+  it("'head': forward follows the gaze", () => {
+    const { b, cmd, look } = xrSetup('head');
+    look(0.4);
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBeCloseTo(0.4);
+    look(-1.1);
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBeCloseTo(-1.1);
+  });
+
+  it("'stick': forward stays on the body heading while the head looks around", () => {
+    const { b, cmd, look } = xrSetup('stick');
+    look(0.3);
+    b.writeTo(cmd);
+    b.anchorBodyToHead(); // spawn: body faces the spawn direction
+    expect(cmd.moveYaw).toBeCloseTo(0.3);
+    look(1.4);
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBeCloseTo(0.3); // only the turn stick (rigYaw) rotates it in the world
+    look(-0.9);
+    b.writeTo(cmd);
+    b.anchorBodyToHead(); // respawn re-anchors to the gaze the spawn used
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBeCloseTo(-0.9);
+  });
+
+  it("'stick': a recenter makes the current gaze the body heading", () => {
+    const { b, cmd, look } = xrSetup('stick');
+    look(0);
+    b.writeTo(cmd);
+    look(1.0);
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBeCloseTo(0);
+    b.markRecenter();
+    look(1.0);
+    b.writeTo(cmd);
+    expect(b.takeRecenter()).not.toBe(null);
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBeCloseTo(1.0);
+  });
+
+  it('switching to stick mid-match anchors the body heading to the current gaze', () => {
+    const { b, cmd, look, settings } = xrSetup('head');
+    look(0.8);
+    b.writeTo(cmd);
+    settings.moveDirection = 'stick';
+    look(0.8);
+    b.writeTo(cmd);
+    look(-0.5);
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBeCloseTo(0.8);
+  });
+
+  it('desktop input ignores the setting', () => {
+    const { b, a, cmd } = xrSetup('stick');
+    a.source = 'desktop';
+    a.moveBasisYaw = 0;
+    b.accumulate(a);
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBe(0);
   });
 });

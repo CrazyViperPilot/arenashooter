@@ -33,7 +33,7 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
     { kind: 'toggle', key: 'snapBlink', label: 'Snap-turn blink' },
     { kind: 'slider', key: 'smoothTurnDegPerSec', label: 'Turn speed', min: 60, max: 180, step: 10, format: (v) => `${Math.round(v)}\u00b0/s`, enabledWhen: (s) => s.turnMode === 'smooth' },
     { kind: 'choice', key: 'vignette', label: 'Comfort vignette', options: opts(['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']) },
-    { kind: 'choice', key: 'moveDirection', label: 'Move direction', options: opts(['controller', 'Off-hand controller'], ['head', 'Head']) },
+    { kind: 'choice', key: 'moveDirection', label: 'Move direction (VR)', options: opts(['stick', 'Turn stick'], ['head', 'Gaze']) },
     { kind: 'choice', key: 'dominantHand', label: 'Dominant hand', options: opts(['right', 'Right'], ['left', 'Left']) },
     { kind: 'toggle', key: 'seated', label: 'Seated mode' },
     { kind: 'slider', key: 'heightOffset', label: 'Height offset', min: -0.5, max: 1, step: 0.05, format: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)} m` },

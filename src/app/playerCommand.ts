@@ -29,6 +29,12 @@ export class PlayerCommandBuilder {
   private moveY = 0;
   private moveYaw = 0;
   private headYaw = 0;
+  private source: InputActions['source'] = 'desktop';
+  // Stick-steered locomotion (VR, `moveDirection === 'stick'`): tracking-space yaw of the body heading. Fixed in
+  // tracking space, so only the turn stick (rigYaw) rotates it in the world; re-anchored to the gaze on spawn,
+  // recenter and when the mode is switched on.
+  private bodyYaw = 0;
+  private bodyMode = false;
   private readonly head = { x: 0, y: 1.6, z: 0 };
   private readonly aimOrigin = { x: 0, y: 1.6, z: 0 };
   private readonly aimDir = { x: 0, y: 0, z: -1 };
@@ -67,6 +73,7 @@ export class PlayerCommandBuilder {
     this.moveX = a.move.x;
     this.moveY = a.move.y;
     this.moveYaw = a.moveBasisYaw;
+    this.source = a.source;
 
     if (a.head.valid) {
       this.headSeq++;
@@ -97,7 +104,10 @@ export class PlayerCommandBuilder {
     }
     cmd.moveRight = mx;
     cmd.moveForward = my;
-    cmd.moveYaw = this.moveYaw;
+    const bodyMode = this.source === 'xr' && this.getSettings().moveDirection === 'stick';
+    if (bodyMode && !this.bodyMode) this.bodyYaw = this.headYaw;
+    this.bodyMode = bodyMode;
+    cmd.moveYaw = bodyMode ? this.bodyYaw : this.moveYaw;
     cmd.jumpPressed = move && this.jumpPressed;
     cmd.jumpHeld = move && (this.jumpHeld || this.jumpPressed);
 
@@ -133,6 +143,8 @@ export class PlayerCommandBuilder {
       r.newYaw = this.headYaw;
       this.recenterReady = true;
       this.recenterPending = false;
+      // The recenter makes the current gaze the new forward; the body heading follows it.
+      this.bodyYaw = this.headYaw;
     }
     this.written.x = this.head.x;
     this.written.z = this.head.z;
@@ -153,6 +165,11 @@ export class PlayerCommandBuilder {
   markRecenter(): void {
     this.recenterPending = true;
     this.recenterSeq = this.headSeq;
+  }
+
+  /** The player (re)spawned: its body heading becomes the spawn facing (placeRigAtSpawn aligns the last written gaze). */
+  anchorBodyToHead(): void {
+    this.bodyYaw = this.written.yaw;
   }
 
   /** After `writeTo`: the head pose change of a recenter (reused object), or null. Each recenter is returned once. */

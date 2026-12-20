@@ -42,7 +42,7 @@ All in the settings menu (main menu or pause menu), saved in the browser (`local
 | Snap angle | 30, 45, 60, 90 degrees (45) |
 | Snap blink (brief edge darkening on snap turns) | on, off (on) |
 | Smooth turn speed | 60 to 180 degrees/s (120) |
-| Move direction | off-hand controller, head (controller) |
+| Move direction (VR) | turn stick, gaze (turn stick) |
 | Comfort vignette | off, low, medium, high (medium) |
 | Seated mode, height offset, height calibration | off, -0.5 to +1.0 m (off, 0) |
 | Knockback on the player | full, reduced, off (reduced) |

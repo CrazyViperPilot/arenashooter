@@ -237,7 +237,8 @@ export class GameSession {
       this.bus.on('spawn', (e) => {
         const p = this.world.player();
         if (p === null || e.actor !== p.id) return;
-        // New body: drop effects, rig smoothing and the vertical spring.
+        // New body: drop effects, rig smoothing and the vertical spring; stick locomotion faces the spawn direction.
+        this.builder.anchorBodyToHead();
         this.fx.clear();
         this.hitIndicators.clear();
         rig.resetSmoothing();

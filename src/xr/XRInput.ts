@@ -2,7 +2,6 @@
 import { Euler, Vector2, Vector3, type Object3D } from 'three';
 import type { Settings } from '../config/settings';
 import { WEAPON_ORDER, type Hand } from '../core/types';
-import { yawOf } from '../core/math';
 import { createInputActions, resetFrameEdges, type InputActions, type TrackedPose } from '../input/InputActions';
 import { xrBindingsFor, XR_AXIS } from '../input/bindings';
 import { FlickState, SnapTurnState, MOVE_DEADZONE, SMOOTH_TURN_DEADZONE, applyRadialDeadzone } from '../input/stick';
@@ -15,7 +14,7 @@ export interface XRInputHost {
   getReferenceSpace(): XRReferenceSpace | null;
 }
 
-type InputSettings = Pick<Settings, 'dominantHand' | 'turnMode' | 'snapAngleDeg' | 'smoothTurnDegPerSec' | 'moveDirection'>;
+type InputSettings = Pick<Settings, 'dominantHand' | 'turnMode' | 'snapAngleDeg' | 'smoothTurnDegPerSec'>;
 
 interface HandState {
   connected: boolean;
@@ -48,11 +47,9 @@ export class XRInput {
   private readonly snap = new SnapTurnState();
   private readonly flick = new FlickState();
   private readonly dz = new Vector2();
-  private readonly tmpV = new Vector3();
   private readonly euler = new Euler();
   private pointerHand: Hand | null = null;
   private wheelWasHeld = false;
-  private lastControllerYaw = 0;
   private readonly cleanup: (() => void)[] = [];
   private hasHand = false;
   private hasController = false;
@@ -178,7 +175,8 @@ export class XRInput {
     } else {
       a.move.set(0, 0);
     }
-    a.moveBasisYaw = this.moveBasis(s.moveDirection, b.offhandHand);
+    // Gaze basis; PlayerCommandBuilder swaps in the body heading when `moveDirection` is 'stick'.
+    a.moveBasisYaw = a.head.valid ? this.euler.setFromQuaternion(a.head.quaternion, 'YXZ').y : 0;
 
     // Dominant stick: wheel, snap/smooth turn, weapon cycle
     let rawX = 0;
@@ -229,23 +227,6 @@ export class XRInput {
 
   private lastWheelX = 0;
   private lastWheelY = 0;
-
-  private moveBasis(mode: 'head' | 'controller', offhand: Hand): number {
-    const a = this.actions;
-    if (mode === 'controller') {
-      const ray = this.rayOf(offhand);
-      if (ray && ray.visible) {
-        this.tmpV.copy(FORWARD).applyQuaternion(ray.quaternion);
-        if (this.tmpV.x * this.tmpV.x + this.tmpV.z * this.tmpV.z > 0.01) {
-          this.lastControllerYaw = yawOf(this.tmpV.x, this.tmpV.z);
-          return this.lastControllerYaw;
-        }
-        return this.lastControllerYaw;
-      }
-    }
-    if (a.head.valid) return this.euler.setFromQuaternion(a.head.quaternion, 'YXZ').y;
-    return 0;
-  }
 
   private sampleHead(frame: XRFrame | null, out: TrackedPose): void {
     out.valid = false;

@@ -258,3 +258,9 @@ Running log of deviations from ARCHITECTURE.md and cross-task notes reported by 
 - Haptics: `haptics.fire(hand, weaponId)` (pulse 0.15/18, shotgun 1.0/70, plasma 0.3/45, rocket 0.8/110, rail 1.0/22), `railReady(hand)`, `wheelDetent(hand)`, `damage(amount)` scales duration; `pulse(..., weak?)`.
 - HitIndicators intensity `hitIntensity(amount)` 0.45→1.0.
 - T4.7 TODO: add `Settings.snapBlink` and call `snapTurnBlink()` when on; replace GameSession call sites (death/respawn fades, damagePulse→damageFlash, h.pulse→haptics.fire).
+
+## T4.5b Announcer playback
+- `new Announcer(player, {clock?, onSubtitle?, minGap?, maxAge?, maxQueue?, maxPlay?})`: `enqueue(id)`, `onEvent(e, playerId)`, `update()` (per frame), `reset()` (pause/results), `dispose()`, `muted`, `onSubtitle(text, id)`, `currentLine`, `queued`; pure `announcerLineFor(e, playerId)`.
+- `new WebAudioAnnouncerPlayer(ctx, destination, {baseUrl?, fetchFn?, speech?})`: `preload()`, `play`, `stop`; base URL = `import.meta.env.BASE_URL`; falls back to speechSynthesis.
+- Wiring: after the gesture + AudioContext: player on `engine.announcerBus`, `preload()`, Announcer with `onSubtitle` → Announcements panel only if subtitles are wanted (Announcements already shows big text for the same events). `onEvent` for each drained event, `update()` per frame. `prepare`/`respawn_ready` unmapped (enqueue manually if desired).
+- Mapping: countdown 3/2/1/0 → three/two/one/engage; firstBlood/multiKill/spree only for the player; lead_taken / lead_lost / lead_tied relative to the player (silent when bots trade lead); fragsLeft, timeWarning direct; overtime → sudden_death; matchEnd → victory/defeat/draw.

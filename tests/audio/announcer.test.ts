@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import { Announcer, announcerLineFor, type AnnouncerPlayer } from '../../src/audio/Announcer';
+import { ANNOUNCER_LINES, ANNOUNCER_LINE_IDS, type AnnouncerLineId } from '../../src/config/announcer';
+import type { GameEvent } from '../../src/sim/events';
+
+function setup() {
+  let now = 0;
+  const played: AnnouncerLineId[] = [];
+  const subs: string[] = [];
+  let end: (() => void) | null = null;
+  let stops = 0;
+  const player: AnnouncerPlayer = { play: (id, cb) => { played.push(id); end = cb; }, stop: () => { stops++; } };
+  const a = new Announcer(player, { clock: () => now, onSubtitle: (t) => subs.push(t) });
+  return {
+    a, played, subs, stops: () => stops,
+    advance(s: number) { now += s; a.update(); },
+    finish() { const e = end; end = null; e?.(); },
+  };
+}
+
+describe('Announcer queue', () => {
+  it('plays immediately when idle and shows subtitle', () => {
+    const t = setup();
+    t.a.enqueue('engage');
+    expect(t.played).toEqual(['engage']);
+    expect(t.subs).toEqual(['Engage!']);
+  });
+
+  it('does not cut the playing line; picks highest priority next, then FIFO', () => {
+    const t = setup();
+    t.a.enqueue('lead_tied'); // playing
+    t.a.enqueue('streak_5'); // 6
+    t.a.enqueue('time_10s'); // 8
+    t.a.enqueue('lead_lost'); // 6
+    expect(t.played).toEqual(['lead_tied']);
+    t.advance(0.5); t.finish();
+    expect(t.played).toEqual(['lead_tied', 'time_10s']);
+    t.advance(0.5); t.finish();
+    expect(t.played[2]).toBe('streak_5');
+    t.advance(0.5); t.finish();
+    expect(t.played[3]).toBe('lead_lost');
+  });
+
+  it('enforces the min gap between starts', () => {
+    const t = setup();
+    t.a.enqueue('three'); t.finish();
+    t.a.enqueue('two');
+    expect(t.played).toEqual(['three']);
+    t.advance(0.1); expect(t.played).toEqual(['three']);
+    t.advance(0.25); expect(t.played).toEqual(['three', 'two']);
+  });
+
+  it('drops stale lines (older than 2 s)', () => {
+    const t = setup();
+    t.a.enqueue('victory');
+    t.a.enqueue('streak_5');
+    t.advance(2.5); t.finish(); t.advance(0.5);
+    expect(t.played).toEqual(['victory']);
+    expect(t.a.queued).toEqual([]);
+  });
+
+  it('caps queue length, dropping lowest priority; ignores duplicates', () => {
+    const t = setup();
+    t.a.enqueue('engage');
+    t.a.enqueue('respawn_ready'); // 3
+    t.a.enqueue('respawn_ready');
+    t.a.enqueue('lead_tied'); // 5
+    t.a.enqueue('streak_5'); // 6
+    t.a.enqueue('time_1min'); // 7
+    expect(t.a.queued).toHaveLength(4);
+    t.a.enqueue('victory'); // 10 pushes out lowest (respawn_ready)
+    expect(t.a.queued).not.toContain('respawn_ready');
+    expect(t.a.queued).toContain('victory');
+    expect(t.a.queued).toHaveLength(4);
+  });
+
+  it('stale end callback after reset is ignored; reset stops player', () => {
+    const t = setup();
+    t.a.enqueue('engage');
+    const before = t.stops();
+    t.a.reset();
+    expect(t.stops()).toBe(before + 1);
+    t.a.enqueue('three');
+    t.finish(); // callback of "three" – real
+    expect(t.a.currentLine).toBeNull();
+  });
+
+  it('force-finishes a line the player never ends', () => {
+    const t = setup();
+    t.a.enqueue('engage');
+    t.a.enqueue('victory');
+    t.advance(1); expect(t.played).toEqual(['engage']);
+    t.advance(6); // maxPlay exceeded; victory stale (dropped), nothing else
+    expect(t.a.currentLine).toBeNull();
+  });
+
+  it('muted and disposed announcers ignore lines', () => {
+    const t = setup();
+    t.a.muted = true; t.a.enqueue('engage');
+    expect(t.played).toEqual([]);
+    t.a.muted = false; t.a.dispose(); t.a.enqueue('engage');
+    expect(t.played).toEqual([]);
+  });
+});
+
+describe('event mapping', () => {
+  const P = 1;
+  const map = (e: GameEvent) => announcerLineFor(e, P);
+  it('countdown', () => {
+    expect([3, 2, 1, 0].map((s) => map({ type: 'countdown', seconds: s }))).toEqual(['three', 'two', 'one', 'engage']);
+  });
+  it('first blood / multi / spree only for the player', () => {
+    expect(map({ type: 'firstBlood', actor: P })).toBe('first_blood');
+    expect(map({ type: 'firstBlood', actor: 2 })).toBeNull();
+    expect([2, 3, 4, 5, 7].map((count) => map({ type: 'multiKill', actor: P, count }))).toEqual(['double_kill', 'triple_kill', 'quad_kill', 'massacre', 'massacre']);
+    expect(map({ type: 'multiKill', actor: 2, count: 2 })).toBeNull();
+    expect(map({ type: 'spree', actor: P, count: 10 })).toBe('streak_10');
+    expect(map({ type: 'spree', actor: 3, count: 10 })).toBeNull();
+  });
+  it('frags, time, overtime, end', () => {
+    expect(map({ type: 'fragsLeft', frags: 2 })).toBe('frags_2');
+    expect(map({ type: 'timeWarning', secondsLeft: 300 })).toBe('time_5min');
+    expect(map({ type: 'timeWarning', secondsLeft: 10 })).toBe('time_10s');
+    expect(map({ type: 'matchPhase', phase: 'overtime' })).toBe('sudden_death');
+    expect(map({ type: 'matchPhase', phase: 'playing' })).toBeNull();
+    expect(map({ type: 'matchEnd', winner: P, draw: false })).toBe('victory');
+    expect(map({ type: 'matchEnd', winner: 2, draw: false })).toBe('defeat');
+    expect(map({ type: 'matchEnd', winner: -1, draw: true })).toBe('draw');
+    expect(map({ type: 'jump', actor: P })).toBeNull();
+  });
+  it('lead changes are relative to the player (stateful in Announcer)', () => {
+    const t = setup();
+    // bots trading the lead: silent
+    t.a.onEvent({ type: 'leadChange', leader: 2, tied: false }, P);
+    t.a.onEvent({ type: 'leadChange', leader: 3, tied: false }, P);
+    expect(t.played).toEqual([]);
+    t.a.onEvent({ type: 'leadChange', leader: P, tied: false }, P);
+    expect(t.played).toEqual(['lead_taken']);
+    t.advance(0.5); t.finish();
+    t.a.onEvent({ type: 'leadChange', leader: 2, tied: false }, P);
+    expect(t.played).toEqual(['lead_taken', 'lead_lost']);
+  });
+});
+
+describe('clips', () => {
+  const files = import.meta.glob('/public/audio/announcer/*.ogg', { query: '?url', import: 'default' });
+  it('every line id has an existing ogg and matching file path', () => {
+    const names = Object.keys(files).map((p) => p.split('/').pop());
+    for (const id of ANNOUNCER_LINE_IDS) {
+      expect(names, id).toContain(`${id}.ogg`);
+      expect(ANNOUNCER_LINES[id].file).toBe(`audio/announcer/${id}.ogg`);
+    }
+  });
+});

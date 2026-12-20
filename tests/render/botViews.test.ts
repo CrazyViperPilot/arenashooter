@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { Group } from 'three';
+import { Group, Vector3 } from 'three';
+import { BotAnimation } from '../../src/render/BotAnimation';
+import { Actor } from '../../src/sim/Actor';
 import { EventBus } from '../../src/core/events';
 import type { World } from '../../src/sim/World';
 import { BotViews, DEATH_TIME, deathFall, deathSink } from '../../src/render/BotViews';
 import { weaponModelTriangles } from '../../src/render/viewmodels/weaponModels';
 import { WEAPON_ORDER } from '../../src/core/types';
 import {
-  STRIDE_LENGTH, advancePhase, bobHeight, botPartTriangles, legDirection, smoothFactor, swingAmplitude, type LegDir,
+  STRIDE_LENGTH, advancePhase, botPartTriangles, smoothFactor,
 } from '../../src/render/BotViews';
 
 describe('bot animation math', () => {
@@ -18,22 +20,39 @@ describe('bot animation math', () => {
     expect(w).toBeLessThan(Math.PI * 2);
     expect(advancePhase(1, 0, 1)).toBe(1);
   });
-  it('swing amplitude is 0 when idle and saturates', () => {
-    expect(swingAmplitude(0)).toBe(0);
-    expect(swingAmplitude(100)).toBeCloseTo(swingAmplitude(4));
-    expect(swingAmplitude(2)).toBeGreaterThan(0);
-    expect(bobHeight(1, 0)).toBe(0);
+  it('keeps staggered soles still at idle with flexed knees and a stationary phase', () => {
+    const a = new Actor(3, 'bot', 'Idle', 1);
+    a.grounded = true;
+    const pose = new BotAnimation(a.id);
+    pose.pose(a, a.pos, 0, 0);
+    const phase = pose.phase;
+    const targets = pose.feet.map(f => f.target.clone());
+    expect(targets[0].z).toBeLessThan(targets[1].z);
+    for (let i = 0; i < 120; i++) {
+      pose.update(1 / 60);
+      pose.pose(a, a.pos, 1 / 60, 0);
+      expect(pose.phase).toBe(phase);
+      pose.feet.forEach((f, j) => {
+        expect(f.target.distanceTo(targets[j])).toBeLessThan(1e-6);
+        expect(f.ik.bend).toBeGreaterThan(0.1);
+        expect(f.lift).toBe(0);
+      });
+    }
   });
-  it('leg direction: forward, backward, strafe, idle', () => {
-    const o: LegDir = { rel: 0, dir: 1 };
-    legDirection(0, 0, -5, o); // yaw 0 faces -Z, moving -Z = forward
-    expect(o.rel).toBeCloseTo(0); expect(o.dir).toBe(1);
-    legDirection(0, 0, 5, o); // backward
-    expect(Math.abs(o.rel)).toBeLessThan(1e-6); expect(o.dir).toBe(-1);
-    legDirection(0, 5, 0, o); // strafe: 90 deg
-    expect(Math.abs(o.rel)).toBeCloseTo(Math.PI / 2, 5);
-    legDirection(0, 0.01, 0.01, o);
-    expect(o.rel).toBe(0); expect(o.dir).toBe(1);
+  it.each([[0, -5], [0, 5], [-5, 0], [5, 0], [3, -4]])('leans into movement (%i,%i) without turning aim', (x, z) => {
+    const a = new Actor(0, 'bot', 'Mover', 1);
+    a.grounded = true;
+    const pose = new BotAnimation(a.id);
+    pose.pose(a, a.pos, 0, 0);
+    const v = new Vector3(x, 0, z);
+    for (let i = 0; i < 90; i++) {
+      a.pos.addScaledVector(v, 1 / 90);
+      pose.pose(a, a.pos, 1 / 90, 0);
+    }
+    expect(pose.yaw).toBe(0);
+    if (z) expect(pose.pitch * z).toBeGreaterThan(0);
+    if (x) expect(pose.roll * x).toBeLessThan(0);
+    expect(pose.feet[0].target.x).toBeGreaterThan(pose.feet[1].target.x);
   });
   it('smooth factor in [0,1) and budget holds', () => {
     expect(smoothFactor(30, 0)).toBe(0);

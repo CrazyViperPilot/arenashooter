@@ -200,7 +200,7 @@ export class GameSession {
     this.debugDraw = new DebugDraw(gr.scene);
     this.debugDraw.setMap(map);
     this.debugDraw.setNav(assets.nav);
-    this.botViews = new BotViews(gr.scene, this.bus);
+    this.botViews = new BotViews(gr.scene, this.bus, world);
     this.botViews.setPatterns(botPalette === 'colorblind');
     this.viewmodel = new Viewmodel(this.bus);
     this.reticle = new Reticle(gr.scene, gr.camera);
@@ -585,7 +585,7 @@ export class GameSession {
     }
     rig.root.updateMatrixWorld(true);
 
-    this.botViews.sync(world, alpha);
+    this.botViews.sync(world, alpha, dt);
     this.viewmodel.sync(world, alpha);
     this.fx.sync(world, alpha);
     this.botViews.update(dt);

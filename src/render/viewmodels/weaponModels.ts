@@ -16,6 +16,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Object3D,
+  Uint8BufferAttribute,
 } from 'three';
 import { WEAPONS } from '../../config/weapons';
 import type { WeaponId } from '../../core/types';
@@ -238,6 +239,7 @@ type Which = 'all' | 'full' | 'body' | 'glow' | 'pump' | 'mag' | 'charge';
 
 class GeoBuilder {
   private pos: number[] = [];
+  get vertexCount(): number { return this.pos.length / 3; }
   private nrm: number[] = [];
   private col: number[] = [];
   private idx: number[] = [];
@@ -407,9 +409,11 @@ function includes(p: Part, which: Which): boolean {
 function buildGeometry(id: WeaponId, which: Which): BufferGeometry {
   const lod = which === 'all';
   const gb = new GeoBuilder();
+  let pumpStart = 0, pumpEnd = 0;
   for (const p of PARTS[id]) {
     if (!includes(p, which)) continue;
     if (lod && p.d) continue;
+    if (lod && p.g === 'pump') pumpStart = gb.vertexCount;
     gb.setRot(p.rx ?? 0, p.p[1], p.p[2]);
     if (p.shape === 'box') {
       const m = Math.min(p.s[0], p.s[1], p.s[2]);
@@ -418,8 +422,11 @@ function buildGeometry(id: WeaponId, which: Which): BufferGeometry {
       else gb.box(p.p[0], p.p[1], p.p[2], p.s[0], p.s[1], p.s[2], p.color);
     }
     else gb.cyl(p.p[0], p.p[1], p.p[2], p.s[0], p.s[1], lod ? Math.min(p.s[2], 6) : p.s[2], p.color);
+    if (lod && p.g === 'pump') pumpEnd = gb.vertexCount;
   }
   const g = gb.build();
+  // Only BotViews reads this flag. No change to pickup or player transforms.
+  if (lod) g.setAttribute('forend', new Uint8BufferAttribute(new Uint8Array(gb.vertexCount).fill(1, pumpStart, pumpEnd), 1));
   // Unlit parts never read normals; dropping them keeps all vertex-coloured Basic materials in one program (T5.1).
   if (which === 'glow' || which === 'charge') g.deleteAttribute('normal');
   if (which === 'charge') g.translate(-CHARGE_PIVOT[0], -CHARGE_PIVOT[1], -CHARGE_PIVOT[2]);

@@ -14,99 +14,30 @@ import {
 } from 'three';
 import { botPatternOf } from '../config/botNames';
 import { MAX_ACTORS } from '../config/constants';
-import { angleDiff } from '../core/math';
 import type { EventBus } from '../core/events';
 import type { WeaponId } from '../core/types';
 import { WEAPON_ORDER } from '../core/types';
 import type { GameEvent } from '../sim/events';
 import type { World } from '../sim/World';
 import { ARM_REACH, armorMaterial, buildBotParts } from './botArmor';
-import { interpVec3, lerpAngle } from './interp';
+import { interpVec3 } from './interp';
 import { buildBotWeapon } from './viewmodels/weaponModels';
 
+import { BotAnimation, DEATH_TIME, HIT_FLASH_TIME, deathFall } from './BotAnimation';
+import { BotGround } from './BotGround';
+import { BotShadows } from './BotShadows';
+
 export { BASE_DARKEN, botPartTriangles } from './botArmor';
-export const HIT_FLASH_TIME = 0.08;
+export { DEATH_TIME, HIT_FLASH_TIME, deathFall, deathSink, smoothFactor, advancePhase, STRIDE_LENGTH, YAW_RATE } from './BotAnimation';
 /** Per-actor animation state capacity (ids beyond are not drawn). */
 const STATE_CAP = 64;
-/** Yaw smoothing rate (1/s): ~95 % converged after 0.1 s. */
-export const YAW_RATE = 30;
-const SPEED_RATE = 12;
-const LEG_TURN_RATE = 14;
-/** Metres travelled per full stride cycle (both legs). */
-export const STRIDE_LENGTH = 1.6;
-const MAX_SWING = 0.8;
-const HIP_Y = 0.87;
-const TORSO_PITCH = 0.25;
-/** Collapse animation length (s): the body falls backwards, darkens, then sinks through the floor and is hidden. */
-export const DEATH_TIME = 0.8;
-const DEATH_FALL = 0.45; // fraction of DEATH_TIME spent falling (ease-out), then a short lie, then the sink
-
 const AXIS_Y = new Vector3(0, 1, 0);
 const AXIS_Z = new Vector3(0, 0, 1);
 const AXIS_X = new Vector3(1, 0, 0);
 const ONE = new Vector3(1, 1, 1);
-const TWO_PI = Math.PI * 2;
+
 /** Fallback identity colours when an actor has colour 0. */
 const PALETTE = [0xff4d4d, 0x4dd2ff, 0xffc83d, 0x7dff5a, 0xd36bff, 0xff8a3d, 0x3dffd0, 0xff5aa8];
-
-// ---- pure animation math (unit-tested) ----
-
-/** Exponential smoothing factor for a rate (1/s) and dt. */
-export function smoothFactor(rate: number, dt: number): number {
-  return 1 - Math.exp(-rate * dt);
-}
-
-/** Advance the stride phase (radians) by horizontal speed over dt; wrapped to [0, 2π). */
-export function advancePhase(phase: number, speed: number, dt: number): number {
-  const p = phase + (speed / STRIDE_LENGTH) * TWO_PI * dt;
-  return p - Math.floor(p / TWO_PI) * TWO_PI;
-}
-
-/** Leg swing amplitude (rad) for a horizontal speed: 0 when standing, saturates at ~4 m/s. */
-export function swingAmplitude(speed: number): number {
-  const k = speed / 4;
-  return MAX_SWING * (k > 1 ? 1 : k < 0 ? 0 : k);
-}
-
-/** Result holder for `legDirection` (no allocation). */
-export interface LegDir {
-  /** Leg yaw relative to the body yaw (|rel| <= π/2). */
-  rel: number;
-  /** +1 moving forward, -1 moving backward (walk cycle plays reversed). */
-  dir: number;
-}
-
-/** Leg orientation for a velocity (vx, vz) and body yaw (forward = -Z rotated by yaw). Idle -> rel 0. */
-export function legDirection(yaw: number, vx: number, vz: number, out: LegDir): LegDir {
-  if (vx * vx + vz * vz < 0.04) { out.rel = 0; out.dir = 1; return out; }
-  let rel = angleDiff(yaw, Math.atan2(-vx, -vz));
-  let dir = 1;
-  if (rel > Math.PI / 2) { rel -= Math.PI; dir = -1; }
-  else if (rel < -Math.PI / 2) { rel += Math.PI; dir = -1; }
-  out.rel = rel;
-  out.dir = dir;
-  return out;
-}
-
-/** Death collapse progress 0..1 (eased fall) for time left in the collapse. */
-export function deathFall(left: number): number {
-  const t = 1 - left / DEATH_TIME; // 0 at death .. 1 at the end
-  const k = t / DEATH_FALL;
-  const f = k >= 1 ? 1 : k <= 0 ? 0 : 1 - (1 - k) * (1 - k);
-  return f;
-}
-
-/** Sink depth (m) of a collapsing body: 0 while falling/lying, grows over the last 30 %, 0.9 m deep. */
-export function deathSink(left: number): number {
-  const t = 1 - left / DEATH_TIME;
-  const k = t < 0.7 ? 0 : (t - 0.7) / 0.3;
-  return 0.9 * (k > 1 ? 1 : k < 0 ? 0 : k) * k;
-}
-
-/** Vertical torso bob (m) for a stride phase and swing amplitude. */
-export function bobHeight(phase: number, amp: number): number {
-  return Math.abs(Math.sin(phase)) * 0.045 * (amp / MAX_SWING);
-}
 
 /** Colour-blind stripe patterns (T5.3): which part groups of a bot are drawn in the neutral light tint instead of the identity colour. */
 export const PART_TORSO = 1;
@@ -174,7 +105,13 @@ export class BotViews {
   // [flash, brightness] per actor. A divisor of two repeats the pair for both limbs.
   private readonly bodyResponse = new InstancedBufferAttribute(new Float32Array(MAX_ACTORS * 2), 2);
   private readonly limbResponse = new InstancedBufferAttribute(new Float32Array(MAX_ACTORS * 2), 2, false, 2);
-  private readonly flash = new Float32Array(STATE_CAP);
+  private readonly knee = new InstancedBufferAttribute(new Float32Array(MAX_ACTORS * 8), 4);
+  private readonly ankle = new InstancedBufferAttribute(new Float32Array(MAX_ACTORS * 8), 4);
+  private readonly pump = new Float32Array(MAX_ACTORS);
+  private readonly motion = Array.from({ length: STATE_CAP }, (_, id) => new BotAnimation(id));
+  private readonly ground?: BotGround;
+  private readonly shadows?: BotShadows;
+  private dt = 0;
   /** Seconds of collapse animation left per actor (0 = none). */
   private readonly dying = new Float32Array(STATE_CAP);
   private readonly unsub: () => void;
@@ -183,14 +120,6 @@ export class BotViews {
 
   // per-actor animation state (indexed by actor id)
   private readonly seen = new Uint8Array(STATE_CAP); // was drawn alive last sync
-  private readonly yawTarget = new Float32Array(STATE_CAP);
-  private readonly yawShown = new Float32Array(STATE_CAP);
-  private readonly speedTarget = new Float32Array(STATE_CAP);
-  private readonly speedShown = new Float32Array(STATE_CAP);
-  private readonly phase = new Float32Array(STATE_CAP);
-  private readonly legRelTarget = new Float32Array(STATE_CAP);
-  private readonly legRelShown = new Float32Array(STATE_CAP);
-  private readonly legDirTarget = new Float32Array(STATE_CAP);
   private readonly lastPos = new Float32Array(STATE_CAP * 3);
   private readonly lastColor = new Uint32Array(STATE_CAP);
   private readonly seenNow = new Uint8Array(STATE_CAP);
@@ -201,34 +130,34 @@ export class BotViews {
   private readonly qYaw = new Quaternion();
   private readonly qA = new Quaternion();
   private readonly qB = new Quaternion();
-  private readonly mBase = new Matrix4();
-  private readonly mLegBase = new Matrix4();
   private readonly mTorso = new Matrix4();
   private readonly mFrame = new Matrix4();
   private readonly mLocal = new Matrix4();
   private readonly mOut = new Matrix4();
   private readonly color = new Color();
   private readonly visorColor = new Color();
-  private readonly qFall = new Quaternion();
-  private readonly mFall = new Matrix4();
   private readonly white = new Color(1, 1, 1);
   private readonly neutral = new Color(NEUTRAL_TINT);
   private readonly neutralDark = new Color(NEUTRAL_TINT_DARK);
   private readonly neutralShown = new Color();
   /** Colour-blind mode: per-identity stripe patterns (see BOT_PATTERN_NEUTRAL). */
   private patterns = false;
-  private readonly legDir: LegDir = { rel: 0, dir: 1 };
   private readonly death: BotDeathInfo = { actor: 0, pos: new Vector3(), color: 0 };
 
-  constructor(parent: Object3D, bus: EventBus<GameEvent>) {
+  constructor(parent: Object3D, bus: EventBus<GameEvent>, world?: Pick<World, 'map' | 'col'>) {
     this.parent = parent;
     const cap = MAX_ACTORS;
 
     const lit = armorMaterial();
     const glow = new MeshBasicMaterial({ vertexColors: true });
     const geos = buildBotParts();
+    // Same Lambert program on every lit batch. Rigid vertices skip both turns.
+    const rigid = new InstancedBufferAttribute(new Float32Array(cap * 8), 4);
     for (let i = 0; i < geos.length; i++) {
-      if (i !== 2) geos[i].setAttribute('response', i < 2 ? this.bodyResponse : this.limbResponse);
+      if (i === 2) continue;
+      geos[i].setAttribute('response', i < 2 ? this.bodyResponse : this.limbResponse);
+      geos[i].setAttribute('kneeRotation', i === 4 ? this.knee : rigid);
+      geos[i].setAttribute('ankleRotation', i === 4 ? this.ankle : rigid);
     }
     this.ownGeometry.push(...geos);
     this.ownMaterial.push(lit, glow);
@@ -243,15 +172,34 @@ export class BotViews {
     // Reduce glare from the shared weapon LOD under the arena sun. The
     // tint lives on bot instances, leaving pickups and viewmodels untouched.
     const steel = new Color(0.39, 0.41, 0.45);
+    const guns = (buildBotWeapon('pulse').material as MeshLambertMaterial).clone();
+    guns.customProgramCacheKey = () => 'bot-weapons';
+    guns.onBeforeCompile = shader => {
+      shader.uniforms.stroke = { value: this.pump };
+      shader.vertexShader = `attribute float forend;
+        uniform float stroke[${MAX_ACTORS}];
+      ` + shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        transformed.z += forend * stroke[gl_InstanceID];
+      `);
+    };
+    this.ownMaterial.push(guns);
     for (const id of WEAPON_ORDER) {
       const proto = buildBotWeapon(id);
-      const batch = this.makeInstanced(proto.geometry, proto.material as MeshLambertMaterial, cap);
+      const batch = this.makeInstanced(proto.geometry, guns, cap);
       for (let i = 0; i < cap; i++) batch.setColorAt(i, steel);
       this.weaponMeshes[id] = batch;
     }
 
-    this.unsub = bus.on('damage', (e) => {
-      if (e.victim >= 0 && e.victim < STATE_CAP) this.flash[e.victim] = HIT_FLASH_TIME;
+    if (world) {
+      this.ground = new BotGround(world.map, world.col);
+      this.shadows = new BotShadows(parent);
+    }
+    this.unsub = bus.onAny(e => {
+      if (e.type === 'damage') this.motion[e.victim]?.event(e);
+      else if (e.type === 'spawn' || e.type === 'land' || e.type === 'jumpPad' || e.type === 'fire') {
+        this.motion[e.actor]?.event(e);
+      }
     });
   }
 
@@ -277,8 +225,9 @@ export class BotViews {
   }
 
   /** Per render frame: write interpolated transforms/colours for all live non-player actors. */
-  sync(world: World, alpha: number): void {
+  sync(world: World, alpha: number, frameDt = this.dt): void {
     let n = 0;
+    this.shadows?.begin();
     for (let w = 0; w < WEAPON_ORDER.length; w++) this.weaponCounts[WEAPON_ORDER[w]!] = 0;
     this.seenNow.fill(0);
     const actors = world.actors;
@@ -292,6 +241,7 @@ export class BotViews {
         dyingLeft = this.dying[id]!;
         if (dyingLeft <= 0) continue;
       } else {
+        if (this.dying[id] > 0) this.motion[id].reset();
         this.dying[id] = 0;
         this.seenNow[id] = 1;
       }
@@ -302,75 +252,45 @@ export class BotViews {
         this.lastPos[id * 3 + 2] = this.pos.z;
       }
 
-      // animation targets (smoothed in update())
-      const fresh = this.seen[id] === 0 && dyingLeft <= 0;
-      this.yawTarget[id] = a.viewYaw;
-      if (fresh) { // spawn / respawn: snap, restart the walk cycle
-        this.yawShown[id] = a.viewYaw;
-        this.speedShown[id] = 0;
-        this.legRelShown[id] = 0;
-        this.phase[id] = 0;
-        this.seen[id] = 1;
-      }
-      const vx = dyingLeft > 0 ? 0 : a.vel.x, vz = dyingLeft > 0 ? 0 : a.vel.z;
-      this.speedTarget[id] = Math.sqrt(vx * vx + vz * vz);
-      legDirection(this.yawShown[id]!, vx, vz, this.legDir);
-      this.legRelTarget[id] = this.legDir.rel;
-      this.legDirTarget[id] = this.legDir.dir;
-
-      const yaw = this.yawShown[id]!;
-      const speed = this.speedShown[id]!;
-      const amp = swingAmplitude(speed);
-      const ph = this.phase[id]!;
-      const bob = bobHeight(ph, amp);
-      const swing = Math.sin(ph) * amp * this.legDirTarget[id]!;
-      const f = this.flash[id]! / HIT_FLASH_TIME;
-      const pitch = dyingLeft > 0 ? 0 : a.viewPitch;
-
-      this.qYaw.setFromAxisAngle(AXIS_Y, yaw);
-      if (dyingLeft > 0) {
-        // collapse: topple backwards about the feet (+X rotation tips +Y toward +Z = behind the bot), lie, sink
-        const fall = deathFall(dyingLeft);
-        this.qFall.setFromAxisAngle(AXIS_X, fall * 1.5);
-        this.tmp.set(this.pos.x, this.pos.y - deathSink(dyingLeft), this.pos.z);
-        this.mFall.compose(this.tmp, this.qYaw, ONE);
-        this.place(this.mBase, this.mFall, 0, 0.2 * fall, 0, this.qFall);
-      } else {
-        this.mBase.compose(this.pos, this.qYaw, ONE);
+      const pose = this.motion[id];
+      pose.pose(a, this.pos, frameDt, dyingLeft, this.ground);
+      const f = pose.flash / HIT_FLASH_TIME;
+      for (let j = 0; j < 2; j++) {
+        const foot = pose.feet[j], slot = n * 2 + j;
+        const { upper, knee, ankle } = foot.ik;
+        this.legs.setMatrixAt(slot, this.mOut.compose(foot.hip, upper, ONE));
+        this.knee.setXYZW(slot, knee.x, knee.y, knee.z, knee.w);
+        this.ankle.setXYZW(slot, ankle.x, ankle.y, ankle.z, ankle.w);
+        this.shadows?.add(foot.ground, foot.soleY, pose.shadow);
       }
 
-      // legs (face the movement direction, swing in anti-phase)
-      this.qA.setFromAxisAngle(AXIS_Y, this.legRelShown[id]!);
-      this.place(this.mLegBase, this.mBase, 0, 0, 0, this.qA);
-      this.qB.setFromAxisAngle(AXIS_X, swing + 0.063);
-      this.qB.premultiply(this.qA.setFromAxisAngle(AXIS_Z, 0.096));
-      this.place(this.mOut, this.mLegBase, 0.118, HIP_Y, -0.044, this.qB);
-      this.legs.setMatrixAt(n * 2, this.mOut);
-      this.qB.setFromAxisAngle(AXIS_X, -swing - 0.063);
-      this.qB.premultiply(this.qA.setFromAxisAngle(AXIS_Z, -0.096));
-      this.place(this.mOut, this.mLegBase, -0.118, HIP_Y, 0.044, this.qB);
-      this.legs.setMatrixAt(n * 2 + 1, this.mOut);
-
-      // Keep yaw smoothing for the stride only. Cancel its lag above the
-      // hips so the muzzle stays parallel to aimDir even during a snap turn.
-      this.qA.setFromAxisAngle(AXIS_Y, a.viewYaw - yaw);
-      this.qA.multiply(this.qB.setFromAxisAngle(AXIS_X, pitch * TORSO_PITCH));
-      this.place(this.mTorso, this.mBase, 0, HIP_Y + bob, 0, this.qA);
+      this.qYaw.setFromAxisAngle(AXIS_Y, a.viewYaw);
+      this.qA.copy(this.qYaw).multiply(this.qB.setFromAxisAngle(AXIS_Z, pose.roll))
+        .multiply(this.qB.setFromAxisAngle(AXIS_X, pose.pitch));
+      this.mTorso.compose(pose.pelvis, this.qA, ONE);
       this.torso.setMatrixAt(n, this.mTorso);
 
-      // head + visor: the rest of the pitch
-      this.qA.setFromAxisAngle(AXIS_X, pitch * (1 - TORSO_PITCH));
-      this.place(this.mFrame, this.mTorso, 0, 0.613, -0.085, this.qA);
+      // Compensate for lean at the neck and shoulders. The shared aim frame
+      // translates along its bore during recoil without steering the weapon.
+      const aim = pose.aim;
+      this.qA.invert().multiply(this.qYaw);
+      this.qB.setFromAxisAngle(AXIS_X, aim + pose.nod).premultiply(this.qA);
+      this.place(this.mFrame, this.mTorso, 0, 0.613, -0.085, this.qB);
       this.head.setMatrixAt(n, this.mFrame);
       this.visor.setMatrixAt(n, this.mFrame);
 
-      // Aim is shared with the head, independently of leg yaw smoothing.
-      this.place(this.mFrame, this.mTorso, 0, 0.504, -0.049, this.qA);
+      this.qA.multiply(this.qB.setFromAxisAngle(AXIS_X, aim - pose.drop));
+      this.place(this.mFrame, this.mTorso, 0, 0.504 + pose.sway, -0.049, this.qA);
+      this.mFrame.multiply(this.mLocal.makeTranslation(0, 0, pose.kick));
       const grips = GRIPS[a.weapon];
       this.arms.setMatrixAt(n * 2, this.mOut.multiplyMatrices(this.mFrame, grips[0]));
-      this.arms.setMatrixAt(n * 2 + 1, this.mOut.multiplyMatrices(this.mFrame, grips[1]));
+      // Shorten the support reach along the pump rail while the shoulder stays seated.
+      this.mLocal.copy(grips[1]);
+      this.mLocal.elements[10] -= pose.pump / ARM_REACH;
+      this.arms.setMatrixAt(n * 2 + 1, this.mOut.multiplyMatrices(this.mFrame, this.mLocal));
       const wm = this.weaponMeshes[a.weapon];
       const wi = this.weaponCounts[a.weapon]++;
+      if (a.weapon === 'shotgun') this.pump[wi] = pose.pump;
       wm.setMatrixAt(wi, this.mOut.multiplyMatrices(this.mFrame, WEAPON));
 
       const fade = dyingLeft > 0 ? 1 - 0.75 * deathFall(dyingLeft) : 1;
@@ -410,6 +330,10 @@ export class BotViews {
       if (this.seen[id] === 1 && this.seenNow[id] === 0) this.kill(id, this.lastColor[id]!, false);
     }
 
+    this.seen.set(this.seenNow);
+    this.dt = 0;
+    this.shadows?.end();
+    this.knee.needsUpdate = this.ankle.needsUpdate = true;
     this.bodyResponse.needsUpdate = true;
     this.limbResponse.needsUpdate = true;
     for (let k = 0; k < this.partMeshes.length; k++) {
@@ -430,6 +354,7 @@ export class BotViews {
   /** Drawn bot died: stop tracking it as alive, start the collapse, fire `onDeath` once. */
   private kill(id: number, color: number, collapse = true): void {
     this.seen[id] = 0;
+    if (!collapse) this.motion[id].reset();
     this.dying[id] = collapse ? DEATH_TIME : 0;
     const cb = this.onDeath;
     if (cb) {
@@ -441,25 +366,21 @@ export class BotViews {
   }
 
   update(dt: number): void {
-    const fl = this.flash;
-    const dy = this.dying;
-    for (let i = 0; i < dy.length; i++) if (dy[i]! > 0) dy[i] = Math.max(0, dy[i]! - dt);
-    for (let i = 0; i < fl.length; i++) if (fl[i]! > 0) fl[i] = Math.max(0, fl[i]! - dt);
     if (dt <= 0) return;
-    const ky = smoothFactor(YAW_RATE, dt);
-    const ks = smoothFactor(SPEED_RATE, dt);
-    const kl = smoothFactor(LEG_TURN_RATE, dt);
-    for (let id = 0; id < STATE_CAP; id++) {
-      if (this.seen[id] === 0) continue;
-      this.yawShown[id] = lerpAngle(this.yawShown[id]!, this.yawTarget[id]!, ky);
-      this.speedShown[id] = this.speedShown[id]! + (this.speedTarget[id]! - this.speedShown[id]!) * ks;
-      this.legRelShown[id] = this.legRelShown[id]! + (this.legRelTarget[id]! - this.legRelShown[id]!) * kl;
-      this.phase[id] = advancePhase(this.phase[id]!, this.speedShown[id]!, dt);
+    this.dt += dt;
+    for (let i = 0; i < STATE_CAP; i++) {
+      if (!this.seen[i] && !this.dying[i]) continue;
+      this.motion[i].update(dt);
+      if (this.dying[i] > 0) {
+        this.dying[i] = Math.max(0, this.dying[i] - dt);
+        if (!this.dying[i]) this.motion[i].reset();
+      }
     }
   }
 
   dispose(): void {
     this.unsub();
+    this.shadows?.dispose();
     this.onDeath = null;
     for (const m of this.partMeshes) {
       this.parent.remove(m);
@@ -467,7 +388,7 @@ export class BotViews {
     }
     for (const id of WEAPON_ORDER) {
       this.parent.remove(this.weaponMeshes[id]);
-      this.weaponMeshes[id].dispose(); // geometry/material are shared weaponModels caches (disposeWeaponModels())
+      this.weaponMeshes[id].dispose(); // geometries are shared weaponModels caches (disposeWeaponModels())
     }
     for (const g of this.ownGeometry) g.dispose();
     for (const m of this.ownMaterial) {

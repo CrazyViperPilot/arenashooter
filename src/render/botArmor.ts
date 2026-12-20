@@ -4,6 +4,7 @@ import {
   BufferGeometry, Color, Float32BufferAttribute, Int8BufferAttribute,
   MeshLambertMaterial, Uint8BufferAttribute, Uint16BufferAttribute, Vector3,
 } from 'three';
+import { KNEE, ANKLE } from './BotLegIK';
 import { buildArmorAtlas, panelUV, CUFF, HELM, KNUCKLE, PISTON, PLAIN, PLATE, SHIELD, VENT } from './botSurface';
 
 type Point = [number, number, number];
@@ -25,6 +26,7 @@ function hex(y: number, w: number, d: number, z = 0): Ring {
 }
 
 class Shell {
+  joint = 0; // 0 rigid, 1 shin, 2 boot
   private positions: number[] = [];
   private normals: number[] = [];
   private colors: number[] = [];
@@ -62,7 +64,7 @@ class Shell {
       this.normals.push(Math.round(n.x * 127), Math.round(n.y * 127), Math.round(n.z * 127));
       const k = (i === 0 || i === 3 ? ao : 1) * 255;
       this.colors.push(Math.round(rgb.r * k), Math.round(rgb.g * k), Math.round(rgb.b * k));
-      this.finishes.push(paint < 0 ? 255 : 0, Math.round(255 * gloss));
+      this.finishes.push(paint < 0 ? 255 : 0, Math.round(255 * gloss), this.joint);
       if (i > 1) this.indices.push(base, base + i - 1, base + i);
     }
   }
@@ -95,7 +97,7 @@ class Shell {
     if (!unlit) {
       g.setAttribute('uv', new Uint16BufferAttribute(this.uv, 2, true));
       g.setAttribute('normal', new Int8BufferAttribute(this.normals, 3, true));
-      g.setAttribute('finish', new Uint8BufferAttribute(this.finishes, 2, true));
+      g.setAttribute('finish', new Uint8BufferAttribute(this.finishes, 3, true));
     }
     return g;
   }
@@ -216,6 +218,7 @@ function arm(): BufferGeometry {
 }
 
 function lowerLeg(s: Shell): void {
+  s.joint = 1;
   const ankle = hex(-766, 73, 71, 7), shin = hex(-515, 105, 110, -47);
   const rim = hex(-471, 81, 91, -54);
   s.band(ankle, shin, [STEEL, IRON, STEEL, IRON, STEEL, IRON], 0.55, [PLATE, PLAIN, PLATE, VENT, PLATE]);
@@ -223,6 +226,7 @@ function lowerLeg(s: Shell): void {
   s.cap(rim, JOINT);
   s.panel([[-77, -394, -146], [0, -359, -168], [77, -394, -146], [51, -515, -153], [-51, -515, -153]], 0.78, -30, STEEL, PAINT, HELM);
 
+  s.joint = 2;
   const sole = hex(-875, 100, 163, -54), tread = hex(-832, 99, 166, -54);
   const toe = hex(-787, 94, 151, -54), boot = hex(-728, 74, 89, 0);
   s.face(sole, RECESS);
@@ -270,7 +274,30 @@ export function armorMaterial(): MeshLambertMaterial {
   m.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>',
       'diffuseColor.rgb *= 2.0 * texture2D(map, vMapUv).r;');
-    shader.vertexShader = 'attribute vec2 finish;\nattribute vec2 response;\n' + shader.vertexShader
+    shader.vertexShader = `
+      attribute vec3 finish;
+      attribute vec2 response;
+      attribute vec4 kneeRotation;
+      attribute vec4 ankleRotation;
+      vec3 turn(vec4 q, vec3 v) {
+        return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+      }
+    ` + shader.vertexShader
+      .replace('#include <beginnormal_vertex>', `
+        #include <beginnormal_vertex>
+        vec3 articulated = position;
+        if (finish.z > 0.0) {
+          const vec3 knee = vec3(0.0, ${KNEE.y}, ${KNEE.z});
+          const vec3 ankle = vec3(0.0, ${ANKLE.y}, 0.0);
+          if (finish.z > 1.5 / 255.0) {
+            articulated = ankle + turn(ankleRotation, articulated - ankle);
+            objectNormal = turn(ankleRotation, objectNormal);
+          }
+          articulated = knee + turn(kneeRotation, articulated - knee);
+          objectNormal = turn(kneeRotation, objectNormal);
+        }
+      `)
+      .replace('#include <begin_vertex>', 'vec3 transformed = articulated;')
       .replace('#include <color_vertex>', '')
       .replace('#include <project_vertex>', `
         #include <project_vertex>

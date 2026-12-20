@@ -300,7 +300,15 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Keep five instanced body batches and up to five weapon batches. Body 528 → 898 triangles, largest equipped bot 768 → 1,138. Add tests for the rendered buffers, colour masks, flash, collapse, contact and bore direction.
 - [x] Typecheck, build, smoke and the 11-image screenshot tour passed. Vitest reported 768 passing tests and nine gated skips.
 - [x] Capture [paired views](docs/enemy-redesign/README.md) at 2, 5, 10, 15 and 25 m in all three arenas. Verify all five weapons at three elevations and seven bots across the three graphics presets.
-- [ ] On Quest 3, profile sustained 72 Hz Balanced and 90 Hz Performance with seven active bots. Check stereo readability, foveation, hit flash, respawn and hand contact on ramps. Separate knee animation remains future work.
+- [ ] On Quest 3, profile sustained 72 Hz Balanced and 90 Hz Performance with seven active bots. Check stereo readability, foveation, hit flash, respawn and hand contact on ramps. Knee articulation shipped in package 2.
+
+## Graphics package 2 — Enemy animation and grounding
+
+- [x] Add distance-driven locomotion, weighted combat stance, two-link leg IK, limited foot locks and independently oriented boots. Keep all five armour batches and 898 body triangles.
+- [x] Add takeoff, flight, landing compression, directional hits, five recoil profiles, Breacher pump travel and a staged collapse using presentation state only.
+- [x] Project soft contacts onto visible support surfaces, slopes and individual treads. Seven bots with every weapon use 11 calls including contacts.
+- [x] Extend automated coverage and review [paired fixed-step captures](docs/enemy-animation/README.md) across the three arenas with `npm run screenshots:animations`.
+- [ ] Profile seven active opponents in stereo on a physical Quest 3 in Balanced at 72 Hz and Performance at 90 Hz. Inspect floor contact, aim and comfort at speed and after sustained play.
 
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.

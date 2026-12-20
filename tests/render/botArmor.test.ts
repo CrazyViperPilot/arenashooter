@@ -21,8 +21,13 @@ function fixture() {
   return { sync, actor, bus, views, batches: parent.children as InstancedMesh[] };
 }
 
-function triangles(g: BufferGeometry, transform = new Matrix4()): Triangle[] {
-  const at = (i: number) => new Vector3().fromBufferAttribute(g.attributes.position, g.index!.getX(i)).applyMatrix4(transform);
+function triangles(g: BufferGeometry, transform = new Matrix4(), stroke = 0): Triangle[] {
+  const at = (i: number) => {
+    const j = g.index!.getX(i);
+    const v = new Vector3().fromBufferAttribute(g.attributes.position, j);
+    if (stroke) v.z += stroke * g.attributes.forend.getX(j);
+    return v.applyMatrix4(transform);
+  };
   const out: Triangle[] = [];
   for (let i = 0; i < g.index!.count; i += 3) out.push(new Triangle(at(i), at(i + 1), at(i + 2)));
   return out;
@@ -30,7 +35,7 @@ function triangles(g: BufferGeometry, transform = new Matrix4()): Triangle[] {
 
 // True surface contact, not just overlapping AABBs. Transform the weapon's
 // edges into arm space and intersect the triangles at the end of the glove.
-function touchesHand(arms: InstancedMesh, side: number, gun: InstancedMesh): boolean {
+function touchesHand(arms: InstancedMesh, side: number, gun: InstancedMesh, stroke = 0): boolean {
   const hand = new Matrix4(), weapon = new Matrix4();
   arms.getMatrixAt(side, hand);
   gun.getMatrixAt(0, weapon);
@@ -41,7 +46,7 @@ function touchesHand(arms: InstancedMesh, side: number, gun: InstancedMesh): boo
     ray.direction.subVectors(b, a).normalize();
     return palm.some(t => ray.intersectTriangle(t.a, t.b, t.c, false, hit) && hit.distanceToSquared(a) <= a.distanceToSquared(b));
   }
-  return triangles(gun.geometry, hand.invert().multiply(weapon)).some(t =>
+  return triangles(gun.geometry, hand.invert().multiply(weapon), stroke).some(t =>
     crosses(t.a, t.b) || crosses(t.b, t.c) || crosses(t.c, t.a));
 }
 
@@ -87,6 +92,30 @@ describe('instanced bot armour', () => {
       expect(touchesHand(batches[3], 1, gun)).toBe(true);
     }
     expect(botPartTriangles() + weaponModelTriangles(weapon)).toBeLessThanOrEqual(1500);
+    views.dispose();
+  });
+
+  it.each(WEAPON_ORDER)('holds both grips and bore through %s recoil, hit and recovery', weapon => {
+    const { actor, sync, views, batches, bus } = fixture();
+    actor.weapon = weapon;
+    const gun = batches.find(m => m.geometry === buildBotWeapon(weapon).geometry)!;
+    bus.emit({ type: 'fire', actor: actor.id, weapon, origin: [0, 0, 0], dir: [0, 0, -1] });
+    bus.emit({ type: 'damage', victim: actor.id, attacker: 0, cause: 'pulse', amount: 25, health: 75, armor: 0, dir: [1, 0, 0], point: null });
+    for (const dt of [0.026, 0.214, 0.25]) {
+      actor.viewPitch += 0.23;
+      actor.viewYaw -= 0.33;
+      views.update(dt);
+      sync();
+      const stroke = weapon === 'shotgun' ? (views as unknown as { pump: Float32Array }).pump[0] : 0;
+      if (weapon === 'shotgun' && dt === 0.214) expect(stroke).toBeCloseTo(0.064, 5);
+      const m = new Matrix4();
+      gun.getMatrixAt(0, m);
+      const yaw = actor.viewYaw, pitch = actor.viewPitch;
+      const aim = new Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+      expect(new Vector3(0, 0, -1).transformDirection(m).dot(aim)).toBeCloseTo(1, 6);
+      expect(touchesHand(batches[3], 0, gun, stroke)).toBe(true);
+      expect(touchesHand(batches[3], 1, gun, stroke)).toBe(true);
+    }
     views.dispose();
   });
 

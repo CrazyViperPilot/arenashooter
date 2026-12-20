@@ -294,6 +294,14 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - Fixed: VR audio no longer follows `document.hidden`; rocket explosions dim / lift / cap near the camera (no white-out, no hard clip, ring / scorch <= ~2 x radius with view-angle fade); loudness tweaks; wall / dark panels repeat every 4 m; foundry wall ribs no longer pin bots; engage <-> chase flicker.
 - Still needs the owner with a Quest 3: how the explosion flash reads, panel sharpness at half texel density, loudness, VR audio continuity when entering / leaving VR (items in §4.4 of HANDOFF).
 
+## Graphics package 1 — Enemy redesign
+
+- [x] Replace box robots with faceted armour, a recessed visor, a tapered torso, braced legs and a two-handed pose for each weapon. Preserve the existing capsule, AI, gameplay, player models and accessibility palette.
+- [x] Keep five instanced body batches and up to five weapon batches. Body 528 → 898 triangles, largest equipped bot 768 → 1,138. Add tests for the rendered buffers, colour masks, flash, collapse, contact and bore direction.
+- [x] Typecheck, build, smoke and the 11-image screenshot tour passed. Vitest reported 768 passing tests and nine gated skips.
+- [x] Capture [paired views](docs/enemy-redesign/README.md) at 2, 5, 10, 15 and 25 m in all three arenas. Verify all five weapons at three elevations and seven bots across the three graphics presets.
+- [ ] On Quest 3, profile sustained 72 Hz Balanced and 90 Hz Performance with seven active bots. Check stereo readability, foveation, hit flash, respawn and hand contact on ramps. Separate knee animation remains future work.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

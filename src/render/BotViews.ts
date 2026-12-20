@@ -1,14 +1,9 @@
-// BotViews (M3, T3.8): sleek sci-fi combat robots (ARCHITECTURE §9.1). Every non-player actor is a set of instances of
-// 5 shared part meshes + the held weapon: torso, head, visor, arm (x2 per bot), leg (x2 per bot) and 5 weapon meshes
-// = 10 draw calls for any number of bots. Parts use vertex colours (dark base 0.3-0.5, identity "trim" 1.0) multiplied
-// by the per-instance identity colour; the white hit flash lerps the instance colour to white.
-// Animation is procedural: leg swing from smoothed horizontal speed, legs turn toward the movement direction, torso/head/
-// arms follow the aim pitch, displayed yaw is smoothed between ticks. No per-frame allocations.
+// Five shared body meshes and one batch per held weapon. Pose matrices are
+// precomputed in the aim frame. All scratch storage is reused in sync/update.
 import {
-  BoxGeometry,
   BufferGeometry,
   Color,
-  Float32BufferAttribute,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
@@ -17,7 +12,6 @@ import {
   Vector3,
   type Object3D,
 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { botPatternOf } from '../config/botNames';
 import { MAX_ACTORS } from '../config/constants';
 import { angleDiff } from '../core/math';
@@ -26,9 +20,11 @@ import type { WeaponId } from '../core/types';
 import { WEAPON_ORDER } from '../core/types';
 import type { GameEvent } from '../sim/events';
 import type { World } from '../sim/World';
+import { ARM_REACH, armorMaterial, buildBotParts } from './botArmor';
 import { interpVec3, lerpAngle } from './interp';
 import { buildBotWeapon } from './viewmodels/weaponModels';
 
+export { BASE_DARKEN, botPartTriangles } from './botArmor';
 export const HIT_FLASH_TIME = 0.08;
 /** Per-actor animation state capacity (ids beyond are not drawn). */
 const STATE_CAP = 64;
@@ -46,6 +42,7 @@ export const DEATH_TIME = 0.8;
 const DEATH_FALL = 0.45; // fraction of DEATH_TIME spent falling (ease-out), then a short lie, then the sink
 
 const AXIS_Y = new Vector3(0, 1, 0);
+const AXIS_Z = new Vector3(0, 0, 1);
 const AXIS_X = new Vector3(1, 0, 0);
 const ONE = new Vector3(1, 1, 1);
 const TWO_PI = Math.PI * 2;
@@ -127,87 +124,31 @@ export function isNearWhite(hex: number): boolean {
   return mx >= 204 && (mx - mn) / mx < 0.25;
 }
 
-// ---- part geometry ----
+// Grip origin and barrel axis are defined by weaponModels.ts. Off hand rests
+// against the magazine, pump, emitter collar, tube or twin-rail receiver.
+const SUPPORT: Record<WeaponId, [number, number]> = {
+  pulse: [-0.24, -0.062], shotgun: [-0.276, -0.083], plasma: [-0.207, -0.07],
+  rocket: [-0.247, -0.068], rail: [-0.202, -0.054],
+};
+const GRIP_X = 0.134, GRIP_Y = -0.081, GRIP_Z = -0.369;
+const WEAPON = new Matrix4().makeTranslation(GRIP_X, GRIP_Y, GRIP_Z);
 
-type Box = readonly [w: number, h: number, d: number, x: number, y: number, z: number, shade: number];
-const TRIM = 1;
-/**
- * Multiplier on the dark base shades (was 0.75). The base is tinted by the identity colour, so a darker base keeps the
- * body near gunmetal and leaves the bright TRIM / ACC stripes (and the visor) to carry the identity hue against the arena.
- */
-export const BASE_DARKEN = 0.55;
-/** Secondary stripe: 55 % of the identity colour (reads as a darker stripe of the same hue). */
-const ACC = 2;
-
-function partGeometry(boxes: readonly Box[]): BufferGeometry {
-  const geos: BufferGeometry[] = [];
-  for (const [w, h, d, x, y, z, shade] of boxes) {
-    const g = new BoxGeometry(w, h, d);
-    g.translate(x, y, z);
-    g.deleteAttribute('uv');
-    const n = g.getAttribute('position').count;
-    const c = new Float32Array(n * 3).fill(shade < 1 ? shade * BASE_DARKEN : shade === ACC ? 0.55 : 1);
-    g.setAttribute('color', new Float32BufferAttribute(c, 3));
-    geos.push(g);
-  }
-  const merged = mergeGeometries(geos, false);
-  for (const g of geos) g.dispose();
-  return merged;
+function armPose(x: number, y: number, z: number, side: number): Matrix4 {
+  const shoulder = side * 0.251;
+  const dx = x - shoulder;
+  const pose = new Matrix4().makeRotationY(Math.atan2(-dx, -z));
+  pose.multiply(new Matrix4().makeRotationX(Math.atan2(y, Math.hypot(dx, z))));
+  pose.scale(new Vector3(1, 1, Math.hypot(dx, y, z) / ARM_REACH));
+  return pose.setPosition(shoulder, 0, 0);
 }
 
-// torso: origin at the hip pivot
-const TORSO: Box[] = [
-  [0.32, 0.13, 0.2, 0, 0.065, 0, 0.4], // pelvis
-  [0.36, 0.04, 0.22, 0, 0.14, 0, ACC], // belt stripe
-  [0.22, 0.1, 0.17, 0, 0.2, 0, 0.25], // waist
-  [0.5, 0.34, 0.28, 0, 0.41, 0, 0.45], // chest
-  [0.6, 0.1, 0.26, 0, 0.55, 0, 0.38], // shoulder yoke (wide: reads as a human-ish V silhouette)
-  [0.4, 0.06, 0.3, 0, 0.47, 0, TRIM], // chest stripe
-  [0.06, 0.26, 0.29, 0, 0.36, 0, ACC], // sternum stripe
-  [0.12, 0.12, 0.295, 0, 0.27, 0, TRIM], // belly core
-  [0.3, 0.38, 0.14, 0, 0.42, 0.2, 0.3], // backpack
-  [0.07, 0.3, 0.15, 0, 0.42, 0.2, TRIM],
-  [0.06, 0.06, 0.08, 0.09, 0.24, 0.29, TRIM], // exhaust nozzles
-  [0.06, 0.06, 0.08, -0.09, 0.24, 0.29, TRIM],
-  [0.03, 0.34, 0.03, 0.11, 0.74, 0.22, TRIM], // antenna
-  [0.09, 0.07, 0.09, 0, 0.62, 0, 0.25], // neck
-];
-// head: origin at the neck pivot
-const HEAD: Box[] = [
-  [0.24, 0.19, 0.26, 0, 0.1, 0, 0.5],
-  [0.26, 0.04, 0.28, 0, 0.2, 0, 0.35], // helmet rim
-  [0.07, 0.09, 0.28, 0, 0.25, 0, TRIM], // crest
-  [0.05, 0.11, 0.11, 0.145, 0.1, 0, TRIM], // ear pods
-  [0.05, 0.11, 0.11, -0.145, 0.1, 0, TRIM],
-  [0.14, 0.06, 0.1, 0, 0.0, -0.075, 0.3], // chin guard
-];
-const VISOR: Box[] = [
-  [0.2, 0.07, 0.05, 0, 0.115, -0.135, 1], // visor slit (unlit: reads as a glowing eye band)
-  [0.1, 0.014, 0.05, 0, 0.045, -0.135, 1], // mouth light
-];
-// arm: origin at the shoulder, extends along -Z (pointing where the bot aims)
-const ARM: Box[] = [
-  [0.18, 0.16, 0.18, 0, 0.02, 0.03, TRIM], // shoulder pad
-  [0.1, 0.1, 0.24, 0, 0, -0.1, 0.45],
-  [0.106, 0.106, 0.035, 0, 0, -0.2, ACC], // forearm stripe
-  [0.09, 0.09, 0.2, 0, 0, -0.32, 0.35],
-  [0.075, 0.075, 0.075, 0, 0, -0.44, TRIM], // hand
-];
-// leg: origin at the hip, hangs down
-const LEG: Box[] = [
-  [0.15, 0.4, 0.17, 0, -0.2, 0, 0.45],
-  [0.04, 0.32, 0.02, 0, -0.2, -0.09, ACC], // thigh stripe
-  [0.165, 0.06, 0.19, 0, -0.42, 0, TRIM], // knee
-  [0.13, 0.36, 0.15, 0, -0.62, 0.01, 0.35],
-  [0.136, 0.035, 0.156, 0, -0.52, 0.01, ACC], // shin stripe
-  [0.15, 0.07, 0.28, 0, -0.835, -0.05, 0.3], // foot
-];
-
-/** Triangle counts per bot for tests/diagnostics (parts only, without the held weapon). */
-export function botPartTriangles(): number {
-  let t = 0;
-  for (const g of [TORSO, HEAD, VISOR, ARM, ARM, LEG, LEG]) t += g.length * 12;
-  return t;
+const GRIPS = {} as Record<WeaponId, [Matrix4, Matrix4]>;
+for (const id of WEAPON_ORDER) {
+  const [z, y] = SUPPORT[id];
+  GRIPS[id] = [
+    armPose(GRIP_X, GRIP_Y - (id === 'rocket' ? 0.105 : 0.077), GRIP_Z + 0.013, 1),
+    armPose(GRIP_X - 0.025, GRIP_Y + y, GRIP_Z + z, -1),
+  ];
 }
 
 export interface BotDeathInfo {
@@ -230,6 +171,9 @@ export class BotViews {
   private readonly partMeshes: InstancedMesh[];
   private readonly weaponMeshes: Record<WeaponId, InstancedMesh>;
   private readonly weaponCounts: Record<WeaponId, number> = { pulse: 0, shotgun: 0, plasma: 0, rocket: 0, rail: 0 };
+  // [flash, brightness] per actor. A divisor of two repeats the pair for both limbs.
+  private readonly bodyResponse = new InstancedBufferAttribute(new Float32Array(MAX_ACTORS * 2), 2);
+  private readonly limbResponse = new InstancedBufferAttribute(new Float32Array(MAX_ACTORS * 2), 2, false, 2);
   private readonly flash = new Float32Array(STATE_CAP);
   /** Seconds of collapse animation left per actor (0 = none). */
   private readonly dying = new Float32Array(STATE_CAP);
@@ -280,10 +224,12 @@ export class BotViews {
     this.parent = parent;
     const cap = MAX_ACTORS;
 
-    const lit = new MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
-    const glow = new MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
-    const geos = [partGeometry(TORSO), partGeometry(HEAD), partGeometry(VISOR), partGeometry(ARM), partGeometry(LEG)];
-    geos[2]!.deleteAttribute('normal'); // unlit visor: same attribute set (and program) as the instanced rockets (T5.1)
+    const lit = armorMaterial();
+    const glow = new MeshBasicMaterial({ vertexColors: true });
+    const geos = buildBotParts();
+    for (let i = 0; i < geos.length; i++) {
+      if (i !== 2) geos[i].setAttribute('response', i < 2 ? this.bodyResponse : this.limbResponse);
+    }
     this.ownGeometry.push(...geos);
     this.ownMaterial.push(lit, glow);
 
@@ -294,9 +240,14 @@ export class BotViews {
     this.legs = this.makeInstanced(geos[4]!, lit, cap * 2);
     this.partMeshes = [this.torso, this.head, this.visor, this.arms, this.legs];
     this.weaponMeshes = {} as Record<WeaponId, InstancedMesh>;
+    // Reduce glare from the shared weapon LOD under the arena sun. The
+    // tint lives on bot instances, leaving pickups and viewmodels untouched.
+    const steel = new Color(0.39, 0.41, 0.45);
     for (const id of WEAPON_ORDER) {
       const proto = buildBotWeapon(id);
-      this.weaponMeshes[id] = this.makeInstanced(proto.geometry, proto.material as MeshLambertMaterial, cap);
+      const batch = this.makeInstanced(proto.geometry, proto.material as MeshLambertMaterial, cap);
+      for (let i = 0; i < cap; i++) batch.setColorAt(i, steel);
+      this.weaponMeshes[id] = batch;
     }
 
     this.unsub = bus.on('damage', (e) => {
@@ -318,7 +269,7 @@ export class BotViews {
     return m;
   }
 
-  /** out = parent * T(x,y,z) * R(q) */
+  /** out = parent * T(x, y, z) * R(q) */
   private place(out: Matrix4, parent: Matrix4, x: number, y: number, z: number, q: Quaternion): Matrix4 {
     this.tmp.set(x, y, z);
     this.mLocal.compose(this.tmp, q, ONE);
@@ -391,49 +342,50 @@ export class BotViews {
       // legs (face the movement direction, swing in anti-phase)
       this.qA.setFromAxisAngle(AXIS_Y, this.legRelShown[id]!);
       this.place(this.mLegBase, this.mBase, 0, 0, 0, this.qA);
-      this.qB.setFromAxisAngle(AXIS_X, swing);
-      this.place(this.mOut, this.mLegBase, 0.11, HIP_Y, 0, this.qB);
+      this.qB.setFromAxisAngle(AXIS_X, swing + 0.063);
+      this.qB.premultiply(this.qA.setFromAxisAngle(AXIS_Z, 0.096));
+      this.place(this.mOut, this.mLegBase, 0.118, HIP_Y, -0.044, this.qB);
       this.legs.setMatrixAt(n * 2, this.mOut);
-      this.qB.setFromAxisAngle(AXIS_X, -swing);
-      this.place(this.mOut, this.mLegBase, -0.11, HIP_Y, 0, this.qB);
+      this.qB.setFromAxisAngle(AXIS_X, -swing - 0.063);
+      this.qB.premultiply(this.qA.setFromAxisAngle(AXIS_Z, -0.096));
+      this.place(this.mOut, this.mLegBase, -0.118, HIP_Y, 0.044, this.qB);
       this.legs.setMatrixAt(n * 2 + 1, this.mOut);
 
-      // torso: bobs, tilts a little with the aim pitch
-      this.qA.setFromAxisAngle(AXIS_X, pitch * TORSO_PITCH);
+      // Keep yaw smoothing for the stride only. Cancel its lag above the
+      // hips so the muzzle stays parallel to aimDir even during a snap turn.
+      this.qA.setFromAxisAngle(AXIS_Y, a.viewYaw - yaw);
+      this.qA.multiply(this.qB.setFromAxisAngle(AXIS_X, pitch * TORSO_PITCH));
       this.place(this.mTorso, this.mBase, 0, HIP_Y + bob, 0, this.qA);
       this.torso.setMatrixAt(n, this.mTorso);
 
       // head + visor: the rest of the pitch
       this.qA.setFromAxisAngle(AXIS_X, pitch * (1 - TORSO_PITCH));
-      this.place(this.mFrame, this.mTorso, 0, 0.62, 0, this.qA);
+      this.place(this.mFrame, this.mTorso, 0, 0.613, -0.085, this.qA);
       this.head.setMatrixAt(n, this.mFrame);
       this.visor.setMatrixAt(n, this.mFrame);
 
-      // arms: weapon arm aims straight, support arm angled inward
-      this.qB.setFromAxisAngle(AXIS_Y, -0.5);
-      this.qA.setFromAxisAngle(AXIS_X, pitch * (1 - TORSO_PITCH));
-      this.place(this.mFrame, this.mTorso, 0.31, 0.5, 0, this.qA); // right (weapon) arm
-      this.arms.setMatrixAt(n * 2, this.mFrame);
-      // weapon sits in the right hand
-      this.place(this.mOut, this.mFrame, 0, -0.03, -0.42, this.qYaw.identity());
+      // Aim is shared with the head, independently of leg yaw smoothing.
+      this.place(this.mFrame, this.mTorso, 0, 0.504, -0.049, this.qA);
+      const grips = GRIPS[a.weapon];
+      this.arms.setMatrixAt(n * 2, this.mOut.multiplyMatrices(this.mFrame, grips[0]));
+      this.arms.setMatrixAt(n * 2 + 1, this.mOut.multiplyMatrices(this.mFrame, grips[1]));
       const wm = this.weaponMeshes[a.weapon];
       const wi = this.weaponCounts[a.weapon]++;
-      wm.setMatrixAt(wi, this.mOut);
-      this.qA.multiply(this.qB); // pitch then yaw-in: q = pitch * yaw
-      this.place(this.mFrame, this.mTorso, -0.31, 0.5, 0, this.qA);
-      this.arms.setMatrixAt(n * 2 + 1, this.mFrame);
+      wm.setMatrixAt(wi, this.mOut.multiplyMatrices(this.mFrame, WEAPON));
 
+      const fade = dyingLeft > 0 ? 1 - 0.75 * deathFall(dyingLeft) : 1;
+      this.bodyResponse.setXY(n, f, fade);
+      this.limbResponse.setXY(n, f, fade);
       // colours: identity (palette fallback), white hit flash
       this.lastColor[id] = a.color !== 0 ? a.color : PALETTE[id % PALETTE.length]!;
       this.color.setHex(this.lastColor[id]!);
       if (f > 0) this.color.lerp(this.white, f);
-      if (dyingLeft > 0) this.color.multiplyScalar(1 - 0.75 * deathFall(dyingLeft));
+
       let neutralMask = 0;
       if (this.patterns) {
         neutralMask = BOT_PATTERN_NEUTRAL[botPatternOf(this.lastColor[id]!)] ?? 0;
         this.neutralShown.copy(isNearWhite(this.lastColor[id]!) ? this.neutralDark : this.neutral);
         if (f > 0) this.neutralShown.lerp(this.white, f);
-        if (dyingLeft > 0) this.neutralShown.multiplyScalar(1 - 0.75 * deathFall(dyingLeft));
       }
       const cT = (neutralMask & PART_TORSO) !== 0 ? this.neutralShown : this.color;
       const cH = (neutralMask & PART_HEAD) !== 0 ? this.neutralShown : this.color;
@@ -442,8 +394,9 @@ export class BotViews {
       this.torso.setColorAt(n, cT);
       this.head.setColorAt(n, cH);
       // visor: hot, slightly whitened identity colour, cuts out when the bot dies
-      this.visorColor.copy(this.color).lerp(this.white, dyingLeft > 0 ? 0 : 0.3);
-      if (dyingLeft > 0) this.visorColor.multiplyScalar(0.1);
+      this.visorColor.copy(this.color).lerp(this.white, dyingLeft > 0 ? 0 : 0.1);
+      if (dyingLeft > 0) this.visorColor.multiplyScalar(0.025);
+      else this.visorColor.multiplyScalar(1.6);
       this.visor.setColorAt(n, this.visorColor);
       this.arms.setColorAt(n * 2, cA);
       this.arms.setColorAt(n * 2 + 1, cA);
@@ -457,6 +410,8 @@ export class BotViews {
       if (this.seen[id] === 1 && this.seenNow[id] === 0) this.kill(id, this.lastColor[id]!, false);
     }
 
+    this.bodyResponse.needsUpdate = true;
+    this.limbResponse.needsUpdate = true;
     for (let k = 0; k < this.partMeshes.length; k++) {
       const m = this.partMeshes[k]!;
       const mult = m === this.arms || m === this.legs ? 2 : 1;
@@ -515,6 +470,9 @@ export class BotViews {
       this.weaponMeshes[id].dispose(); // geometry/material are shared weaponModels caches (disposeWeaponModels())
     }
     for (const g of this.ownGeometry) g.dispose();
-    for (const m of this.ownMaterial) m.dispose();
+    for (const m of this.ownMaterial) {
+      m.map?.dispose();
+      m.dispose();
+    }
   }
 }

@@ -60,7 +60,7 @@ Multiplayer / netcode, teams / CTF, hand-tracking gameplay (controllers only; ha
 | Draw calls per eye (×2 issued in XR) | ≤ 80 | 120 |
 | Triangles per eye (visible) | ≤ 150 k | 250 k |
 | Static level triangles per arena | ≤ 60 k | 90 k |
-| Bot triangles (each, incl. held weapon) | ≤ 1.5 k (≈ 0.6 k built) | 2.5 k |
+| Bot triangles (each, incl. held weapon) | ≤ 1,500 (898 body + 96–240 held) | 2.5 k |
 | Viewmodel triangles | ≤ 4 k (≈ 0.6–0.7 k built, LOD ≤ 216) | 6 k |
 | Shader programs (`renderer.info.programs.length`) | ≤ 24 | 32 |
 | GPU texture memory | ≤ 48 MB | 64 MB |
@@ -71,7 +71,7 @@ Multiplayer / netcode, teams / CTF, hand-tracking gameplay (controllers only; ha
 | JS heap | ≤ 150 MB | — |
 | Load time to menu / map load on Quest | 1–5 s is fine (no hard target; the earlier ≤ 4 s / ≤ 2 s and ≤ 150 ms nav targets were dropped) | — |
 
-Draw-call allocation guide (per eye), as built: static level ≈ 7 (one merged mesh per used material slot), sky ≤ 1 (no dome in the roofed arenas), jump pads and pedestal rings 1 (`FloorDiscs`), pickups 1 (one `BatchedMesh`; falls back to one call per pickup if the browser lacks `WEBGL_multi_draw`, to be checked on Quest), bots 10 (5 instanced body-part meshes + 5 instanced held weapons, for any bot count), effects 7 (`Beams`, `GlowSprites`, additive and alpha particle pools, rocket mesh, plus the two above), viewmodel + controllers ≤ 6, UI panels (HUD, feed, announcements, wheel, reticle, laser, vignette, fader) ≤ 8. Measured totals are 22–25 calls per eye in a match, peak ≤ 28 (§2.7); the budget above leaves ample headroom.
+Draw-call allocation guide (per eye), as built: static level ≈ 7 (one merged mesh per used material slot), sky ≤ 1 (no dome in the roofed arenas), jump pads and pedestal rings 1 (`FloorDiscs`), pickups 1 (one `BatchedMesh`; falls back to one call per pickup if the browser lacks `WEBGL_multi_draw`, to be checked on Quest), bots ≤ 10 (5 instanced body parts + 1 batch per equipped weapon type), effects 7 (`Beams`, `GlowSprites`, additive and alpha particle pools, rocket mesh, plus the two above), viewmodel + controllers ≤ 6, UI panels (HUD, feed, announcements, wheel, reticle, laser, vignette, fader) ≤ 8. Measured totals are 22–25 calls per eye in a match, peak ≤ 28 (§2.7); the budget above leaves ample headroom.
 
 ### 2.4 Rules (mandatory)
 1. **Merged static geometry**: one `Mesh` per material slot per arena (`mergeGeometries` from `three/examples/jsm/utils/BufferGeometryUtils.js`), `matrixAutoUpdate = false` on the level group and its meshes.
@@ -217,7 +217,9 @@ src/
     Sky.ts                   Gradient sky dome ShaderMaterial (+ stars, nebula, ringed planet for spire; no dome in the roofed arenas).
     LevelView.ts             Builds / disposes the arena meshes from MapDef + theme.
     LobbyView.ts             Menu environment (small platform + sky).
-    BotViews.ts              Instanced robot parts, procedural animation, hit flash, death burst trigger.
+    BotViews.ts              Instanced robot parts, grip transforms, stride, hit flash and collapse.
+    botArmor.ts              Faceted hulls, indexed geometry, paint mask and Lambert patch.
+    botSurface.ts            Deterministic mipmapped R8 armour atlas.
     PickupViews.ts           One BatchedMesh of pickup holograms, bob/spin, respawn visibility; halos / pedestal rings via GlowSprites / FloorDiscs.
     JumpPadViews.ts          Animated pad rings (FloorDiscs).
     ProjectileViews.ts       Rocket mesh, plasma bolts (sprites), trail emission.
@@ -1346,7 +1348,9 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultyProfile>>;
 - **Bake** (`maps/builders/bake.ts`, all presets; 2 m cells in `performance`): vertex colour = `AO × (1 + Σ local lights)` (`lightGain` 0.6) plus a 5 m canopy ray; AO is distance-weighted from short rays via `CollisionWorld.traceRay`. Local light: `max(0, n·l) · intensity · (1 − (d/range)²)²`, tinted. Measured 17–64 ms per map on the desktop (budget ≤ 800 ms on Quest).
 - **Sky** (`render/Sky.ts`): inside-out sphere dome (24×12 segments) with a gradient ShaderMaterial (`depthWrite: false`, rendered first); `stars` adds hashed stars, `glow` a horizon band / nebula, `planet` the ringed planet of the spire. Not drawn (`dome: false`) in the roofed arenas.
 - **Materials per slot** (`render/materials.ts`, `getLevelMaterials(themeId, quality)`, shared caches that are never disposed per match): `floor` (panels/tiles), `grate`, `wall` (panels), `metal`, `dark` (structure), `trim` and `pad` (unlit `MeshBasicMaterial`, accent colour, the "glow"), `accent` (secondary emissive), `hazard`. Glow animation (`Theme.anim`: slag flicker, rising core bands, slow pulse) runs on a shared `LEVEL_TIME` uniform. Do not reassign the `trim` / `accent` slots per object.
-- **Bots** (`render/BotViews.ts`): segmented robots (~1.8 m, ≈ 470 triangles + weapon): torso, head, visor, arm (×2), leg (×2); each part type is one `InstancedMesh` shared by all bots (vertex-coloured dark base with identity-colour trim via the instance colour; emissive visor), plus 5 instanced held-weapon meshes: 10 draw calls for any bot count. Procedural animation: legs swing with the smoothed speed and turn toward the movement direction, torso / head / arms follow the aim pitch, displayed yaw smoothed. Hit flash: instance colour → white for 80 ms. Death: topple and sink pose (~0.8 s) while `FxDirector` spawns a burst in the bot colour; `botViews.onDeath` fires once per death.
+- **Bots** (`render/BotViews.ts`, `botArmor.ts`, `botSurface.ts`) stand about 1.71 m tall. Five shared `InstancedMesh` batches draw torso, helmet, optical slit, arms and legs. The last two use two instances per actor. Five further batches cover every held weapon, for at most 10 calls per eye. `botPartTriangles()` counts the generated buffers including limb multiplicity. The body costs 898 triangles and the largest complete model costs 1,138.
+  - Armour uses indexed flat faces, occlusion gradients, bevels and a 512 × 256 mipmapped single-channel atlas generated at load. A Lambert vertex patch resolves the two normalized `finish` bytes (identity mask and grazing highlight strength). This keeps the gunmetal independent of the palette and leaves the existing accessibility masks on the coloured regions. The visor stays unlit. Two floats per actor control the 80 ms flash and collapse darkening. The limb attribute repeats each pair twice. All meshes and the atlas are shared within the session and disposed on teardown, except for the existing weapon caches.
+  - The legs keep smoothed yaw, speed and anti-phase swing. The torso cancels the yaw lag and takes 25% of pitch. The head, arms and barrel complete the rotation together. Two precomputed arm transforms per weapon place the hands at its trigger and support points. The barrel stays parallel to the nominal aim ray. Ballistics still start at the simulated eye and retain weapon spread. Collapse, sink, colour burst and the single death callback retain their original timing. See the [visual checks and measured budgets](docs/enemy-redesign/README.md).
 - **Weapons** (`render/viewmodels/weaponModels.ts`): each has a distinct silhouette and its identity colour (§4.8): Pulse Rifle — long rectangular body, top rail, cyan coils; Breacher — chunky twin-barrel block, amber accents, pump slide animates on cooldown; Ion — bulbous canister with 3 prongs, violet glowing core; Hammerhead — wide tube with box magazine, red bands; Lancer — long slim twin rails, green coils filling with the cooldown. Chamfered viewmodels (pulse 632, shotgun 616, plasma ~680, rocket 676, rail 564 triangles; LOD ≤ 216); pickup and bot-held versions are simplified (≤ 600 tris, one merged vertex-colour mesh each). Procedural animations: shotgun pump on cooldown, pulse magazine drop on reload, Lancer charge bar, on-gun ammo plate (128×64 canvas, redrawn on change only).
 - **Effects** (`render/effects/*`):
   - `Particles`: one additive (512) and one alpha (64) `InstancedMesh` of a quad, billboarded in the vertex shader in view space (correct per eye), per-instance attributes uploaded for the active range only (`persistentRange`); CPU struct-of-arrays simulation (velocity, gravity, drag, life). Round sprites are capped at 0.8 of the view distance (`PARTICLE_SCREEN_CAP`). When a pool is full an emit is dropped, or `steal` recycles a live slot (explosion cores and smoke steal; counted in `*Dropped` / `*Stolen`).
@@ -1471,7 +1475,7 @@ ambience loops (stereo, slow random gain/filter modulation)                ─�
 
 ## 11. Testing strategy
 
-### 11.1 Unit tests (Vitest, `tests/**/*.test.ts`, environment `node`; 758 tests pass, 9 gated ones skipped, as of 2026-12-20)
+### 11.1 Unit tests (Vitest, `tests/**/*.test.ts`, environment `node`; 768 tests pass, 9 gated ones skipped after graphics package 1)
 | Area | Tests |
 |---|---|
 | core | FixedStepper (tick counts for 72/90 Hz frame sequences, max steps, alpha range), Rng determinism + distribution sanity, EventBus (typed subscribe/unsubscribe), Pool/RingBuffer |
@@ -1491,12 +1495,14 @@ ambience loops (stereo, slow random gain/filter modulation)                ─�
 | input | deadzone, snap-turn state machine, flick detection, wheel sectors, XR and desktop input adapters, left-handed mirroring, PlayerCommandBuilder latching (edges reach exactly one tick, turnDelta summed) |
 | settings | validate/merge/clamp, corrupted JSON → defaults, round trip of every key (a new key without a test value fails the suite), older saves load with defaults |
 | balance (`tests/balance/`) | always-on `balance.test.ts` (~12 s, `runTournament` harness: difficulty ladder, weapon share, item control, stuck time, accuracy bands); gated `BALANCE_SWEEP=1` sweep and `SOAK=1` long soak (`SOAK_SECONDS` default 1800 per arena); a short soak runs in `npm test` |
-| render / ui / xr | effects (billboard rotation, own-flash follow, particle drop / steal), bot views and palettes, themes, update ranges, controller models, vignette and fader math, panel redraw gate and widgets |
+| render / ui / xr | effects (billboard rotation, own-flash follow, particle drop / steal), bot views, grip contact, bore alignment, armour masks and palettes, themes, update ranges, controller models, vignette and fader math, panel redraw gate and widgets |
 | audio dsp | recipes render finite samples, peak ≤ 1, expected lengths; biquad stability |
 | vignette | `vignetteTarget` monotonic and level-capped |
 
 ### 11.2 Headless smoke test (`npm run smoke`, `scripts/smoke.mjs`)
 Builds, serves `dist/` via `vite preview` (port 4173, plain HTTP), opens `/?autotest=1` in headless Chromium (SwiftShader), waits for `__game.ready`, runs `__game.runSmoke()` and fails on any console error or page error. Assertions: proto scripted run `kills ≥ 1`, `pickup` / `jumpPad` / `projectileHit` events ≥ 1, draw calls (and peak) ≤ 120, no NaN; per arena (foundry / reactor / spire, 3 bots, 90 s) `frags ≥ 1`, draw calls (and peak) ≤ 80, triangles ≤ 250 000, programs ≤ 24 and constant during the match (`programsStart === programs`), and `geometries` / `textures` after loading each map twice within 10 % of the first load (leak check). `--firefight` adds the 60 s proto firefight (draw call peak ≤ 60, no dropped particles, beams < 32); `--perf` runs 7 Nightmare bots per arena for 60 s with the arena budgets and asserts no particle drops. FPS in SwiftShader is informational only (never asserted). `scripts/screenshots.mjs` (`npm run screenshots`, port 4195) writes 11 PNGs (3 per arena, effects, lobby) into `test-results/screenshots/` for visual review. Both scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`; only one `vite preview` per project can run at a time.
+
+For isolated enemy captures run `npm run screenshots:bots -- current`. Playwright loads the same renderer, level and bot modules on a local Vite test page. This writes 28 PNGs under `test-results/bots/current/`, with fixed cameras and poses, no HUD, and a frozen level clock. See [enemy comparison](docs/enemy-redesign/README.md) for reproduction and paired shots.
 
 ### 11.3 Manual Quest 3 checklist (per milestone, recorded in the task report)
 1. Page loads over HTTPS, Enter VR works, 72 Hz steady (Quest developer HUD / OVR Metrics Tool, or the in-game stats panel), no stutter when firing, exploding or picking up items.

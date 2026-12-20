@@ -4,7 +4,7 @@
 import type { SurfaceKind, ThemeId, Vec3T } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
 
-export type TexturePattern = 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid';
+export type TexturePattern = 'alloy' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid';
 /** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse. */
 export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse';
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
@@ -17,6 +17,8 @@ export interface Theme {
   sun: { color: number; intensity: number; dir: Vec3T };
   accent: number; secondary: number; padColor: number;
   exposure: number;
+  /** Linear reflected tint, short AO strength, key cone (metres, attenuation, spread) and fixture gain. */
+  bake?: { base: Vec3T; ao: number; reach: number; shade: number; spread: number; gain: number };
   /** Scale of the shared PMREM environment map (`Scene.environmentIntensity`); 0 disables image-based light. */
   envIntensity: number;
   /** Which animated emissive style the `trim` / `accent` slots use. */
@@ -57,22 +59,23 @@ const grey: Theme = {
 const foundry: Theme = {
   id: 'foundry',
   sky: { top: 0x2a1a12, horizon: 0x5a3220, bottom: 0x1a100a, stars: false, dome: false, glow: 0 },
-  fog: { color: 0x3a2418, near: 26, far: 82 },
-  hemi: { sky: 0xffd9b0, ground: 0x95683f, intensity: 0.8 },
-  sun: { color: 0xffb878, intensity: 0.8, dir: [-0.35, -1, -0.25] },
+  fog: { color: 0x935f49, near: 9, far: 64 },
+  hemi: { sky: 0xd9e6ff, ground: 0xab775e, intensity: 0.51 },
+  sun: { color: 0xcce5ff, intensity: 0.82, dir: [-0.34, -1, -0.18] },
+  bake: { base: [0.71,0.74,0.82], ao: 0.68, reach: 8.5, shade: 0.83, spread: 0.23, gain: 1.22 },
   accent: 0xff8a1f, secondary: 0xffd27a, padColor: 0xffb347,
-  exposure: 1.2,
-  envIntensity: 0.7,
+  exposure: 1.08,
+  envIntensity: 0.29,
   anim: 'slag',
   surfaces: { ...SURFACES, floor: 'metal', wall: 'metal', grate: 'grate' },
   materials: {
-    floor: { color: 0x553626, roughness: 0.78, metalness: 0.25, pattern: 'panels' },
-    grate: { color: 0x707882, roughness: 0.55, metalness: 0.55, pattern: 'grate' },
-    wall: { color: 0x5a5859, roughness: 0.7, metalness: 0.35, pattern: 'panels' },
-    metal: { color: 0x8a8174, roughness: 0.42, metalness: 0.75, pattern: 'panels' },
-    dark: { color: 0x4c525c, roughness: 0.65, metalness: 0.5, pattern: 'panels' },
-    trim: { color: 0xff8a1f, roughness: 0.5, metalness: 0.0, emissive: 0xff8a1f, emissiveIntensity: 1.25, pattern: 'plain' },
-    accent: { color: 0xffd27a, roughness: 0.5, metalness: 0.0, emissive: 0xffd27a, emissiveIntensity: 0.9, pattern: 'panels' },
+    floor: { color: 0x825543, roughness: 0.65, metalness: 0.38, pattern: 'deck' },
+    grate: { color: 0x666e79, roughness: 0.65, metalness: 0.46, pattern: 'grate' },
+    wall: { color: 0x626771, roughness: 0.64, metalness: 0.4, pattern: 'panels' },
+    metal: { color: 0x8a796d, roughness: 0.54, metalness: 0.62, pattern: 'panels' },
+    dark: { color: 0x454d59, roughness: 0.64, metalness: 0.48, pattern: 'alloy' },
+    trim: { color: 0xff7219, roughness: 0.5, metalness: 0.0, emissive: 0xff7219, emissiveIntensity: 0.32, pattern: 'plain' },
+    accent: { color: 0xb9dcff, roughness: 0.5, metalness: 0.0, emissive: 0xb9dcff, emissiveIntensity: 0.5, pattern: 'plain' },
     hazard: { color: 0xd8a818, roughness: 0.7, metalness: 0.1, pattern: 'hazard' },
     pad: { color: 0xffb347, roughness: 0.5, metalness: 0.0, emissive: 0xffb347, emissiveIntensity: 1.0, pattern: 'plain' },
   },
@@ -82,22 +85,23 @@ const foundry: Theme = {
 const reactor: Theme = {
   id: 'reactor',
   sky: { top: 0x0b1a24, horizon: 0x1c3342, bottom: 0x08121a, stars: false, dome: false, glow: 0 },
-  fog: { color: 0x14303f, near: 30, far: 90 },
-  hemi: { sky: 0xe0f4ff, ground: 0x7c9ab4, intensity: 0.55 },
-  sun: { color: 0xe6f6ff, intensity: 0.4, dir: [-0.2, -1, -0.15] },
+  fog: { color: 0x566592, near: 10, far: 62 },
+  hemi: { sky: 0xe3efff, ground: 0x817aaa, intensity: 0.45 },
+  sun: { color: 0xe4f6ff, intensity: 0.68, dir: [-0.38, -1, 0.22] },
+  bake: { base: [0.62,0.69,0.86], ao: 0.65, reach: 9.5, shade: 0.78, spread: 0.19, gain: 1.15 },
   accent: 0x3ee8ff, secondary: 0x9fdcff, padColor: 0x35ffa0,
   exposure: 1.0,
-  envIntensity: 0.25,
+  envIntensity: 0.22,
   anim: 'core',
   surfaces: { ...SURFACES, floor: 'metal', wall: 'metal', grate: 'grate' },
   materials: {
-    floor: { color: 0x66747f, roughness: 0.4, metalness: 0.25, pattern: 'tiles' },
-    grate: { color: 0x6a7888, roughness: 0.5, metalness: 0.55, pattern: 'grate' },
-    wall: { color: 0x7e8c9c, roughness: 0.5, metalness: 0.3, pattern: 'panels' },
-    metal: { color: 0xa8b6c4, roughness: 0.32, metalness: 0.65, pattern: 'panels' },
-    dark: { color: 0x586a7c, roughness: 0.55, metalness: 0.5, pattern: 'panels' },
-    trim: { color: 0x3ee8ff, roughness: 0.5, metalness: 0.0, emissive: 0x3ee8ff, emissiveIntensity: 1.2, pattern: 'plain' },
-    accent: { color: 0x9fdcff, roughness: 0.4, metalness: 0.0, emissive: 0x9fdcff, emissiveIntensity: 1.0, pattern: 'panels' },
+    floor: { color: 0x65778a, roughness: 0.56, metalness: 0.28, pattern: 'tiles' },
+    grate: { color: 0x627b92, roughness: 0.55, metalness: 0.43, pattern: 'grate' },
+    wall: { color: 0xafc2d3, roughness: 0.48, metalness: 0.09, pattern: 'tiles' },
+    metal: { color: 0x738b9e, roughness: 0.46, metalness: 0.46, pattern: 'alloy' },
+    dark: { color: 0x384965, roughness: 0.61, metalness: 0.51, pattern: 'alloy' },
+    trim: { color: 0x20dfff, roughness: 0.5, metalness: 0.0, emissive: 0x20dfff, emissiveIntensity: 0.42, pattern: 'plain' },
+    accent: { color: 0xffa23f, roughness: 0.4, metalness: 0.0, emissive: 0xffa23f, emissiveIntensity: 1.24, pattern: 'plain' },
     hazard: { color: 0xf0c830, roughness: 0.7, metalness: 0.1, pattern: 'hazard' },
     pad: { color: 0x35ffa0, roughness: 0.5, metalness: 0.0, emissive: 0x35ffa0, emissiveIntensity: 1.0, pattern: 'plain' },
   },
@@ -106,23 +110,24 @@ const reactor: Theme = {
 /** VOID SPIRE: graphite/violet platforms over a starfield, magenta glow edges, gold accents. */
 const spire: Theme = {
   id: 'spire',
-  sky: { top: 0x05030c, horizon: 0x3a1566, bottom: 0x0a0514, stars: true, dome: true, glow: 1, planet: true },
-  fog: { color: 0x1a0e2e, near: 42, far: 115 },
-  hemi: { sky: 0xd4b8ff, ground: 0x6a58a0, intensity: 0.65 },
-  sun: { color: 0xffe2a8, intensity: 0.65, dir: [-0.45, -0.9, -0.3] },
+  sky: { top: 0x05030c, horizon: 0x301955, bottom: 0x0a0514, stars: true, dome: true, glow: 0.77, planet: true },
+  fog: { color: 0x493573, near: 12, far: 79 },
+  hemi: { sky: 0xd8d7ff, ground: 0x8772b0, intensity: 0.47 },
+  sun: { color: 0xbddaff, intensity: 1.42, dir: [-0.84, -0.76, 0.37] },
+  bake: { base: [0.89,0.84,1], ao: 0.65, reach: 26, shade: 0.76, spread: 0.09, gain: 1.05 },
   accent: 0xff3ec8, secondary: 0xffc857, padColor: 0xffc857,
-  exposure: 1.05,
-  envIntensity: 0.5,
+  exposure: 1.04,
+  envIntensity: 0.26,
   anim: 'pulse',
   surfaces: { ...SURFACES, floor: 'metal', wall: 'metal', grate: 'grate' },
   materials: {
-    floor: { color: 0x413a60, roughness: 0.55, metalness: 0.35, pattern: 'panels' },
-    grate: { color: 0x4a4268, roughness: 0.5, metalness: 0.55, pattern: 'grate' },
-    wall: { color: 0x5a4890, roughness: 0.55, metalness: 0.35, pattern: 'panels' },
-    metal: { color: 0x584e82, roughness: 0.4, metalness: 0.7, pattern: 'panels' },
-    dark: { color: 0x4a3e78, roughness: 0.55, metalness: 0.5, pattern: 'panels' },
-    trim: { color: 0xff3ec8, roughness: 0.5, metalness: 0.0, emissive: 0xff3ec8, emissiveIntensity: 1.3, pattern: 'plain' },
-    accent: { color: 0xffc857, roughness: 0.5, metalness: 0.0, emissive: 0xffc857, emissiveIntensity: 1.0, pattern: 'panels' },
+    floor: { color: 0x565276, roughness: 0.62, metalness: 0.32, pattern: 'deck' },
+    grate: { color: 0x656887, roughness: 0.68, metalness: 0.44, pattern: 'grate' },
+    wall: { color: 0x615587, roughness: 0.57, metalness: 0.4, pattern: 'panels' },
+    metal: { color: 0x726b96, roughness: 0.66, metalness: 0.46, pattern: 'alloy' },
+    dark: { color: 0x48426d, roughness: 0.6, metalness: 0.5, pattern: 'alloy' },
+    trim: { color: 0xf538bd, roughness: 0.5, metalness: 0.0, emissive: 0xf538bd, emissiveIntensity: 0.79, pattern: 'plain' },
+    accent: { color: 0xffba49, roughness: 0.5, metalness: 0.0, emissive: 0xffba49, emissiveIntensity: 0.74, pattern: 'plain' },
     hazard: { color: 0xf0c040, roughness: 0.7, metalness: 0.1, pattern: 'hazard' },
     pad: { color: 0xffc857, roughness: 0.5, metalness: 0.0, emissive: 0xffc857, emissiveIntensity: 1.0, pattern: 'plain' },
   },

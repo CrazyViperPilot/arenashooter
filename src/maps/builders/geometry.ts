@@ -1,5 +1,5 @@
 // MapDef -> merged BufferGeometry per MatSlot (ARCHITECTURE §9.1). Client-only: imports three (exempt from the purity scan).
-// Per-prim faces with normals, world-space box-projected UVs, vertex colours = 1 (maps/builders/bake.ts fills them),
+// Per-prim faces with normals, world-space box-projected UVs, vertex colours = 1 unless glow is authored (bake.ts fills lit slots),
 // faces subdivided to <= `cell` metres (2 m greybox, 1 m when baking), stairs as visual steps, edge-glow strips, pickup pedestals.
 // `buildMapGeometry(map, { cull: true })` drops face cells that are buried inside another solid prim (hidden-face culling)
 // and compacts the vertex buffers.
@@ -23,6 +23,7 @@ class Acc {
   nor: number[] = [];
   uv: number[] = [];
   idx: number[] = [];
+  glow: number[] = [];
   get vertexCount(): number {
     return this.pos.length / 3;
   }
@@ -221,6 +222,9 @@ function addCylinder(acc: Acc, p: CylinderPrim, uvScale: number): void {
   const r = p.radius;
   const h = p.height;
   const ny = cellsFor(h);
+  // Close the seam even with the half-rate UV transform on wide materials.
+  const period = p.mat === 'wall' || p.mat === 'floor' || p.mat === 'dark' ? 2 : 1;
+  const repeats = period * Math.max(1, Math.round(2 * Math.PI * r / (uvScale * period)));
   const base = acc.vertexCount;
   for (let j = 0; j <= ny; j++) {
     for (let k = 0; k <= sides; k++) {
@@ -230,7 +234,7 @@ function addCylinder(acc: Acc, p: CylinderPrim, uvScale: number): void {
       const y = y0 + (h * j) / ny;
       acc.pos.push(cx + r * c, y, cz + r * s);
       acc.nor.push(c, 0, s);
-      acc.uv.push((a * r) / uvScale, y / uvScale);
+      acc.uv.push((k / sides) * repeats, y / uvScale);
     }
   }
   const w = sides + 1;
@@ -301,6 +305,7 @@ export function slotAcc(slots: Map<MatSlot, Acc>, slot: MatSlot): Acc {
 function addPrim(slots: Map<MatSlot, Acc>, p: Prim): void {
   if (p.visible === false) return;
   const acc = slotAcc(slots, p.mat);
+  const first = acc.vertexCount;
   const uvScale = p.uvScale ?? DEFAULT_UV_SCALE;
   switch (p.kind) {
     case 'box':
@@ -312,6 +317,9 @@ function addPrim(slots: Map<MatSlot, Acc>, p: Prim): void {
     case 'cylinder': addCylinder(acc, p, uvScale); break;
     case 'obb': addObb(acc, slotAcc(slots, 'trim'), p, uvScale); break;
   }
+  if (p.glow !== undefined) {
+    for (let i = first; i < acc.vertexCount; i++) acc.glow[i] = p.glow;
+  }
 }
 
 /**
@@ -321,7 +329,7 @@ function addPrim(slots: Map<MatSlot, Acc>, p: Prim): void {
 function addPedestal(slots: Map<MatSlot, Acc>, spot: PickupSpot): void {
   const [x, y, z] = spot.pos;
   addCylinder(slotAcc(slots, 'metal'), { kind: 'cylinder', mat: 'metal', base: [x, y, z], radius: 0.45, height: 0.08, sides: 12 }, DEFAULT_UV_SCALE);
-  addCylinder(slotAcc(slots, 'trim'), { kind: 'cylinder', mat: 'trim', base: [x, y + 0.07, z], radius: 0.41, height: 0.012, sides: 12 }, DEFAULT_UV_SCALE);
+  addPrim(slots, { kind: 'cylinder', mat: 'trim', glow: 2, base: [x, y + 0.07, z], radius: 0.41, height: 0.012, sides: 12 });
   addCylinder(slotAcc(slots, 'dark'), { kind: 'cylinder', mat: 'dark', base: [x, y + 0.08, z], radius: 0.33, height: 0.008, sides: 12 }, DEFAULT_UV_SCALE);
 }
 
@@ -334,9 +342,11 @@ function toGeometry(acc: Acc): BufferGeometry {
   const pos = new Float32Array(used * 3);
   const nor = new Float32Array(used * 3);
   const uv = new Float32Array(used * 2);
+  const colors = new Float32Array(used * 3).fill(1);
   for (let i = 0; i < total; i++) {
     const m = remap[i] as number;
     if (m < 0) continue;
+    if (acc.glow[i] !== undefined) colors.fill(acc.glow[i]!, m * 3, m * 3 + 3);
     pos[m * 3] = acc.pos[i * 3] as number; pos[m * 3 + 1] = acc.pos[i * 3 + 1] as number; pos[m * 3 + 2] = acc.pos[i * 3 + 2] as number;
     nor[m * 3] = acc.nor[i * 3] as number; nor[m * 3 + 1] = acc.nor[i * 3 + 1] as number; nor[m * 3 + 2] = acc.nor[i * 3 + 2] as number;
     uv[m * 2] = acc.uv[i * 2] as number; uv[m * 2 + 1] = acc.uv[i * 2 + 1] as number;
@@ -347,7 +357,7 @@ function toGeometry(acc: Acc): BufferGeometry {
   g.setAttribute('position', new BufferAttribute(pos, 3));
   g.setAttribute('normal', new BufferAttribute(nor, 3));
   g.setAttribute('uv', new BufferAttribute(uv, 2));
-  g.setAttribute('color', new BufferAttribute(new Float32Array(used * 3).fill(1), 3));
+  g.setAttribute('color', new BufferAttribute(colors, 3));
   g.setIndex(new BufferAttribute(idx, 1));
   g.computeBoundingBox();
   g.computeBoundingSphere();

@@ -4,7 +4,7 @@
 //   8 bridges 3.2 m wide, 4 mid decks (y 3, ramp up from each island, jump pad to the spire),
 //   central spire 10 x 10 (y 6, rocket launcher), rail perch 5 x 5 (y 11, two pads from the spire).
 // No clip brushes anywhere: every walkable edge that faces the void is open on purpose.
-import type { PickupKind } from '../core/types';
+import type { PickupKind, Vec3T } from '../core/types';
 import type { BakeLight, JumpPadDef, MapDef, PickupSpot, Prim, SpawnDef } from './MapDef';
 import { box, cylinder, mirrorX, platform, ramp, rotate180 } from './helpers';
 
@@ -40,6 +40,10 @@ function quadrantPrims(): Prim[] {
     box([3.5, MID_Y - 1, 5.5], [lo, MID_Y, 14], 'metal', { edgeGlow: true }),
     box([5, -0.5, 7], [8.5, MID_Y - 1, 12.5], 'dark', { collide: false }),
     box([6, -3, 8.5], [7.5, -0.5, 11], 'dark', { collide: false }),
+    // Station status lights are recessed below the playable edge.
+    ...[0, 0.24, 0.48].map(offset =>
+      box([5.15, -0.2 + offset, 6.94], [8.35, -0.12 + offset, 7], 'accent', { glow: 0.62, collide: false })),
+    cylinder([ISL_C, 3.2, ISL_C], 0.92, 0.1, 'trim', { sides: 12, glow: 0.6, collide: false }),
     // Island cover: a central pillar and two 2.2 m walls that break the line between the two spawns.
     cylinder([ISL_C, 0, ISL_C], 1.0, 3.2, 'dark', { sides: 12 }),
     box([19.5, 0, 17.5], [20.1, 2.2, 21], 'wall'),
@@ -72,6 +76,13 @@ function buildPrims(): Prim[] {
     platform(0, 0, 5, 5, PERCH_Y, 1, 'metal', { edgeGlow: true }),
   );
   for (const [sx, sz] of SIGNS) prims.push(cylinder([sx * 4.3, SPIRE_Y, sz * 2.3], 0.5, 2.4, 'accent', { sides: 8 }));
+  for (const [sx, sz] of SIGNS) {
+    for (const y of [6.12, 7.87, 8.22]) {
+      prims.push(cylinder([sx * 4.3, y, sz * 2.3], 0.53, 0.15, 'dark', { sides: 8, collide: false }));
+    }
+    prims.push(box([1.5 * sx - 0.06, -3.6, 1.5 * sz - 0.06], [1.5 * sx + 0.06, 1.85, 1.5 * sz + 0.06], 'accent', { collide: false }));
+    prims.push(box([sx - 0.04, 6.2, sz - 0.04], [sx + 0.04, 9.8, sz + 0.04], 'trim', { collide: false }));
+  }
   return prims;
 }
 
@@ -158,7 +169,9 @@ function buildPads(): JumpPadDef[] {
 
 function buildLights(): BakeLight[] {
   const out: BakeLight[] = [
-    { pos: [0, SPIRE_Y + 2.5, 0], color: 0xff3ec8, intensity: 1.2, range: 12 },
+    ...SIGNS.map(([sx, sz]) => ({
+      pos: [sx * 3.6, SPIRE_Y + 1.5, sz * 2.3] as Vec3T, color: 0xffad39, intensity: 2, range: 5,
+    })),
     { pos: [0, PERCH_Y + 2, 0], color: 0xff3ec8, intensity: 1, range: 8 },
     { pos: [0, 2, LAND_C], color: 0xffc857, intensity: 1, range: 8 }, // mega
     { pos: [0, 2, -LAND_C], color: 0xffc857, intensity: 1, range: 8 }, // heavy armor
@@ -168,7 +181,7 @@ function buildLights(): BakeLight[] {
   for (const s of SIGNS) {
     const [ix, iz] = at(s, [ISL_C, ISL_C]);
     const [mx, mz] = at(s, [6.5, 10]);
-    out.push({ pos: [ix, 3.5, iz], color: 0xff3ec8, intensity: 0.9, range: 11 });
+    out.push({ pos: [ix, 3.65, iz], color: 0xff3ec8, intensity: 0.9, range: 11 });
     out.push({ pos: [mx, MID_Y + 2, mz], color: 0xc8a8ff, intensity: 0.8, range: 8 });
   }
   return out;

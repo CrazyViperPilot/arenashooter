@@ -1,7 +1,7 @@
 // One material per MatSlot per theme and quality preset, cached (ARCHITECTURE §2.4 rule 7).
 // - `balanced` / `quality`: MeshStandardMaterial (roughness / metalness, shared PMREM env via `scene.environment`);
 // - `performance`: MeshLambertMaterial (hemi + sun + baked vertex colours only);
-// - `trim` / `pad`: unlit MeshBasicMaterial (the "glow");
+// - `trim` / `accent` / `pad`: unlit MeshBasicMaterial (the "glow");
 // - animated emissive (slag flicker, rising core bands, slow pulse) = ONE shared uniform (`LEVEL_TIME`) read by an
 //   `onBeforeCompile` patch on the `trim` and `accent` slots; nothing is allocated or uploaded per frame beyond that float.
 import { Color, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial } from 'three';
@@ -9,7 +9,7 @@ import type { Material, WebGLProgramParametersWithUniforms } from 'three';
 import type { Settings } from '../config/settings';
 import type { ThemeId } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
-import { getTexture, getWideTexture } from './textures';
+import { getReliefTexture, getTexture, getWideTexture } from './textures';
 import { THEMES } from './themes';
 import type { LevelAnim, MaterialSpec } from './themes';
 
@@ -24,8 +24,8 @@ export function setLevelTime(seconds: number): void {
 
 const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3 };
 
-// One shared GLSL function for all themes (the style is a per-material uniform) so every theme reuses the same two
-// programs (unlit glow, lit emissive) instead of compiling one variant per arena.
+// One shared GLSL function for all themes (the style is a per-material uniform) so every theme reuses one
+// glow program instead of compiling one variant per arena.
 const ANIM_GLSL = `
 uniform float uLvlKind;
 float levelAnim(vec3 p) {
@@ -34,37 +34,38 @@ float levelAnim(vec3 p) {
     // slag: channels glow and flicker below y = -1, everything else shimmers faintly (heat haze)
     float pit = 1.0 - smoothstep(-2.3, -1.0, p.y);
     float w = sin(p.x * 0.9 + uLvlTime * 1.4) * sin(p.z * 1.1 - uLvlTime * 1.1);
-    float slag = 0.85 + 0.35 * w + 0.12 * sin(uLvlTime * 9.0 + p.x * 4.0);
-    float amb = 0.95 + 0.05 * sin(uLvlTime * 2.0 + p.x * 0.3 + p.z * 0.2);
+    float centre = 1.0 - smoothstep(0.0, 0.29, abs(abs(p.z) - 5.5));
+    float slag = 1.03 + centre * 1.3 + 0.24 * w + 0.12 * sin(uLvlTime * 1.8 + p.x * 4.0);
+    float amb = 0.96 + 0.025 * sin(uLvlTime * 0.8 + p.x * 0.3 + p.z * 0.2);
     return mix(amb, slag, pit);
   }
   if (uLvlKind < 2.5) {
     // core: bands travel up the reactor core (radius < 7, y < 9.5); roof / wall lights breathe slowly
     float core = (1.0 - smoothstep(6.5, 7.5, length(p.xz))) * (1.0 - smoothstep(9.0, 10.0, p.y));
-    float band = 0.5 + 0.5 * sin(p.y * 1.1 - uLvlTime * 2.2);
-    float pulse = 0.35 + 1.15 * band * band;
+    float band = 0.5 + 0.5 * sin(p.y * 1.1 - uLvlTime * 1.1);
+    float pulse = 0.84 + 0.63 * band * band;
     float amb = 0.93 + 0.07 * sin(uLvlTime * 1.5 + p.x * 0.2 + p.z * 0.2);
     return mix(amb, pulse, core);
   }
   // pulse: slow travelling pulse across the platform edge glow
-  return 0.85 + 0.22 * sin(uLvlTime * 1.3 + (p.x + p.z) * 0.18);
+  float energy = 0.91 + 0.09 * sin(uLvlTime * 0.8 + (p.x + p.z) * 0.18);
+  float column = smoothstep(6.05, 6.4, p.y) * (1.0 - smoothstep(8.0, 8.4, p.y));
+  return energy * (1.0 - column * (0.22 + 0.16 * cos(10.0 * p.y - uLvlTime)));
 }`;
 
-/** Patches a material so its glow is multiplied by `levelAnim(worldPos)`; `target` selects diffuse (unlit) or emissive. */
-function applyAnim(m: Material, anim: LevelAnim, target: 'diffuse' | 'emissive'): void {
+/** Patches a material so its glow is multiplied by `levelAnim(worldPos)`. */
+function applyAnim(m: Material, anim: LevelAnim): void {
   const kind = { value: ANIM_KIND[anim] };
-  m.customProgramCacheKey = (): string => `lvl:${target}`;
+  m.customProgramCacheKey = (): string => 'lvl:diffuse';
   m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms): void => {
     shader.uniforms.uLvlTime = LEVEL_TIME;
     shader.uniforms.uLvlKind = kind;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLvlPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLvlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    const hook = target === 'diffuse' ? '#include <color_fragment>' : '#include <emissivemap_fragment>';
-    const apply = target === 'diffuse' ? 'diffuseColor.rgb *= levelAnim(vLvlPos);' : 'totalEmissiveRadiance *= levelAnim(vLvlPos);';
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vLvlPos;\nuniform float uLvlTime;\n${ANIM_GLSL}`)
-      .replace(hook, `${hook}\n${apply}`);
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= levelAnim(vLvlPos);');
   };
 }
 
@@ -73,36 +74,51 @@ function applyAnim(m: Material, anim: LevelAnim, target: 'diffuse' | 'emissive')
  * viewmodel glow parts and the level trim compile once. Both must also agree on the geometry attribute set (no normals).
  */
 export function shareGlowProgram(m: Material): void {
-  applyAnim(m, 'none', 'diffuse');
+  applyAnim(m, 'none');
 }
 
 const cache = new Map<string, Record<MatSlot, Material>>();
 
 function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality, anim: LevelAnim): Material {
-  // T5.4: big wall / dark surfaces use the 4 m repeat of the panel pattern (no 1 m locker repetition); other slots keep 2 m.
-  const map = spec.pattern === 'plain' ? null : (slot === 'wall' || slot === 'dark') && spec.pattern === 'panels' ? getWideTexture(spec.pattern) : getTexture(spec.pattern);
   // Glow slots and pad discs are unlit; the emissive intensity is baked into the colour (> 1 burns to white under ACES).
-  if (slot === 'trim' || slot === 'pad') {
+  if (slot === 'trim' || slot === 'pad' || slot === 'accent') {
     const m = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.emissiveIntensity ?? 1), vertexColors: true });
-    applyAnim(m, slot === 'trim' ? anim : 'none', 'diffuse');
+    applyAnim(m, slot === 'pad' ? 'none' : anim);
     return m;
   }
-  const animated = slot === 'accent';
+  const wide = slot === 'wall' || slot === 'dark' || slot === 'floor';
+  const map = spec.pattern === 'plain' ? null : wide ? getWideTexture(spec.pattern) : getTexture(spec.pattern);
   if (quality === 'performance') {
     const m = new MeshLambertMaterial({ color: new Color(spec.color), map, vertexColors: true });
     if (spec.emissive !== undefined) {
       m.emissive = new Color(spec.emissive);
       m.emissiveIntensity = spec.emissiveIntensity ?? 1;
     }
-    if (animated) applyAnim(m, anim, 'emissive');
     return m;
   }
   const m = new MeshStandardMaterial({ color: new Color(spec.color), roughness: spec.roughness, metalness: spec.metalness, map, vertexColors: true });
-  if (spec.emissive !== undefined) {
-    m.emissive = new Color(spec.emissive);
-    m.emissiveIntensity = spec.emissiveIntensity ?? 1;
+  // One additional fetch on the principal surfaces only. The same tangent
+  // frame as Three's normal_fragment_maps handles mirrored projections.
+  if (anim !== 'none' && (slot === 'floor' || slot === 'wall' || (quality === 'quality' && slot === 'metal'))) {
+    m.normalMap = getReliefTexture(spec.pattern, wide);
+    m.normalScale.setScalar(quality === 'quality' ? 0.9 : 0.68);
+    m.customProgramCacheKey = () => 'level:relief';
+    m.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+        vec4 surface = texture2D(normalMap, vNormalMapUv);
+        vec3 mapN = surface.xyz * 2.0 - 1.0;
+        mapN.xy *= normalScale;
+        normal = normalize(tbn * mapN);
+        roughnessFactor = clamp(roughnessFactor + (surface.a - 0.5) * 0.58, 0.32, 0.96);
+      `).replace('#include <lights_fragment_end>', `
+        #include <lights_fragment_end>
+        // Without this the PMREM and key highlights wash out sheltered floors.
+        float access = clamp(dot(vColor.rgb, vec3(0.3, 0.55, 0.15)), 0.3, 1.0);
+        reflectedLight.indirectSpecular *= access;
+        reflectedLight.directSpecular *= access;
+      `);
+    };
   }
-  if (animated) applyAnim(m, anim, 'emissive');
   return m;
 }
 

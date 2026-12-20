@@ -9,6 +9,7 @@ export interface PrimBase {
   mat: MatSlot;
   collide?: boolean; // default true
   visible?: boolean; // default true; false = invisible clip brush (railings, smoothing)
+  glow?: number; // linear intensity multiplier for trim / accent geometry
   edgeGlow?: boolean; // builder adds emissive 'trim' strips along the top outer edges
   uvScale?: number; // texture metres per repeat, default 2
 }

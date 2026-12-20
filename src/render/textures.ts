@@ -65,92 +65,125 @@ class Grey {
 
 // ---- patterns -------------------------------------------------------------------------------------------------------
 
-/** 2 × 2 panels of 1 m: groove seams with bevel highlights, inset plates, bolts, vents and labels on alternating panels. */
-function panels(rng: Rng): Grey {
-  const n = TEX_SIZE;
-  const g = new Grey(n, 0.88);
-  const half = n / 2;
-  const variation = [0.96, 1.0, 0.92, 0.98];
-  for (let py = 0; py < 2; py++) {
-    for (let px = 0; px < 2; px++) {
-      const x0 = px * half;
-      const y0 = py * half;
-      g.mul(x0, y0, half, half, variation[py * 2 + px] as number);
-      // Inset plate with bevel.
-      g.bevel(x0 + 18, y0 + 18, half - 36, half - 36, 3, 1.1, 0.72);
-      // Bolts in the plate corners.
-      for (const [bx, by] of [[34, 34], [half - 35, 34], [34, half - 35], [half - 35, half - 35]] as const) {
-        g.disc(x0 + bx, y0 + by, 7, 0.45, 0.9);
-        g.disc(x0 + bx - 1, y0 + by - 1, 4, 1.0, 0.9);
-      }
-      // Detail alternates (kept low-contrast: it repeats every 2 m): vent slots / recessed label bar / emboss / plain plate.
-      const kind = (px + py * 3) % 4;
-      if (kind === 0) {
-        for (let s = 0; s < 4; s++) {
-          g.rect(x0 + 96, y0 + 110 + s * 14, half - 192, 5, 0.66);
-          g.rect(x0 + 96, y0 + 115 + s * 14, half - 192, 2, 1.04);
-        }
-      } else if (kind === 1) {
-        g.rect(x0 + 84, y0 + half / 2 - 10, half - 168, 20, 0.84);
-        g.bevel(x0 + 84, y0 + half / 2 - 10, half - 168, 20, 2, 0.82, 1.1);
-      } else if (kind === 2) {
-        g.bevel(x0 + 56, y0 + 56, half - 112, half - 112, 2, 1.06, 0.84);
-      }
-    }
-  }
-  // Seams (groove + highlight), drawn across the wrap edge so the tile joins seamlessly.
-  for (const o of [0, half]) {
-    g.mul(o - 3, 0, 6, n, 0.42);
-    g.mul(o + 3, 0, 2, n, 1.12);
-    g.mul(0, o - 3, n, 6, 0.42);
-    g.mul(0, o + 3, n, 2, 1.12);
-  }
-  g.grain(rng, 0.045);
-  return g;
-}
+type Plating = 'panels' | 'tiles' | 'alloy' | 'deck';
 
-/** 4 × 4 floor tiles of 0.5 m with grout and a faint gradient per tile (reads glossy under the env map). */
-function tiles(rng: Rng): Grey {
+/** Worn rolled plate, non-slip deck, coated steel and clean composite share
+ * tooling, but have different joints, panel sizes and machining marks. */
+function plating(rng: Rng, kind: Plating): Grey {
   const n = TEX_SIZE;
-  const t = n / 4;
-  const g = new Grey(n, 0.9);
-  for (let ty = 0; ty < 4; ty++) {
-    for (let tx = 0; tx < 4; tx++) {
-      const x0 = tx * t;
-      const y0 = ty * t;
-      const base = 0.94 + rng.float() * 0.08 - ((tx + ty) % 2) * 0.035;
-      for (let j = 0; j < t; j++) {
-        for (let i = 0; i < t; i++) {
-          const grad = 1.04 - 0.1 * ((i + j) / (2 * t));
-          g.set(x0 + i, y0 + j, base * grad);
+  const g = new Grey(n);
+  const ceramic = kind === 'tiles';
+  const deck = kind === 'deck';
+  const alloy = kind === 'alloy';
+  const inset = (x: number, y: number, w: number, h: number, cut: number, tone: number): void => {
+    // Clipped corners, a recessed gasket, ground lip and narrow contact grime.
+    for (let j = 0; j < h; j++) {
+      const v = Math.min(j, h - 1 - j);
+      for (let i = 0; i < w; i++) {
+        const u = Math.min(i, w - 1 - i);
+        const d = Math.min(u, v, (u + v - cut) * 0.707);
+        if (d < 0) continue;
+        const chip = d < 6 && !ceramic && rng.float() < 0.09;
+        const lip = i + j < (w + h) / 2 ? 1.06 : 0.67;
+        const value = d < 1.5 ? 0.31 : chip ? 0.96 : d < 3 ? lip : tone * (1 - 0.13 * Math.max(0, 1 - d / 10));
+        g.set(x + i, y + j, value);
+      }
+    }
+  };
+  const bolt = (x: number, y: number): void => {
+    g.disc(x, y, 4.8, 0.31);
+    g.disc(x, y + 1, 3.4, 0.94);
+    g.disc(x, y, 2, 0.4);
+  };
+  const widths = ceramic ? [320, 192] : deck ? [256, 256] : alloy ? [448, 64] : [104, 280, 128];
+  let x = 0;
+  g.d.fill(0.38);
+  for (const w of widths) {
+    const split = deck ? 256 : ceramic ? (x ? 184 : 328) : alloy ? 384 : (x ? 152 : 330);
+    let y = 0;
+    for (const h of [split, n - split]) {
+      inset(x, y, w, h, ceramic ? 4 : deck ? 10 : 16, (ceramic ? 0.88 : 0.79) + 0.1 * rng.float());
+      if (deck || (!ceramic && w < 160)) {
+        for (const dy of [18, h - 19]) {
+          bolt(x + 17, y + dy);
+          if (deck) bolt(x + w - 18, y + dy);
         }
       }
-      g.bevel(x0 + 4, y0 + 4, t - 8, t - 8, 2, 1.08, 0.82);
-      // Corner rivets.
-      for (const [bx, by] of [[14, 14], [t - 15, 14], [14, t - 15], [t - 15, t - 15]] as const) g.disc(x0 + bx, y0 + by, 3.5, 0.55, 0.8);
+      if (deck) {
+        // Interrupted anti-slip grooves leave a burnished centre path.
+        for (let i = 0; i < 2; i++) {
+          const u = x + 30 + i * 168;
+          for (let j = 0; j < 18; j++) {
+            g.mul(u, y + 40 + j * 10, 28, 3, 0.76);
+            g.mul(u, y + 43 + j * 10, 28, 1, 1.12);
+          }
+        }
+        g.rect(x + 92, y + 12, 72, 4, 0.96);
+      }
+      y += h;
+    }
+    x += w;
+  }
+  if (kind === 'panels') {
+    inset(132, 244, 208, 232, 24, 0.78);
+    inset(149, 258, 174, 68, 9, 0.64);
+    for (let j = 0; j < 6; j++) {
+      g.rect(166, 268 + j * 9, 140, 4, 0.34);
+      g.rect(166, 272 + j * 9, 140, 2, 0.92);
+    }
+    for (const u of [150, 320]) bolt(u, 452);
+    for (const v of [341, 408]) inset(331, v, 17, 40, 3, 0.87);
+    for (let k = 0; k < 5; k++) g.rect(164 + k * 10, 351, 5, 13, 0.94);
+    // Short raised weld along the spine.
+    for (let v = 40; v < 480; v += 4) g.disc(391, v, 3, 0.72 + rng.float() * 0.22);
+  } else if (alloy) {
+    inset(32, 408, 144, 76, 10, 0.68);
+    for (let j = 0; j < 3; j++) g.rect(54, 426 + j * 15, 100, 6, 0.39);
+    g.mul(410, 0, 18, n, 0.76);
+    g.mul(403, 0, 3, n, 0.72);
+  } else if (ceramic) {
+    inset(344, 30, 144, 66, 8, 0.8);
+    g.rect(365, 46, 65, 5, 0.6);
+    for (const u of [18, 40, 62]) g.rect(u, 305, 16, 5, 0.68);
+  } else {
+    inset(343, 356, 86, 51, 8, 0.71);
+    for (const u of [355, 416]) bolt(u, 381);
+  }
+  // Periodic low-frequency staining and finer rolling striations.
+  const stain = noise(rng);
+  for (let j = 0; j < n; j++) {
+    const roll = (rng.float() - 0.5) * (ceramic ? 0.008 : 0.05);
+    for (let i = 0; i < n; i++) {
+      const m = stain.at(i >> 2, j >> 2) - 0.5;
+      const fine = stain.at(i >> 1, j) - 0.5;
+      const k = j * n + i;
+      g.d[k] *= 1 + roll + (ceramic ? 0.08 : 0.32) * m + 0.09 * fine;
     }
   }
-  for (let k = 0; k < 4; k++) {
-    const o = k * t;
-    g.rect(o - 3, 0, 6, n, 0.34);
-    g.rect(0, o - 3, n, 6, 0.34);
+  for (let i = 0; i < (ceramic ? 24 : 145); i++) {
+    const u = rng.int(n), v = rng.int(n), len = 3 + rng.int(38);
+    const slope = rng.float() - 0.5;
+    for (let j = 0; j < len; j++) {
+      const y = v + Math.round(slope * j);
+      g.set(u + j, y, g.at(u + j, y) * (i % 3 ? 1.12 : 0.82));
+    }
   }
-  g.grain(rng, 0.04);
+  g.grain(rng, ceramic ? 0.018 : 0.043);
   return g;
 }
 
 /** Catwalk grating: square holes between bars, heavier frame members every half tile. Gaps are dark but not black. */
 function grate(rng: Rng): Grey {
   const n = TEX_SIZE;
-  const g = new Grey(n, 0.3);
+  const g = new Grey(n, 0.46);
   const pitch = 32;
-  const bar = 10;
+  const bar = 12;
   // Bars (bright, with a lit top edge), holes remain dark.
   for (let k = 0; k < n; k += pitch) {
-    g.rect(k - bar / 2, 0, bar, n, 0.9);
-    g.rect(0, k - bar / 2, n, bar, 0.9);
-    g.rect(k - bar / 2, 0, 2, n, 1.0);
-    g.rect(0, k - bar / 2, n, 2, 1.0);
+    g.rect(k - bar / 2, 0, bar, n, 0.81);
+    g.rect(0, k - bar / 2, n, bar, 0.74);
+    g.rect(k - bar / 2, 0, 2, n, 0.93);
+    g.rect(0, k - bar / 2, n, 2, 0.89);
   }
   // Frame members (flat bright strips with a bevel).
   for (const o of [0, n / 2]) {
@@ -253,13 +286,12 @@ function plain(): Grey {
   return new Grey(4, 1);
 }
 
-/** Pure pixel generator (greyscale, 0..1, row-major, `size × size`): used by the textures and by the unit tests. */
+/** Pure pixel generator (greyscale, with highlight headroom, row-major, `size × size`): used by the textures and by the unit tests. */
 export function generatePattern(pattern: TexturePattern | 'noise' | 'glow'): { size: number; data: Float32Array } {
   const rng = new Rng(0x7e57 + pattern.length * 131 + pattern.charCodeAt(0));
   let g: Grey;
   switch (pattern) {
-    case 'panels': g = panels(rng); break;
-    case 'tiles': g = tiles(rng); break;
+    case 'panels': case 'tiles': case 'alloy': case 'deck': g = plating(rng, pattern); break;
     case 'grate': g = grate(rng); break;
     case 'hazard': g = hazard(rng); break;
     case 'grid': g = grid(); break;
@@ -342,6 +374,51 @@ export function getWideTexture(pattern: TexturePattern): DataTexture {
     t = getTexture(pattern).clone();
     t.repeat.set(0.5, 0.5);
     t.name = `tex:${pattern}:wide`;
+    cache.set(key, t);
+  }
+  return t;
+}
+
+/** Packed tangent-space XYZ and roughness modulation. The clipped luminance
+ * ramp isolates recesses from the much finer albedo grain. Wrap both axes
+ * before differentiating. DataTexture row order follows increasing UV.y. */
+export function generateRelief(data: Float32Array, size: number): Uint8Array {
+  const px = new Uint8Array(size * size * 4);
+  const height = (i: number): number => Math.max(0, Math.min(0.42, data[i] - 0.34));
+  for (let y = 0; y < size; y++) {
+    const up = ((y + 1) % size) * size;
+    const down = ((y + size - 1) % size) * size;
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      const dx = height(y * size + (x + size - 1) % size) - height(y * size + (x + 1) % size);
+      const dy = height(down + x) - height(up + x);
+      const inv = 127.5 / Math.sqrt(1 + dx * dx + dy * dy);
+      px[i * 4] = Math.round(127.5 + dx * inv);
+      px[i * 4 + 1] = Math.round(127.5 + dy * inv);
+      px[i * 4 + 2] = Math.round(127.5 + inv);
+      px[i * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0.15, 0.5 + (0.83 - data[i]) * 1.45)));
+    }
+  }
+  return px;
+}
+
+export function getReliefTexture(pattern: TexturePattern, wide: boolean): DataTexture {
+  const key = pattern + ':relief' + (wide ? ':wide' : '');
+  let t = cache.get(key);
+  if (!t) {
+    // Reuse the already generated albedo at upload precision.
+    const color = wide ? getWideTexture(pattern) : getTexture(pattern);
+    const { data, width } = color.image;
+    const pixels = Float32Array.from({ length: width * width }, (_, i) => data![i * 4] / 255);
+    t = new DataTexture(generateRelief(pixels, width), width, width);
+    t.name = key;
+    t.wrapS = t.wrapT = RepeatWrapping;
+    t.repeat.copy(color.repeat);
+    t.anisotropy = 2;
+    t.generateMipmaps = true;
+    t.minFilter = LinearMipmapLinearFilter;
+    t.magFilter = LinearFilter;
+    t.needsUpdate = true;
     cache.set(key, t);
   }
   return t;

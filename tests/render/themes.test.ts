@@ -6,7 +6,7 @@ import { generatePattern, getGlowTexture, getNoiseTexture, getTexture, getWideTe
 import { THEMES } from '../../src/render/themes';
 import type { TexturePattern } from '../../src/render/themes';
 
-const PATTERNS: TexturePattern[] = ['panels', 'grate', 'hazard', 'tiles', 'grid', 'plain'];
+const PATTERNS: TexturePattern[] = ['deck', 'alloy', 'panels', 'grate', 'hazard', 'tiles', 'grid', 'plain'];
 
 function stats(data: Float32Array): { mean: number; sd: number; min: number; max: number } {
   let sum = 0, min = Infinity, max = -Infinity;
@@ -31,7 +31,7 @@ describe('procedural textures', () => {
   });
 
   it('albedo patterns are light enough to tint (mean 0.3..1) and carry detail', () => {
-    for (const p of ['panels', 'grate', 'hazard', 'tiles'] as const) {
+    for (const p of ['deck', 'alloy', 'panels', 'grate', 'hazard', 'tiles'] as const) {
       const { size, data } = generatePattern(p);
       expect(size).toBe(TEX_SIZE);
       const s = stats(data);

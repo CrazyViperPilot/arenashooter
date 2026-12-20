@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BufferGeometry } from 'three';
+import { Vector3, type BufferGeometry } from 'three';
 import { bakeMapColors } from '../../src/maps/builders/bake';
 import { buildMapGeometry, buildSolidWorld, countTriangles } from '../../src/maps/builders/geometry';
 import { box, cylinder } from '../../src/maps/helpers';
@@ -39,7 +39,7 @@ describe('vertex bake', () => {
   it('AO and colours stay inside the budgeted range, no NaN', () => {
     for (const id of ARENAS) {
       const { geos, stats } = bakeArena(id);
-      expect(stats.aoMin).toBeGreaterThanOrEqual(0.3); // 0.45 AO floor × 0.78 canopy
+      expect(stats.aoMin).toBeGreaterThanOrEqual(0.3);
       expect(stats.aoMin).toBeLessThan(0.95); // corners really are darkened
       expect(stats.aoMax).toBeLessThanOrEqual(1);
       expect(stats.aoMax).toBeGreaterThan(0.95); // open surfaces stay bright
@@ -55,11 +55,32 @@ describe('vertex bake', () => {
     }
   }, 30_000); // CI runners bake 3 arenas in ~6 s
 
-  it('glow slots (trim) keep colour 1', () => {
-    const { geos } = bakeArena('foundry');
-    const trim = geos.get('trim');
-    expect(trim).toBeDefined();
-    for (const v of (trim as BufferGeometry).getAttribute('color').array as Float32Array) expect(v).toBe(1);
+  it('preserves authored intensity on unlit slots through compaction and baking', () => {
+    const map = MAPS.foundry;
+    const world = buildSolidWorld(map);
+    const geos = buildMapGeometry(map, { cell: 1, cull: true, world });
+    const original = colors(geos);
+    const trim = original.get('trim')!;
+    expect(trim.includes(1)).toBe(true);
+    expect(trim.some(v => v < 0.5)).toBe(true);
+    expect(trim.includes(2.5)).toBe(true);
+    bakeMapColors(map, geos, world);
+    for (const slot of ['trim', 'accent'] as const) {
+      expect(geos.get(slot)!.getAttribute('color').array).toEqual(original.get(slot));
+    }
+  });
+
+  it('keeps coincident vertices finite and compresses intense overlapping sources', () => {
+    const map = tinyMap([box([-2, -1, -2], [2, 0, 2], 'floor')], [
+      { pos: [0, 0, 0], color: 0xffffff, intensity: 1, range: 4 },
+      { pos: [0, 1, 0], color: 0xff8000, intensity: 50, range: 5 },
+    ]);
+    const world = buildSolidWorld(map);
+    const geos = buildMapGeometry(map, { cell: 1, world });
+    const { colorMax } = bakeMapColors(map, geos, world);
+    expect(colorMax).toBeGreaterThan(2);
+    expect(colorMax).toBeLessThan(2.5);
+    expect(geos.get('floor')!.getAttribute('color').array.every(Number.isFinite)).toBe(true);
   });
 
   it('a floor corner is darker than the open floor; a lit vertex is brighter than an unlit one', () => {
@@ -80,6 +101,16 @@ describe('vertex bake', () => {
     expect(at(-4, 0)).toBeLessThan(at(-1, 5)); // next to the wall (AO) vs open floor, both unlit
     expect(at(3, 0)).toBeGreaterThan(at(-1, 5)); // under the light
     expect(at(3, 0)).toBeGreaterThan(1);
+  });
+
+  it('keeps fixture samples outside the opaque geometry that blocks them', () => {
+    const half = new Vector3(0.01, 0.01, 0.01);
+    for (const id of ARENAS) {
+      const map = MAPS[id];
+      const world = buildSolidWorld(map);
+      const buried = map.lights.filter(light => world.testBox(new Vector3(...light.pos), half));
+      expect(buried, id).toEqual([]);
+    }
   });
 
   it('light is blocked by geometry (shadow ray)', () => {

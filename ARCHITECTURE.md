@@ -1,6 +1,6 @@
-# NULLPOINT ARENA — Architecture
+# ArenaShooter — Architecture
 
-Working title **NULLPOINT ARENA** (repo/package `arenashooter`; the title lives in one constant and can change).
+Game title **ArenaShooter** (repo/package `arenashooter`; the title lives in `GAME_TITLE` in src/core/types.ts). Private hobby project for the owner only — no public release, store listing or marketing work.
 A fast, single-player VR arena shooter (deathmatch vs. bots) for **Meta Quest 3**, running as a **WebXR app in the Quest Browser**, with a full desktop fallback (mouse + keyboard) used for development and headless tests.
 
 This document is the contract for all implementation agents. **File names, type names, function signatures and numbers in here are binding.** If something is missing, choose the simplest solution consistent with this document and mention it in your task report. Contract changes are made by the coordinator, in this file, in the same commit as the code change.
@@ -313,7 +313,7 @@ export type PickupKind =
   | 'ammoPulse' | 'ammoShells' | 'ammoCells' | 'ammoRockets' | 'ammoSlugs';
 export type DamageCause = WeaponId | 'void' | 'world';
 export type MatchPhase = 'countdown' | 'playing' | 'overtime' | 'ended';
-export const GAME_TITLE = 'NULLPOINT ARENA';
+export const GAME_TITLE = 'ArenaShooter';
 ```
 
 ### 4.2 Constants — `config/constants.ts`

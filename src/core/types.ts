@@ -16,7 +16,7 @@ export type PickupKind =
   | 'ammoPulse' | 'ammoShells' | 'ammoCells' | 'ammoRockets' | 'ammoSlugs';
 export type DamageCause = WeaponId | 'void' | 'world';
 export type MatchPhase = 'countdown' | 'playing' | 'overtime' | 'ended';
-export const GAME_TITLE = 'NULLPOINT ARENA';
+export const GAME_TITLE = 'ArenaShooter';
 
 // Convenience lists (additions to §4.1) for validation and menus.
 export const MAP_IDS: readonly MapId[] = ['proto', 'foundry', 'reactor', 'spire'];

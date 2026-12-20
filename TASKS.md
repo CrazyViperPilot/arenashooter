@@ -1,6 +1,8 @@
-# TASKS — NULLPOINT ARENA
+# TASKS — ArenaShooter
 
 Milestones: **M1 MVP → M2 Core Gameplay → M3 Bots & Maps → M4 Graphics & Audio → M5 Polish**.
+
+> **Taking over?** Start with `docs/HANDOFF.md` (status, how to verify, open work, headset checklist).
 Read `ARCHITECTURE.md` first; its names, signatures and numbers are binding.
 
 ## How tasks work
@@ -232,9 +234,9 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] **T5.3 Settings, comfort and accessibility completion** `[Sonnet-med]`
   - Owns: `src/config/settings.ts`, `src/ui/{SettingsMenu,Announcements}.ts`, `src/xr/PlayerRig.ts`, `tests/config/settings.test.ts`.
   - Do: persistence of every setting and the last match config verified, seated calibration flow, recenter handling, subtitles, left-handed end-to-end check, colour-blind-safe bot colour option (alternate palette with shape stripes), "reset to defaults".
-- [ ] **T5.4 Bug bash** `[Sonnet-high]`, escalate `[Opus-xhigh]` — runs alone after T5.1–T5.3.
+- [ ] **T5.4 Bug bash** `[Sonnet-high]`, escalate `[Opus-xhigh]` — runs alone after T5.1–T5.3. **Started — see docs/HANDOFF.md §4.1 for the open list.**
   - Long headless soak (30 min sim, 7 nightmare bots, every arena): no NaN, no stuck bots, no leaks; fix everything found plus the open items in "Playtest notes".
-- [ ] **T5.5 Final smoke tests and README** `[Haiku]`
+- [ ] **T5.5 Final smoke tests and README** `[Haiku]` (no README yet; private project — see docs/HANDOFF.md §4.2; workflow file is `.github/workflows/static.yml`)
   - Owns: `scripts/smoke.mjs`, `README.md`; may add an optional CI smoke job to `.github/workflows/deploy.yml` (installs Playwright Chromium, runs `npm run smoke`).
   - README: what it is, controls table (ARCHITECTURE §6.5), comfort options, how to run locally / on Quest (§12), how to deploy, project layout, credits (all assets procedural / espeak-ng generated).
 

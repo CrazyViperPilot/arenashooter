@@ -282,13 +282,18 @@ export class App {
     if (this.state === 'menu') this.rig.setHeightOffset(this.settings.heightOffset);
   }
 
+  // Keep the light count stable during frames between sessions. In Quality
+  // even unlit sky/fader programs otherwise compile twice during a map load.
+  private syncStandInLight(q: Settings['quality']): void {
+    if (q === 'quality') {
+      if (!this.menuLight.parent) this.gr.scene.add(this.menuLight);
+    } else this.menuLight.removeFromParent();
+  }
+
   /** Menu / lobby: re-apply the quality preset to the shared environment and recompile (a match builds its own). */
   private syncMenuQuality(): void {
     const q = this.settings.quality;
-    if ((q === 'quality') !== (this.menuLight.parent !== null)) {
-      if (q === 'quality') this.gr.scene.add(this.menuLight);
-      else this.menuLight.removeFromParent();
-    }
+    this.syncStandInLight(q);
     if (q === this.envQuality) return;
     this.envQuality = q;
     this.gr.environment.setQuality(q);
@@ -404,7 +409,7 @@ export class App {
       await this.nextFrame();
       this.disposeSession();
       this.lobby.setVisible(false);
-      this.menuLight.removeFromParent(); // the session's FxDirector owns the match light (quality preset)
+      this.syncStandInLight(this.settings.quality);
       // Direct starts (autotest / URL) can change the preset without passing the menu: free the programs of the old one.
       if (this.settings.quality !== this.envQuality) this.gr.releasePrograms();
       await this.nextFrame();
@@ -413,6 +418,8 @@ export class App {
         this.mapAssets = buildMapAssets(config.mapId);
       }
       await this.nextFrame();
+      // Hand off synchronously to the single pooled effect light.
+      this.menuLight.removeFromParent();
       const session = new GameSession(
         {
           gr: this.gr,

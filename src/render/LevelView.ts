@@ -31,7 +31,7 @@ export class LevelView {
     this.bake = bakeMapColors(map, geos, world);
     for (const [slot, geo] of geos as Map<MatSlot, BufferGeometry>) {
       // Unlit glow slots never read normals; without them the trim shares its program with the viewmodel glow (T5.1).
-      if (slot === 'trim' || slot === 'pad') geo.deleteAttribute('normal');
+      if (slot === 'trim' || slot === 'pad' || slot === 'accent') geo.deleteAttribute('normal');
       const mesh = new Mesh(geo, materials[slot]);
       mesh.name = `level:${map.id}:${slot}`;
       mesh.matrixAutoUpdate = false;

@@ -107,7 +107,7 @@ const half: Prim[] = [
   // Pit stairs: west flight, rising outward to the floor (rise 2.5 over 5 m = 26.6°).
   stairs([-PIT_X - PIT_WALL_T, PIT_Y, -2], [-2.5, 0, 2], '-x', 10, 'metal'),
   // Slag channel along the pit's north wall (emissive, visual only).
-  box([-PIT_X + 0.3, PIT_Y, -PIT_Z + 0.2], [PIT_X - 0.3, PIT_Y + 0.04, -PIT_Z + 0.8], 'trim', { collide: false }),
+  box([-PIT_X + 0.3, PIT_Y, -PIT_Z + 0.2], [PIT_X - 0.3, PIT_Y + 0.04, -PIT_Z + 0.8], 'trim', { glow: 2.5, collide: false }),
   // Pit cover block (west-south of the rocket).
   box([-6, PIT_Y, 2.8], [-4.4, PIT_Y + 1.4, 4.2], 'metal', { edgeGlow: true }),
 
@@ -130,7 +130,7 @@ const half: Prim[] = [
   // Heavy-armor bay (north): hazard dais + canopy; the south bay (light armor) is the rotated copy.
   box([-3, DECK_Y, -19.5], [3, DECK_Y + 0.04, -16.8], 'hazard', { collide: false }),
   box([-4, DECK_Y + 3.2, -H], [4, DECK_Y + 3.6, -17.2], 'dark'),
-  box([-3.8, DECK_Y + 3.15, -19.8], [3.8, DECK_Y + 3.2, -17.4], 'trim', { collide: false }),
+  box([-3.8, DECK_Y + 3.15, -19.8], [3.8, DECK_Y + 3.2, -17.4], 'trim', { glow: 1.65, collide: false }),
 
   // NW ramp: floor (z = -9) up to the north catwalk (z = -16); 7 m run for 3.5 m rise (26.6°).
   ramp([-16, 0, -16], [-12, DECK_Y, -9], '-z', 'floor', { edgeGlow: true }),
@@ -143,10 +143,10 @@ const half: Prim[] = [
   // Floor cover: pillars (r 0.8) at (-9, -9) and (9, -9); shield wall north of the pit; crate cluster in the west.
   cylinder([-9, 0, -9], 0.8, WALL_TOP, 'dark', { sides: 10 }),
   cylinder([9, 0, -9], 0.8, WALL_TOP, 'dark', { sides: 10 }),
-  cylinder([-9, 1.2, -9], 0.9, 0.15, 'trim', { sides: 10, collide: false }),
-  cylinder([9, 1.2, -9], 0.9, 0.15, 'trim', { sides: 10, collide: false }),
-  cylinder([-9, 9, -9], 0.9, 0.15, 'trim', { sides: 10, collide: false }),
-  cylinder([9, 9, -9], 0.9, 0.15, 'trim', { sides: 10, collide: false }),
+  cylinder([-9, 1.2, -9], 0.9, 0.15, 'trim', { sides: 10, glow: 0.34, collide: false }),
+  cylinder([9, 1.2, -9], 0.9, 0.15, 'trim', { sides: 10, glow: 0.34, collide: false }),
+  cylinder([-9, 9, -9], 0.9, 0.15, 'trim', { sides: 10, glow: 0.34, collide: false }),
+  cylinder([9, 9, -9], 0.9, 0.15, 'trim', { sides: 10, glow: 0.34, collide: false }),
   box([-5, 0, -9.3], [-2, 1.4, -8.7], 'metal', { edgeGlow: true }),
   box([-15.5, 0, 3], [-13.5, 1.4, 5], 'metal', { edgeGlow: true }),
   box([-12, 0, 6.2], [-10, 1.4, 8.2], 'dark', { edgeGlow: true }),
@@ -159,18 +159,24 @@ const half: Prim[] = [
     box([-H, 0, t - 0.3], [-H + 0.4, WALL_TOP, t + 0.3], 'dark', { collide: false }),
   ]),
   // Emissive wall bands.
-  box([-H, 9, -H + 0.4], [H, 9.3, -H + 0.45], 'trim', { collide: false }),
-  box([-H + 0.4, 9, -H], [-H + 0.45, 9.3, H], 'trim', { collide: false }),
-  // Skylight strips under the roof (visual only).
-  box([-H, WALL_TOP - 0.1, -12.6], [H, WALL_TOP - 0.02, -11.4], 'trim', { collide: false }),
-  box([-12.6, WALL_TOP - 0.1, -H], [-11.4, WALL_TOP - 0.02, H], 'trim', { collide: false }),
+  box([-H, 9, -H + 0.4], [H, 9.3, -H + 0.45], 'trim', { glow: 0.34, collide: false }),
+  box([-H + 0.4, 9, -H], [-H + 0.45, 9.3, H], 'trim', { glow: 0.34, collide: false }),
+  // Recessed banks with dark housings and a break between each pair.
+  ...[-15, -6, 0, 6, 15].flatMap(t => [
+    box([t - 2.05, 11.82, -12.56], [t + 2.05, 12, -11.44], 'dark', { collide: false }),
+    ...[-12.26, -11.74].map(z => box([t - 1.8, 11.78, z - 0.12], [t + 1.8, 11.82, z + 0.12], 'accent', { glow: 1.5, collide: false })),
+  ]),
+  ...[-6, 0, 6].map(z => box([-12.2, 11.82, z - 1.9], [-11.8, 11.91, z + 1.9], 'accent', { collide: false })),
+  box([-18, 2.96, -0.2], [-16.4, 3.1, 0.2], 'trim', { glow: 2, collide: false }),
+  box([-0.2, 2.96, -19], [0.2, 3.1, -17], 'trim', { glow: 2, collide: false }),
+  box([-7.8, 11.85, -0.3], [-6.2, 12, 0.3], 'accent', { glow: 2, collide: false }),
 ];
 
 const bridgeAndShell: Prim[] = [
   // Pit floor (stairs rest on it) and the bridge slab over it.
   box([-PIT_X - PIT_WALL_T, PIT_Y - 0.5, -PIT_Z], [PIT_X + PIT_WALL_T, PIT_Y, PIT_Z], 'floor'),
   box([-BRIDGE_X, BRIDGE_Y - 1, -BRIDGE_HALF_W], [BRIDGE_X, BRIDGE_Y, BRIDGE_HALF_W], 'grate'),
-  box([-BRIDGE_X, BRIDGE_Y - 1.02, -0.2], [BRIDGE_X, BRIDGE_Y - 1, 0.2], 'trim', { collide: false }),
+  box([-BRIDGE_X, BRIDGE_Y - 1.02, -0.2], [BRIDGE_X, BRIDGE_Y - 1, 0.2], 'accent', { glow: 0.65, collide: false }),
   // Bridge side clips + rails with two drop gaps per side (over the pit, away from the mega).
   ...edge('x', -BRIDGE_HALF_W - 0.0, -BRIDGE_X, BRIDGE_X, BRIDGE_Y, 1, [[-6.5, -4], [4, 6.5]]),
   ...edge('x', BRIDGE_HALF_W, -BRIDGE_X, BRIDGE_X, BRIDGE_Y, -1, [[-6.5, -4], [4, 6.5]]),
@@ -269,26 +275,29 @@ export const foundry: MapDef = {
   ],
   lights: [
     // Skylight bands
-    { pos: [-12, 11.5, -6], color: 0xffd2a0, intensity: 1.0, range: 22 },
-    { pos: [12, 11.5, 6], color: 0xffd2a0, intensity: 1.0, range: 22 },
-    { pos: [0, 11.5, -12], color: 0xffd2a0, intensity: 0.8, range: 22 },
-    { pos: [0, 11.5, 12], color: 0xffd2a0, intensity: 0.8, range: 22 },
-    // Slag in the pit
-    { pos: [0, -1.5, -5], color: 0xff6a10, intensity: 1.2, range: 10 },
-    { pos: [0, -1.5, 5], color: 0xff6a10, intensity: 1.2, range: 10 },
+    { pos: [-12, 11.5, -6], color: 0xb1d6ff, intensity: 2.6, range: 17 },
+    { pos: [12, 11.5, 6], color: 0xb1d6ff, intensity: 2.6, range: 17 },
+    { pos: [0, 11.5, -12], color: 0xc8deff, intensity: 1.8, range: 17 },
+    { pos: [0, 11.5, 12], color: 0xc8deff, intensity: 1.8, range: 17 },
+    { pos: [-7, 11.4, 0], color: 0x9bcfff, intensity: 1.8, range: 9 },
+    { pos: [7, 11.4, 0], color: 0x9bcfff, intensity: 1.8, range: 9 },
+    // Continuous hot channels: overlapping pools along the rim.
+    ...[-5.45, 5.45].flatMap(z => [-5, -2.5, 0, 2.5, 5].map(x => ({
+      pos: [x, -1.84, z] as Vec3T, color: 0xff580e, intensity: 3, range: 5.8,
+    }))),
     // Armor bays and power spots
     { pos: [0, 6.2, -18], color: 0xff8a1f, intensity: 1.0, range: 9 },
     { pos: [0, 6.2, 18], color: 0xff8a1f, intensity: 1.0, range: 9 },
-    { pos: [0, 5.5, 0], color: 0xffd27a, intensity: 1.0, range: 10 },
+    { pos: [0, 5.5, 0], color: 0xb7d4e8, intensity: 1.0, range: 10 },
     { pos: [-18, 5, 10], color: 0xffd27a, intensity: 0.8, range: 8 },
     { pos: [18, 5, -10], color: 0xffd27a, intensity: 0.8, range: 8 },
     // Floor corners and under-catwalk corridors
-    { pos: [-17, 2.6, 0], color: 0xff8a1f, intensity: 0.7, range: 8 },
-    { pos: [17, 2.6, 0], color: 0xff8a1f, intensity: 0.7, range: 8 },
-    { pos: [0, 2.6, -18], color: 0xff8a1f, intensity: 0.7, range: 8 },
-    { pos: [0, 2.6, 18], color: 0xff8a1f, intensity: 0.7, range: 8 },
-    { pos: [-12, 1.8, 6], color: 0xffb060, intensity: 0.6, range: 7 },
-    { pos: [12, 1.8, -6], color: 0xffb060, intensity: 0.6, range: 7 },
+    { pos: [-17, 2.6, 0], color: 0xff8a1f, intensity: 1.6, range: 6 },
+    { pos: [17, 2.6, 0], color: 0xff8a1f, intensity: 1.6, range: 6 },
+    { pos: [0, 2.6, -18], color: 0xff8a1f, intensity: 1.6, range: 6 },
+    { pos: [0, 2.6, 18], color: 0xff8a1f, intensity: 1.6, range: 6 },
+    { pos: [-12, 1.8, 6], color: 0xffb060, intensity: 0.6, range: 6 },
+    { pos: [12, 1.8, -6], color: 0xffb060, intensity: 0.6, range: 6 },
   ],
   nav: {
     // T5.1: the converged auto-spacing (2.0 -> 2.49 -> 2.65 gave 600 / 437 / 416 nodes); fixing it skips two full rebuilds at load.

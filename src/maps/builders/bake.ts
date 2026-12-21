@@ -1,17 +1,14 @@
-// Vertex-colour bake (ARCHITECTURE §9.1): colour = AO × (1 + Σ local lights), clamped to 2.5 per channel.
-// - AO: 6 short rays (1.5 m) over the hemisphere around the vertex normal, deterministically rotated per vertex, plus one
-//   long "canopy" ray straight up (5 m) that darkens floors under decks; `ao = 1 − 0.55·occlusion`, occlusion in 0..1.
-// - Local light: max(0, n·l) · intensity · (1 − (d/range)²)², tinted, with one shadow ray per light.
-// All rays go through `CollisionWorld.traceRay` against the *solid visible* prims (see `buildSolidWorld`).
-// Deterministic: no randomness, hash-dithered by quantised position. Client/Node only (exempt from the purity scan).
-import { Vector3 } from 'three';
+// All illumination is baked in linear space. Keep the occlusion and the energy
+// from nearby fixtures separate so sheltered corridors can still have lit pools.
+import { Color, Vector3 } from 'three';
+import { THEMES } from '../../render/themes';
 import type { BufferGeometry } from 'three';
 import type { CollisionWorld } from '../../sim/collision/CollisionWorld';
 import { createTrace } from '../../sim/collision/trace';
 import type { MapDef, MatSlot } from '../MapDef';
 
 export interface BakeOptions {
-  /** AO ray length in metres (default 1.5). */
+  /** AO ray length in metres (default 2.1). */
   aoRange?: number;
   /** Maximum occlusion (default 0.55 → darkest AO factor 0.45). */
   aoStrength?: number;
@@ -36,9 +33,9 @@ export interface BakeStats {
 }
 
 /** Slots that stay unlit-bright (glow). */
-const NO_BAKE: ReadonlySet<MatSlot> = new Set<MatSlot>(['trim', 'pad']);
+const NO_BAKE: ReadonlySet<MatSlot> = new Set<MatSlot>(['trim', 'pad', 'accent']);
 
-const SIDE_RAYS = 5;
+const SIDE_RAYS = 8;
 const SIDE_ELEV = 0.55; // sin of the elevation of the ring rays above the surface plane (≈ 33°)
 const _tr = createTrace();
 const _a = new Vector3();
@@ -47,12 +44,23 @@ const _b = new Vector3();
 const _t = new Vector3();
 const _bt = new Vector3();
 
-/** Deterministic hash of a quantised position → [0, 1). */
-function hash3(x: number, y: number, z: number): number {
-  let h = (Math.round(x * 32) * 73856093) ^ (Math.round(y * 32) * 19349663) ^ (Math.round(z * 32) * 83492791);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
+// Opposite pairs, midway between the major axes. Identical normals have
+// identical sampling patterns across cell boundaries and material splits.
+const ring = Array.from({ length: SIDE_RAYS }, (_, k) => {
+  const angle = (k + 0.5) * Math.PI * 2 / SIDE_RAYS;
+  const r = Math.sqrt(1 - SIDE_ELEV ** 2);
+  return [r * Math.cos(angle), r * Math.sin(angle)] as const;
+});
+
+function obstruction(f: number): number {
+  return (1 - f) * (1 - f * 0.45);
+}
+
+// Unity slope at the knee, asymptotically approach the channel limit.
+function compress(value: number, limit: number): number {
+  const knee = limit * 0.58;
+  if (value <= knee) return Math.max(Math.min(limit, 0.30), value);
+  return limit - (limit - knee) ** 2 / (value + limit - 2 * knee);
 }
 
 /**
@@ -61,18 +69,20 @@ function hash3(x: number, y: number, z: number): number {
  */
 export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeometry>, world: CollisionWorld, opts: BakeOptions = {}): BakeStats {
   const t0 = typeof performance === 'undefined' ? Date.now() : performance.now();
-  const aoRange = opts.aoRange ?? 1.5;
-  const aoStrength = opts.aoStrength ?? 0.55;
+  const theme = THEMES[map.theme];
+  const profile = theme.bake;
+  const aoRange = opts.aoRange ?? 2.1;
+  const aoStrength = opts.aoStrength ?? profile?.ao ?? 0.55;
   const maxValue = opts.maxValue ?? 2.5;
-  const canopyRange = opts.canopyRange ?? 5;
-  const canopyStrength = opts.canopyStrength ?? 0.22;
-  const lightGain = opts.lightGain ?? 0.6;
-  const lights = map.lights.map((l) => ({
-    x: l.pos[0], y: l.pos[1], z: l.pos[2], r: ((l.color >> 16) & 255) / 255, g: ((l.color >> 8) & 255) / 255, b: (l.color & 255) / 255,
+  const canopyRange = opts.canopyRange ?? profile?.reach ?? 5;
+  const canopyStrength = opts.canopyStrength ?? profile?.shade ?? 0.22;
+  const lightGain = opts.lightGain ?? profile?.gain ?? 0.6;
+  const base = profile?.base ?? [1, 1, 1];
+  const key = new Vector3(...theme.sun.dir).normalize().negate();
+  const lights = map.lights.map(l => ({
+    x: l.pos[0], y: l.pos[1], z: l.pos[2], ...new Color(l.color),
     i: l.intensity, range: l.range,
   }));
-  // Light colours are sRGB hex; convert the tint to linear so the vertex multiplier behaves like three's Color.
-  for (const l of lights) { l.r = Math.pow(l.r, 2.2); l.g = Math.pow(l.g, 2.2); l.b = Math.pow(l.b, 2.2); }
 
   let rays = 0;
   let vertices = 0;
@@ -107,23 +117,30 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
       const bx = ny * _t.z - nz * _t.y, by = nz * _t.x - nx * _t.z, bz = nx * _t.y - ny * _t.x;
       const tx = _t.x, ty = _t.y, tz = _t.z;
 
-      // AO: 1 ray along the normal + SIDE_RAYS around it, ring rotated by a position hash.
-      let occ = 0;
-      const f0 = hit(sx, sy, sz, nx, ny, nz, aoRange);
-      if (f0 < 1) occ += 1 - 0.35 * f0;
-      const rot = hash3(px, py, pz) * Math.PI * 2;
-      const cosE = Math.sqrt(1 - SIDE_ELEV * SIDE_ELEV);
-      for (let k = 0; k < SIDE_RAYS; k++) {
-        const a = rot + (k / SIDE_RAYS) * Math.PI * 2;
-        const ca1 = Math.cos(a) * cosE, sa1 = Math.sin(a) * cosE;
-        const dx = tx * ca1 + bx * sa1 + nx * SIDE_ELEV;
-        const dy = ty * ca1 + by * sa1 + ny * SIDE_ELEV;
-        const dz = tz * ca1 + bz * sa1 + nz * SIDE_ELEV;
-        const f = hit(sx, sy, sz, dx, dy, dz, aoRange);
-        if (f < 1) occ += 1 - 0.35 * f;
+      let occ = obstruction(hit(sx, sy, sz, nx, ny, nz, aoRange));
+      for (const [u, v] of ring) {
+        const dx = tx * u + bx * v + nx * SIDE_ELEV;
+        const dy = ty * u + by * v + ny * SIDE_ELEV;
+        const dz = tz * u + bz * v + nz * SIDE_ELEV;
+        occ += obstruction(hit(sx, sy, sz, dx, dy, dz, aoRange));
       }
-      let ao = 1 - aoStrength * (occ / (SIDE_RAYS + 1));
-      if (canopyRange > 0 && ny > -0.3 && hit(sx, sy, sz, 0, 1, 0, canopyRange) < 1) ao *= 1 - canopyStrength;
+      const ao = Math.max(0.3, 1 - aoStrength * occ / (SIDE_RAYS + 1));
+      // A short cone toward the key. The hall roofs are diffuse sources,
+      // while the open spire can cast long directional shadows.
+      let shelter = 0;
+      if (canopyRange > 0 && ny > -0.3 && nx * key.x + ny * key.y + nz * key.z > 0) {
+        const spread = profile?.spread ?? 0.14;
+        for (let k = -1; k <= 1; k++) {
+          const f = hit(sx, sy, sz, key.x + k * spread, key.y, key.z - k * spread, canopyRange);
+          if (f < 1) shelter += (1 - f * f) / 3;
+        }
+      }
+      // Low frequency, continuous in world space across mesh boundaries.
+      // Carbon deposits collect low in the pit, ceramic stays cleaner.
+      const patina = profile ? Math.sin(px * 0.57 + py * 0.74) * Math.cos(pz * 0.43 - py * 0.28) : 0;
+      const wear = map.theme === 'reactor' ? 0.055 : 0.135;
+      const soot = map.theme === 'foundry' && py < 0 ? 0.08 * Math.max(-2.5, py) : 0;
+      const fill = (1 - canopyStrength * shelter) * (ny < -0.5 ? 0.72 : 1) * (1 + wear * patina + soot);
       if (ao < aoMin) aoMin = ao;
       if (ao > aoMax) aoMax = ao;
 
@@ -133,22 +150,22 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
         const L = lights[li]!;
         const dx = L.x - px, dy = L.y - py, dz = L.z - pz;
         const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 >= L.range * L.range) continue;
+        if (d2 < 1e-6 || d2 >= L.range * L.range) continue;
         const d = Math.sqrt(d2);
         const ndl = (nx * dx + ny * dy + nz * dz) / d;
         if (ndl <= 0) continue;
         const q = 1 - d2 / (L.range * L.range);
-        const w = ndl * L.i * q * q * lightGain;
+        const w = (0.22 + 0.78 * ndl) * L.i * q * q * lightGain;
         if (w < 0.01) continue;
-        // Shadow ray from the surface to the light (skip the last 0.1 m).
-        if (hit(sx, sy, sz, dx / d, dy / d, dz / d, Math.max(0, d - 0.1)) < 1) continue;
+        // Trace to the actual fixture, including thin occluders near it.
+        if (hit(sx, sy, sz, L.x - sx, L.y - sy, L.z - sz, 1) < 1) continue;
         lr += L.r * w;
         lg += L.g * w;
         lb += L.b * w;
       }
-      const r = Math.min(maxValue, ao * (1 + lr));
-      const g = Math.min(maxValue, ao * (1 + lg));
-      const b = Math.min(maxValue, ao * (1 + lb));
+      const r = compress(ao * (fill * base[0] + lr), maxValue);
+      const g = compress(ao * (fill * base[1] + lg), maxValue);
+      const b = compress(ao * (fill * base[2] + lb), maxValue);
       ca[v * 3] = r;
       ca[v * 3 + 1] = g;
       ca[v * 3 + 2] = b;

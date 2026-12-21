@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArenaShooter · Licht und Materialien</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#ffab68;background:#101115;color:#f7f7fa;font:16px/1.5 system-ui,sans-serif}
+body{margin:0 auto;max-width:1110px;padding:clamp(12px,3vw,38px)}
+header,nav,.tools,footer,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{color:#adb1bc;font:12px/1.6 ui-monospace,monospace;letter-spacing:.08em}
+header{padding-bottom:15px;border-bottom:1px solid #393a43}
+header strong{color:var(--accent);letter-spacing:.14em}
+h1{font-size:clamp(24px,4vw,42px);letter-spacing:-.045em;margin:18px 0 12px}
+nav{justify-content:start;gap:5px}
+button,select{background:#1b1d24;border:1px solid #383a44;border-radius:5px;color:inherit;font:inherit;font-size:14px;padding:9px 14px;cursor:pointer}
+button:hover,select:hover,:focus-visible{border-color:var(--accent)}
+button[aria-pressed=true]{color:#0e1016;background:var(--accent);font-weight:650;border-color:transparent}
+label{display:flex;align-items:center;gap:10px;color:#c2c7d2;font-size:14px}
+figure{margin:16px 0 0}
+.stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:6px;background:#191b22;--split:42%}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.stage span{position:absolute;top:12px;padding:5px 10px;font:600 12px system-ui;background:#101115de;border-radius:4px}
+.left{left:12px}.right{right:12px;color:var(--accent)}
+#seam{position:absolute;left:var(--split);height:100%;border-left:2px solid white;filter:drop-shadow(0 0 3px #000)}
+#seam::before{content:'‹ ›';position:absolute;top:50%;transform:translate(-53%,-50%);border-radius:50%;background:#fff;color:#171820;line-height:34px;width:34px;text-align:center;font-weight:700}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.stage:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+figcaption{color:#b5bac6;font-size:14px;margin:10px 0 20px}
+.controls{justify-content:start}.controls label{flex:1}#view{flex:1;min-width:0}
+footer{border-top:1px solid #393a43;margin-top:20px;padding-top:15px;letter-spacing:0}
+@media(max-width:620px){header{gap:2px}button,select{font-size:13px;padding:8px}.controls label{flex-basis:100%}.tools label{width:100%}#preset{flex:1}.controls button{flex:1}}
+</style>
+<header><strong>ARENASHOOTER &nbsp; / &nbsp; 03</strong><span>WEBXR &nbsp; · &nbsp; 960 × 540</span></header>
+<main>
+<h1>Licht und Materialien</h1>
+<div class="tools">
+<nav aria-label="Arena">
+<button data-map="foundry">Slagworks</button><button data-map="reactor">Cryo Reactor</button><button data-map="spire">Void Spire</button>
+</nav>
+<label>Grafikprofil <select id="preset"><option value="performance">Performance</option><option selected value="balanced">Balanced</option><option value="quality">Quality</option></select></label>
+</div>
+<figure>
+<div class="stage">
+<img id="fresh" alt="Nachher"><img id="old" alt="Vorher">
+<span class="left">Vorher</span><span class="right">Nachher</span>
+<div id="seam"></div>
+<input type="range" value="42" min="0" max="100" aria-label="Anteil des Vorher-Bildes in Prozent">
+</div>
+<figcaption id="caption"></figcaption>
+</figure>
+<div class="controls">
+<label>Ansicht <select id="view"></select></label>
+<button id="prev">← Zurück</button><button id="next">Weiter →</button>
+</div>
+</main>
+<footer><span>Trennlinie ziehen oder mit den Pfeiltasten verschieben</span><span>Gleiche Kamera, feste Lichtphase · Ausgangsstand 3a0a7d5</span></footer>
+<script>
+const scenes = {
+  foundry: ['#ffab68','Kühles Arbeitslicht fällt auf die Brücke. Entlang der Grube beleuchten die Schlackerinnen den Stahl von unten.',
+    {pit:'Vom Laufsteg zur Grube',bridge:'Vom Boden zur Brücke',up:'Aus der Grube',corridor:'Unter dem Laufsteg',steel:'Stahlwand',grate:'Gitterrost',bot:'Gegner im Schatten',fight:'Kreuzfeuer'}],
+  reactor: ['#65e1fb','Die Cyanbänder beleuchten den Kühlgraben. Helle Verbundplatten heben sich von den dunklen Trägern ab.',
+    {core:'Reaktorkern',gallery:'Galerie',ramp:'Unter der Rampe',tiles:'Bodenplatten',bot:'Gegner vor dem Kern',fight:'Kreuzfeuer'}],
+  spire: ['#efa3fd','Kaltes Sternenlicht trennt die Decks von ihren Unterseiten. Magenta markiert offene Kanten, Gold den Turm.',
+    {island:'Außeninsel',tower:'Zentraler Turm',underside:'Plattformunterseiten',bridge:'Brücke',bot:'Gegner vor dem Weltraum',fight:'Kreuzfeuer'}],
+};
+const $ = selector => document.querySelector(selector);
+const slider = $('input'), view = $('#view'), preset = $('#preset');
+let map;
+function draw() {
+  const name = [preset.value,map,view.value].join('-') + '.jpg';
+  $('#old').src = 'before/' + name;
+  $('#fresh').src = 'after/' + name;
+  $('#caption').textContent = view.value === 'fight'
+    ? 'Gestellte Kampfszene mit sieben Bots und zwei Leuchtspuren. Die Positionen sind in beiden Aufnahmen identisch.'
+    : scenes[map][1];
+}
+function selectMap(id) {
+  map = id;
+  for (const b of document.querySelectorAll('nav button')) b.setAttribute('aria-pressed', String(b.dataset.map === map));
+  document.documentElement.style.setProperty('--accent',scenes[map][0]);
+  view.replaceChildren(...Object.entries(scenes[map][2]).map(([k,v],i) => new Option((i+1)+' · '+v,k)));
+  draw();
+}
+for (const b of document.querySelectorAll('nav button')) b.onclick = () => selectMap(b.dataset.map);
+view.onchange = preset.onchange = draw;
+function advance(n) {
+  view.selectedIndex = (view.selectedIndex + n + view.length) % view.length;
+  draw();
+}
+$('#prev').onclick = () => advance(-1);
+$('#next').onclick = () => advance(1);
+slider.oninput = () => {
+  $('.stage').style.setProperty('--split',slider.value + '%');
+  $('.left').hidden = slider.value < 17;
+  $('.right').hidden = slider.value > 83;
+};
+selectMap('foundry');
+slider.oninput();
+</script>
+</html>

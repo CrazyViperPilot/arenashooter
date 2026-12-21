@@ -41,6 +41,8 @@ try {
   await page.evaluate(async () => {
     const { GameRenderer } = await import('/src/render/Renderer.ts');
     const { LevelView } = await import('/src/render/LevelView.ts');
+    const { buildColliders } = await import('/src/maps/builders/colliders.ts');
+    const { CollisionWorld } = await import('/src/sim/collision/CollisionWorld.ts');
     const { BotViews, botPartTriangles } = await import('/src/render/BotViews.ts');
     const { EventBus } = await import('/src/core/events.ts');
     const { MAPS } = await import('/src/maps/registry.ts');
@@ -74,7 +76,7 @@ try {
           viewYaw: Math.PI + (range ? i * 90 : angle) * rad, viewPitch: pitch * rad,
         };
       });
-      const bots = new BotViews(gr.scene, new EventBus());
+      const bots = new BotViews(gr.scene, new EventBus(), { map: level.map, col: new CollisionWorld(buildColliders(level.map)) });
       bots.setPatterns(!!patterns);
       bots.sync({ actors }, 1);
       cam.fov = fov;

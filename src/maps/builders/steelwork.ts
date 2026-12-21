@@ -1,0 +1,185 @@
+// Low-poly fabrication tools. A frame's +Z points into the room, +X to
+// the viewer's right. Coordinates and radii are metres. Emit convex faces
+// directly into the level streams, without per-part meshes or materials.
+import type { MatSlot } from '../MapDef';
+
+export type Point = [number, number, number];
+type XY = [number, number];
+export type Finish = keyof typeof palette;
+export type Face = (slot: MatSlot, tint: Point, polygon: Point[]) => void;
+
+// Linear multipliers on package 3's existing steel, plate and lamp slots.
+const palette = {
+  steel: ['metal', [1, 1.12, 1.24]],
+  edge: ['metal', [1.65, 1.86, 2.2]],
+  carbon: ['dark', [0.43, 0.45, 0.5]],
+  iron: ['dark', [1, 1, 1]],
+  cast: ['wall', [0.87, 0.84, 0.84]],
+  oxide: ['metal', [1.48, 0.61, 0.32]],
+  ochre: ['metal', [2.5, 1.18, 0.31]],
+  cold: ['wall', [0.49, 1.27, 1.68]],
+  stripe: ['hazard', [0.88, 0.88, 0.88]],
+  fire: ['trim', [2.5, 2.5, 1.7]],
+  heat: ['trim', [2.1, 0.58, 0.3]],
+  ember: ['trim', [0.66, 0.34, 0.3]],
+  lamp: ['accent', [2.2, 2.2, 2.2]],
+  signal: ['accent', [0.31, 1.14, 1.56]],
+  ink: ['accent', [0.83, 0.62, 0.44]],
+} satisfies Record<string, [MatSlot, Point]>;
+
+export class Frame {
+  constructor(
+    readonly emit: Face,
+    readonly origin: Point = [0, 0, 0],
+    readonly turn = 0,
+    readonly fine = true,
+  ) {}
+
+  at(x: number, y: number, z: number): Point {
+    const [a, b, c] = this.origin;
+    switch (this.turn) {
+      case 1:
+        return [a + z, b + y, c - x];
+      case 2:
+        return [a - x, b + y, c - z];
+      case 3:
+        return [a - z, b + y, c + x];
+      default:
+        return [a + x, b + y, c + z];
+    }
+  }
+
+  face(m: Finish, ...points: Point[]): void {
+    const [slot, tint] = palette[m];
+    this.emit(
+      slot,
+      tint,
+      points.map((p) => this.at(...p)),
+    );
+  }
+
+  // Winding of the front polygon is CCW. Omit the back on flush plates.
+  plate(m: Finish, xy: XY[], back: number, front: number, closed = false): void {
+    const rim = (z: number) => xy.map(([x, y]): Point => [x, y, z]);
+    const a = rim(back),
+      b = rim(front);
+    this.face(m, ...b);
+    if (back === front) return;
+    if (closed) this.face(m, ...a.slice().reverse());
+    for (let i = 0; i < a.length; i++) {
+      const j = (i + 1) % a.length;
+      this.face(m, a[i], a[j], b[j], b[i]);
+    }
+  }
+
+  box(m: Finish, x: number, y: number, z: number, w: number, h: number, d: number, closed = true): void {
+    this.plate(
+      m,
+      [
+        [x - w / 2, y - h / 2],
+        [x + w / 2, y - h / 2],
+        [x + w / 2, y + h / 2],
+        [x - w / 2, y + h / 2],
+      ],
+      z - d / 2,
+      z + d / 2,
+      closed,
+    );
+  }
+
+  panel(m: Finish, x: number, y: number, z: number, w: number, h: number, cut = 0): void {
+    if (!cut) return this.box(m, x, y, z, w, h, 0);
+    const l = x - w / 2,
+      r = x + w / 2,
+      b = y - h / 2,
+      t = y + h / 2;
+    this.plate(
+      m,
+      [
+        [l + cut, b],
+        [r - cut, b],
+        [r, b + cut],
+        [r, t - cut],
+        [r - cut, t],
+        [l + cut, t],
+        [l, t - cut],
+        [l, b + cut],
+      ],
+      z,
+      z,
+    );
+  }
+
+  beam(m: Finish, x: number, y: number, u: number, v: number, z: number, width: number, depth: number): void {
+    const k = width / (2 * Math.hypot(u - x, v - y)),
+      a = (y - v) * k,
+      b = (u - x) * k;
+    this.plate(
+      m,
+      [
+        [x - a, y - b],
+        [u - a, v - b],
+        [u + a, v + b],
+        [x + a, y + b],
+      ],
+      z - depth / 2,
+      z + depth / 2,
+      true,
+    );
+  }
+
+  // Lathe a profile specified as [axial position, radius, finish to next
+  // point]. A reversal along the axis forms the inside of a duct or ring.
+  lathe(axis: 'x' | 'y' | 'z', centre: Readonly<Point>, n: number, profile: [number, number, Finish?][], half = false): void {
+    const [x, y, z] = centre;
+    const rings = profile.map(([h, r]) =>
+      Array.from({ length: n + 1 }, (_, i): Point => {
+        const theta = ((half ? Math.PI : 2 * Math.PI) * i) / n;
+        const a = r * Math.cos(theta),
+          b = r * Math.sin(theta);
+        if (axis === 'y') return [x - a, y + h, z + b];
+        if (axis === 'x') return [x + h, y + a, z + b];
+        return [x + a, y + b, z + h];
+      }),
+    );
+    for (let j = 1; j < rings.length; j++) {
+      const a = rings[j - 1],
+        b = rings[j],
+        m = profile[j - 1][2]!;
+      for (let i = 0; i < n; i++) {
+        const points = [a[i], a[i + 1], b[i + 1], b[i]];
+        if (!profile[j][1]) points.pop();
+        if (!profile[j - 1][1]) points.shift();
+        this.face(m, ...points);
+      }
+    }
+  }
+
+  pipe(m: Finish, axis: 'x' | 'y' | 'z', centre: Readonly<Point>, r: number, length: number, sides = 8): void {
+    this.lathe(axis, centre, sides, [
+      [-length / 2, r, m],
+      [length / 2, r],
+    ]);
+  }
+
+  // Stencilled serial digits, painted directly on the host plate.
+  number(value: string, x: number, y: number, z: number, size: number, m: Finish = 'ink'): void {
+    const segments = [0x77, 0x24, 0x5d, 0x6d, 0x2e, 0x6b, 0x7b, 0x25, 0x7f, 0x6f];
+    for (let i = 0; i < value.length; i++) {
+      const cx = x + (i - (value.length - 1) / 2) * size * 0.77;
+      const mask = segments[Number(value[i])];
+      for (let j = 0; j < 7; j++) {
+        if (!(mask & (1 << j))) continue;
+        const h = j % 3 === 0;
+        this.panel(
+          m,
+          cx + (h ? 0 : j % 3 === 1 ? -0.25 : 0.25) * size,
+          y + (h ? 1 - j / 3 : j < 3 ? 0.5 : -0.5) * size * 0.5,
+          z,
+          (h ? 0.45 : 0.135) * size,
+          (h ? 0.13 : 0.34) * size,
+        );
+      }
+    }
+  }
+}

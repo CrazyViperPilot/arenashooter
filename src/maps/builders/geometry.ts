@@ -3,6 +3,8 @@
 // faces subdivided to <= `cell` metres (2 m greybox, 1 m when baking), stairs as visual steps, edge-glow strips, pickup pedestals.
 // `buildMapGeometry(map, { cull: true })` drops face cells that are buried inside another solid prim (hidden-face culling)
 // and compacts the vertex buffers.
+import { foundryDetails } from './foundryDetails';
+import type { Face } from './steelwork';
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import type { Vec3T } from '../../core/types';
 import { brushFromBox, brushFromCylinder, brushFromObb, brushFromRamp, type Brush } from '../../sim/collision/Brush';
@@ -24,6 +26,7 @@ class Acc {
   uv: number[] = [];
   idx: number[] = [];
   glow: number[] = [];
+  tint: V3[] = [];
   get vertexCount(): number {
     return this.pos.length / 3;
   }
@@ -65,7 +68,7 @@ function pushVertex(acc: Acc, p: V3, n: V3, uvScale: number, boxUv: boolean): nu
  * Adds a planar triangle or parallelogram (p0,p1,p2,p3: p0->p1 is the u axis, p0->p3 the v axis), subdivided to <= MAX_CELL.
  * `outward` decides which side is the front face (works for non-convex prims such as stairs).
  */
-function addPoly(acc: Acc, pts: V3[], outward: V3, uvScale: number): void {
+function addPoly(acc: Acc, pts: V3[], outward: V3, uvScale: number, coarse = false): void {
   const p0 = pts[0];
   const p1 = pts[1];
   const pLast = pts.length === 4 ? pts[3] : pts[2];
@@ -84,8 +87,8 @@ function addPoly(acc: Acc, pts: V3[], outward: V3, uvScale: number): void {
 
   const at3 = (s: number, t: number): V3 => [p0[0] + e1[0] * s + e2[0] * t, p0[1] + e1[1] * s + e2[1] * t, p0[2] + e1[2] * s + e2[2] * t];
   if (pts.length === 4) {
-    const nu = cellsFor(Math.hypot(e1[0], e1[1], e1[2]));
-    const nv = cellsFor(Math.hypot(e2[0], e2[1], e2[2]));
+    const nu = coarse ? 1 : cellsFor(Math.hypot(e1[0], e1[1], e1[2]));
+    const nv = coarse ? 1 : cellsFor(Math.hypot(e2[0], e2[1], e2[2]));
     const base = acc.vertexCount;
     for (let j = 0; j <= nv; j++) {
       for (let i = 0; i <= nu; i++) pushVertex(acc, at3(i / nu, j / nv), n, uvScale, true);
@@ -131,22 +134,25 @@ function addPoly(acc: Acc, pts: V3[], outward: V3, uvScale: number): void {
 type Xf = (p: V3) => V3;
 
 /** Six faces of an axis-aligned box in local space, mapped through `xf` (identity for plain boxes). */
-function addBoxFaces(acc: Acc, min: Vec3T, max: Vec3T, uvScale: number, xf?: Xf): void {
+function addBoxFaces(acc: Acc, min: Vec3T, max: Vec3T, uvScale: number, xf?: Xf, skirt = acc, roomFace?: Prim['roomFace']): void {
   const [x0, y0, z0] = min;
   const [x1, y1, z1] = max;
   const f = (p: V3): V3 => (xf ? xf(p) : p);
   const c = f([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
-  const quad = (a: V3, b: V3, cc: V3, d: V3): void => {
+  const quad = (side: string, a: V3, b: V3, cc: V3, d: V3): void => {
+    // A solid shell also needs closed exterior faces for top-down views.
+    // Only the room side needs the full light grid.
+    const coarse = roomFace !== undefined && side !== roomFace;
     const pts = [f(a), f(b), f(cc), f(d)];
     const fc: V3 = [(pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2, (pts[0][2] + pts[2][2]) / 2];
-    addPoly(acc, pts, [fc[0] - c[0], fc[1] - c[1], fc[2] - c[2]], uvScale);
+    addPoly(side === '+y' ? acc : skirt, pts, [fc[0] - c[0], fc[1] - c[1], fc[2] - c[2]], uvScale, coarse);
   };
-  quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]); // -x
-  quad([x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]); // +x
-  quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]); // -y
-  quad([x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]); // +y
-  quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]); // -z
-  quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); // +z
+  quad('-x', [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]); // -x
+  quad('+x', [x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]); // +x
+  quad('-y', [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]); // -y
+  quad('+y', [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]); // +y
+  quad('-z', [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]); // -z
+  quad('+z', [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); // +z
 }
 
 /** Thin emissive strips along the four top edges of a (possibly rotated) box. */
@@ -194,7 +200,7 @@ function addRamp(acc: Acc, p: RampPrim, uvScale: number): void {
   addPoly(acc, [W(0, 1, y0), W(1, 1, y0), W(1, 1, y1)], dW, uvScale);
 }
 
-function addStairs(acc: Acc, p: StairsPrim, uvScale: number): void {
+function addStairs(skirt: Acc, p: StairsPrim, uvScale: number, acc = skirt): void {
   const W = wedgeMapper(p);
   const y0 = p.min[1];
   const y1 = p.max[1];
@@ -203,16 +209,16 @@ function addStairs(acc: Acc, p: StairsPrim, uvScale: number): void {
   const dT = sub(W(1, 0, 0), W(0, 0, 0));
   const dW = sub(W(0, 1, 0), W(0, 0, 0));
   const neg = (v: V3): V3 => [-v[0], -v[1], -v[2]];
-  addPoly(acc, [W(0, 0, y0), W(1, 0, y0), W(1, 1, y0), W(0, 1, y0)], [0, -1, 0], uvScale);
-  addPoly(acc, [W(1, 0, y0), W(1, 1, y0), W(1, 1, y1), W(1, 0, y1)], dT, uvScale);
+  addPoly(skirt, [W(0, 0, y0), W(1, 0, y0), W(1, 1, y0), W(0, 1, y0)], [0, -1, 0], uvScale);
+  addPoly(skirt, [W(1, 0, y0), W(1, 1, y0), W(1, 1, y1), W(1, 0, y1)], dT, uvScale);
   for (let i = 0; i < n; i++) {
     const t0 = i / n;
     const t1 = (i + 1) / n;
     const yi = y0 + (i + 1) * hs;
     addPoly(acc, [W(t0, 0, yi), W(t1, 0, yi), W(t1, 1, yi), W(t0, 1, yi)], [0, 1, 0], uvScale); // tread
-    addPoly(acc, [W(t0, 0, yi - hs), W(t0, 1, yi - hs), W(t0, 1, yi), W(t0, 0, yi)], neg(dT), uvScale); // riser
-    addPoly(acc, [W(t0, 0, y0), W(t1, 0, y0), W(t1, 0, yi), W(t0, 0, yi)], neg(dW), uvScale);
-    addPoly(acc, [W(t0, 1, y0), W(t1, 1, y0), W(t1, 1, yi), W(t0, 1, yi)], dW, uvScale);
+    addPoly(skirt, [W(t0, 0, yi - hs), W(t0, 1, yi - hs), W(t0, 1, yi), W(t0, 0, yi)], neg(dT), uvScale); // riser
+    addPoly(skirt, [W(t0, 0, y0), W(t1, 0, y0), W(t1, 0, yi), W(t0, 0, yi)], neg(dW), uvScale);
+    addPoly(skirt, [W(t0, 1, y0), W(t1, 1, y0), W(t1, 1, yi), W(t0, 1, yi)], dW, uvScale);
   }
 }
 
@@ -305,15 +311,16 @@ export function slotAcc(slots: Map<MatSlot, Acc>, slot: MatSlot): Acc {
 function addPrim(slots: Map<MatSlot, Acc>, p: Prim): void {
   if (p.visible === false) return;
   const acc = slotAcc(slots, p.mat);
+  const skirt = p.skirt ? slotAcc(slots, p.skirt) : acc;
   const first = acc.vertexCount;
   const uvScale = p.uvScale ?? DEFAULT_UV_SCALE;
   switch (p.kind) {
     case 'box':
-      addBoxFaces(acc, p.min, p.max, uvScale);
+      addBoxFaces(acc, p.min, p.max, uvScale, undefined, skirt, p.roomFace);
       if (p.edgeGlow) addEdgeGlow(slotAcc(slots, 'trim'), p.min, p.max, uvScale);
       break;
     case 'ramp': addRamp(acc, p, uvScale); break;
-    case 'stairs': addStairs(acc, p, uvScale); break;
+    case 'stairs': addStairs(skirt, p, uvScale, acc); break;
     case 'cylinder': addCylinder(acc, p, uvScale); break;
     case 'obb': addObb(acc, slotAcc(slots, 'trim'), p, uvScale); break;
   }
@@ -346,6 +353,7 @@ function toGeometry(acc: Acc): BufferGeometry {
   for (let i = 0; i < total; i++) {
     const m = remap[i] as number;
     if (m < 0) continue;
+    if (acc.tint[i]) colors.set(acc.tint[i], m * 3);
     if (acc.glow[i] !== undefined) colors.fill(acc.glow[i]!, m * 3, m * 3 + 3);
     pos[m * 3] = acc.pos[i * 3] as number; pos[m * 3 + 1] = acc.pos[i * 3 + 1] as number; pos[m * 3 + 2] = acc.pos[i * 3 + 2] as number;
     nor[m * 3] = acc.nor[i * 3] as number; nor[m * 3 + 1] = acc.nor[i * 3 + 1] as number; nor[m * 3 + 2] = acc.nor[i * 3 + 2] as number;
@@ -405,6 +413,22 @@ export function buildSolidWorld(map: MapDef): CollisionWorld {
   return new CollisionWorld(brushes, 4);
 }
 
+// Fabricated details are already tessellated by part. Keep their face
+// boundaries sharp and their cost independent of the light grid.
+function detailWriter(slots: Map<MatSlot, Acc>): Face {
+  return (slot, tint, points) => {
+    const acc = slotAcc(slots, slot);
+    const base = acc.vertexCount;
+    const a = sub(points[1], points[0]), b = sub(points[2], points[0]);
+    const n: V3 = [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const length = Math.hypot(...n);
+    if (length < 1e-9) return;
+    n[0] /= length; n[1] /= length; n[2] /= length;
+    for (const p of points) acc.tint[pushVertex(acc, p, n, 2, true)] = tint;
+    for (let i=2; i<points.length; i++) acc.idx.push(base,base+i-1,base+i);
+  };
+}
+
 export interface GeometryOptions {
   /** Maximum face cell size in metres (default `MAX_CELL` = 2; the bake path uses 1). */
   cell?: number;
@@ -420,6 +444,7 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
   solidWorld = opts.cull === true ? (opts.world ?? buildSolidWorld(map)) : null;
   try {
     for (const p of map.prims) addPrim(slots, p);
+    if (map.id === 'foundry') foundryDetails(map, detailWriter(slots), cellSize < 2);
     for (const spot of map.pickups) addPedestal(slots, spot);
   } finally {
     cellSize = MAX_CELL;

@@ -13,6 +13,21 @@ mkdirSync(dir, { recursive: true });
 // Eye, target, optional bot positions on the floor. Seven weapon poses in the staged crossfire.
 const shots = {
   foundry: {
+    furnace: [[1,8.5,0],[0,6.9,-20]],
+    fans: [[2,8.55,0],[0,7.3,20]],
+    cargo: [[-6,8.5,-1],[-20,6.5,3]],
+    pressure: [[7,8.5,0],[20,6,-5]],
+    casting: [[1,-0.95,1],[0.2,-1,-5.7]],
+    overview: [[-14,5,14],[1,5,-12]],
+    ceiling: [[0,2,6],[1,11,-7]],
+    hearth: [[-4.1,5.1,-7.2],[0,7.2,-19]],
+    refinery: [[7.35,1.58,4.6],[-1.3,4.06,-14]],
+    hoist: [[-7,5.05,16],[3,8.05,12.85]],
+    // Head cameras at the nearest fixed tick to each launch apex.
+    pitNorth: [[-3,11.6003,-1.3043],[-1,7,0]],
+    pitSouth: [[3,11.6003,1.3043],[1,7,0]],
+    cornerNE: [[15.3432,7.6005,-15.3432],[17.5,3.5,-17.5]],
+    cornerSW: [[-15.3432,7.6005,15.3432],[-17.5,3.5,17.5]],
     bridge: [[-12.5,1.6,5],[0,5,0]],
     pit: [[16.5,5.2,9],[-1,-1,0]],
     up: [[-4,-1,3],[1,1,-5]],

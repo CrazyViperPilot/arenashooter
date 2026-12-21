@@ -35,6 +35,8 @@ export interface BakeStats {
 /** Slots that stay unlit-bright (glow). */
 const NO_BAKE: ReadonlySet<MatSlot> = new Set<MatSlot>(['trim', 'pad', 'accent']);
 
+// Preserve authored paint across repeated bakes without an extra GPU attribute.
+const paint = new WeakMap<BufferGeometry, Float32Array | null>();
 const SIDE_RAYS = 8;
 const SIDE_ELEV = 0.55; // sin of the elevation of the ring rays above the surface plane (≈ 33°)
 const _tr = createTrace();
@@ -105,6 +107,11 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
     const pa = pos.array as Float32Array;
     const na = nor.array as Float32Array;
     const ca = col.array as Float32Array;
+    let tint = paint.get(geo);
+    if (tint === undefined && map.id === 'foundry') {
+      tint = ca.some(c => c !== 1) ? ca.slice() : null;
+      paint.set(geo, tint);
+    }
     const n = pos.count;
     for (let v = 0; v < n; v++) {
       const px = pa[v * 3] as number, py = pa[v * 3 + 1] as number, pz = pa[v * 3 + 2] as number;
@@ -139,13 +146,18 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
       // Carbon deposits collect low in the pit, ceramic stays cleaner.
       const patina = profile ? Math.sin(px * 0.57 + py * 0.74) * Math.cos(pz * 0.43 - py * 0.28) : 0;
       const wear = map.theme === 'reactor' ? 0.055 : 0.135;
+      const chimney = map.id === 'foundry' && pz < -16 && py > 9
+        ? 0.12 * (py - 9) * Math.max(0, 1 - Math.abs(px) / 6) : 0;
       const soot = map.theme === 'foundry' && py < 0 ? 0.08 * Math.max(-2.5, py) : 0;
-      const fill = (1 - canopyStrength * shelter) * (ny < -0.5 ? 0.72 : 1) * (1 + wear * patina + soot);
+      const fill = (1 - canopyStrength * shelter) * (ny < -0.5 ? 0.72 : 1) * (1 + wear * patina + soot - chimney);
       if (ao < aoMin) aoMin = ao;
       if (ao > aoMax) aoMax = ao;
 
-      // Local lights.
-      let lr = 0, lg = 0, lb = 0;
+      // Warm reflected colour on the refractory jacket, limited to the
+      // vessel and its fittings. No new fixtures or shadow rays.
+      const heat = map.id === 'foundry' && pz < -15 && py > 6 && py < 11
+        ? Math.max(0, 1 - Math.abs(py - 8.5) * 0.4) * Math.max(0, Math.min(1, 6 - Math.abs(px))) : 0;
+      let lr = heat * 1.16, lg = heat * 0.18, lb = 0;
       for (let li = 0; li < lights.length; li++) {
         const L = lights[li]!;
         const dx = L.x - px, dy = L.y - py, dz = L.z - pz;
@@ -163,9 +175,9 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
         lg += L.g * w;
         lb += L.b * w;
       }
-      const r = compress(ao * (fill * base[0] + lr), maxValue);
-      const g = compress(ao * (fill * base[1] + lg), maxValue);
-      const b = compress(ao * (fill * base[2] + lb), maxValue);
+      const r = compress(ao * (fill * base[0] + lr) * (tint?.[v * 3 + 0] ?? 1), maxValue);
+      const g = compress(ao * (fill * base[1] + lg) * (tint?.[v * 3 + 1] ?? 1), maxValue);
+      const b = compress(ao * (fill * base[2] + lb) * (tint?.[v * 3 + 2] ?? 1), maxValue);
       ca[v * 3] = r;
       ca[v * 3 + 1] = g;
       ca[v * 3 + 2] = b;

@@ -35,7 +35,7 @@ const BRIDGE_HALF_W = 1.5;
 const BRIDGE_X = 10;
 const RAIL_H = 1.1; // invisible clip height (jump apex is 0.81 m)
 
-/** Invisible clip brush + visible rail along an edge, with gaps left open on purpose. */
+/** Clip brush driving the steel handrail along an edge, with gaps left open on purpose. */
 function edge(axis: 'x' | 'z', fixed: number, from: number, to: number, baseY: number, inward: 1 | -1, gaps: ReadonlyArray<readonly [number, number]> = []): Prim[] {
   const out: Prim[] = [];
   const spans: Array<[number, number]> = [];
@@ -47,29 +47,15 @@ function edge(axis: 'x' | 'z', fixed: number, from: number, to: number, baseY: n
   if (cur < to) spans.push([cur, to]);
   const c0 = fixed + (inward === 1 ? 0 : -0.2);
   const c1 = fixed + (inward === 1 ? 0.2 : 0);
-  const r0 = fixed + inward * 0.05 - 0.03;
-  const r1 = fixed + inward * 0.05 + 0.03;
   for (const [a, b] of spans) {
-    if (axis === 'x') {
-      out.push(box([a, baseY, c0], [b, baseY + RAIL_H, c1], 'metal', { visible: false }));
-      out.push(box([a, baseY + 1.0, r0], [b, baseY + 1.06, r1], 'trim', { collide: false }));
-    } else {
-      out.push(box([c0, baseY, a], [c1, baseY + RAIL_H, b], 'metal', { visible: false }));
-      out.push(box([r0, baseY + 1.0, a], [r1, baseY + 1.06, b], 'trim', { collide: false }));
-    }
-    const n = Math.max(1, Math.round((b - a) / 4));
-    for (let i = 0; i <= n; i++) {
-      const t = a + ((b - a) * i) / n;
-      const p0 = fixed + inward * 0.05 - 0.04;
-      const p1 = fixed + inward * 0.05 + 0.04;
-      if (axis === 'x') out.push(box([t - 0.04, baseY, p0], [t + 0.04, baseY + 1.0, p1], 'dark', { collide: false }));
-      else out.push(box([p0, baseY, t - 0.04], [p1, baseY + 1.0, t + 0.04], 'dark', { collide: false }));
-    }
+    out.push(axis === 'x'
+      ? box([a, baseY, c0], [b, baseY + RAIL_H, c1], 'metal', { visible: false })
+      : box([c0, baseY, a], [c1, baseY + RAIL_H, b], 'metal', { visible: false }));
   }
   return out;
 }
 
-/** Stepped clip + glowing rail along both sides of a straight stair flight (x direction), z in [-1.5, 1.5]. */
+/** Stepped clip under a continuous rail along both sides of a straight stair flight (x direction), z in [-1.5, 1.5]. */
 function stairSides(x0: number, x1: number, y0: number, y1: number): Prim[] {
   const out: Prim[] = [];
   const n = 6;
@@ -83,7 +69,6 @@ function stairSides(x0: number, x1: number, y0: number, y1: number): Prim[] {
       const z0 = s === 1 ? BRIDGE_HALF_W : -BRIDGE_HALF_W - 0.1;
       const z1 = s === 1 ? BRIDGE_HALF_W + 0.1 : -BRIDGE_HALF_W;
       out.push(box([Math.min(a, b), lo, z0], [Math.max(a, b), hi + RAIL_H, z1], 'metal', { visible: false }));
-      out.push(box([Math.min(a, b), hi + 1.0, z0], [Math.max(a, b), hi + 1.06, z1], 'trim', { collide: false }));
     }
   }
   return out;
@@ -109,11 +94,11 @@ const half: Prim[] = [
   // Slag channel along the pit's north wall (emissive, visual only).
   box([-PIT_X + 0.3, PIT_Y, -PIT_Z + 0.2], [PIT_X - 0.3, PIT_Y + 0.04, -PIT_Z + 0.8], 'trim', { glow: 2.5, collide: false }),
   // Pit cover block (west-south of the rocket).
-  box([-6, PIT_Y, 2.8], [-4.4, PIT_Y + 1.4, 4.2], 'metal', { edgeGlow: true }),
+  box([-6, PIT_Y, 2.8], [-4.4, PIT_Y + 1.4, 4.2], 'metal'),
 
   // Catwalk decks (west column full length, north row between the columns).
-  box([-H, DECK_Y - DECK_T, -H], [-DECK_IN, DECK_Y, H], 'grate'),
-  box([-DECK_IN, DECK_Y - DECK_T, -H], [DECK_IN, DECK_Y, -DECK_IN], 'grate'),
+  box([-H, DECK_Y - DECK_T, -H], [-DECK_IN, DECK_Y, H], 'grate', { skirt: 'dark' }),
+  box([-DECK_IN, DECK_Y - DECK_T, -H], [DECK_IN, DECK_Y, -DECK_IN], 'grate', { skirt: 'dark' }),
   // Deck supports (under the inner edge).
   cylinder([-16.6, 0, -12], 0.35, DECK_Y - DECK_T, 'dark', { sides: 8 }),
   cylinder([-16.6, 0, 12], 0.35, DECK_Y - DECK_T, 'dark', { sides: 8 }),
@@ -122,45 +107,32 @@ const half: Prim[] = [
   // Catwalk rails + clips; gaps: bridge stairs, SW pad corner, drop gap (west); NW ramp, NE pad corner, drop gap (north).
   ...edge('z', -DECK_IN, -DECK_IN, DECK_IN, DECK_Y, -1, [[-1.6, 1.6], [13, 16], [6, 9]]),
   ...edge('x', -DECK_IN, -DECK_IN, DECK_IN, DECK_Y, -1, [[-16, -12], [13, 16], [5.5, 8.5]]),
-  // Deck cover blocks (waist-high crates with glowing edge): west (±6) and north (±5.5).
-  box([-18.6, DECK_Y, -6.6], [-17.4, DECK_Y + 1.4, -5.4], 'metal', { edgeGlow: true }),
-  box([-18.6, DECK_Y, 5.4], [-17.4, DECK_Y + 1.4, 6.6], 'metal', { edgeGlow: true }),
-  box([-6.2, DECK_Y, -18.6], [-4.8, DECK_Y + 1.4, -17.4], 'metal', { edgeGlow: true }),
-  box([4.8, DECK_Y, -18.6], [6.2, DECK_Y + 1.4, -17.4], 'metal', { edgeGlow: true }),
+  // Deck cover blocks (waist-high crates with corner guards): west (±6) and north (±5.5).
+  box([-18.6, DECK_Y, -6.6], [-17.4, DECK_Y + 1.4, -5.4], 'metal'),
+  box([-18.6, DECK_Y, 5.4], [-17.4, DECK_Y + 1.4, 6.6], 'metal'),
+  box([-6.2, DECK_Y, -18.6], [-4.8, DECK_Y + 1.4, -17.4], 'metal'),
+  box([4.8, DECK_Y, -18.6], [6.2, DECK_Y + 1.4, -17.4], 'metal'),
   // Heavy-armor bay (north): hazard dais + canopy; the south bay (light armor) is the rotated copy.
-  box([-3, DECK_Y, -19.5], [3, DECK_Y + 0.04, -16.8], 'hazard', { collide: false }),
+  box([-1.65, DECK_Y, -18.9], [1.65, DECK_Y + 0.025, -17.1], 'hazard', { collide: false }),
   box([-4, DECK_Y + 3.2, -H], [4, DECK_Y + 3.6, -17.2], 'dark'),
-  box([-3.8, DECK_Y + 3.15, -19.8], [3.8, DECK_Y + 3.2, -17.4], 'trim', { glow: 1.65, collide: false }),
+  box([-1.85, DECK_Y + 3.15, -18.24], [1.85, DECK_Y + 3.2, -17.76], 'trim', { glow: 1.65, collide: false }),
 
   // NW ramp: floor (z = -9) up to the north catwalk (z = -16); 7 m run for 3.5 m rise (26.6°).
   ramp([-16, 0, -16], [-12, DECK_Y, -9], '-z', 'floor', { edgeGlow: true }),
 
   // Bridge stairs (west flight): catwalk (x = -16) up to the bridge (x = -10); rise 3.5 over 6 m (30.3°).
-  stairs([-16, DECK_Y, -BRIDGE_HALF_W], [-BRIDGE_X, BRIDGE_Y, BRIDGE_HALF_W], '+x', 14, 'grate'),
+  stairs([-16, DECK_Y, -BRIDGE_HALF_W], [-BRIDGE_X, BRIDGE_Y, BRIDGE_HALF_W], '+x', 14, 'grate', { skirt: 'dark' }),
   box([-11, 0, -BRIDGE_HALF_W], [-BRIDGE_X, DECK_Y, BRIDGE_HALF_W], 'dark'), // support under the high end
   ...stairSides(-16, -BRIDGE_X, DECK_Y, BRIDGE_Y),
 
   // Floor cover: pillars (r 0.8) at (-9, -9) and (9, -9); shield wall north of the pit; crate cluster in the west.
   cylinder([-9, 0, -9], 0.8, WALL_TOP, 'dark', { sides: 10 }),
   cylinder([9, 0, -9], 0.8, WALL_TOP, 'dark', { sides: 10 }),
-  cylinder([-9, 1.2, -9], 0.9, 0.15, 'trim', { sides: 10, glow: 0.34, collide: false }),
-  cylinder([9, 1.2, -9], 0.9, 0.15, 'trim', { sides: 10, glow: 0.34, collide: false }),
-  cylinder([-9, 9, -9], 0.9, 0.15, 'trim', { sides: 10, glow: 0.34, collide: false }),
-  cylinder([9, 9, -9], 0.9, 0.15, 'trim', { sides: 10, glow: 0.34, collide: false }),
-  box([-5, 0, -9.3], [-2, 1.4, -8.7], 'metal', { edgeGlow: true }),
-  box([-15.5, 0, 3], [-13.5, 1.4, 5], 'metal', { edgeGlow: true }),
-  box([-12, 0, 6.2], [-10, 1.4, 8.2], 'dark', { edgeGlow: true }),
-  box([-10.7, 0, 2.6], [-9.3, 1.4, 3.9], 'metal', { edgeGlow: true }),
+  box([-5, 0, -9.3], [-2, 1.4, -8.7], 'metal'),
+  box([-15.5, 0, 3], [-13.5, 1.4, 5], 'metal'),
+  box([-12, 0, 6.2], [-10, 1.4, 8.2], 'dark'),
+  box([-10.7, 0, 2.6], [-9.3, 1.4, 3.9], 'metal'),
 
-  // Outer wall ribs along the north and west walls (every 8 m). Visual only (T5.4 soak: the rib at 16 m pinned strafing bots against
-  // the outer wall of the catwalk, 5 stuck events in 30 min; 0.4 m of rib is not worth a collider).
-  ...[-16, -8, 0, 8, 16].flatMap((t) => [
-    box([t - 0.3, 0, -H], [t + 0.3, WALL_TOP, -H + 0.4], 'dark', { collide: false }),
-    box([-H, 0, t - 0.3], [-H + 0.4, WALL_TOP, t + 0.3], 'dark', { collide: false }),
-  ]),
-  // Emissive wall bands.
-  box([-H, 9, -H + 0.4], [H, 9.3, -H + 0.45], 'trim', { glow: 0.34, collide: false }),
-  box([-H + 0.4, 9, -H], [-H + 0.45, 9.3, H], 'trim', { glow: 0.34, collide: false }),
   // Recessed banks with dark housings and a break between each pair.
   ...[-15, -6, 0, 6, 15].flatMap(t => [
     box([t - 2.05, 11.82, -12.56], [t + 2.05, 12, -11.44], 'dark', { collide: false }),
@@ -169,26 +141,25 @@ const half: Prim[] = [
   ...[-6, 0, 6].map(z => box([-12.2, 11.82, z - 1.9], [-11.8, 11.91, z + 1.9], 'accent', { collide: false })),
   box([-18, 2.96, -0.2], [-16.4, 3.1, 0.2], 'trim', { glow: 2, collide: false }),
   box([-0.2, 2.96, -19], [0.2, 3.1, -17], 'trim', { glow: 2, collide: false }),
-  box([-7.8, 11.85, -0.3], [-6.2, 12, 0.3], 'accent', { glow: 2, collide: false }),
+  box([-7.8, 11.94, -0.3], [-6.2, 12, 0.3], 'accent', { glow: 2, collide: false }),
 ];
 
 const bridgeAndShell: Prim[] = [
   // Pit floor (stairs rest on it) and the bridge slab over it.
   box([-PIT_X - PIT_WALL_T, PIT_Y - 0.5, -PIT_Z], [PIT_X + PIT_WALL_T, PIT_Y, PIT_Z], 'floor'),
-  box([-BRIDGE_X, BRIDGE_Y - 1, -BRIDGE_HALF_W], [BRIDGE_X, BRIDGE_Y, BRIDGE_HALF_W], 'grate'),
-  box([-BRIDGE_X, BRIDGE_Y - 1.02, -0.2], [BRIDGE_X, BRIDGE_Y - 1, 0.2], 'accent', { glow: 0.65, collide: false }),
+  box([-BRIDGE_X, BRIDGE_Y - 1, -BRIDGE_HALF_W], [BRIDGE_X, BRIDGE_Y, BRIDGE_HALF_W], 'grate', { skirt: 'dark' }),
   // Bridge side clips + rails with two drop gaps per side (over the pit, away from the mega).
   ...edge('x', -BRIDGE_HALF_W - 0.0, -BRIDGE_X, BRIDGE_X, BRIDGE_Y, 1, [[-6.5, -4], [4, 6.5]]),
   ...edge('x', BRIDGE_HALF_W, -BRIDGE_X, BRIDGE_X, BRIDGE_Y, -1, [[-6.5, -4], [4, 6.5]]),
   // Outer walls (inner face at ±20) and roof.
-  box([-H - WALL_T, -0.5, -H - WALL_T], [H + WALL_T, WALL_TOP, -H], 'wall'),
-  box([-H - WALL_T, -0.5, H], [H + WALL_T, WALL_TOP, H + WALL_T], 'wall'),
-  box([-H - WALL_T, -0.5, -H], [-H, WALL_TOP, H], 'wall'),
-  box([H, -0.5, -H], [H + WALL_T, WALL_TOP, H], 'wall'),
-  box([-H - WALL_T, WALL_TOP, -H - WALL_T], [H + WALL_T, WALL_TOP + 0.5, H + WALL_T], 'dark'),
+  box([-H - WALL_T, -0.5, -H - WALL_T], [H + WALL_T, WALL_TOP, -H], 'wall', { roomFace: '+z' }),
+  box([-H - WALL_T, -0.5, H], [H + WALL_T, WALL_TOP, H + WALL_T], 'wall', { roomFace: '-z' }),
+  box([-H - WALL_T, -0.5, -H], [-H, WALL_TOP, H], 'wall', { roomFace: '+x' }),
+  box([H, -0.5, -H], [H + WALL_T, WALL_TOP, H], 'wall', { roomFace: '-x' }),
+  box([-H - WALL_T, WALL_TOP, -H - WALL_T], [H + WALL_T, WALL_TOP + 0.5, H + WALL_T], 'dark', { roomFace: '-y' }),
 ];
 
-// Rotated halves: south + east features, ribs, rails, pit east stairs, SE ramp, east bridge stairs...
+// Rotated halves: south + east features, clips, pit east stairs, SE ramp, east bridge stairs...
 const rotated = rotate180(half);
 
 const prims: Prim[] = [...half, ...rotated, ...bridgeAndShell];

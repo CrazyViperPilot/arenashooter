@@ -4,7 +4,10 @@ import { deepStrictEqual } from 'node:assert';
 import { resolve } from 'node:path';
 import { createServer } from 'vite';
 
-if (!process.argv[2]) throw Error('Usage: node scripts/lighting-benchmark.mjs <reference checkout>');
+if (!process.argv[2]) throw Error('Usage: node scripts/lighting-benchmark.mjs <reference checkout> [--check-layout]');
+// Layout-only verification also compares nav and lights. Package 3's
+// timing mode still permits intentional lighting changes.
+const layoutOnly = process.argv.includes('--check-layout');
 const ids = ['foundry', 'reactor', 'spire'];
 const profiles = ['performance', 'balanced', 'quality'];
 const versions = [];
@@ -18,7 +21,9 @@ async function read(root) {
     const { MAPS } = await server.ssrLoadModule('/src/maps/registry.ts');
     const { buildColliders } = await server.ssrLoadModule('/src/maps/builders/colliders.ts');
     const { LevelView } = await server.ssrLoadModule('/src/render/LevelView.ts');
-    return { MAPS, buildColliders, LevelView };
+    const { generateNavGraph } = await server.ssrLoadModule('/src/ai/navgraph/generate.ts');
+    const { CollisionWorld } = await server.ssrLoadModule('/src/sim/collision/CollisionWorld.ts');
+    return { MAPS, buildColliders, LevelView, generateNavGraph, CollisionWorld };
   } finally {
     await server.close();
   }
@@ -26,14 +31,22 @@ async function read(root) {
 
 versions.push(await read(resolve(process.argv[2])), await read(process.cwd()));
 for (const id of ids) {
-  const snapshots = versions.map(({ MAPS, buildColliders }) => {
+  const snapshots = versions.map(({ MAPS, buildColliders, generateNavGraph, CollisionWorld }) => {
     const { prims, lights, ...gameplay } = MAPS[id];
+    const brushes = buildColliders(MAPS[id]);
+    if (layoutOnly) {
+      const { nodes, links } = generateNavGraph(MAPS[id], new CollisionWorld(brushes));
+      Object.assign(gameplay, { lights, nodes, links });
+    }
     // Compare actual generated brushes and data across independent module instances.
-    return JSON.parse(JSON.stringify({ ...gameplay, brushes: buildColliders(MAPS[id]) }));
+    return JSON.parse(JSON.stringify({ ...gameplay, brushes }));
   });
   deepStrictEqual(snapshots[0], snapshots[1], id + ' gameplay or collision changed');
   console.log(id, snapshots[0].brushes.length, 'unchanged collision brushes');
+  if (layoutOnly) console.log(id, snapshots[0].nodes.length, 'nodes,', snapshots[0].links.length, 'links unchanged');
 }
+
+if (layoutOnly) process.exit(0);
 
 const samples = [];
 for (let run = 0; run < 8; run++) {

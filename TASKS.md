@@ -318,6 +318,12 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Capture and visually review [paired lighting plates](docs/lighting-materials/README.md) with `npm run screenshots:lighting`, plus movement, animation and range checks.
 - [ ] Measure sustained 72 Hz Balanced and 90 Hz Performance on Quest 3. Verify stereo highlights, temporal aliasing, actual GPU memory, load times, first XR shaders and thermal stability with seven bots.
 
+## Graphics package 4 — SLAGWORKS industrial redesign
+
+- [x] Build four landmark walls, a stationary gantry, reinforced bridge, supports, rails, covers and slag troughs within eight static batches.
+- [x] Compare collision, navigation, gameplay data and all four pad flights with the package 3 baseline. Record [paired screenshots and budgets](docs/slagworks/README.md).
+- [ ] Verify sustained headset performance and stereo comfort on Quest 3 with seven bots.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

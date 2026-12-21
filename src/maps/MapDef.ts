@@ -11,6 +11,8 @@ export interface PrimBase {
   visible?: boolean; // default true; false = invisible clip brush (railings, smoothing)
   glow?: number; // linear intensity multiplier for trim / accent geometry
   edgeGlow?: boolean; // builder adds emissive 'trim' strips along the top outer edges
+  skirt?: MatSlot; // box sides and underside, stair risers and stringers. Collision uses mat.
+  roomFace?: RampDir | '-y'; // sealed shell boxes only. Keep the whole brush for movement and AO.
   uvScale?: number; // texture metres per repeat, default 2
 }
 export interface BoxPrim extends PrimBase { kind: 'box'; min: Vec3T; max: Vec3T }

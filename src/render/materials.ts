@@ -31,13 +31,17 @@ uniform float uLvlKind;
 float levelAnim(vec3 p) {
   if (uLvlKind < 0.5) return 1.0;
   if (uLvlKind < 1.5) {
-    // slag: channels glow and flicker below y = -1, everything else shimmers faintly (heat haze)
-    float pit = 1.0 - smoothstep(-2.3, -1.0, p.y);
-    float w = sin(p.x * 0.9 + uLvlTime * 1.4) * sin(p.z * 1.1 - uLvlTime * 1.1);
-    float centre = 1.0 - smoothstep(0.0, 0.29, abs(abs(p.z) - 5.5));
-    float slag = 1.03 + centre * 1.3 + 0.24 * w + 0.12 * sin(uLvlTime * 1.8 + p.x * 4.0);
+    // Opposed troughs. Advect both wavelengths together so the hot
+    // islands drift along the channel without flashing in peripheral vision.
+    float rim = abs(abs(p.z) - 5.5);
+    float pit = (1.0 - smoothstep(-2.39, -2.29, p.y)) * (1.0 - smoothstep(0.30, 0.33, rim));
+    float flow = p.x - sign(p.z) * uLvlTime * 0.24;
+    float wave = sin(flow * 3.2 + p.z * 13.0) * sin(flow * 5.1 - p.z * 17.0);
+    float centre = 1.0 - smoothstep(0.03, 0.31, rim + 0.035 * wave);
+    float slag = 0.48 + centre * (2.65 + 1.1 * wave + 0.63 * sin(flow * 1.7 + wave));
     float amb = 0.96 + 0.025 * sin(uLvlTime * 0.8 + p.x * 0.3 + p.z * 0.2);
-    return mix(amb, slag, pit);
+    float furnace = smoothstep(15.8, 16.4, -p.z) * smoothstep(5.2, 6.7, p.y) * (1.0 - smoothstep(3.9, 4.9, abs(p.x)));
+    return mix(amb * (1.0 + furnace * 2.8), slag, pit);
   }
   if (uLvlKind < 2.5) {
     // core: bands travel up the reactor core (radius < 7, y < 9.5); roof / wall lights breathe slowly

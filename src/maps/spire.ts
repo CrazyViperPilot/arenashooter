@@ -28,26 +28,18 @@ const yawToCentre = (x: number, z: number): number => Math.round((Math.atan2(x, 
 function quadrantPrims(): Prim[] {
   const lo = ISL_C - ISL_HALF; // 9.5
   const out: Prim[] = [
-    // Island slab with stepped, dark underside so the silhouette reads against the void.
-    platform(ISL_C, ISL_C, 2 * ISL_HALF, 2 * ISL_HALF, 0, 2, 'floor', { edgeGlow: true }),
-    box([12, -5, 12], [21, -2, 21], 'dark', { collide: false }),
-    box([14.5, -9, 14.5], [18.5, -5, 18.5], 'dark', { collide: false }),
+    // Walkable slabs only. The suspended machinery is built by spireDetails.
+    platform(ISL_C, ISL_C, 2 * ISL_HALF, 2 * ISL_HALF, 0, 2, 'floor', { skirt: 'dark', roomFace: '+y' }),
     // Bridge west (to the south landing) and north (to the east landing).
-    box([LAND_HALF, -0.8, LAND_C - BRIDGE_HALF], [lo, 0, LAND_C + BRIDGE_HALF], 'grate', { edgeGlow: true }),
-    box([LAND_C - BRIDGE_HALF, -0.8, LAND_HALF], [LAND_C + BRIDGE_HALF, 0, lo], 'grate', { edgeGlow: true }),
+    box([LAND_HALF, -0.8, LAND_C - BRIDGE_HALF], [lo, 0, LAND_C + BRIDGE_HALF], 'grate', { skirt: 'dark', roomFace: '+y' }),
+    box([LAND_C - BRIDGE_HALF, -0.8, LAND_HALF], [LAND_C + BRIDGE_HALF, 0, lo], 'grate', { skirt: 'dark', roomFace: '+y' }),
     // Ramp (26.6 deg) rising toward the spire onto the mid deck, mid deck with a tapered underside.
     ramp([lo, 0, 11], [lo + 6, MID_Y, 14], '-x', 'metal'),
-    box([3.5, MID_Y - 1, 5.5], [lo, MID_Y, 14], 'metal', { edgeGlow: true }),
-    box([5, -0.5, 7], [8.5, MID_Y - 1, 12.5], 'dark', { collide: false }),
-    box([6, -3, 8.5], [7.5, -0.5, 11], 'dark', { collide: false }),
-    // Station status lights are recessed below the playable edge.
-    ...[0, 0.24, 0.48].map(offset =>
-      box([5.15, -0.2 + offset, 6.94], [8.35, -0.12 + offset, 7], 'accent', { glow: 0.62, collide: false })),
-    cylinder([ISL_C, 3.2, ISL_C], 0.92, 0.1, 'trim', { sides: 12, glow: 0.6, collide: false }),
+    box([3.5, MID_Y - 1, 5.5], [lo, MID_Y, 14], 'metal', { skirt: 'dark', roomFace: '+y' }),
     // Island cover: a central pillar and two 2.2 m walls that break the line between the two spawns.
     cylinder([ISL_C, 0, ISL_C], 1.0, 3.2, 'dark', { sides: 12 }),
-    box([19.5, 0, 17.5], [20.1, 2.2, 21], 'wall'),
-    box([13, 0, 19.7], [16.5, 2.2, 20.3], 'wall'),
+    box([19.5, 0, 17.5], [20.1, 2.2, 21], 'wall', { skinXZ: [0.021, 0] }),
+    box([13, 0, 19.7], [16.5, 2.2, 20.3], 'wall', { skinXZ: [0, 0.021] }),
   ];
   return out;
 }
@@ -59,30 +51,15 @@ function buildPrims(): Prim[] {
 
   // Landings (shared by two quadrants, so built once).
   const landing = (cx: number, cz: number): Prim =>
-    platform(cx, cz, 2 * LAND_HALF, 2 * LAND_HALF, 0, 1.5, 'metal', { edgeGlow: true });
+    platform(cx, cz, 2 * LAND_HALF, 2 * LAND_HALF, 0, 1.5, 'metal', { skirt: 'dark', roomFace: '+y' });
   prims.push(landing(0, LAND_C), landing(0, -LAND_C), landing(LAND_C, 0), landing(-LAND_C, 0));
-  prims.push(box([-2, -4, LAND_C - 2], [2, -1.5, LAND_C + 2], 'dark', { collide: false }));
-  prims.push(box([-2, -4, -LAND_C - 2], [2, -1.5, -LAND_C + 2], 'dark', { collide: false }));
-  prims.push(box([LAND_C - 2, -4, -2], [LAND_C + 2, -1.5, 2], 'dark', { collide: false }));
-  prims.push(box([-LAND_C - 2, -4, -2], [-LAND_C + 2, -1.5, 2], 'dark', { collide: false }));
-
   // Central spire: slab, tapering tower beneath, short pylons, column carrying the rail perch.
   prims.push(
-    platform(0, 0, 10, 10, SPIRE_Y, 1, 'metal', { edgeGlow: true }),
-    box([-3, 2, -3], [3, SPIRE_Y - 1, 3], 'dark', { collide: false }),
-    box([-1.5, -4, -1.5], [1.5, 2, 1.5], 'dark', { collide: false }),
-    box([-0.6, -9, -0.6], [0.6, -4, 0.6], 'dark', { collide: false }),
-    box([-1, SPIRE_Y, -1], [1, PERCH_Y - 1, 1], 'dark'),
-    platform(0, 0, 5, 5, PERCH_Y, 1, 'metal', { edgeGlow: true }),
+    platform(0, 0, 10, 10, SPIRE_Y, 1, 'metal', { skirt: 'dark', roomFace: '+y' }),
+    box([-1, SPIRE_Y, -1], [1, PERCH_Y - 1, 1], 'dark', { skinXZ: [0.023, 0.023] }),
+    platform(0, 0, 5, 5, PERCH_Y, 1, 'metal', { skirt: 'dark', roomFace: '+y' }),
   );
-  for (const [sx, sz] of SIGNS) prims.push(cylinder([sx * 4.3, SPIRE_Y, sz * 2.3], 0.5, 2.4, 'accent', { sides: 8 }));
-  for (const [sx, sz] of SIGNS) {
-    for (const y of [6.12, 7.87, 8.22]) {
-      prims.push(cylinder([sx * 4.3, y, sz * 2.3], 0.53, 0.15, 'dark', { sides: 8, collide: false }));
-    }
-    prims.push(box([1.5 * sx - 0.06, -3.6, 1.5 * sz - 0.06], [1.5 * sx + 0.06, 1.85, 1.5 * sz + 0.06], 'accent', { collide: false }));
-    prims.push(box([sx - 0.04, 6.2, sz - 0.04], [sx + 0.04, 9.8, sz + 0.04], 'trim', { collide: false }));
-  }
+  for (const [sx, sz] of SIGNS) prims.push(cylinder([sx * 4.3, SPIRE_Y, sz * 2.3], 0.5, 2.4, 'dark', { sides: 12 }));
   return prims;
 }
 

@@ -5,7 +5,7 @@ import type { BoxPrim, CylinderPrim, MatSlot, ObbPrim, PrimBase, Prim, RampDir, 
 /** Optional prim flags (everything in PrimBase except `mat`). */
 export type PrimOpts = Partial<Omit<PrimBase, 'mat'>>;
 
-export function box(min: Vec3T, max: Vec3T, mat: MatSlot, opts: PrimOpts = {}): BoxPrim {
+export function box(min: Vec3T, max: Vec3T, mat: MatSlot, opts: PrimOpts & Pick<BoxPrim, 'skinXZ'> = {}): BoxPrim {
   return { kind: 'box', min, max, mat, ...opts };
 }
 

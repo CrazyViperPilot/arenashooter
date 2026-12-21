@@ -1,6 +1,6 @@
 import { sectors } from './reactorSectors';
-import { Frame, type Face, type Finish } from './steelwork';
-import { horizontal, radial, reactorCore } from './reactorCore';
+import { Frame, horizontal, radial, type Face, type Finish } from './steelwork';
+import { reactorCore } from './reactorCore';
 
 const signs = [-1, 1];
 

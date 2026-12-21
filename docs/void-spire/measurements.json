@@ -1,0 +1,730 @@
+{
+  "baseline": "59e70151cd54401cb783524733d9b2c3a9141d09",
+  "before": {
+    "lightingViews": [
+      {
+        "map": "spire",
+        "preset": "balanced",
+        "buildMs": 224.39999999999418,
+        "bakeMs": 51.10000000000582,
+        "calls": 7,
+        "triangles": 23790,
+        "fight": {
+          "calls": 23,
+          "triangles": 34736,
+          "programs": 13,
+          "geometries": 25,
+          "textures": 14
+        }
+      },
+      {
+        "map": "spire",
+        "preset": "performance",
+        "buildMs": 123.5,
+        "bakeMs": 32.70000000001164,
+        "calls": 7,
+        "triangles": 12770,
+        "fight": {
+          "calls": 23,
+          "triangles": 23716,
+          "programs": 12,
+          "geometries": 25,
+          "textures": 10
+        }
+      },
+      {
+        "map": "spire",
+        "preset": "quality",
+        "buildMs": 115.79999999998836,
+        "bakeMs": 31.89999999999418,
+        "calls": 7,
+        "triangles": 23790,
+        "fight": {
+          "calls": 23,
+          "triangles": 34736,
+          "programs": 13,
+          "geometries": 25,
+          "textures": 15
+        }
+      }
+    ],
+    "productionBudget": [
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 686,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 25,
+        "geometries": 47,
+        "bytes": 23118763
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 864,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 1248,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 35820,
+        "programs": 24,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "foundry",
+        "quality": "performance",
+        "loadMs": 1887,
+        "initial": 23,
+        "drawCalls": 30,
+        "triangles": 45708,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 48,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "reactor",
+        "quality": "performance",
+        "loadMs": 501,
+        "initial": 23,
+        "drawCalls": 34,
+        "triangles": 47496,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 46,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "spire",
+        "quality": "performance",
+        "loadMs": 227,
+        "initial": 23,
+        "drawCalls": 30,
+        "triangles": 24800,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "foundry",
+        "quality": "quality",
+        "loadMs": 927,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 28,
+        "geometries": 48,
+        "bytes": 27313063
+      },
+      {
+        "mapId": "reactor",
+        "quality": "quality",
+        "loadMs": 495,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "quality",
+        "loadMs": 282,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 35820,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 2156,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 48,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 750,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 314,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 35820,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 378,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 48,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 1435,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 206,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 35820,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      }
+    ]
+  },
+  "after": {
+    "lightingViews": [
+      {
+        "map": "spire",
+        "preset": "balanced",
+        "buildMs": 369.30000000074506,
+        "bakeMs": 153,
+        "calls": 7,
+        "triangles": 40838,
+        "fight": {
+          "calls": 23,
+          "triangles": 51784,
+          "programs": 13,
+          "geometries": 25,
+          "textures": 14
+        }
+      },
+      {
+        "map": "spire",
+        "preset": "performance",
+        "buildMs": 269.2000000011176,
+        "bakeMs": 122.09999999962747,
+        "calls": 7,
+        "triangles": 30938,
+        "fight": {
+          "calls": 23,
+          "triangles": 41884,
+          "programs": 12,
+          "geometries": 25,
+          "textures": 10
+        }
+      },
+      {
+        "map": "spire",
+        "preset": "quality",
+        "buildMs": 252.80000000074506,
+        "bakeMs": 108.29999999888241,
+        "calls": 7,
+        "triangles": 40838,
+        "fight": {
+          "calls": 23,
+          "triangles": 51784,
+          "programs": 13,
+          "geometries": 25,
+          "textures": 15
+        }
+      }
+    ],
+    "productionBudget": [
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 963,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 25,
+        "geometries": 47,
+        "bytes": 23118763
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 729,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 904,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 52868,
+        "programs": 24,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "foundry",
+        "quality": "performance",
+        "loadMs": 1181,
+        "initial": 23,
+        "drawCalls": 30,
+        "triangles": 45708,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 48,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "reactor",
+        "quality": "performance",
+        "loadMs": 716,
+        "initial": 23,
+        "drawCalls": 34,
+        "triangles": 47496,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 46,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "spire",
+        "quality": "performance",
+        "loadMs": 836,
+        "initial": 23,
+        "drawCalls": 30,
+        "triangles": 42968,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "foundry",
+        "quality": "quality",
+        "loadMs": 882,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 28,
+        "geometries": 48,
+        "bytes": 27313063
+      },
+      {
+        "mapId": "reactor",
+        "quality": "quality",
+        "loadMs": 606,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "quality",
+        "loadMs": 389,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 52868,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 1337,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 48,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 534,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 483,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 52868,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 472,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 48,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 587,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 1205,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 52868,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      }
+    ]
+  },
+  "smoke": [
+    {
+      "map": "proto",
+      "simSeconds": 15.75,
+      "ticks": 945,
+      "msPerSimSecond": 10.806349206420164,
+      "frags": 1,
+      "kills": 1,
+      "deaths": 0,
+      "eventCounts": {
+        "spawn": 3,
+        "matchPhase": 2,
+        "countdown": 4,
+        "pickup": 1,
+        "weaponSwitch": 5,
+        "jumpPad": 1,
+        "land": 1,
+        "fire": 49,
+        "hitscan": 41,
+        "damage": 29,
+        "kill": 1,
+        "firstBlood": 1,
+        "pickupRespawn": 1,
+        "reload": 1,
+        "projectileFired": 8,
+        "projectileHit": 8
+      },
+      "nan": false,
+      "drawCalls": 27,
+      "triangles": 12130,
+      "programs": 24,
+      "programsStart": 24,
+      "geometries": 47,
+      "textures": 26,
+      "drawCallsPeak": 28,
+      "particlePeak": {
+        "additive": 111,
+        "alpha": 14
+      },
+      "beamPeak": 2,
+      "errors": []
+    },
+    {
+      "map": "foundry",
+      "simSeconds": 90,
+      "ticks": 5580,
+      "msPerSimSecond": 6.85222222223464,
+      "frags": 11,
+      "kills": 11,
+      "deaths": 11,
+      "eventCounts": {
+        "spawn": 14,
+        "matchPhase": 2,
+        "countdown": 4,
+        "fire": 653,
+        "hitscan": 624,
+        "footstep": 369,
+        "pickup": 61,
+        "weaponSwitch": 64,
+        "land": 31,
+        "projectileFired": 238,
+        "projectileHit": 238,
+        "damage": 114,
+        "kill": 11,
+        "firstBlood": 1,
+        "leadChange": 2,
+        "pickupRespawn": 58,
+        "reload": 15,
+        "jump": 17,
+        "jumpPad": 8,
+        "weaponReady": 8
+      },
+      "nan": false,
+      "drawCalls": 24,
+      "triangles": 62016,
+      "programs": 24,
+      "programsStart": 24,
+      "geometries": 47,
+      "textures": 26,
+      "drawCallsPeak": 27,
+      "particlePeak": {
+        "additive": 236,
+        "alpha": 50
+      },
+      "particleDropped": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "particleStolen": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "beamPeak": 5,
+      "bots": 3,
+      "navMs": 25.699999999254942,
+      "leak": {
+        "geometries": [
+          46,
+          46
+        ],
+        "textures": [
+          26,
+          26
+        ]
+      },
+      "errors": []
+    },
+    {
+      "map": "reactor",
+      "simSeconds": 90,
+      "ticks": 5580,
+      "msPerSimSecond": 4.37111111111525,
+      "frags": 9,
+      "kills": 9,
+      "deaths": 9,
+      "eventCounts": {
+        "spawn": 12,
+        "matchPhase": 2,
+        "countdown": 4,
+        "fire": 385,
+        "hitscan": 558,
+        "damage": 77,
+        "footstep": 366,
+        "pickup": 52,
+        "land": 36,
+        "weaponSwitch": 44,
+        "jump": 12,
+        "projectileFired": 102,
+        "weaponReady": 29,
+        "projectileHit": 93,
+        "pickupRespawn": 48,
+        "reload": 6,
+        "kill": 9,
+        "firstBlood": 1,
+        "leadChange": 5,
+        "jumpPad": 15
+      },
+      "nan": false,
+      "drawCalls": 25,
+      "triangles": 65718,
+      "programs": 24,
+      "programsStart": 24,
+      "geometries": 46,
+      "textures": 28,
+      "drawCallsPeak": 25,
+      "particlePeak": {
+        "additive": 190,
+        "alpha": 53
+      },
+      "particleDropped": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "particleStolen": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "beamPeak": 6,
+      "bots": 3,
+      "navMs": 48.80000000074506,
+      "leak": {
+        "geometries": [
+          45,
+          45
+        ],
+        "textures": [
+          28,
+          28
+        ]
+      },
+      "errors": []
+    },
+    {
+      "map": "spire",
+      "simSeconds": 90,
+      "ticks": 5580,
+      "msPerSimSecond": 9.695555555551417,
+      "frags": 10,
+      "kills": 10,
+      "deaths": 10,
+      "eventCounts": {
+        "spawn": 13,
+        "matchPhase": 2,
+        "countdown": 4,
+        "fire": 400,
+        "hitscan": 368,
+        "damage": 73,
+        "footstep": 353,
+        "pickup": 83,
+        "jump": 26,
+        "weaponSwitch": 88,
+        "land": 52,
+        "projectileFired": 164,
+        "weaponReady": 36,
+        "projectileHit": 118,
+        "pickupRespawn": 73,
+        "kill": 10,
+        "firstBlood": 1,
+        "leadChange": 5,
+        "jumpPad": 20,
+        "reload": 9
+      },
+      "nan": false,
+      "drawCalls": 25,
+      "triangles": 47988,
+      "programs": 24,
+      "programsStart": 24,
+      "geometries": 45,
+      "textures": 28,
+      "drawCallsPeak": 26,
+      "particlePeak": {
+        "additive": 258,
+        "alpha": 46
+      },
+      "particleDropped": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "particleStolen": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "beamPeak": 7,
+      "bots": 3,
+      "navMs": 59.5,
+      "leak": {
+        "geometries": [
+          45,
+          45
+        ],
+        "textures": [
+          28,
+          28
+        ]
+      },
+      "errors": []
+    }
+  ],
+  "layout": [
+    "foundry 101 unchanged collision brushes",
+    "foundry 416 nodes, 2466 links unchanged",
+    "reactor 60 unchanged collision brushes",
+    "reactor 394 nodes, 2399 links unchanged",
+    "spire 43 unchanged collision brushes",
+    "spire 394 nodes, 2304 links unchanged",
+    "proto 14 unchanged collision brushes",
+    "proto 245 nodes, 1675 links unchanged",
+    "balanced 480 spire sightlines unchanged, 251 clear",
+    "performance 480 spire sightlines unchanged, 251 clear"
+  ],
+  "soak": {
+    "seed": 1,
+    "bots": 7,
+    "difficulty": "nightmare",
+    "seconds": 300,
+    "ticks": 18000,
+    "killsIncludingSuicides": 218,
+    "suicides": 1,
+    "falls": 1,
+    "pickups": 568,
+    "maxPathStallSec": 1.1,
+    "brainStuckMaxSec": 1.27,
+    "positionMismatches": 0,
+    "fallMismatches": 0
+  }
+}

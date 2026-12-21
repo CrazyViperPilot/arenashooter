@@ -2,6 +2,7 @@
 // dependencies installed. Only warm CPU construction is measured here.
 import { deepStrictEqual } from 'node:assert';
 import { resolve } from 'node:path';
+import { Raycaster, Vector3 } from 'three';
 import { createServer } from 'vite';
 
 if (!process.argv[2]) throw Error('Usage: node scripts/lighting-benchmark.mjs <reference checkout> [--check-layout]');
@@ -30,7 +31,7 @@ async function read(root) {
 }
 
 versions.push(await read(resolve(process.argv[2])), await read(process.cwd()));
-for (const id of ids) {
+for (const id of layoutOnly ? [...ids, 'proto'] : ids) {
   const snapshots = versions.map(({ MAPS, buildColliders, generateNavGraph, CollisionWorld }) => {
     const { prims, lights, ...gameplay } = MAPS[id];
     const brushes = buildColliders(MAPS[id]);
@@ -46,7 +47,33 @@ for (const id of ids) {
   if (layoutOnly) console.log(id, snapshots[0].nodes.length, 'nodes,', snapshots[0].links.length, 'links unchanged');
 }
 
-if (layoutOnly) process.exit(0);
+// A gameplay ray ignores non-colliding panels. Test the actual rendered
+// triangles too, from each spawn to torso height over every pickup.
+function spireVisibility({ MAPS, LevelView }, quality) {
+  const level = new LevelView(MAPS.spire, quality);
+  const rays = [];
+  for (const spawn of MAPS.spire.spawns) {
+    const eye = new Vector3(...spawn.pos);
+    eye.y += 1.6;
+    for (const spot of MAPS.spire.pickups) {
+      const target = new Vector3(...spot.pos);
+      target.y += 1.35;
+      const ray = new Raycaster(eye, target.clone().sub(eye).normalize(), 0.05, eye.distanceTo(target) - 0.05);
+      rays.push(!ray.intersectObjects(level.meshes, false).length);
+    }
+  }
+  level.dispose();
+  return rays;
+}
+
+if (layoutOnly) {
+  for (const quality of ['balanced', 'performance']) {
+    const [before, after] = versions.map(v => spireVisibility(v, quality));
+    deepStrictEqual(after, before, quality + ' spire sightlines changed');
+    console.log(quality, before.length, 'spire sightlines unchanged,', before.filter(Boolean).length, 'clear');
+  }
+  process.exit(0);
+}
 
 const samples = [];
 for (let run = 0; run < 8; run++) {

@@ -66,11 +66,32 @@ const shots = {
   },
   spire: {
     island: [[12.5,1.6,20.5],[0,4,0]],
-    tower: [[-6.2,4.6,11.4],[0,7,0]],
-    underside: [[7,-4,7],[0,1,0]],
-    bridge: [[16.5,1.6,-11],[16.5,0,5]],
     bot: [[15,1.2,-15],[10,1.1,-15],[[10,0,-15]]],
-    fight: [[18,1.6,10.2],[19,1,15], [[15,0,14.8],[16,0,14],[17,0,15],[18,0,14],[19,0,15.5],[20,0,14],[21,0,16]]],
+    orbit: [[-6.1,4.6,-7.3],[0,2.1,0],[],true],
+    route: [[8.9,4.6,12.7],[5.8,2.76,8.5],[],true],
+    coils: [[9,-2.5,6.1],[16,-3.3,17],[],true],
+    medical: [[-1.6,-2.8,10.5],[0,-1.7,16.5],[],true],
+    shield: [[1.6,-2.8,-10.5],[0,-1.7,-16.5],[],true],
+    barrels: [[-10.5,-2.8,-1.6],[-16.5,-1.7,0],[],true],
+    capacitor: [[10.5,-2.8,1.6],[16.5,-1.7,0],[],true],
+    duel: [[0,7.6,4.89],[0,7.3,1.6], [[2.74,6,1.46],[0,6,1.64]],true,true],
+    spawn: [[20.5,1.6,12.5],[0,1.6,0],[],true],
+    approach: [[-6.2,4.6,11.4],[0,5,0],[],true],
+    ramp: [[18.1,1.6,12.5],[9,2,12.5],[],true],
+    bridge: [[-9.85,1.6,16.5],[2,0.2,16.5],[],true],
+    mega: [[-4.9,1.6,13],[0,-0.05,16.5],[],true],
+    armor: [[4.9,1.6,-13],[0,-0.05,-16.5],[],true],
+    plasma: [[12.2,1.4,4],[16.5,-0.25,0],[],true],
+    shotgun: [[-12.2,1.4,-4],[-16.5,-0.25,0],[],true],
+    tower: [[1.8,1.6,13.4],[0,2.4,0],[],true],
+    underside: [[7,-4,7],[0,1,0],[],true],
+    crown: [[3.842632,9.600306,4.801655],[0,8.5,0],[],true],
+    rail: [[2.5,16.6005,0],[0,11,-0.65],[],true],
+    above: [[-1.6,12.6,1.7],[-12,0,10],[],true],
+    field: [[1.5,-2,8],[15,-2,16],[],true],
+    deck: [[-3.85,7.6,4.4],[1,7.1,0],[],true],
+    fight: [[20.5,1.6,11.3],[15,1,14.9], [[14,0,10.5],[15.9,0,11.6],[13.2,0,14.6],[15.6,0,14.9],[16.65,0,15.2],[17.55,0,16.3],[18.8,0,17.1]],true],
+    contrast: [[-4.7,7.6,3.8],[0,7.2,0], [[-1.15,6,1.6],[2.98,6,0.72]],true,true],
   },
 };
 const server = await createServer({ configFile: false, server: { host: '127.0.0.1', port: 4198, hmr: false } });
@@ -91,6 +112,9 @@ try {
     const { CollisionWorld } = await import('/src/sim/collision/CollisionWorld.ts');
     const { BotViews } = await import('/src/render/BotViews.ts');
     const { createPickupStates } = await import('/src/sim/pickups.ts');
+    const { JumpPadViews } = await import('/src/render/JumpPadViews.ts');
+    const { createPadStates } = await import('/src/sim/jumpPads.ts');
+    const { BOT_ROSTER } = await import('/src/config/botNames.ts');
     const { PickupViews } = await import('/src/render/PickupViews.ts');
     const { Particles } = await import('/src/render/effects/Particles.ts');
     const { GlowSprites } = await import('/src/render/effects/GlowSprites.ts');
@@ -118,12 +142,12 @@ try {
       await gr.precompile();
       return { map, preset, buildMs, bakeMs: level.bake.ms, calls: level.meshes.length, triangles: level.triangleCount };
     };
-    window.capture = ([[eye, target, positions = [], showItems = false], step]) => {
+    window.capture = ([[eye, target, positions = [], showItems = false, originalColours = false], step]) => {
       const actors = positions.map(([x,y,z], i) => {
         const pos = { x,y,z };
         return {
           kind: 'bot', id: i+1, alive: true, pos, prevPos: pos, vel: { x:0, y:0, z:0 },
-          weapon: WEAPON_ORDER[i%5], color: botColor(positions.length === 1 ? 3 : i),
+          weapon: WEAPON_ORDER[i%5], color: originalColours ? BOT_ROSTER[i+3].color : botColor(positions.length === 1 ? 3 : i),
           viewYaw: Math.atan2(x-eye[0],z-eye[2]), viewPitch: 0,
         };
       });
@@ -145,13 +169,20 @@ try {
         items.update(2);
         items.sync({ pickups, time: 2 },1);
         glow.begin();
-        discs.begin();
+        discs.begin(2);
+        if (level.map.id === 'spire') {
+          const pads = new JumpPadViews(particles,new EventBus());
+          pads.sync({ map: level.map, pads: createPadStates(level.map) },1);
+          pads.update(2);
+          pads.write(discs,glow);
+          resources.push(pads);
+        }
         items.write(glow,discs);
         glow.end();
         discs.end();
       }
       const beams = new Beams(gr.scene,cam);
-      if (positions.length > 1) {
+      if (positions.length === 7) {
         for (const i of [1,4]) {
           const [x,y,z] = positions[i];
           beams.spawn(x,y+1.25,z,eye[0]+(i-2),eye[1]-0.3,eye[2],{

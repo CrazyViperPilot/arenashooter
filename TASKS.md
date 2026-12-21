@@ -330,6 +330,13 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Compare [fixed views and budgets](docs/cryo-reactor/README.md), verify generated collision and navigation, and test all four pad flights with tracked head clearance.
 - [ ] On Quest 3, check stereo legibility, frame pacing, first load and sustained 72 Hz Balanced and 90 Hz Performance with seven bots.
 
+## Graphics package 6 — VOID SPIRE gravity forge
+
+- [x] Build the suspended spindle, shared tower and rail crown, four field generators, four distinct perimeter stations, open spans and marked launch paths. Keep seven static batches.
+- [x] Verify all four maps against `59e7015`, compare 480 rendered sightlines in each mesh, sweep all six launches through landing with tracked head clearance, and compare seven bots for 18,000 ticks.
+- [x] Inspect the geometry and lighting in separate passes. Record [paired views, production matches, budgets and test results](docs/void-spire/README.md).
+- [ ] On a physical Quest 3, check stereo clearances, highlights and sustained 72 Hz Balanced and 90 Hz Performance with seven bots.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

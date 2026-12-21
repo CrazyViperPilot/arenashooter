@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VOID SPIRE · Bildvergleich</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #0c0c14; color: #eef0ff; font: 16px system-ui, sans-serif }
+  main { width: min(94%, 1060px); margin: 3vh auto }
+  header, nav, footer { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem }
+  header { justify-content: space-between }
+  h1 { font-size: clamp(24px, 4vw, 40px); margin: 0; letter-spacing: .08em }
+  small, output { font: bold 13px ui-monospace, monospace; color: #ffd579; letter-spacing: .1em }
+  nav { margin: 1.15rem 0 }
+  select, button { font: inherit; color: inherit; background: #202030; border: 1px solid #44445b; padding: .62rem .8rem; border-radius: 6px; cursor: pointer }
+  select { min-width: 0; flex: 1 1 14rem }
+  button:hover, select:hover { background: #38384b }
+  button:focus-visible, select:focus-visible, figure:focus-within { outline: 2px solid #ffd579; outline-offset: 3px }
+  figure { position: relative; margin: 0; width: 100%; aspect-ratio: 16/9; overflow: hidden; background: #171622 }
+  img, input { width: 100%; height: 100%; position: absolute; inset: 0; margin: 0 }
+  #old { clip-path: inset(0 calc(100% - var(--cut)) 0 0) }
+  input { opacity: 0; cursor: ew-resize; touch-action: pan-y }
+  i { position: absolute; left: var(--cut); width: 2px; height: 100%; background: #ffce76 }
+  i::after { content: '◀ ▶'; position: absolute; left: 1px; top: 50%; white-space: nowrap; padding: 8px; border-radius: 20px; font: 12px system-ui; background: #ffce76; color: #151522; transform: translate(-50%, -50%) }
+  footer { margin: 14px 0; justify-content: space-between }
+  p { color: #b6b7cd; line-height: 1.5; font-size: .92rem }
+  @media(max-width: 600px) { select { order: -1; flex-basis: 100% } nav button { flex: 1 } footer button { font-size: .85rem } }
+</style>
+<main>
+<header><h1>VOID SPIRE</h1><small>PAKET 05 / 06</small></header>
+<nav>
+  <button id="prev" aria-label="Vorheriges Bild">←</button>
+  <select id="view" aria-label="Bildpaar"></select>
+  <button id="next" aria-label="Nächstes Bild">→</button>
+  <output id="count"></output>
+</nav>
+<figure style="--cut:40%">
+  <img id="new" alt="Paket 6">
+  <img id="old" alt="Paket 5">
+  <i aria-hidden="true"></i>
+  <input id="split" type="range" min="0" max="100" value="40" aria-label="Anteil des Vorher-Bilds">
+</figure>
+<footer>
+  <button data-pos="100">Vorher · 59e7015</button>
+  <button data-pos="50">50 / 50</button>
+  <button data-pos="0">Nachher · 06</button>
+</footer>
+<p id="info"></p>
+<p>Ziehe die Trennlinie über das Bild oder verschiebe sie mit den Pfeiltasten. Die Bildpaare zeigen dieselbe Kameraposition, 75° vertikalen Bildwinkel und zwei Sekunden Spielzeit.</p>
+</main>
+<script>
+const assets = {};
+const views = {
+  spawn: 'Spawn · Südost', ramp: 'Rampe', bridge: 'Brücke', mega: 'Süd · Mega Health',
+  armor: 'Nord · Heavy Armor', plasma: 'Ost · Plasma', shotgun: 'West · Shotgun',
+  approach: 'Mitteldeck · Südwest', tower: 'Turm', underside: 'Spindel von unten',
+  deck: 'Rocket Launcher · +6 m', crown: 'Sprung zum Turm', rail: 'Sprung zur Railgun',
+  above: 'Blick von oben', fight: 'Kreuzfeuer', match: 'Match mit HUD'
+};
+const el = id => document.getElementById(id);
+const view = el('view');
+for (const profile of ['Balanced','Performance','Quality']) {
+  for (const [key,label] of Object.entries(views)) {
+    if (profile !== 'Balanced' && !['spawn','fight','match'].includes(key)) continue;
+    const prefix = profile === 'Balanced' ? '' : profile.toLowerCase() + '-';
+    view.add(new Option(profile + '   /   ' + label, prefix + key));
+  }
+}
+function draw() {
+  const name = view.value;
+  for (const [id, prefix] of [['old','before'],['new','after']]) {
+    const file = prefix + '-' + name + '.jpg';
+    el(id).src = assets[file] || file;
+    el(id).alt = (id === 'old' ? 'Vorher ' : 'Nachher ') + view.selectedOptions[0].text;
+  }
+  el('count').textContent = String(view.selectedIndex+1).padStart(2,'0') + ' / ' + view.length;
+  el('info').textContent = name.endsWith('match')
+    ? 'Produktionsbuild mit sieben Nightmare-Bots und normalem Itemverhalten. Die Effekte laufen mit der Renderzeit.'
+    : name.endsWith('fight') ? 'Sieben fest positionierte Gegner, zwei Strahlen und alle Pickups im Spielrenderer.'
+    : 'Kontrollierte Aufnahme im Spielrenderer mit verfügbaren Pickups.';
+}
+function move(step) {
+  view.selectedIndex = (view.selectedIndex + step + view.length) % view.length;
+  draw();
+}
+view.onchange = draw;
+el('prev').onclick = () => move(-1);
+el('next').onclick = () => move(1);
+const split = el('split');
+split.oninput = () => split.parentElement.style.setProperty('--cut',split.value+'%');
+for (const button of document.querySelectorAll('[data-pos]')) button.onclick = () => {
+  split.value = button.dataset.pos;
+  split.oninput();
+};
+draw();
+</script>
+</html>

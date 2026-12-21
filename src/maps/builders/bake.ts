@@ -108,7 +108,7 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
     const na = nor.array as Float32Array;
     const ca = col.array as Float32Array;
     let tint = paint.get(geo);
-    if (tint === undefined && (map.id === 'foundry' || map.id === 'reactor')) {
+    if (tint === undefined && (map.id === 'foundry' || map.id === 'reactor' || map.id === 'spire')) {
       tint = ca.some(c => c !== 1) ? ca.slice() : null;
       paint.set(geo, tint);
     }
@@ -157,7 +157,15 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
       // vessel and its fittings. No new fixtures or shadow rays.
       const heat = map.id === 'foundry' && pz < -15 && py > 6 && py < 11
         ? Math.max(0, 1 - Math.abs(py - 8.5) * 0.4) * Math.max(0, Math.min(1, 6 - Math.abs(px))) : 0;
-      let lr = heat * 1.16, lg = heat * 0.18, lb = 0;
+      // Reflected spindle colour on nearby armour. Static, with a
+      // stronger return on facets facing inward, fading before the deck.
+      let violet = 0;
+      if (map.id === 'spire' && py < 5) {
+        const d = Math.hypot(px, pz);
+        const inward = Math.max(0, -(nx * px + nz * pz) / Math.max(0.1, d));
+        violet = Math.max(0, 1 - d / 4.7) * (0.28 + inward) * Math.min(1, (5 - py) / 3);
+      }
+      let lr = heat * 1.16 + violet * 1.62, lg = heat * 0.18, lb = violet * 1.2;
       for (let li = 0; li < lights.length; li++) {
         const L = lights[li]!;
         const dx = L.x - px, dy = L.y - py, dz = L.z - pz;

@@ -1427,22 +1427,24 @@ Octagonal reactor chamber, 44 × 44 m (x, z ∈ [−22, 22]), octagonal outer wa
 - The cylinder's optional `skinInset` reserves 26 cm for the magnetic cage on the visible surface and in the light bake. The 12-sided collision prism keeps its original 4.5 m radius. `reactorCore.ts`, `reactorSectors.ts` and `reactorDetails.ts` generate render-only faces in the same seven material streams. The existing level clock drives the core and the ceiling coils.
 
 ### 9.5 Arena 3 — VOID SPIRE (`spire`, theme `spire`)
-Floating platforms in open space, starfield sky, no outer walls; `killY = −20`. Footprint 48 × 48 m.
+
+A gravity forge above a ringed planet. North is −Z. The perimeter stands at y = 0. Open gaps lead to the kill plane at −20 m. Knock-offs still use `VOID_CREDIT_WINDOW`.
+
 ```
-   [ISL NW]════bridge══[▣ HA]══bridge════[ISL NE]      ISL corner islands 12×12 at y=0 (centres (±16, 0, ±16))
-      ║  ╲                          ╱  ║                ▣ bridge landings 6×6 at y=0 (bridge centres)
-      ║   ◇ mid y=3            mid ◇   ║                ◇ mid platforms y=3 on the diagonals (ramps from islands)
-   [▣ SG]       ┌────────────┐      [▣ PG]             ■ central spire platform 10×10 at y=6 (RL), pads from each island
-      ║         │ ■ SPIRE y=6│         ║                ▲ rail perch 4×4 at y=11 above the centre (pad from the spire)
-      ║         │  ▲ y=11 RG │         ║                bridges 2.5 m wide along the square's edges at y=0
-   [▣ LA]       └────────────┘      [▣ ..]
-      ║   ◇                    ◇   ║
-   [ISL SW]════bridge══[▣ MEGA]═bridge════[ISL SE]
+ NW ×  ═══════ Heavy Armor ═══════ NE ⬡
+   ║  ↘  mid 3            mid 3 ↙  ║
+   ║           Railgun 11          ║
+ Shotgun     Rocket Launcher 6   Plasma
+   ║                               ║
+   ║  ↗  mid 3            mid 3 ↖  ║
+ SW ◇  ═══════ Mega Health ═══════ SE △
 ```
-- Levels: islands/bridges 0, mid platforms 3, spire 6, perch 11. Each island has a pad to the spire (4 pads) — the spire has a pad to the perch; drops back down are free. Falling is the main hazard: knock-offs into the void are credited to the last attacker (`VOID_CREDIT_WINDOW`).
-- Items: Mega on the south bridge landing, Heavy Armor on the north landing (pulling players across the void), Rocket Launcher on the spire, Railgun on the perch, Plasma east landing, Shotgun west landing, Light Armor on mid platforms, health on islands (2 per island pair), shards along bridges.
-- **As built**: 48×48, bounds x/z ±24, y −10..14, `killY` −20, no clip brushes (void edges open); four 14×14 islands (y 0) at (±16.5, ±16.5), four 7×7 landings, eight 3.2 m bridges, four 26.6° ramps to the mid decks (y 3), 10×10 spire (y 6), 5×5 rail perch (y 11). 6 pads (4 mid deck → spire, apex 2; 2 spire → perch, radius 0.7, apex 4), 10 spawns, 48 pickups, 17 bake lights, `recommendedBots` [3, 6], 23,790 static triangles in Balanced. No `nav.links` hints: the spire → mid deck, perch → spire and mid deck → landing drops rely on generated drop links (checked in the navgraph test).
-- Palette uses violet alloy in directional starlight, magenta edge markers and gold power columns. Violet distance separation spans 12–79 m under the stationary starfield and ringed planet.
+
+- The static bounds are ±24 m in X/Z and −10 to +14 m in Y. Four 14 × 14 m islands at (±16.5, ±16.5) connect to four 7 × 7 m stations over eight 3.2 m wide bridges. The four 26.6° ramps rise to the mid decks at +3 m. Each island has two health pickups, a weapon pair, ammunition and cover. Light armor sits on the NW and SE mid decks.
+- Four pads launch from the mid decks to the 10 × 10 m platform at +6 m with a 2 m apex above target. The two 0.7 m radius pads there lead to the 5 × 5 m perch at +11 m with a 4 m apex above target. Player feet can reach +15 m in flight. There are 43 collision brushes, 10 spawns, 48 pickups, 17 bake lights, 394 generated nodes and 2,304 directed links. Drops use the generated graph. No clip brushes or manual links. Recommended bot count remains 3–6.
+- Package 6 keeps the walkable surfaces in `spire.ts`. The rendering path adds the spindle, offset jaws and crown in `spireForge.ts`, the four distinct outer machines in `spireStations.ts` and the island assemblies, covers and routes in `spireDetails.ts`. Shared local frames and plate tools live in `steelwork.ts` and `spireParts.ts`. For recessed cladding, `BoxPrim.skinXZ` insets the liner for geometry, culling and AO. Collision uses the original box. Bridge tread materials retain the grate surface type for simulation.
+- The stationary sky uses violet fog from 12 to 79 m. The bake preserves vertex paint and adds purple light reflected from the spindle. Only the spindle carries a slow pulse in the shared level shader. Gold accents use the existing pad effects. No new lights, passes or textures.
+- Both geometry variants use seven static draws. Balanced and Quality use 40,838 triangles with 1 m lighting cells. Performance uses 30,938 with 2 m cells, fewer facets and simplified fittings. See [measurements, sightline comparison and flight tests](docs/void-spire/README.md) for the current package. The M5 measurements in §2.7 predate the graphics packages.
 
 ### 9.6 Proto (`proto`, theme `grey`) and lobby
 - `proto`: 30 × 30 m greybox (grid texture), bounds y −1..12, `killY` −6: floor, 4 walls (4 m), a pillar, a crate, a ramp (x 0..6) to a 3 m platform, stairs (8 steps) to a 2 m ledge, a 7 m tower, a 0.4 m and a 0.6 m step (step-up tests); 6 spawns, 2 dummy spots, 2 jump pads (to the 3 m platform and onto the tower), 14 pickups (one of every kind). Selectable in the menu only with `?debug=1`.

@@ -10,6 +10,16 @@ export type Face = (slot: MatSlot, tint: Point, polygon: Point[]) => void;
 
 // Linear multipliers on package 3's existing steel, plate and lamp slots.
 const palette = {
+  // Spire inlays. The accent material also carries the cool edge paint.
+  nickel: ['metal', [2.85, 2.8, 2.45]],
+  slate: ['metal', [0.42, 0.53, 0.72]],
+  brass: ['metal', [2.6, 1.24, 0.36]],
+  mint: ['accent', [0.3, 1.94, 2.29]],
+  arc: ['trim', [1.32, 0.48, 1.6]],
+  ion: ['trim', [1.8, 2.5, 2.5]],
+  iris: ['trim', [0.39, 0.89, 1.68]],
+  chalk: ['accent', [0.48, 0.98, 2.5]],
+  gold: ['accent', [1.46, 0.83, 0.3]],
   // Cryo ceramic coatings and luminous inserts. Lamp colours compensate
   // for the blue and amber base colours of the two shared unlit slots.
   ceramic: ['wall', [3.6, 2.95, 2.55]],
@@ -194,4 +204,39 @@ export class Frame {
       }
     }
   }
+}
+
+const origin: Point = [0, 0, 0];
+// Keep the fabrication tools in local metres for inclined and radial parts.
+// +Z points away from the core, +X follows its circumference.
+export function radial(f: Frame, angle: number, radius = 0): Frame {
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  return new Frame(
+    (m, t, p) =>
+      f.emit(
+        m,
+        t,
+        p.map(([x, y, z]) => f.at(x * c + (z + radius) * s, y, (z + radius) * c - x * s)),
+      ),
+    origin,
+    0,
+    f.fine,
+  );
+}
+
+// Local +Z is the face normal. The same cut plates can face up or down.
+export function horizontal(f: Frame, height: number, down = false): Frame {
+  const k = down ? -1 : 1;
+  return new Frame(
+    (m, t, p) =>
+      f.emit(
+        m,
+        t,
+        p.map(([x, y, z]) => f.at(x, height + k * z, -k * y)),
+      ),
+    origin,
+    0,
+    f.fine,
+  );
 }

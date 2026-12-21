@@ -4,13 +4,14 @@
 // `buildMapGeometry(map, { cull: true })` drops face cells that are buried inside another solid prim (hidden-face culling)
 // and compacts the vertex buffers.
 import { foundryDetails } from './foundryDetails';
+import { spireDetails } from './spireDetails';
 import { reactorDetails } from './reactorDetails';
 import type { Face } from './steelwork';
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import type { Vec3T } from '../../core/types';
 import { brushFromBox, brushFromCylinder, brushFromObb, brushFromRamp, type Brush } from '../../sim/collision/Brush';
 import { CollisionWorld } from '../../sim/collision/CollisionWorld';
-import type { CylinderPrim, MapDef, MatSlot, ObbPrim, PickupSpot, Prim, RampPrim, StairsPrim } from '../MapDef';
+import type { BoxPrim, CylinderPrim, MapDef, MatSlot, ObbPrim, PickupSpot, Prim, RampPrim, StairsPrim } from '../MapDef';
 
 /** Maximum face cell size in metres (vertex lighting resolution). */
 export const MAX_CELL = 2;
@@ -310,6 +311,17 @@ export function slotAcc(slots: Map<MatSlot, Acc>, slot: MatSlot): Acc {
   return a;
 }
 
+// Keep culling and AO consistent with recessed liners. Gameplay always
+// uses the original extent through buildColliders.
+function liner(p: BoxPrim): Pick<BoxPrim, 'min' | 'max'> {
+  if (!p.skinXZ) return p;
+  const [x, z] = p.skinXZ;
+  return {
+    min: [p.min[0] + x, p.min[1], p.min[2] + z],
+    max: [p.max[0] - x, p.max[1], p.max[2] - z],
+  };
+}
+
 function addPrim(slots: Map<MatSlot, Acc>, p: Prim): void {
   if (p.visible === false) return;
   const acc = slotAcc(slots, p.mat);
@@ -317,10 +329,12 @@ function addPrim(slots: Map<MatSlot, Acc>, p: Prim): void {
   const first = acc.vertexCount;
   const uvScale = p.uvScale ?? DEFAULT_UV_SCALE;
   switch (p.kind) {
-    case 'box':
-      addBoxFaces(acc, p.min, p.max, uvScale, undefined, skirt, p.roomFace);
-      if (p.edgeGlow) addEdgeGlow(slotAcc(slots, 'trim'), p.min, p.max, uvScale);
+    case 'box': {
+      const { min, max } = liner(p);
+      addBoxFaces(acc, min, max, uvScale, undefined, skirt, p.roomFace);
+      if (p.edgeGlow) addEdgeGlow(slotAcc(slots, 'trim'), min, max, uvScale);
       break;
+    }
     case 'ramp': addRamp(acc, p, uvScale); break;
     case 'stairs': addStairs(skirt, p, uvScale, acc); break;
     case 'cylinder': addCylinder(acc, p, uvScale); break;
@@ -398,7 +412,11 @@ export function buildSolidWorld(map: MapDef): CollisionWorld {
   for (const p of map.prims) {
     if (p.collide === false || p.visible === false) continue;
     switch (p.kind) {
-      case 'box': brushes.push(brushFromBox(p.min, p.max, 'metal')); break;
+      case 'box': {
+        const { min, max } = liner(p);
+        brushes.push(brushFromBox(min, max, 'metal'));
+        break;
+      }
       case 'ramp':
       case 'stairs': brushes.push(brushFromRamp(p.min, p.max, p.up, 'metal')); break;
       case 'cylinder': {
@@ -447,6 +465,7 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
   try {
     for (const p of map.prims) addPrim(slots, p);
     if (map.id === 'foundry') foundryDetails(map, detailWriter(slots), cellSize < 2);
+    if (map.id === 'spire') spireDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'reactor') reactorDetails(detailWriter(slots), cellSize < 2);
     for (const spot of map.pickups) addPedestal(slots, spot);
   } finally {

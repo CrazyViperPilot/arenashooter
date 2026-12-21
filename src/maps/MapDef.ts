@@ -15,7 +15,10 @@ export interface PrimBase {
   roomFace?: RampDir | '-y' | '+y'; // sealed shell boxes only. Keep the whole brush for movement and AO.
   uvScale?: number; // texture metres per repeat, default 2
 }
-export interface BoxPrim extends PrimBase { kind: 'box'; min: Vec3T; max: Vec3T }
+export interface BoxPrim extends PrimBase {
+  kind: 'box'; min: Vec3T; max: Vec3T;
+  skinXZ?: readonly [number, number]; // render-only allowance on each X/Z face for inset panels
+}
 export interface RampPrim extends PrimBase { kind: 'ramp'; min: Vec3T; max: Vec3T; up: RampDir } // solid wedge, low edge at min.y
 export interface StairsPrim extends PrimBase { kind: 'stairs'; min: Vec3T; max: Vec3T; up: RampDir; steps: number } // visual steps, ramp collider
 export interface CylinderPrim extends PrimBase {

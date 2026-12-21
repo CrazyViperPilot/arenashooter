@@ -1,41 +1,7 @@
-import { Frame, type Finish, type Point } from './steelwork';
+import { Frame, horizontal, radial, type Finish, type Point } from './steelwork';
 
 const origin: Point = [0, 0, 0];
 const signs = [-1, 1];
-
-// Keep the fabrication tools in local metres for inclined and radial parts.
-// +Z points away from the core, +X follows its circumference.
-export function radial(f: Frame, angle: number, radius = 0): Frame {
-  const c = Math.cos(angle),
-    s = Math.sin(angle);
-  return new Frame(
-    (m, t, p) =>
-      f.emit(
-        m,
-        t,
-        p.map(([x, y, z]) => f.at(x * c + (z + radius) * s, y, (z + radius) * c - x * s)),
-      ),
-    origin,
-    0,
-    f.fine,
-  );
-}
-
-// Local +Z is the face normal. The same cut plates can face up or down.
-export function horizontal(f: Frame, height: number, down = false): Frame {
-  const k = down ? -1 : 1;
-  return new Frame(
-    (m, t, p) =>
-      f.emit(
-        m,
-        t,
-        p.map(([x, y, z]) => f.at(x, height + k * z, -k * y)),
-      ),
-    origin,
-    0,
-    f.fine,
-  );
-}
 
 // An eight-pole magnetic cage. The angled contact shoes broaden at the
 // conductors and narrow at the shoulders of each ceramic field window.

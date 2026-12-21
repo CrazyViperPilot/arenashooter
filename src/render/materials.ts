@@ -56,10 +56,13 @@ float levelAnim(vec3 p) {
     float amb = 0.93 + 0.07 * sin(uLvlTime * 1.5 + p.x * 0.2 + p.z * 0.2);
     return mix(amb, pulse, core);
   }
-  // pulse: slow travelling pulse across the platform edge glow
-  float energy = 0.91 + 0.09 * sin(uLvlTime * 0.8 + (p.x + p.z) * 0.18);
-  float column = smoothstep(6.05, 6.4, p.y) * (1.0 - smoothstep(8.0, 8.4, p.y));
-  return energy * (1.0 - column * (0.22 + 0.16 * cos(10.0 * p.y - uLvlTime)));
+  // Spire: keep the horizon and all route markers stationary.
+  if (p.y >= 5.0 || dot(p.xz, p.xz) > 2.25) return 1.0;
+  float crest = 0.5 + 0.5 * sin(p.y * 1.35 - uLvlTime * 0.92);
+  // Static fluting on the opaque winding, with one travelling pulse.
+  float angle = dot(p.xz, p.xz) < 0.0001 ? 0.0 : atan(p.z, p.x);
+  float flute = 0.5 + 0.5 * cos(12.0 * angle + 0.42 * p.y);
+  return (0.32 + 0.67 * flute * flute) * (0.82 + 0.54 * crest * crest);
 }`;
 
 /** Patches a material so its glow is multiplied by `levelAnim(worldPos)`. */

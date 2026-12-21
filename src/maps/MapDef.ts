@@ -12,13 +12,16 @@ export interface PrimBase {
   glow?: number; // linear intensity multiplier for trim / accent geometry
   edgeGlow?: boolean; // builder adds emissive 'trim' strips along the top outer edges
   skirt?: MatSlot; // box sides and underside, stair risers and stringers. Collision uses mat.
-  roomFace?: RampDir | '-y'; // sealed shell boxes only. Keep the whole brush for movement and AO.
+  roomFace?: RampDir | '-y' | '+y'; // sealed shell boxes only. Keep the whole brush for movement and AO.
   uvScale?: number; // texture metres per repeat, default 2
 }
 export interface BoxPrim extends PrimBase { kind: 'box'; min: Vec3T; max: Vec3T }
 export interface RampPrim extends PrimBase { kind: 'ramp'; min: Vec3T; max: Vec3T; up: RampDir } // solid wedge, low edge at min.y
 export interface StairsPrim extends PrimBase { kind: 'stairs'; min: Vec3T; max: Vec3T; up: RampDir; steps: number } // visual steps, ramp collider
-export interface CylinderPrim extends PrimBase { kind: 'cylinder'; base: Vec3T; radius: number; height: number; sides?: number } // render sides default 16
+export interface CylinderPrim extends PrimBase {
+  kind: 'cylinder'; base: Vec3T; radius: number; height: number; sides?: number;
+  skinInset?: number; // metres reserved for cladding in rendering and light bake only
+} // render sides default 16
 export interface ObbPrim extends PrimBase { kind: 'obb'; center: Vec3T; half: Vec3T; yawDeg: number }
 export type Prim = BoxPrim | RampPrim | StairsPrim | CylinderPrim | ObbPrim;
 

@@ -44,10 +44,15 @@ float levelAnim(vec3 p) {
     return mix(amb * (1.0 + furnace * 2.8), slag, pit);
   }
   if (uLvlKind < 2.5) {
-    // core: bands travel up the reactor core (radius < 7, y < 9.5); roof / wall lights breathe slowly
+    // Only the overhead winding carries a slow travelling crest. The
+    // annulus excludes the origin, and the phase closes at the seam.
+    if (p.y > 14.45 && p.y < 14.59 && abs(length(p.xz) - 7.5) < 0.96) {
+      return 0.89 + 0.11 * sin(3.0 * atan(p.z, p.x) - uLvlTime * 0.52);
+    }
     float core = (1.0 - smoothstep(6.5, 7.5, length(p.xz))) * (1.0 - smoothstep(9.0, 10.0, p.y));
     float band = 0.5 + 0.5 * sin(p.y * 1.1 - uLvlTime * 1.1);
-    float pulse = 0.84 + 0.63 * band * band;
+    float weave = sin(8.0 * p.y + sin(9.0 * (p.x + p.z)) - uLvlTime * 1.8);
+    float pulse = 0.77 + 0.81 * band * band + 0.065 * weave;
     float amb = 0.93 + 0.07 * sin(uLvlTime * 1.5 + p.x * 0.2 + p.z * 0.2);
     return mix(amb, pulse, core);
   }

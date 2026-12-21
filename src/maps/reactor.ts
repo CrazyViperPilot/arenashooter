@@ -58,58 +58,30 @@ const faceCentre = (x: number, z: number): number => Math.round((Math.atan2(x, z
 // ---- shell -----------------------------------------------------------------------------------------------------------
 const shell: Prim[] = [
   // Trench floor slab (grate) under everything, then the ground bands with a 18 x 18 m hole for the trench.
-  box([-22, -3, -22], [22, TRENCH_Y, 22], 'grate'),
+  box([-22, -3, -22], [22, TRENCH_Y, 22], 'grate', { roomFace: '+y', skirt: 'dark' }),
   box([-22, TRENCH_Y, -22], [22, 0, -TRENCH_HALF], 'floor'),
   box([-22, TRENCH_Y, TRENCH_HALF], [22, 0, 22], 'floor'),
   box([-22, TRENCH_Y, -TRENCH_HALF], [-TRENCH_HALF, 0, TRENCH_HALF], 'floor'),
   box([TRENCH_HALF, TRENCH_Y, -TRENCH_HALF], [22, 0, TRENCH_HALF], 'floor'),
   // Octagonal outer wall: four straight walls and four 45 degree corner walls (line |x| + |z| = 36.5).
-  box([-22, TRENCH_Y, -22], [22, ROOF, -22 + WALL_T], 'wall'),
-  box([-22, TRENCH_Y, 22 - WALL_T], [22, ROOF, 22], 'wall'),
-  box([-22, TRENCH_Y, -22 + WALL_T], [-22 + WALL_T, ROOF, 22 - WALL_T], 'wall'),
-  box([22 - WALL_T, TRENCH_Y, -22 + WALL_T], [22, ROOF, 22 - WALL_T], 'wall'),
+  box([-22, TRENCH_Y, -22], [22, ROOF, -22 + WALL_T], 'wall', { roomFace: '+z' }),
+  box([-22, TRENCH_Y, 22 - WALL_T], [22, ROOF, 22], 'wall', { roomFace: '-z' }),
+  box([-22, TRENCH_Y, -22 + WALL_T], [-22 + WALL_T, ROOF, 22 - WALL_T], 'wall', { roomFace: '+x' }),
+  box([22 - WALL_T, TRENCH_Y, -22 + WALL_T], [22, ROOF, 22 - WALL_T], 'wall', { roomFace: '-x' }),
   obb([18.25, 7.25, 18.25], [4.75, 8.75, 0.25], 45, 'wall'),
   obb([-18.25, 7.25, -18.25], [4.75, 8.75, 0.25], 45, 'wall'),
   obb([18.25, 7.25, -18.25], [4.75, 8.75, 0.25], -45, 'wall'),
   obb([-18.25, 7.25, 18.25], [4.75, 8.75, 0.25], -45, 'wall'),
-  // Roof with two emissive ring lights.
-  box([-22, ROOF, -22], [22, ROOF + 0.5, 22], 'dark'),
-  box([-14.3, ROOF - 0.12, -14.3], [14.3, ROOF, -13.7], 'trim', { collide: false }),
-  box([-14.3, ROOF - 0.12, 13.7], [14.3, ROOF, 14.3], 'trim', { collide: false }),
-  box([-14.3, ROOF - 0.12, -13.7], [-13.7, ROOF, 13.7], 'trim', { collide: false }),
-  box([13.7, ROOF - 0.12, -13.7], [14.3, ROOF, 13.7], 'trim', { collide: false }),
-  box([-7.3, ROOF - 0.12, -7.3], [7.3, ROOF, -6.7], 'trim', { collide: false }),
-  box([-7.3, ROOF - 0.12, 6.7], [7.3, ROOF, 7.3], 'trim', { collide: false }),
-  box([-7.3, ROOF - 0.12, -6.7], [-6.7, ROOF, 6.7], 'trim', { collide: false }),
-  box([6.7, ROOF - 0.12, -6.7], [7.3, ROOF, 6.7], 'trim', { collide: false }),
-  // Wall glow bands (straight walls only; the corner walls are plain).
-  box([-15, 1.1, -22 + WALL_T], [15, 1.25, -22 + WALL_T + 0.05], 'trim', { glow: 0.42, collide: false }),
-  box([-15, 1.1, 22 - WALL_T - 0.05], [15, 1.25, 22 - WALL_T], 'trim', { glow: 0.42, collide: false }),
-  box([-22 + WALL_T, 1.1, -15], [-22 + WALL_T + 0.05, 1.25, 15], 'trim', { glow: 0.42, collide: false }),
-  box([22 - WALL_T - 0.05, 1.1, -15], [22 - WALL_T, 1.25, 15], 'trim', { glow: 0.42, collide: false }),
-  box([-15, 8.1, -22 + WALL_T], [15, 8.25, -22 + WALL_T + 0.05], 'trim', { glow: 0.42, collide: false }),
-  box([-15, 8.1, 22 - WALL_T - 0.05], [15, 8.25, 22 - WALL_T], 'trim', { glow: 0.42, collide: false }),
-  box([-22 + WALL_T, 8.1, -15], [-22 + WALL_T + 0.05, 8.25, 15], 'trim', { glow: 0.42, collide: false }),
-  box([22 - WALL_T - 0.05, 8.1, -15], [22 - WALL_T, 8.25, 15], 'trim', { glow: 0.42, collide: false }),
-  // Glowing trench rim (sits on the ground, just outside the drop).
-  box([-TRENCH_HALF - 0.25, 0, -TRENCH_HALF - 0.25], [TRENCH_HALF + 0.25, 0.04, -TRENCH_HALF], 'trim', { collide: false }),
-  box([-TRENCH_HALF - 0.25, 0, TRENCH_HALF], [TRENCH_HALF + 0.25, 0.04, TRENCH_HALF + 0.25], 'trim', { collide: false }),
-  box([-TRENCH_HALF - 0.25, 0, -TRENCH_HALF], [-TRENCH_HALF, 0.04, TRENCH_HALF], 'trim', { collide: false }),
-  box([TRENCH_HALF, 0, -TRENCH_HALF], [TRENCH_HALF + 0.25, 0.04, TRENCH_HALF], 'trim', { collide: false }),
+  // The overhead coils, wall bays and rim inlays are merged by reactorDetails.
+  box([-22, ROOF, -22], [22, ROOF + 0.5, 22], 'dark', { roomFace: '-y' }),
 ];
 
-// ---- reactor core: column, cap, pulsing bands ------------------------------------------------------------------------
+// ---- reactor core: column, cap, magnet housing ------------------------------------------------------------------------
 const core: Prim[] = [
-  cylinder([0, TRENCH_Y, 0], 4.5, CAP_Y - 0.5 - TRENCH_Y, 'metal', { sides: 24, uvScale: 4 }),
-  cylinder([0, CAP_Y - 0.5, 0], 6, 0.5, 'floor', { sides: 24 }),
-  cylinder([0, CAP_Y - 0.45, 0], 6.06, 0.12, 'trim', { sides: 24, glow: 2.4, collide: false }), // glowing cap rim
-  cylinder([0, -0.9, 0], 4.58, 0.16, 'trim', { sides: 24, glow: 2.4, collide: false }),
-  cylinder([0, 1.2, 0], 4.58, 0.16, 'trim', { sides: 24, glow: 2.4, collide: false }),
-  cylinder([0, 3.3, 0], 4.58, 0.16, 'trim', { sides: 24, glow: 2.4, collide: false }),
-  cylinder([0, 5.4, 0], 4.58, 0.16, 'trim', { sides: 24, glow: 2.4, collide: false }),
-  cylinder([0, 7.0, 0], 4.58, 0.16, 'trim', { sides: 24, glow: 2.4, collide: false }),
+  cylinder([0, TRENCH_Y, 0], 4.5, CAP_Y - 0.5 - TRENCH_Y, 'dark', { sides: 24, uvScale: 4, skinInset: 0.26 }),
+  cylinder([0, CAP_Y - 0.5, 0], 6, 0.5, 'dark', { sides: 24 }),
   // Bridge-ramps from the north / south balcony to the cap (about 20 degrees). The north one is rotated for the south.
-  ramp([-1.75, DECK_Y, -DECK_IN], [1.75, CAP_Y, -5.5], '+z', 'metal'),
+  ramp([-1.75, DECK_Y, -DECK_IN], [1.75, CAP_Y, -5.5], '+z', 'dark'),
 ];
 const coreAll: Prim[] = [...core, ...rotate180([core[core.length - 1]!])];
 
@@ -118,15 +90,8 @@ const eastSide: Prim[] = [
   // Deck strip + corner square (the strip sits between the corner squares).
   box([DECK_IN, DECK_Y - 0.5, -DECK_IN], [21.5, DECK_Y, DECK_IN], 'floor'),
   box([DECK_IN, DECK_Y - 0.5, DECK_IN], [21.5, DECK_Y, 21.5], 'floor'),
-  // Glowing fascia on the front face of the deck.
-  box([DECK_IN - 0.05, DECK_Y - 0.45, -DECK_IN], [DECK_IN, DECK_Y - 0.3, DECK_IN], 'trim', { glow: 0.42, collide: false }),
-  box([DECK_IN - 0.05, DECK_Y - 0.28, -DECK_IN], [DECK_IN, DECK_Y - 0.2, DECK_IN], 'trim', { glow: 0.42, collide: false }),
-  // Paired amber warning lamps mark the ramp mouth. Cool work bays on the outer wall.
+  // Paired amber warning lamps mark the ramp mouth.
   ...[9.55, 14.2].map(z => box([DECK_IN - 0.11, 3.55, z], [DECK_IN, 4.08, z + 0.25], 'accent', { collide: false })),
-  ...[-10, 0, 10].flatMap(z => [
-    box([21.22, 5.5, z - 0.35], [21.5, 11.5, z + 0.35], 'dark', { collide: false }),
-    box([21.17, 6.1, z - 0.12], [21.22, 10.9, z + 0.12], 'trim', { glow: 1.7, collide: false }),
-  ]),
   // Ground-to-deck ramp near this side's south end (4 m wide, 28 degrees).
   ramp([9.5, 0, 10], [DECK_IN, DECK_Y, 14], '+x', 'floor'),
   // Pillars under the front edge.
@@ -148,12 +113,6 @@ const ground: Prim[] = [
     [-13.5, -5.5],
     [-13.5, 5.5],
   ].map(([x, z]) => cylinder([x!, 0, z!], 1, 3, 'metal')),
-  ...[
-    [13.5, -5.5],
-    [13.5, 5.5],
-    [-13.5, -5.5],
-    [-13.5, 5.5],
-  ].map(([x, z]) => cylinder([x!, 2.4, z!], 1.04, 0.14, 'trim', { glow: 0.42, collide: false })),
 ];
 
 // ---- trench ----------------------------------------------------------------------------------------------------------
@@ -236,7 +195,7 @@ const lights: BakeLight[] = [
     { pos: rotPt([16, 4.35, 12], k), color: 0xff9c35, intensity: 1.9, range: 4 },
     ...[-10, 10].map(z => ({ pos: rotPt([20, 8, z], k), color: ICE, intensity: 2.1, range: 6 })),
   ]),
-  // The opaque core blocks a centre light. Sample the luminous rings just outside its shell.
+  // The opaque core blocks a centre light. Sample the energy channels just outside its shell.
   ...Array.from({ length: 8 }, (_, i) => {
     const angle = i * Math.PI / 4;
     return { pos: [5.15 * Math.cos(angle), 1.3, 5.15 * Math.sin(angle)] as Vec3T, color: 0x00dfff, intensity: 2.5, range: 9 };

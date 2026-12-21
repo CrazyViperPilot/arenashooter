@@ -4,6 +4,7 @@
 // `buildMapGeometry(map, { cull: true })` drops face cells that are buried inside another solid prim (hidden-face culling)
 // and compacts the vertex buffers.
 import { foundryDetails } from './foundryDetails';
+import { reactorDetails } from './reactorDetails';
 import type { Face } from './steelwork';
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import type { Vec3T } from '../../core/types';
@@ -225,7 +226,8 @@ function addStairs(skirt: Acc, p: StairsPrim, uvScale: number, acc = skirt): voi
 function addCylinder(acc: Acc, p: CylinderPrim, uvScale: number): void {
   const sides = Math.max(3, Math.floor(p.sides ?? DEFAULT_CYL_SIDES));
   const [cx, y0, cz] = p.base;
-  const r = p.radius;
+  // Reserve space for an opaque mechanical skin inside the collision radius.
+  const r = p.radius - (p.skinInset ?? 0);
   const h = p.height;
   const ny = cellsFor(h);
   // Close the seam even with the half-rate UV transform on wide materials.
@@ -404,7 +406,7 @@ export function buildSolidWorld(map: MapDef): CollisionWorld {
         // The brush polygon has its flats centred on the render polygon's vertices, so shrink it until its corners
         // (at the render face centres) lie inside the render polygon: apothem = r * cos².
         const c = Math.cos(Math.PI / sides);
-        brushes.push(brushFromCylinder(p.base, p.radius * c * c, p.height, sides, 'metal'));
+        brushes.push(brushFromCylinder(p.base, (p.radius - (p.skinInset ?? 0)) * c * c, p.height, sides, 'metal'));
         break;
       }
       case 'obb': brushes.push(brushFromObb(p.center, p.half, p.yawDeg, 'metal')); break;
@@ -445,6 +447,7 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
   try {
     for (const p of map.prims) addPrim(slots, p);
     if (map.id === 'foundry') foundryDetails(map, detailWriter(slots), cellSize < 2);
+    if (map.id === 'reactor') reactorDetails(detailWriter(slots), cellSize < 2);
     for (const spot of map.pickups) addPedestal(slots, spot);
   } finally {
     cellSize = MAX_CELL;

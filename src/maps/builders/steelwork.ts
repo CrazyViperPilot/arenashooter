@@ -10,6 +10,18 @@ export type Face = (slot: MatSlot, tint: Point, polygon: Point[]) => void;
 
 // Linear multipliers on package 3's existing steel, plate and lamp slots.
 const palette = {
+  // Cryo ceramic coatings and luminous inserts. Lamp colours compensate
+  // for the blue and amber base colours of the two shared unlit slots.
+  ceramic: ['wall', [3.6, 2.95, 2.55]],
+  frost: ['wall', [1.32, 1.88, 2.51]],
+  titanium: ['metal', [2.4, 2.28, 2.2]],
+  cobalt: ['metal', [0.46, 0.82, 1.64]],
+  cyan: ['trim', [0.3, 1.24, 1.48]],
+  blue: ['trim', [0.3, 0.3, 0.94]],
+  plasma: ['trim', [0.84, 2.5, 2.5]],
+  white: ['trim', [2.5, 1.44, 1.28]],
+  violet: ['trim', [1.64, 0.3, 1.55]],
+  amber: ['accent', [1.2, 0.88, 0.55]],
   steel: ['metal', [1, 1.12, 1.24]],
   edge: ['metal', [1.65, 1.86, 2.2]],
   carbon: ['dark', [0.43, 0.45, 0.5]],

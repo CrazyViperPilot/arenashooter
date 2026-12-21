@@ -1405,7 +1405,7 @@ Enclosed smelting hall, 40 × 40 m (x, z ∈ [−20, 20]), walls 12 m, roof at 1
 - Palette uses rust-brown deck plates, cool overhead work lamps and amber pools along the slag channels. Warm haze spans 9–64 m. The central floor is safe.
 
 ### 9.4 Arena 2 — CRYO REACTOR (`reactor`, theme `reactor`)
-Octagonal reactor chamber, 44 × 44 m (x, z ∈ [−22, 22]), octagonal outer wall (4 boxes + 4 obb corner walls), roof 16 m with ring lights.
+Octagonal reactor chamber, 44 × 44 m (x, z ∈ [−22, 22]), octagonal outer wall (4 boxes + 4 obb corner walls), roof 16 m with a suspended 24-segment accelerator.
 ```
  ┌───────/‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾\───────┐   ═ mid ring y=4 (5 m deep balcony along the octagon)
  │     / ══════[RG]══════════════ \     │   ○ reactor core: column r 4.5, y −1.5→8; cap disc r 6 at y=8 (MEGA)
@@ -1420,10 +1420,11 @@ Octagonal reactor chamber, 44 × 44 m (x, z ∈ [−22, 22]), octagonal outer wa
  │     \ ══════════[RL]══════════ /     │   (RL on the ground ring, south)
  └───────\____________________/───────┘
 ```
-- Levels: trench −1.5, ground ring 0, mid ring 4, core cap 8. Four ground→mid ramps (one per side, parallel to the wall, 90° rotational pattern). Bridge-ramps from the north and south mid ring rise to the core cap (≈ 20°). Pads: ground east/west → core cap (apex ≥ 1.5); two trench pads on diagonals → mid ring. Trench exits: ramps at the 4 trench corners.
+- Levels: trench −1.5, ground ring 0, mid ring 4, core cap 8. Four ground→mid ramps (one per side, parallel to the wall, 90° rotational pattern). Bridge-ramps from the north and south mid ring rise to the core cap (≈ 20°). Pads: ground east/west → core cap (apex ≥ 1.5); two trench pads on diagonals → mid ring. Trench exits at the NE and SW corners.
 - Items: Mega on the core cap; Heavy Armor in the west trench; Railgun on the north mid ring; Rocket Launcher on the south ground ring; Plasma on the east mid ring; Shotgun in the east trench; Light Armor at the far ends of the mid ring; 6 health; shards along the bridge-ramps.
-- **As built**: octagon ~43 m, roof 16, bounds x/z ±22, y −3..17, `killY` −8; levels trench −1.5 (ring around the core), ground 0, continuous balcony ring 4, core cap 8 (Mega); pinwheel ground → balcony ramps (28°), N / S bridge-ramps balcony → cap (20.9°), trench exit ramps NE / SW; balcony railings are invisible clips with glow bars. 4 pads (two ground → cap, two trench → balcony), 10 spawns, 43 pickups, 35 bake lights, `recommendedBots` [3, 5], 53,242 static triangles in Balanced. Its own grid-walk connectivity test (`tests/maps/reactor.test.ts`).
-- Palette uses pale ceramic, blue titanium, cyan travelling bands and small amber ramp lights. Cool fog spans 10–62 m.
+- **As built**: octagon ~43 m, roof 16, bounds x/z ±22, y −3..17, `killY` −8; levels trench −1.5 (ring around the core), ground 0, continuous balcony ring 4, core cap 8 (Mega); pinwheel ground → balcony ramps (28°), N / S bridge-ramps balcony → cap (20.9°), trench exit ramps NE / SW; balcony railings are invisible clips with glow bars. 4 pads (two ground → cap, two trench → balcony), 10 spawns, 43 pickups, 35 bake lights, `recommendedBots` [3, 5], 59,298 static triangles in Balanced and Quality, 35,940 in Performance, seven static draws. Its own grid-walk connectivity test (`tests/maps/reactor.test.ts`).
+- The [fusion facility](docs/cryo-reactor/README.md) uses radial ceramic magnets, blue titanium, travelling cyan channels and amber locks. The west power array introduces violet. Cool fog spans 10–62 m.
+- The cylinder's optional `skinInset` reserves 26 cm for the magnetic cage on the visible surface and in the light bake. The 12-sided collision prism keeps its original 4.5 m radius. `reactorCore.ts`, `reactorSectors.ts` and `reactorDetails.ts` generate render-only faces in the same seven material streams. The existing level clock drives the core and the ceiling coils.
 
 ### 9.5 Arena 3 — VOID SPIRE (`spire`, theme `spire`)
 Floating platforms in open space, starfield sky, no outer walls; `killY = −20`. Footprint 48 × 48 m.

@@ -17,7 +17,7 @@ export function stairs(min: Vec3T, max: Vec3T, up: RampDir, steps: number, mat: 
   return { kind: 'stairs', min, max, up, steps, mat, ...opts };
 }
 
-export function cylinder(base: Vec3T, radius: number, height: number, mat: MatSlot, opts: PrimOpts & { sides?: number } = {}): CylinderPrim {
+export function cylinder(base: Vec3T, radius: number, height: number, mat: MatSlot, opts: PrimOpts & Pick<CylinderPrim, 'sides' | 'skinInset'> = {}): CylinderPrim {
   return { kind: 'cylinder', base, radius, height, mat, ...opts };
 }
 

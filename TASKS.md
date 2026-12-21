@@ -324,6 +324,12 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Compare collision, navigation, gameplay data and all four pad flights with the package 3 baseline. Record [paired screenshots and budgets](docs/slagworks/README.md).
 - [ ] Verify sustained headset performance and stereo comfort on Quest 3 with seven bots.
 
+## Graphics package 5 — CRYO REACTOR fusion facility
+
+- [x] Rebuild the fusion core, upper deck and accelerator, four sectors, corner shafts, coolant trench, bridges and gallery using seven static draws.
+- [x] Compare [fixed views and budgets](docs/cryo-reactor/README.md), verify generated collision and navigation, and test all four pad flights with tracked head clearance.
+- [ ] On Quest 3, check stereo legibility, frame pacing, first load and sustained 72 Hz Balanced and 90 Hz Performance with seven bots.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

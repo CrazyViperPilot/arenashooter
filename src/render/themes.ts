@@ -100,7 +100,8 @@ const reactor: Theme = {
     wall: { color: 0xafc2d3, roughness: 0.48, metalness: 0.09, pattern: 'tiles' },
     metal: { color: 0x738b9e, roughness: 0.46, metalness: 0.46, pattern: 'alloy' },
     dark: { color: 0x384965, roughness: 0.61, metalness: 0.51, pattern: 'alloy' },
-    trim: { color: 0x20dfff, roughness: 0.5, metalness: 0.0, emissive: 0x20dfff, emissiveIntensity: 0.42, pattern: 'plain' },
+    // A pale ice base leaves room for saturated cyan, white and violet within the vertex colour budget.
+    trim: { color: 0x9be2ff, roughness: 0.5, metalness: 0.0, emissive: 0x9be2ff, emissiveIntensity: 0.73, pattern: 'plain' },
     accent: { color: 0xffa23f, roughness: 0.4, metalness: 0.0, emissive: 0xffa23f, emissiveIntensity: 1.24, pattern: 'plain' },
     hazard: { color: 0xf0c830, roughness: 0.7, metalness: 0.1, pattern: 'hazard' },
     pad: { color: 0x35ffa0, roughness: 0.5, metalness: 0.0, emissive: 0x35ffa0, emissiveIntensity: 1.0, pattern: 'plain' },

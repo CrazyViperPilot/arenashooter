@@ -38,6 +38,25 @@ const shots = {
     fight: [[0,1.6,-15],[0,1,-10], [[-4,0,-12],[-2,0,-10],[0,0,-9.5],[2,0,-11],[4,0,-10],[-1,0,-8],[5,0,-8]]],
   },
   reactor: {
+    // 60 Hz simulation, centre launches at rest, 1.6 m camera.
+    apexEast: [[6.1622,11.1002,0],[0,8,0],[],true],
+    apexWest: [[-6.1622,11.1002,0],[0,8,0],[],true],
+    apexNW: [[-14.716,7.1005,-6.1577],[-18.5,4,-6],[],true],
+    apexSE: [[14.716,7.1005,6.1577],[18.5,4,6],[],true],
+    mega: [[-3,9.6,2.3],[0,8.76,0],[],true],
+    armor: [[-7.5,0.1,4],[-6.75,-0.45,0],[],true],
+    station: [[18.8,5.6,-0.2],[19,5.3,-7],[],true],
+    fusion: [[12.2,1.6,3.8],[0,4.4,0]],
+    crown: [[-3,9.6,2],[2,15,-3]],
+    deck: [[-6.3,11.1,0],[1,8,0]],
+    control: [[-2,9.6,1],[0,8.5,-21]],
+    lock: [[2,9.6,0],[0,8.6,21]],
+    cryo: [[4,9.6,1],[21,8.5,0]],
+    power: [[-4,9.6,-1],[-21,8.5,0]],
+    trench: [[-7.5,0.1,4],[-5,0.6,-5]],
+    span: [[8.9,1.6,-11],[0,4.4,-9]],
+    diagonal: [[11,5.6,-11],[20,8,-20]],
+    approach: [[0,5.6,17],[0,8,0]],
     core: [[15,1.6,-8.8],[0,4,0]],
     gallery: [[19.5,5.6,-15],[0,2,0]],
     ramp: [[0,1.5,-14],[0,2,-4]],
@@ -71,6 +90,11 @@ try {
     const { buildColliders } = await import('/src/maps/builders/colliders.ts');
     const { CollisionWorld } = await import('/src/sim/collision/CollisionWorld.ts');
     const { BotViews } = await import('/src/render/BotViews.ts');
+    const { createPickupStates } = await import('/src/sim/pickups.ts');
+    const { PickupViews } = await import('/src/render/PickupViews.ts');
+    const { Particles } = await import('/src/render/effects/Particles.ts');
+    const { GlowSprites } = await import('/src/render/effects/GlowSprites.ts');
+    const { FloorDiscs } = await import('/src/render/effects/FloorDiscs.ts');
     const { Beams } = await import('/src/render/effects/Beams.ts');
     const { EventBus } = await import('/src/core/events.ts');
     const { MAPS } = await import('/src/maps/registry.ts');
@@ -94,7 +118,7 @@ try {
       await gr.precompile();
       return { map, preset, buildMs, bakeMs: level.bake.ms, calls: level.meshes.length, triangles: level.triangleCount };
     };
-    window.capture = ([[eye, target, positions = []], step]) => {
+    window.capture = ([[eye, target, positions = [], showItems = false], step]) => {
       const actors = positions.map(([x,y,z], i) => {
         const pos = { x,y,z };
         return {
@@ -109,6 +133,23 @@ try {
       cam.position.x += step * 0.065;
       cam.lookAt(...target);
       cam.updateMatrixWorld();
+      const resources = [];
+      if (showItems) {
+        const particles = new Particles(gr.scene);
+        const items = new PickupViews(gr.scene,cam,particles,new EventBus());
+        const glow = new GlowSprites(gr.scene,particles.atlas);
+        const discs = new FloorDiscs(gr.scene);
+        resources.push(items,glow,discs,particles);
+        const pickups = createPickupStates(level.map);
+        for (const item of pickups) item.available = true;
+        items.update(2);
+        items.sync({ pickups, time: 2 },1);
+        glow.begin();
+        discs.begin();
+        items.write(glow,discs);
+        glow.end();
+        discs.end();
+      }
       const beams = new Beams(gr.scene,cam);
       if (positions.length > 1) {
         for (const i of [1,4]) {
@@ -123,6 +164,7 @@ try {
       gr.render();
       const image = gr.renderer.domElement.toDataURL('image/jpeg',0.94);
       const stats = { ...gr.stats() };
+      for (const resource of resources) resource.dispose();
       beams.dispose();
       bots.dispose();
       return { image, stats };

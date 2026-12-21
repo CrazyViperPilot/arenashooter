@@ -1,5 +1,5 @@
 import { sectors } from './reactorSectors';
-import { Frame, horizontal, radial, type Face, type Finish } from './steelwork';
+import { Frame, horizontal, radial, type Face, type Finish, type Point } from './steelwork';
 import { reactorCore } from './reactorCore';
 
 const signs = [-1, 1];
@@ -106,6 +106,22 @@ function trench(f: Frame) {
 }
 
 function gallery(f: Frame) {
+  // Flush service hatches on the outer strip. Leave the ramp mouth and
+  // the pickup lane clear. A dark reveal inside the lip suggests depth.
+  const floor = horizontal(f, 4);
+  for (const x of [-5, 5]) {
+    const y = -0.83;
+    floor.panel('iron', x, y, 0.004, 1.94, 1.3, 0.18);
+    floor.panel('titanium', x, y, 0.008, 1.86, 1.22, 0.16);
+    floor.panel('carbon', x, y, 0.012, 1.77, 1.13, 0.14);
+    floor.panel('steel', x, y, 0.016, 1.69, 1.05, 0.12);
+    for (const s of signs) {
+      floor.panel('carbon', x + s * 0.648, y, 0.02, 0.12, 0.4);
+      floor.panel('edge', x + s * 0.648, y, 0.024, 0.05, 0.31);
+    }
+    for (const u of [-1, 0, 1]) floor.panel('iron', x, y + u * 0.15, 0.02, 0.71, 0.062);
+  }
+
   // Gallery edge corresponds to the original clip along local x=-14..-2.5
   // on the east wall when viewed from the centre.
   f.box('iron', 0, 3.73, 5.024, 32.96, 0.45, 0.06);
@@ -118,12 +134,10 @@ function gallery(f: Frame) {
   if (f.fine)
     for (const x of [-13, -6.5, 0, 6.5]) {
       for (const y of [0.2, 3.3])
-        f.lathe('y', [x, y, 5.4], 8, [
-          [-0.2, 0.4, 'steel'],
-          [-0.12, 0.46, 'titanium'],
-          [0.12, 0.46, 'steel'],
-          [0.2, 0.4],
-        ]);
+        // The floor hides the foot and the slab hides the crown.
+        f.lathe('y', [x, y, 5.4], 8, y < 1
+          ? [[-0.2, 0.46, 'titanium'], [0.12, 0.46, 'steel'], [0.2, 0.4]]
+          : [[-0.2, 0.4, 'steel'], [-0.12, 0.46, 'titanium'], [0.2, 0.46]]);
     }
   for (let i = 0; i <= 5; i++) {
     const x = -13.92 + 2.27 * i;
@@ -185,12 +199,35 @@ function shaft(f: Frame, index: number) {
   f.box('iron', 0, 15.17, 1.08, 6.58, 1.26, 2.16);
 }
 
+// Fade frost into the existing wall coating at both cold seams. Adjacent
+// facets share the same heights and endpoint colours, including the wrap.
+function frostedJacket(f: Frame, x: number, z: number) {
+  const ice: Point = [3.15, 3.42, 3.7];
+  const shell: Point = [1.12, 1.69, 2.28];
+  const edge = (i: number) => {
+    const a = i * Math.PI / 8;
+    const at = (h: number): Point => [x - 1.01 * Math.cos(a), h, z + 1.01 * Math.sin(a)];
+    return [at(0.46), at(0.61 + 0.065 * Math.cos(5 * a)), at(2.04 + 0.092 * Math.sin(7 * a)), at(2.28)];
+  };
+  let left = edge(0);
+  for (let i = 1; i <= 16; i++) {
+    const right = edge(i);
+    f.emit('wall', shell, [left[0], right[0], right[1], left[1]], [ice, ice, shell, shell]);
+    f.emit('wall', shell, [left[1], right[1], right[2], left[2]]);
+    f.emit('wall', shell, [left[2], right[2], right[3], left[3]], [shell, shell, ice, ice]);
+    left = right;
+  }
+}
+
 function bufferTank(f: Frame, x: number, z: number) {
   f.lathe('y', [x, 0, z], 16, [
     [0, 1.03, 'iron'],
     [0.29, 1.03, 'steel'],
     [0.35, 1.01, 'iron'],
-    [0.46, 1.01, 'frost'],
+    [0.46, 1.01],
+  ]);
+  frostedJacket(f, x, z);
+  f.lathe('y', [x, 0, z], 16, [
     [2.28, 1.01, 'steel'],
     [2.34, 1.031, 'carbon'],
     [2.44, 1.031, 'cyan'],
@@ -198,17 +235,26 @@ function bufferTank(f: Frame, x: number, z: number) {
     [2.72, 1.031, 'titanium'],
     [2.81, 1.016, 'steel'],
     [3.005, 1.016, 'iron'],
-    [3.005, 0.74, 'steel'],
     [3.005, 0.53, 'carbon'],
     [3.005, 0],
   ]);
-  if (f.fine)
-    for (let i = 0; i < 4; i++) {
-      const a = radial(new Frame(f.emit, [x, 0, z]), (i * Math.PI) / 2);
-      a.panel('iron', 0, 1.44, 1.021, 0.43, 1.58, 0.16);
-      a.panel('blue', 0, 1.44, 1.03, 0.13, 1.25);
-      a.panel('cyan', 0, 1.61, 1.037, 0.069, 0.87);
+  // Readable from the centre and the neighbouring jump pad. Each digit
+  // follows one flat of the vessel, so there is no floating sign at grazing angles.
+  const tank = new Frame(f.emit, [x, 0, z]);
+  const serial = x > 0 ? (z < 0 ? '01' : '02') : (z > 0 ? '03' : '04');
+  for (const angle of [-Math.sign(x) * Math.PI / 2, z > 0 ? Math.PI : 0]) {
+    for (const s of signs) {
+      const facet = radial(tank, angle + s * Math.PI / 16);
+      facet.panel('iron', 0, 1.052, 0.999, 0.387, 0.776);
+      facet.panel('carbon', 0, 1.03, 1.004, 0.356, 0.605);
+      facet.number(serial[s < 0 ? 0 : 1], 0, 1.03, 1.009, 0.42, 'white');
+      facet.panel('blue', 0, 1.377, 1.006, 0.354, 0.044);
     }
+    const a = radial(tank, angle + Math.PI);
+    a.panel('iron', 0, 1.44, 1.021, 0.43, 1.58, 0.16);
+    a.panel('blue', 0, 1.44, 1.03, 0.13, 1.25);
+    a.panel('cyan', 0, 1.61, 1.037, 0.069, 0.87);
+  }
 }
 
 export function reactorDetails(emit: Face, fine: boolean) {

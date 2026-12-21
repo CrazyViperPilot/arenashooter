@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArenaShooter · Paket 7</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #0c0c14; color: #eef0ff; font: 16px system-ui, sans-serif }
+  main { width: min(94%, 1060px); margin: 3vh auto }
+  header, nav, footer { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem }
+  header { justify-content: space-between }
+  h1 { font-size: clamp(24px, 4vw, 40px); margin: 0; letter-spacing: .08em }
+  small, output { font: bold 13px ui-monospace, monospace; color: #69e6ec; letter-spacing: .1em }
+  nav { margin: 1.15rem 0 }
+  select, button { font: inherit; color: inherit; background: #202030; border: 1px solid #44445b; padding: .62rem .8rem; border-radius: 6px; cursor: pointer }
+  select { min-width: 0; flex: 1 1 14rem }
+  button:hover, select:hover { background: #38384b }
+  button:focus-visible, select:focus-visible, figure:focus-within { outline: 2px solid #69e6ec; outline-offset: 3px }
+  figure { position: relative; margin: 0; width: 100%; aspect-ratio: 16/9; overflow: hidden; background: #171622 }
+  img, input { width: 100%; height: 100%; position: absolute; inset: 0; margin: 0 }
+  #old { clip-path: inset(0 calc(100% - var(--cut)) 0 0) }
+  input { opacity: 0; cursor: ew-resize; touch-action: pan-y }
+  i { position: absolute; left: var(--cut); width: 2px; height: 100%; background: #69e6ec }
+  i::after { content: '❮ ❯'; position: absolute; left: 1px; top: 50%; white-space: nowrap; padding: 8px; border-radius: 20px; font: 12px system-ui; background: #69e6ec; color: #151522; transform: translate(-50%, -50%) }
+  footer { margin: 14px 0; justify-content: space-between }
+  p { color: #b6b7cd; line-height: 1.5; font-size: .92rem }
+  @media(max-width: 600px) { select { order: -1; flex-basis: 100% } nav button { flex: 1 } footer button { font-size: .85rem } }
+</style>
+<main>
+<header><h1>ARENASHOOTER</h1><small>GRAFIKPAKET 07</small></header>
+<nav>
+  <button id="prev" aria-label="Vorheriges Bild">←</button>
+  <select id="view" aria-label="Bildpaar"></select>
+  <button id="next" aria-label="Nächstes Bild">→</button>
+  <output id="count"></output>
+</nav>
+<figure style="--cut:70%">
+  <img id="new" alt="Paket 7">
+  <img id="old" alt="Paket 6">
+  <i aria-hidden="true"></i>
+  <input id="split" type="range" min="0" max="100" value="70" aria-label="Anteil des Vorher-Bilds">
+</figure>
+<footer>
+  <button data-pos="100">Vorher · af9f225</button>
+  <button data-pos="50">50 / 50</button>
+  <button data-pos="0">Nachher · 07</button>
+</footer>
+<p id="info" aria-live="polite"></p>
+<p>Ziehe die Trennlinie über das Bild oder verschiebe sie mit den Pfeiltasten. Die Bildpaare zeigen dieselbe Kameraposition, 75° vertikalen Bildwinkel und denselben Simulationsstand.</p>
+</main>
+<script>
+const assets = {};
+const groups = {
+  "Pulse im Arenenlicht": {
+    "balanced-spire-ego": "VOID SPIRE",
+    "balanced-reactor-ego": "CRYO REACTOR",
+    "balanced-foundry-ego": "SLAGWORKS"
+  },
+  "Ego-Perspektive": {
+    "balanced-spire-equipped-shotgun": "Breacher",
+    "balanced-spire-equipped-plasma": "Ion",
+    "balanced-spire-equipped-rocket": "Hammerhead",
+    "balanced-spire-equipped-rail": "Lancer"
+  },
+  "Modell im Spielrenderer": {
+    "balanced-spire-inspect-pulse": "VX-9 Pulse",
+    "balanced-spire-inspect-shotgun": "Breacher",
+    "balanced-spire-inspect-plasma": "Ion",
+    "balanced-spire-inspect-rocket": "Hammerhead",
+    "balanced-spire-inspect-rail": "Lancer"
+  },
+  "Gefecht mit HUD": {
+    "match-foundry-plasma": "SLAGWORKS · Ion",
+    "match-foundry-rocket-fire": "SLAGWORKS · Hammerhead im Schuss",
+    "match-reactor-shotgun": "CRYO REACTOR · Breacher",
+    "match-reactor-rocket-fire": "CRYO REACTOR · Hammerhead im Schuss",
+    "match-spire-pulse": "VOID SPIRE · VX-9 Pulse",
+    "match-spire-rocket-fire": "VOID SPIRE · Hammerhead im Schuss"
+  },
+  "SLAGWORKS": {
+    "balanced-foundry-spill": "Spur über der Schmelze",
+    "balanced-foundry-melt": "Unter der Brücke",
+    "balanced-foundry-blast": "Hochofen"
+  },
+  "CRYO REACTOR": {
+    "balanced-reactor-tank": "Tank 02",
+    "balanced-reactor-access": "Wartungsfeld",
+    "balanced-reactor-fight": "Magnetkäfig",
+    "balanced-reactor-white": "Hell beschichteter Tank",
+    "balanced-reactor-porcelain": "Galerie"
+  },
+  "VOID SPIRE": {
+    "balanced-spire-spindle": "Violette Spindel",
+    "balanced-spire-pad": "Goldenes Sprungpad",
+    "balanced-spire-fight": "Inselgefecht",
+    "balanced-spire-route": "Laufweg",
+    "balanced-spire-crown": "Sprung zum Mittelturm",
+    "balanced-spire-rail": "Sprung zur Railgun"
+  },
+  "Pickups": {
+    "balanced-spire-shotgunPickup": "Breacher",
+    "balanced-spire-plasmaPickup": "Ion",
+    "balanced-spire-rocketPickup": "Hammerhead",
+    "balanced-spire-railPickup": "Lancer"
+  },
+  "Pulse · Performance": {
+    "performance-foundry-ego": "SLAGWORKS",
+    "performance-reactor-ego": "CRYO REACTOR",
+    "performance-spire-ego": "VOID SPIRE"
+  },
+  "Sieben Bots · Performance": {
+    "performance-foundry-fight": "SLAGWORKS",
+    "performance-reactor-fight": "CRYO REACTOR",
+    "performance-spire-fight": "VOID SPIRE"
+  },
+  "Pulse · Quality": {
+    "quality-foundry-ego": "SLAGWORKS",
+    "quality-reactor-ego": "CRYO REACTOR",
+    "quality-spire-ego": "VOID SPIRE"
+  },
+  "Sieben Bots · Quality": {
+    "quality-foundry-fight": "SLAGWORKS",
+    "quality-reactor-fight": "CRYO REACTOR",
+    "quality-spire-fight": "VOID SPIRE"
+  }
+};
+const el = id => document.getElementById(id);
+const view = el('view');
+for (const [section, items] of Object.entries(groups)) {
+  const group = document.createElement('optgroup');
+  group.label = section;
+  for (const [key,label] of Object.entries(items)) group.append(new Option(section + ' · ' + label, key));
+  view.append(group);
+}
+if (location.hash && [...view.options].some(o => o.value === location.hash.slice(1))) view.value = location.hash.slice(1);
+function draw() {
+  const name = view.value;
+  if (location.hash !== '#' + name) location.replace('#' + name);
+  for (const [id, prefix] of [['old','before'],['new','after']]) {
+    const file = prefix + '-' + name + '.jpg';
+    el(id).src = assets[file] || file;
+    el(id).alt = (id === 'old' ? 'Vorher ' : 'Nachher ') + view.selectedOptions[0].text;
+  }
+  el('count').textContent = String(view.selectedIndex+1).padStart(2,'0') + ' / ' + view.length;
+  el('info').textContent = name.startsWith('match-')
+    ? 'Produktionsbuild mit sieben Nightmare-Bots, Seed 3. Ab dem ersten Waffenwechsel ist der Spieler für die Aufnahme unverwundbar. Effekte können zeitlich abweichen.'
+    : name.includes('-inspect-') ? 'Unverändertes Waffenmodell im Spielrenderer, für die Sicht auf die Mündung gedreht.'
+    : 'Kontrollierte Kamera im Spielrenderer bei zwei Sekunden Levelzeit. Das Standardprofil ist Balanced.';
+}
+function move(step) {
+  view.selectedIndex = (view.selectedIndex + step + view.length) % view.length;
+  draw();
+}
+view.onchange = draw;
+el('prev').onclick = () => move(-1);
+el('next').onclick = () => move(1);
+const split = el('split');
+split.oninput = () => split.parentElement.style.setProperty('--cut',split.value+'%');
+for (const button of document.querySelectorAll('[data-pos]')) button.onclick = () => {
+  split.value = button.dataset.pos;
+  split.oninput();
+};
+draw();
+</script>
+</html>

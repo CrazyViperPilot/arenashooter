@@ -37,8 +37,9 @@ float levelAnim(vec3 p) {
     float pit = (1.0 - smoothstep(-2.39, -2.29, p.y)) * (1.0 - smoothstep(0.30, 0.33, rim));
     float flow = p.x - sign(p.z) * uLvlTime * 0.24;
     float wave = sin(flow * 3.2 + p.z * 13.0) * sin(flow * 5.1 - p.z * 17.0);
-    float centre = 1.0 - smoothstep(0.03, 0.31, rim + 0.035 * wave);
-    float slag = 0.48 + centre * (2.65 + 1.1 * wave + 0.63 * sin(flow * 1.7 + wave));
+    float centre = 1.0 - smoothstep(0.02, 0.245, rim + 0.035 * wave);
+    // Leave luminance headroom for warm tracers directly above the melt.
+    float slag = 0.22 + centre * (1.13 + 0.65 * wave + 0.36 * sin(flow * 1.7 + wave));
     float amb = 0.96 + 0.025 * sin(uLvlTime * 0.8 + p.x * 0.3 + p.z * 0.2);
     float furnace = smoothstep(15.8, 16.4, -p.z) * smoothstep(5.2, 6.7, p.y) * (1.0 - smoothstep(3.9, 4.9, abs(p.x)));
     return mix(amb * (1.0 + furnace * 2.8), slag, pit);

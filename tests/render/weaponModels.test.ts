@@ -8,7 +8,7 @@ import {
   WEAPON_MUZZLE,
   weaponModelTriangles,
 } from '../../src/render/viewmodels/weaponModels';
-import { Object3D, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { Object3D, PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three';
 import { EventBus } from '../../src/core/events';
 import { Viewmodel, XR_OFFSET, XR_PITCH } from '../../src/render/viewmodels/Viewmodel';
 import { GRIP_RAKE } from '../../src/render/viewmodels/weaponModels';
@@ -30,6 +30,30 @@ describe('weaponModels', () => {
       expect(buildPickupModel(id).geometry.getAttribute('color')).toBeDefined();
       expect(buildBotWeapon(id).geometry).toBe(buildPickupModel(id).geometry);
     }
+  });
+
+  it('keeps the launcher bore open through all three collars in both meshes', () => {
+    const [, height, tip] = WEAPON_MUZZLE.rocket;
+    for (const model of [buildViewmodel('rocket').root, buildPickupModel('rocket')]) {
+      const probe = (x: number) => {
+        const ray = new Raycaster(new Vector3(x, height, tip - 0.1), new Vector3(0, 0, 1));
+        return ray.intersectObject(model, true)[0].point.z - tip;
+      };
+      expect(probe(0.064)).toBeCloseTo(0, 5);
+      expect(probe(0.006)).toBeGreaterThan(0.15);
+      expect(probe(0.006)).toBeLessThan(0.17);
+    }
+  });
+
+  it('marks both sliding pieces and keeps the shotgun barrels fixed in the shared LOD', () => {
+    const g = buildBotWeapon('shotgun').geometry;
+    const pos = g.getAttribute('position'), mask = g.getAttribute('forend');
+    const sliding = new Set<number>();
+    for (let i = 0; i < pos.count; i++) {
+      if (mask.getX(i)) sliding.add(Math.round(pos.getZ(i) * 1000));
+      if (pos.getZ(i) < -0.4) expect(mask.getX(i)).toBe(0);
+    }
+    expect(sliding).toEqual(new Set([-390, -230, -387, -375]));
   });
 
   it('builds distinct viewmodels with muzzle and per-weapon animated parts', () => {
@@ -59,6 +83,28 @@ describe('viewmodel grip / aim', () => {
         weapons: { pulse: slot, shotgun: slot, plasma: slot, rocket: slot, rail: slot },
       }),
     }) as unknown as World;
+
+  it('reattaches between independently posed rays without changing the local muzzle', () => {
+    const vm = new Viewmodel(new EventBus());
+    const rays = [new Object3D(), new Object3D()];
+    const muzzle = new Vector3();
+    for (const id of WEAPON_ORDER) {
+      vm.sync(fakeWorld(id), 1);
+      for (const [i, ray] of rays.entries()) {
+        ray.position.set(i ? -0.24 : 0.24, 1.21, -0.23);
+        ray.rotation.set(0.26, i ? 0.31 : -0.31, -0.14);
+        vm.detach();
+        vm.attachToController(ray);
+        vm.update(1 / 60);
+        expect(vm.getMuzzleWorld(muzzle)).toBe(true);
+        ray.worldToLocal(muzzle);
+        expect(muzzle.length()).toBeCloseTo(-WEAPON_MUZZLE[id][2] - XR_OFFSET[2], 6);
+        expect(muzzle.z).toBeCloseTo(-muzzle.length(), 6);
+        expect(rays[1-i].children).toHaveLength(0);
+      }
+    }
+    vm.dispose();
+  });
 
   it('XR: grip raked ~30 deg, no barrel pitch, muzzle lies exactly on the controller ray', () => {
     expect(XR_PITCH).toBe(0);

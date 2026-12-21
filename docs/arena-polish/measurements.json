@@ -1,0 +1,6439 @@
+{
+  "reference": "af9f2250ae2b9513ed709e1548c5c1b4095c82db",
+  "environment": "Chromium 152 headless / ANGLE SwiftShader / desktop, no XR",
+  "static": {
+    "before": [
+      {
+        "map": "foundry",
+        "preset": "balanced",
+        "buildMs": 917.6000000000349,
+        "bakeMs": 458.20000000001164,
+        "calls": 8,
+        "triangles": 55558,
+        "weapons": [
+          [
+            "pulse",
+            632,
+            132
+          ],
+          [
+            "shotgun",
+            616,
+            144
+          ],
+          [
+            "plasma",
+            684,
+            240
+          ],
+          [
+            "rocket",
+            676,
+            180
+          ],
+          [
+            "rail",
+            564,
+            96
+          ]
+        ],
+        "fight": {
+          "calls": 20,
+          "triangles": 62948,
+          "programs": 10,
+          "geometries": 23,
+          "textures": 10
+        }
+      },
+      {
+        "map": "reactor",
+        "preset": "balanced",
+        "buildMs": 424.8999999999651,
+        "bakeMs": 221.30000000004657,
+        "calls": 7,
+        "triangles": 59298,
+        "weapons": [
+          [
+            "pulse",
+            632,
+            132
+          ],
+          [
+            "shotgun",
+            616,
+            144
+          ],
+          [
+            "plasma",
+            684,
+            240
+          ],
+          [
+            "rocket",
+            676,
+            180
+          ],
+          [
+            "rail",
+            564,
+            96
+          ]
+        ],
+        "fight": {
+          "calls": 19,
+          "triangles": 66688,
+          "programs": 10,
+          "geometries": 22,
+          "textures": 12
+        }
+      },
+      {
+        "map": "spire",
+        "preset": "balanced",
+        "buildMs": 412.5999999999767,
+        "bakeMs": 230.30000000004657,
+        "calls": 7,
+        "triangles": 40838,
+        "weapons": [
+          [
+            "pulse",
+            632,
+            132
+          ],
+          [
+            "shotgun",
+            616,
+            144
+          ],
+          [
+            "plasma",
+            684,
+            240
+          ],
+          [
+            "rocket",
+            676,
+            180
+          ],
+          [
+            "rail",
+            564,
+            96
+          ]
+        ],
+        "fight": {
+          "calls": 23,
+          "triangles": 51784,
+          "programs": 14,
+          "geometries": 28,
+          "textures": 16
+        }
+      },
+      {
+        "map": "foundry",
+        "preset": "performance",
+        "buildMs": 162.29999999998836,
+        "bakeMs": 110.70000000001164,
+        "calls": 8,
+        "triangles": 34754,
+        "weapons": [
+          [
+            "pulse",
+            632,
+            132
+          ],
+          [
+            "shotgun",
+            616,
+            144
+          ],
+          [
+            "plasma",
+            684,
+            240
+          ],
+          [
+            "rocket",
+            676,
+            180
+          ],
+          [
+            "rail",
+            564,
+            96
+          ]
+        ],
+        "fight": {
+          "calls": 20,
+          "triangles": 42144,
+          "programs": 9,
+          "geometries": 24,
+          "textures": 12
+        }
+      },
+      {
+        "map": "reactor",
+        "preset": "performance",
+        "buildMs": 144.20000000001164,
+        "bakeMs": 114.70000000001164,
+        "calls": 7,
+        "triangles": 35940,
+        "weapons": [
+          [
+            "pulse",
+            632,
+            132
+          ],
+          [
+            "shotgun",
+            616,
+            144
+          ],
+          [
+            "plasma",
+            684,
+            240
+          ],
+          [
+            "rocket",
+            676,
+            180
+          ],
+          [
+            "rail",
+            564,
+            96
+          ]
+        ],
+        "fight": {
+          "calls": 19,
+          "triangles": 43330,
+          "programs": 9,
+          "geometries": 23,
+          "textures": 12
+        }
+      },
+      {
+        "map": "spire",
+        "preset": "performance",
+        "buildMs": 117.70000000001164,
+        "bakeMs": 90.20000000001164,
+        "calls": 7,
+        "triangles": 30938,
+        "weapons": [
+          [
+            "pulse",
+            632,
+            132
+          ],
+          [
+            "shotgun",
+            616,
+            144
+          ],
+          [
+            "plasma",
+            684,
+            240
+          ],
+          [
+            "rocket",
+            676,
+            180
+          ],
+          [
+            "rail",
+            564,
+            96
+          ]
+        ],
+        "fight": {
+          "calls": 23,
+          "triangles": 41884,
+          "programs": 13,
+          "geometries": 28,
+          "textures": 16
+        }
+      },
+      {
+        "map": "foundry",
+        "preset": "quality",
+        "buildMs": 184.80000000004657,
+        "bakeMs": 139.39999999996508,
+        "calls": 8,
+        "triangles": 55558,
+        "weapons": [
+          [
+            "pulse",
+            632,
+            132
+          ],
+          [
+            "shotgun",
+            616,
+            144
+          ],
+          [
+            "plasma",
+            684,
+            240
+          ],
+          [
+            "rocket",
+            676,
+            180
+          ],
+          [
+            "rail",
+            564,
+            96
+          ]
+        ],
+        "fight": {
+          "calls": 20,
+          "triangles": 62948,
+          "programs": 10,
+          "geometries": 24,
+          "textures": 13
+        }
+      },
+      {
+        "map": "reactor",
+        "preset": "quality",
+        "buildMs": 236.29999999998836,
+        "bakeMs": 173.59999999997672,
+        "calls": 7,
+        "triangles": 59298,
+        "weapons": [
+          [
+            "pulse",
+            632,
+            132
+          ],
+          [
+            "shotgun",
+            616,
+            144
+          ],
+          [
+            "plasma",
+            684,
+            240
+          ],
+          [
+            "rocket",
+            676,
+            180
+          ],
+          [
+            "rail",
+            564,
+            96
+          ]
+        ],
+        "fight": {
+          "calls": 19,
+          "triangles": 66688,
+          "programs": 10,
+          "geometries": 23,
+          "textures": 14
+        }
+      },
+      {
+        "map": "spire",
+        "preset": "quality",
+        "buildMs": 133.40000000002328,
+        "bakeMs": 94.70000000001164,
+        "calls": 7,
+        "triangles": 40838,
+        "weapons": [
+          [
+            "pulse",
+            632,
+            132
+          ],
+          [
+            "shotgun",
+            616,
+            144
+          ],
+          [
+            "plasma",
+            684,
+            240
+          ],
+          [
+            "rocket",
+            676,
+            180
+          ],
+          [
+            "rail",
+            564,
+            96
+          ]
+        ],
+        "fight": {
+          "calls": 23,
+          "triangles": 51784,
+          "programs": 14,
+          "geometries": 28,
+          "textures": 18
+        }
+      }
+    ],
+    "after": [
+      {
+        "map": "foundry",
+        "preset": "performance",
+        "buildMs": 142.30000000004657,
+        "bakeMs": 110.5,
+        "calls": 8,
+        "triangles": 34754,
+        "weapons": [
+          [
+            "pulse",
+            1368,
+            324
+          ],
+          [
+            "shotgun",
+            1304,
+            336
+          ],
+          [
+            "plasma",
+            1484,
+            348
+          ],
+          [
+            "rocket",
+            1496,
+            276
+          ],
+          [
+            "rail",
+            1332,
+            300
+          ]
+        ],
+        "fight": {
+          "calls": 20,
+          "triangles": 43320,
+          "programs": 9,
+          "geometries": 23,
+          "textures": 10
+        }
+      },
+      {
+        "map": "reactor",
+        "preset": "performance",
+        "buildMs": 201.40000000002328,
+        "bakeMs": 126.09999999997672,
+        "calls": 7,
+        "triangles": 36708,
+        "weapons": [
+          [
+            "pulse",
+            1368,
+            324
+          ],
+          [
+            "shotgun",
+            1304,
+            336
+          ],
+          [
+            "plasma",
+            1484,
+            348
+          ],
+          [
+            "rocket",
+            1496,
+            276
+          ],
+          [
+            "rail",
+            1332,
+            300
+          ]
+        ],
+        "fight": {
+          "calls": 19,
+          "triangles": 45274,
+          "programs": 9,
+          "geometries": 22,
+          "textures": 7
+        }
+      },
+      {
+        "map": "spire",
+        "preset": "performance",
+        "buildMs": 168.59999999997672,
+        "bakeMs": 120.09999999997672,
+        "calls": 7,
+        "triangles": 30938,
+        "weapons": [
+          [
+            "pulse",
+            1368,
+            324
+          ],
+          [
+            "shotgun",
+            1304,
+            336
+          ],
+          [
+            "plasma",
+            1484,
+            348
+          ],
+          [
+            "rocket",
+            1496,
+            276
+          ],
+          [
+            "rail",
+            1332,
+            300
+          ]
+        ],
+        "fight": {
+          "calls": 23,
+          "triangles": 44860,
+          "programs": 13,
+          "geometries": 28,
+          "textures": 11
+        }
+      },
+      {
+        "map": "foundry",
+        "preset": "quality",
+        "buildMs": 327.5999999999767,
+        "bakeMs": 196.5,
+        "calls": 8,
+        "triangles": 55558,
+        "weapons": [
+          [
+            "pulse",
+            1368,
+            324
+          ],
+          [
+            "shotgun",
+            1304,
+            336
+          ],
+          [
+            "plasma",
+            1484,
+            348
+          ],
+          [
+            "rocket",
+            1496,
+            276
+          ],
+          [
+            "rail",
+            1332,
+            300
+          ]
+        ],
+        "fight": {
+          "calls": 20,
+          "triangles": 64124,
+          "programs": 10,
+          "geometries": 23,
+          "textures": 11
+        }
+      },
+      {
+        "map": "reactor",
+        "preset": "quality",
+        "buildMs": 284.20000000006985,
+        "bakeMs": 191.69999999995343,
+        "calls": 7,
+        "triangles": 59394,
+        "weapons": [
+          [
+            "pulse",
+            1368,
+            324
+          ],
+          [
+            "shotgun",
+            1304,
+            336
+          ],
+          [
+            "plasma",
+            1484,
+            348
+          ],
+          [
+            "rocket",
+            1496,
+            276
+          ],
+          [
+            "rail",
+            1332,
+            300
+          ]
+        ],
+        "fight": {
+          "calls": 19,
+          "triangles": 67960,
+          "programs": 10,
+          "geometries": 23,
+          "textures": 14
+        }
+      },
+      {
+        "map": "spire",
+        "preset": "quality",
+        "buildMs": 116.79999999993015,
+        "bakeMs": 88.90000000002328,
+        "calls": 7,
+        "triangles": 40838,
+        "weapons": [
+          [
+            "pulse",
+            1368,
+            324
+          ],
+          [
+            "shotgun",
+            1304,
+            336
+          ],
+          [
+            "plasma",
+            1484,
+            348
+          ],
+          [
+            "rocket",
+            1496,
+            276
+          ],
+          [
+            "rail",
+            1332,
+            300
+          ]
+        ],
+        "fight": {
+          "calls": 23,
+          "triangles": 54760,
+          "programs": 14,
+          "geometries": 28,
+          "textures": 18
+        }
+      },
+      {
+        "map": "foundry",
+        "preset": "balanced",
+        "buildMs": 546.3000000000466,
+        "bakeMs": 258.89999999990687,
+        "calls": 8,
+        "triangles": 55558,
+        "weapons": [
+          [
+            "pulse",
+            1368,
+            324
+          ],
+          [
+            "shotgun",
+            1304,
+            336
+          ],
+          [
+            "plasma",
+            1484,
+            348
+          ],
+          [
+            "rocket",
+            1496,
+            276
+          ],
+          [
+            "rail",
+            1332,
+            300
+          ]
+        ],
+        "fight": {
+          "calls": 20,
+          "triangles": 64124,
+          "programs": 10,
+          "geometries": 23,
+          "textures": 10
+        }
+      },
+      {
+        "map": "reactor",
+        "preset": "balanced",
+        "buildMs": 334.9000000000233,
+        "bakeMs": 197.29999999993015,
+        "calls": 7,
+        "triangles": 59394,
+        "weapons": [
+          [
+            "pulse",
+            1368,
+            324
+          ],
+          [
+            "shotgun",
+            1304,
+            336
+          ],
+          [
+            "plasma",
+            1484,
+            348
+          ],
+          [
+            "rocket",
+            1496,
+            276
+          ],
+          [
+            "rail",
+            1332,
+            300
+          ]
+        ],
+        "fight": {
+          "calls": 19,
+          "triangles": 67960,
+          "programs": 10,
+          "geometries": 22,
+          "textures": 12
+        }
+      },
+      {
+        "map": "spire",
+        "preset": "balanced",
+        "buildMs": 224.5,
+        "bakeMs": 155.10000000009313,
+        "calls": 7,
+        "triangles": 40838,
+        "weapons": [
+          [
+            "pulse",
+            1368,
+            324
+          ],
+          [
+            "shotgun",
+            1304,
+            336
+          ],
+          [
+            "plasma",
+            1484,
+            348
+          ],
+          [
+            "rocket",
+            1496,
+            276
+          ],
+          [
+            "rail",
+            1332,
+            300
+          ]
+        ],
+        "fight": {
+          "calls": 23,
+          "triangles": 54760,
+          "programs": 14,
+          "geometries": 28,
+          "textures": 16
+        }
+      }
+    ]
+  },
+  "lighting": {
+    "before": [
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 659,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 25,
+        "geometries": 47,
+        "bytes": 23118763
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 885,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 986,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 52868,
+        "programs": 24,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "foundry",
+        "quality": "performance",
+        "loadMs": 1571,
+        "initial": 23,
+        "drawCalls": 30,
+        "triangles": 45708,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 48,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "reactor",
+        "quality": "performance",
+        "loadMs": 504,
+        "initial": 23,
+        "drawCalls": 34,
+        "triangles": 47496,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 46,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "spire",
+        "quality": "performance",
+        "loadMs": 1343,
+        "initial": 23,
+        "drawCalls": 30,
+        "triangles": 42968,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "foundry",
+        "quality": "quality",
+        "loadMs": 900,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 28,
+        "geometries": 48,
+        "bytes": 27313063
+      },
+      {
+        "mapId": "reactor",
+        "quality": "quality",
+        "loadMs": 647,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "quality",
+        "loadMs": 1135,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 52868,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 1604,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 48,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 1442,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 436,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 52868,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 1675,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 66516,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 48,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 399,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 70870,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 297,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 52868,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      }
+    ],
+    "after": [
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 787,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 68796,
+        "programs": 24,
+        "textures": 25,
+        "geometries": 47,
+        "bytes": 23118763
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 803,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 73778,
+        "programs": 24,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 908,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 56052,
+        "programs": 24,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "foundry",
+        "quality": "performance",
+        "loadMs": 1236,
+        "initial": 23,
+        "drawCalls": 30,
+        "triangles": 47988,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 48,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "reactor",
+        "quality": "performance",
+        "loadMs": 773,
+        "initial": 23,
+        "drawCalls": 34,
+        "triangles": 51076,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 46,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "spire",
+        "quality": "performance",
+        "loadMs": 810,
+        "initial": 23,
+        "drawCalls": 30,
+        "triangles": 46152,
+        "programs": 23,
+        "textures": 27,
+        "geometries": 45,
+        "bytes": 25914963
+      },
+      {
+        "mapId": "foundry",
+        "quality": "quality",
+        "loadMs": 1062,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 68796,
+        "programs": 24,
+        "textures": 28,
+        "geometries": 48,
+        "bytes": 27313063
+      },
+      {
+        "mapId": "reactor",
+        "quality": "quality",
+        "loadMs": 493,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 73778,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "quality",
+        "loadMs": 357,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 56052,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 2150,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 68796,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 48,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 2011,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 73778,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 898,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 56052,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "foundry",
+        "quality": "balanced",
+        "loadMs": 1936,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 68796,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 48,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "reactor",
+        "quality": "balanced",
+        "loadMs": 514,
+        "initial": 24,
+        "drawCalls": 34,
+        "triangles": 73778,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 46,
+        "bytes": 28711163
+      },
+      {
+        "mapId": "spire",
+        "quality": "balanced",
+        "loadMs": 831,
+        "initial": 24,
+        "drawCalls": 30,
+        "triangles": 56052,
+        "programs": 24,
+        "textures": 29,
+        "geometries": 45,
+        "bytes": 28711163
+      }
+    ]
+  },
+  "match": {
+    "before": [
+      {
+        "mapId": "foundry",
+        "frames": [
+          {
+            "name": "pulse",
+            "time": 1.0000000000000013,
+            "camera": [
+              -2,
+              1.602386078327484,
+              -11.5
+            ],
+            "pitch": 0.048794215450328395,
+            "yaw": 0.5181615578785265,
+            "drawCalls": 30,
+            "triangles": 67682,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -12.166532144876586,
+                  3.501,
+                  18.789601253742365
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  6.323691898028586,
+                  0.0010000000000000009,
+                  16.52767274698777
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -18.724454235381195,
+                  3.8884999999999983,
+                  -17.074745745105194
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.508955718761086,
+                  0.0010000000000000009,
+                  13.152039958851244
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -5.423061942196107,
+                  0.7885000000000016,
+                  -17.504073461037965
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.425421850779113,
+                  0.0010000000000000009,
+                  -12.332302240363672
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  19.127363121119696,
+                  3.501,
+                  16.928981692424852
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "shotgun",
+            "time": 1.5999999999999992,
+            "camera": [
+              -2,
+              1.6010871556252233,
+              -11.5
+            ],
+            "pitch": -0.07335199388304185,
+            "yaw": 0.2984183781861298,
+            "drawCalls": 35,
+            "triangles": 67292,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -13.462187583624978,
+                  3.501,
+                  19.00528281505221
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  5.440116087805111,
+                  0.0010000000000000009,
+                  17.746005864753485
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -19.698004945494734,
+                  4.150999999999997,
+                  -19.023733943708933
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.55116872238841,
+                  0.0010000000000000009,
+                  15.854623443132605
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -3.800450205584644,
+                  0.0010000000000000009,
+                  -17.353140544247772
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.581319784468086,
+                  0.0010000000000000009,
+                  -15.16452869737724
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.71402353993765,
+                  3.501,
+                  16.779766337169868
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "plasma",
+            "time": 2.199999999999997,
+            "camera": [
+              -2,
+              1.601004444313564,
+              -11.5
+            ],
+            "pitch": -0.09243228214064404,
+            "yaw": -0.10548324070873914,
+            "drawCalls": 34,
+            "triangles": 66856,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -11.14988472334874,
+                  3.501,
+                  17.254941865819127
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  2.870340375399601,
+                  0.0010000000000000009,
+                  17.533469435180105
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.922603281919763,
+                  4.060999999999994,
+                  -18.60050883911457
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.81777317531512,
+                  0.0010000000000000009,
+                  15.524351743735696
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -1.4888747666988509,
+                  0.0010000000000000009,
+                  -16.32757362598777
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.158857745953146,
+                  0.0010000000000000009,
+                  -13.567155678010705
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.177708152594898,
+                  3.501,
+                  18.03789830550259
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "rail",
+            "time": 2.799999999999995,
+            "camera": [
+              -2,
+              1.6010002058175359,
+              -11.5
+            ],
+            "pitch": -0.09941757270044951,
+            "yaw": -0.47052907463860655,
+            "drawCalls": 33,
+            "triangles": 66570,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -8.454003556753808,
+                  3.501,
+                  17.618396170257906
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  1.1392204443938638,
+                  0.0010000000000000009,
+                  16.23820619953927
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.997104639119973,
+                  3.500999999999993,
+                  -17.322497330584525
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.465155562386247,
+                  0.0010000000000000009,
+                  12.594918870613634
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  0.04529722779855206,
+                  0.0010000000000000009,
+                  -15.521175554431307
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.261130847465367,
+                  0.0010000000000000009,
+                  -11.620504016602716
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  13.208409935453,
+                  3.501,
+                  16.238451411357286
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "rocket",
+            "time": 3.399999999999993,
+            "camera": [
+              -2,
+              1.6010000090159804,
+              -11.5
+            ],
+            "pitch": -0.0898279927010397,
+            "yaw": -0.9689189418110302,
+            "drawCalls": 32,
+            "triangles": 67000,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -6.924027834365804,
+                  3.501,
+                  15.74766296051039
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -1.686075065328768,
+                  0.4510000000000024,
+                  15.24097960851738
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -13.964974295984453,
+                  3.500999999999993,
+                  -16.900375834781492
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.290876640139523,
+                  0.0010000000000000009,
+                  10.649196808446282
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  2.118149950358286,
+                  0.0010000000000000009,
+                  -14.328742532988356
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.943362818851888,
+                  0.0010000000000000009,
+                  -8.64889178517521
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  11.68978970100042,
+                  3.501,
+                  18.310115175487027
+                ],
+                "health": 100,
+                "armor": 5,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "rocket-fire",
+            "time": 3.433333333333326,
+            "camera": [
+              -2,
+              1.601000000380891,
+              -11.5
+            ],
+            "pitch": -0.0898279927010397,
+            "yaw": -0.9689189418110302,
+            "drawCalls": 31,
+            "triangles": 67042,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -6.912020551021678,
+                  3.4984999999999995,
+                  15.64922556413402
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -1.8373568497507942,
+                  0.3210000000000025,
+                  15.171033051745964
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -13.86680674325138,
+                  3.500999999999993,
+                  -16.89783863239779
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.231752589306744,
+                  0.0010000000000000009,
+                  10.493195981798674
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  2.2168626053861082,
+                  0.0010000000000000009,
+                  -14.325304329302885
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.913471540189633,
+                  0.0010000000000000009,
+                  -8.484917963379194
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  11.523953462779449,
+                  3.501,
+                  18.265748855689978
+                ],
+                "health": 100,
+                "armor": 5,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "mapId": "reactor",
+        "frames": [
+          {
+            "name": "pulse",
+            "time": 1.0000000000000013,
+            "camera": [
+              17.7,
+              1.61,
+              -11.8
+            ],
+            "pitch": -0.08759317052564998,
+            "yaw": -3.0141769824903464,
+            "drawCalls": 29,
+            "triangles": 71184,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.01,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.47288899635461,
+                  0.0010000000000000009,
+                  12.298959732024557
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  9.948674041703613,
+                  0.0010000000000000009,
+                  18.152350615817056
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -9.707827284259078,
+                  0.3493540576096269,
+                  -10.172305859011344
+                ],
+                "health": 84,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -19.77258335389606,
+                  0.32100000000000006,
+                  1.2129460035419488
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.19132922403141,
+                  4.001,
+                  -17.168178637587552
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.428524538973377,
+                  4.001,
+                  16.691776528398446
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  18.364166288181064,
+                  0.0010000000000000009,
+                  -6.615643990502007
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "shotgun",
+            "time": 1.5999999999999992,
+            "camera": [
+              17.7,
+              1.602386078327484,
+              -11.8
+            ],
+            "pitch": -0.058346615950489615,
+            "yaw": -2.923629066464993,
+            "drawCalls": 30,
+            "triangles": 70736,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.0010000000000000009,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.616956106983164,
+                  0.8010000000000016,
+                  14.484736153861045
+                ],
+                "health": 72,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  9.523470678101924,
+                  0.0010000000000000009,
+                  20.192472826156035
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -12.255690310974112,
+                  1.8290121853672372,
+                  -9.593604084541704
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -21.061085649348744,
+                  0.0010000000000000009,
+                  3.3147049941893307
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -19.36111227929195,
+                  4.001,
+                  -15.759956649674496
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  20.05935062634856,
+                  4.001,
+                  15.24611098116809
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  19.365878619679474,
+                  0.0010000000000000009,
+                  -4.2784970546372865
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "plasma",
+            "time": 2.199999999999997,
+            "camera": [
+              17.7,
+              1.6010871556252233,
+              -11.8
+            ],
+            "pitch": -0.05159585923335744,
+            "yaw": -2.873734029351063,
+            "drawCalls": 32,
+            "triangles": 70240,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.0010000000000000009,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.418451220428443,
+                  0.4510000000000002,
+                  16.846504282697662
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  6.994878069152546,
+                  0.0010000000000000009,
+                  18.649100157794983
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -12.801479565753116,
+                  0.0010000000000000009,
+                  -9.372471147960212
+                ],
+                "health": 64,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -20.536240284700913,
+                  0.3210000000000025,
+                  0.6914824047118167
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -18.77108742387876,
+                  4.553501284626339,
+                  -13.178778002390498
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  19.472544118996463,
+                  4.001,
+                  12.380761963427059
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  20.006279228221143,
+                  0.0010000000000000009,
+                  -3.396849159981065
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              }
+            ]
+          },
+          {
+            "name": "rail",
+            "time": 2.799999999999995,
+            "camera": [
+              17.7,
+              1.601004444313564,
+              -11.8
+            ],
+            "pitch": -0.05002080504137925,
+            "yaw": 3.0707176532297638,
+            "drawCalls": 31,
+            "triangles": 70020,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.0010000000000000009,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -12.790428741378058,
+                  0.0010000000000000009,
+                  18.134844832725424
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  4.477798366774956,
+                  0.4510000000000002,
+                  17.279290607326782
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  -11.779429019713225,
+                  0.5610000000000003,
+                  -8.363385313050934
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -18.502289740931868,
+                  0.0010000000000000009,
+                  2.0922836955779056
+                ],
+                "health": 76,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.590329346509197,
+                  4.001,
+                  -11.413480767339479
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.31604605255246,
+                  4.001,
+                  11.732734574243077
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.063455413671182,
+                  0.0010000000000000009,
+                  -2.833814718804625
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              }
+            ]
+          },
+          {
+            "name": "rocket",
+            "time": 3.399999999999993,
+            "camera": [
+              17.7,
+              1.6010002058175359,
+              -11.8
+            ],
+            "pitch": -0.04399616062683554,
+            "yaw": 2.9370475236125047,
+            "drawCalls": 32,
+            "triangles": 70288,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.0010000000000000009,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -9.791860053500953,
+                  0.0010000000000000009,
+                  18.22627939083822
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  2.059312488927866,
+                  0.08850000000000002,
+                  15.454941089354417
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  -11.779429019713225,
+                  0.5610000000000003,
+                  -8.363385313050934
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.956980832613283,
+                  0.7710000000000018,
+                  4.643781548936578
+                ],
+                "health": 76,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.39270191074463,
+                  3.5398385572466853,
+                  -10.626311808564086
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.013013925392185,
+                  3.322873994188146,
+                  12.924262416365014
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.623777397227608,
+                  0.0010000000000000009,
+                  -1.7915191142637283
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              }
+            ]
+          },
+          {
+            "name": "rocket-fire",
+            "time": 3.433333333333326,
+            "camera": [
+              17.7,
+              1.6010000090159804,
+              -11.8
+            ],
+            "pitch": -0.04399616062683554,
+            "yaw": 2.9370475236125047,
+            "drawCalls": 31,
+            "triangles": 70222,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.0010000000000000009,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -9.625256725023148,
+                  0.0010000000000000009,
+                  18.230873813314926
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  1.9208420248402238,
+                  0.24739423832138774,
+                  15.35763468630833
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  -11.779429019713225,
+                  0.5610000000000003,
+                  -8.363385313050934
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.84860598142791,
+                  0.721000000000002,
+                  4.770397372782765
+                ],
+                "health": 76,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.248042372929337,
+                  3.4571759642093745,
+                  -10.621000099820238
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  14.877772558508589,
+                  3.2455932131118046,
+                  12.864944356730826
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.55068394696758,
+                  0.0010000000000000009,
+                  -1.7750359662901982
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "mapId": "spire",
+        "frames": [
+          {
+            "name": "pulse",
+            "time": 1.0000000000000013,
+            "camera": [
+              20.5,
+              1.61,
+              -12.5
+            ],
+            "pitch": -0.11716543598369063,
+            "yaw": 2.1967306340151547,
+            "drawCalls": 30,
+            "triangles": 53462,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.01,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  13.295187804246273,
+                  0.0010000000000000009,
+                  17.624946511799745
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -13.544246877291126,
+                  0.0006434915045739897,
+                  17.027103950515464
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  13.309194221602397,
+                  0.7757684469791118,
+                  -16.62366902709618
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.890479522103114,
+                  0.0010000000000000009,
+                  13.772491444508502
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.33970552774667,
+                  0.0010000000000000009,
+                  -10.215404003042512
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  9.934801033849222,
+                  2.9337175170641374,
+                  -11.273007943446858
+                ],
+                "health": 76,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.790436979270456,
+                  0.0010000000000000009,
+                  10.69647660970998
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "shotgun",
+            "time": 1.5999999999999992,
+            "camera": [
+              20.5,
+              1.602386078327484,
+              -12.5
+            ],
+            "pitch": -0.12347515844879599,
+            "yaw": 1.7499129024166378,
+            "drawCalls": 32,
+            "triangles": 52788,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.0010000000000000009,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  14.254961372021024,
+                  0.5610000000000003,
+                  15.084502360802526
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -14.457623687242462,
+                  0.45064349150457683,
+                  14.301123730322228
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  14.922138664847461,
+                  0.7445360646435483,
+                  -14.119513446468218
+                ],
+                "health": 36,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.042457723483688,
+                  0.0010000000000000009,
+                  14.4667707147884
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.932091720835516,
+                  0.0010000000000000009,
+                  -11.854005236521669
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  11.158582047895536,
+                  2.32182701004098,
+                  -12.335411854699633
+                ],
+                "health": 76,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.870754569203868,
+                  0.0010000000000000009,
+                  10.282037033615357
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "plasma",
+            "time": 2.199999999999997,
+            "camera": [
+              20.5,
+              1.6010871556252233,
+              -12.5
+            ],
+            "pitch": -0.1981431947644112,
+            "yaw": 1.0145676467268432,
+            "drawCalls": 31,
+            "triangles": 52402,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.0010000000000000009,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.073474134158896,
+                  0.0010000000000000009,
+                  13.013500327591043
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.55018820695474,
+                  0.4506434915045797,
+                  13.631447005199444
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.08165653565437,
+                  0.0010000000000000009,
+                  -11.52549716747127
+                ],
+                "health": 24,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.532190354419267,
+                  0.8643171099228729,
+                  11.857035700980841
+                ],
+                "health": 84,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  18.59658322748597,
+                  0.0010000000000000009,
+                  -13.683369827727882
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  11.416405526553085,
+                  2.1929152707122044,
+                  -12.034373032460444
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.029680969855907,
+                  0.0010000000000000009,
+                  8.072172707908097
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "rail",
+            "time": 2.799999999999995,
+            "camera": [
+              20.5,
+              1.601004444313564,
+              -12.5
+            ],
+            "pitch": -0.12801103076064876,
+            "yaw": 0.3937005199791501,
+            "drawCalls": 32,
+            "triangles": 52142,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.0010000000000000009,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.077458733754018,
+                  0.0010000000000000009,
+                  10.434105981767997
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.415813883857062,
+                  0.0010000000000000009,
+                  14.222983895811296
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  16.39854778844948,
+                  0.0010000000000000009,
+                  -13.284635200892804
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.50206125983414,
+                  0.0010000000000000009,
+                  8.93132248839427
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  19.158866735581157,
+                  0.0010000000000000009,
+                  -15.728633229694887
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  11.416405526553085,
+                  2.1929152707122044,
+                  -12.034373032460444
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.99460985029273,
+                  0.0010000000000000009,
+                  5.560338365437523
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "rocket",
+            "time": 3.399999999999993,
+            "camera": [
+              20.5,
+              1.6010002058175359,
+              -12.5
+            ],
+            "pitch": -0.07379358914861746,
+            "yaw": 0.27584866713820555,
+            "drawCalls": 32,
+            "triangles": 52692,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.0010000000000000009,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  15.940388485220527,
+                  0.0010000000000000009,
+                  10.224438062677065
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.97169528772016,
+                  0.0010000000000000009,
+                  11.502704903207052
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  16.39854778844948,
+                  0.0010000000000000009,
+                  -13.284635200892804
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.852269549065763,
+                  0.0010000000000000009,
+                  5.984978259769274
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  18.842117853134685,
+                  0.0010000000000000009,
+                  -18.356894279287197
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "plasma"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  11.416405526553085,
+                  2.1929152707122044,
+                  -12.034373032460444
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.515617214791273,
+                  0.0010000000000000009,
+                  3.1917372477915227
+                ],
+                "health": 10,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              }
+            ]
+          },
+          {
+            "name": "rocket-fire",
+            "time": 3.433333333333326,
+            "camera": [
+              20.5,
+              1.6010000090159804,
+              -12.5
+            ],
+            "pitch": -0.07379358914861746,
+            "yaw": 0.27584866713820555,
+            "drawCalls": 32,
+            "triangles": 52576,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.0010000000000000009,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  15.940388485220527,
+                  0.0010000000000000009,
+                  10.224438062677065
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.043603117140307,
+                  0.0010000000000000009,
+                  11.35151004753147
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  16.39854778844948,
+                  0.0010000000000000009,
+                  -13.284635200892804
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.85114783637423,
+                  0.0010000000000000009,
+                  5.818315302048445
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  18.935732160612673,
+                  0.0010000000000000009,
+                  -18.494789807743665
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "plasma"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  11.416405526553085,
+                  2.1929152707122044,
+                  -12.034373032460444
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.51321206701551,
+                  0.0010000000000000009,
+                  3.306750394399928
+                ],
+                "health": 10,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "after": [
+      {
+        "mapId": "foundry",
+        "frames": [
+          {
+            "name": "pulse",
+            "time": 1.0000000000000013,
+            "camera": [
+              -2,
+              1.602386078327484,
+              -11.5
+            ],
+            "pitch": 0.048794215450328395,
+            "yaw": 0.5181615578785265,
+            "drawCalls": 30,
+            "triangles": 71948,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -12.166532144876586,
+                  3.501,
+                  18.789601253742365
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  6.323691898028586,
+                  0.0010000000000000009,
+                  16.52767274698777
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -18.724454235381195,
+                  3.8884999999999983,
+                  -17.074745745105194
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.508955718761086,
+                  0.0010000000000000009,
+                  13.152039958851244
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -5.423061942196107,
+                  0.7885000000000016,
+                  -17.504073461037965
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.425421850779113,
+                  0.0010000000000000009,
+                  -12.332302240363672
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  19.127363121119696,
+                  3.501,
+                  16.928981692424852
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "shotgun",
+            "time": 1.5999999999999992,
+            "camera": [
+              -2,
+              1.6010871556252233,
+              -11.5
+            ],
+            "pitch": -0.07335199388304185,
+            "yaw": 0.2984183781861298,
+            "drawCalls": 35,
+            "triangles": 70562,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -13.462187583624978,
+                  3.501,
+                  19.00528281505221
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  5.440116087805111,
+                  0.0010000000000000009,
+                  17.746005864753485
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -19.698004945494734,
+                  4.150999999999997,
+                  -19.023733943708933
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.55116872238841,
+                  0.0010000000000000009,
+                  15.854623443132605
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -3.800450205584644,
+                  0.0010000000000000009,
+                  -17.353140544247772
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.581319784468086,
+                  0.0010000000000000009,
+                  -15.16452869737724
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.71402353993765,
+                  3.501,
+                  16.779766337169868
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "plasma",
+            "time": 2.199999999999997,
+            "camera": [
+              -2,
+              1.601004444313564,
+              -11.5
+            ],
+            "pitch": -0.09243228214064404,
+            "yaw": -0.10548324070873914,
+            "drawCalls": 34,
+            "triangles": 69856,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -11.14988472334874,
+                  3.501,
+                  17.254941865819127
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  2.870340375399601,
+                  0.0010000000000000009,
+                  17.533469435180105
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.922603281919763,
+                  4.060999999999994,
+                  -18.60050883911457
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.81777317531512,
+                  0.0010000000000000009,
+                  15.524351743735696
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -1.4888747666988509,
+                  0.0010000000000000009,
+                  -16.32757362598777
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.158857745953146,
+                  0.0010000000000000009,
+                  -13.567155678010705
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.177708152594898,
+                  3.501,
+                  18.03789830550259
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "rail",
+            "time": 2.799999999999995,
+            "camera": [
+              -2,
+              1.6010002058175359,
+              -11.5
+            ],
+            "pitch": -0.09941757270044951,
+            "yaw": -0.47052907463860655,
+            "drawCalls": 33,
+            "triangles": 69496,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -8.454003556753808,
+                  3.501,
+                  17.618396170257906
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  1.1392204443938638,
+                  0.0010000000000000009,
+                  16.23820619953927
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.997104639119973,
+                  3.500999999999993,
+                  -17.322497330584525
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.465155562386247,
+                  0.0010000000000000009,
+                  12.594918870613634
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  0.04529722779855206,
+                  0.0010000000000000009,
+                  -15.521175554431307
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.261130847465367,
+                  0.0010000000000000009,
+                  -11.620504016602716
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  13.208409935453,
+                  3.501,
+                  16.238451411357286
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "rocket",
+            "time": 3.399999999999993,
+            "camera": [
+              -2,
+              1.6010000090159804,
+              -11.5
+            ],
+            "pitch": -0.0898279927010397,
+            "yaw": -0.9689189418110302,
+            "drawCalls": 32,
+            "triangles": 69990,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -6.924027834365804,
+                  3.501,
+                  15.74766296051039
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -1.686075065328768,
+                  0.4510000000000024,
+                  15.24097960851738
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -13.964974295984453,
+                  3.500999999999993,
+                  -16.900375834781492
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.290876640139523,
+                  0.0010000000000000009,
+                  10.649196808446282
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  2.118149950358286,
+                  0.0010000000000000009,
+                  -14.328742532988356
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.943362818851888,
+                  0.0010000000000000009,
+                  -8.64889178517521
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  11.68978970100042,
+                  3.501,
+                  18.310115175487027
+                ],
+                "health": 100,
+                "armor": 5,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "rocket-fire",
+            "time": 3.433333333333326,
+            "camera": [
+              -2,
+              1.601000000380891,
+              -11.5
+            ],
+            "pitch": -0.0898279927010397,
+            "yaw": -0.9689189418110302,
+            "drawCalls": 31,
+            "triangles": 70026,
+            "programs": 24,
+            "textures": 25,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  -2,
+                  0.0010000000000000009,
+                  -11.5
+                ],
+                "health": 40,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -6.912020551021678,
+                  3.4984999999999995,
+                  15.64922556413402
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -1.8373568497507942,
+                  0.3210000000000025,
+                  15.171033051745964
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -13.86680674325138,
+                  3.500999999999993,
+                  -16.89783863239779
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.231752589306744,
+                  0.0010000000000000009,
+                  10.493195981798674
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  2.2168626053861082,
+                  0.0010000000000000009,
+                  -14.325304329302885
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.913471540189633,
+                  0.0010000000000000009,
+                  -8.484917963379194
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  11.523953462779449,
+                  3.501,
+                  18.265748855689978
+                ],
+                "health": 100,
+                "armor": 5,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "mapId": "reactor",
+        "frames": [
+          {
+            "name": "pulse",
+            "time": 1.0000000000000013,
+            "camera": [
+              17.7,
+              1.61,
+              -11.8
+            ],
+            "pitch": -0.08759317052564998,
+            "yaw": -3.0141769824903464,
+            "drawCalls": 29,
+            "triangles": 75354,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.01,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.47288899635461,
+                  0.0010000000000000009,
+                  12.298959732024557
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  9.948674041703613,
+                  0.0010000000000000009,
+                  18.152350615817056
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -9.707827284259078,
+                  0.3493540576096269,
+                  -10.172305859011344
+                ],
+                "health": 84,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -19.77258335389606,
+                  0.32100000000000006,
+                  1.2129460035419488
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.19132922403141,
+                  4.001,
+                  -17.168178637587552
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.428524538973377,
+                  4.001,
+                  16.691776528398446
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  18.364166288181064,
+                  0.0010000000000000009,
+                  -6.615643990502007
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "shotgun",
+            "time": 1.5999999999999992,
+            "camera": [
+              17.7,
+              1.602386078327484,
+              -11.8
+            ],
+            "pitch": -0.058346615950489615,
+            "yaw": -2.923629066464993,
+            "drawCalls": 30,
+            "triangles": 74278,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.0010000000000000009,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.616956106983164,
+                  0.8010000000000016,
+                  14.484736153861045
+                ],
+                "health": 72,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  9.523470678101924,
+                  0.0010000000000000009,
+                  20.192472826156035
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -12.255690310974112,
+                  1.8290121853672372,
+                  -9.593604084541704
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -21.061085649348744,
+                  0.0010000000000000009,
+                  3.3147049941893307
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -19.36111227929195,
+                  4.001,
+                  -15.759956649674496
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  20.05935062634856,
+                  4.001,
+                  15.24611098116809
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  19.365878619679474,
+                  0.0010000000000000009,
+                  -4.2784970546372865
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "plasma",
+            "time": 2.199999999999997,
+            "camera": [
+              17.7,
+              1.6010871556252233,
+              -11.8
+            ],
+            "pitch": -0.05159585923335744,
+            "yaw": -2.873734029351063,
+            "drawCalls": 32,
+            "triangles": 73216,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.0010000000000000009,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.418451220428443,
+                  0.4510000000000002,
+                  16.846504282697662
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  6.994878069152546,
+                  0.0010000000000000009,
+                  18.649100157794983
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -12.801479565753116,
+                  0.0010000000000000009,
+                  -9.372471147960212
+                ],
+                "health": 64,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -20.536240284700913,
+                  0.3210000000000025,
+                  0.6914824047118167
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -18.77108742387876,
+                  4.553501284626339,
+                  -13.178778002390498
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  19.472544118996463,
+                  4.001,
+                  12.380761963427059
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  20.006279228221143,
+                  0.0010000000000000009,
+                  -3.396849159981065
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              }
+            ]
+          },
+          {
+            "name": "rail",
+            "time": 2.799999999999995,
+            "camera": [
+              17.7,
+              1.601004444313564,
+              -11.8
+            ],
+            "pitch": -0.05002080504137925,
+            "yaw": 3.0707176532297638,
+            "drawCalls": 31,
+            "triangles": 73104,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.0010000000000000009,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -12.790428741378058,
+                  0.0010000000000000009,
+                  18.134844832725424
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  4.477798366774956,
+                  0.4510000000000002,
+                  17.279290607326782
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  -11.779429019713225,
+                  0.5610000000000003,
+                  -8.363385313050934
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -18.502289740931868,
+                  0.0010000000000000009,
+                  2.0922836955779056
+                ],
+                "health": 76,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.590329346509197,
+                  4.001,
+                  -11.413480767339479
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.31604605255246,
+                  4.001,
+                  11.732734574243077
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.063455413671182,
+                  0.0010000000000000009,
+                  -2.833814718804625
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              }
+            ]
+          },
+          {
+            "name": "rocket",
+            "time": 3.399999999999993,
+            "camera": [
+              17.7,
+              1.6010002058175359,
+              -11.8
+            ],
+            "pitch": -0.04399616062683554,
+            "yaw": 2.9370475236125047,
+            "drawCalls": 32,
+            "triangles": 73342,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.0010000000000000009,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -9.791860053500953,
+                  0.0010000000000000009,
+                  18.22627939083822
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  2.059312488927866,
+                  0.08850000000000002,
+                  15.454941089354417
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  -11.779429019713225,
+                  0.5610000000000003,
+                  -8.363385313050934
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.956980832613283,
+                  0.7710000000000018,
+                  4.643781548936578
+                ],
+                "health": 76,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.39270191074463,
+                  3.5398385572466853,
+                  -10.626311808564086
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.013013925392185,
+                  3.322873994188146,
+                  12.924262416365014
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.623777397227608,
+                  0.0010000000000000009,
+                  -1.7915191142637283
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              }
+            ]
+          },
+          {
+            "name": "rocket-fire",
+            "time": 3.433333333333326,
+            "camera": [
+              17.7,
+              1.6010000090159804,
+              -11.8
+            ],
+            "pitch": -0.04399616062683554,
+            "yaw": 2.9370475236125047,
+            "drawCalls": 31,
+            "triangles": 73292,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  17.7,
+                  0.0010000000000000009,
+                  -11.8
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -9.625256725023148,
+                  0.0010000000000000009,
+                  18.230873813314926
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  1.9208420248402238,
+                  0.24739423832138774,
+                  15.35763468630833
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  -11.779429019713225,
+                  0.5610000000000003,
+                  -8.363385313050934
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.84860598142791,
+                  0.721000000000002,
+                  4.770397372782765
+                ],
+                "health": 76,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.248042372929337,
+                  3.4571759642093745,
+                  -10.621000099820238
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  14.877772558508589,
+                  3.2455932131118046,
+                  12.864944356730826
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.55068394696758,
+                  0.0010000000000000009,
+                  -1.7750359662901982
+                ],
+                "health": 96,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "mapId": "spire",
+        "frames": [
+          {
+            "name": "pulse",
+            "time": 1.0000000000000013,
+            "camera": [
+              20.5,
+              1.61,
+              -12.5
+            ],
+            "pitch": -0.11716543598369063,
+            "yaw": 2.1967306340151547,
+            "drawCalls": 30,
+            "triangles": 57358,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.01,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  13.295187804246273,
+                  0.0010000000000000009,
+                  17.624946511799745
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -13.544246877291126,
+                  0.0006434915045739897,
+                  17.027103950515464
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  13.309194221602397,
+                  0.7757684469791118,
+                  -16.62366902709618
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.890479522103114,
+                  0.0010000000000000009,
+                  13.772491444508502
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  17.33970552774667,
+                  0.0010000000000000009,
+                  -10.215404003042512
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  9.934801033849222,
+                  2.9337175170641374,
+                  -11.273007943446858
+                ],
+                "health": 76,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.790436979270456,
+                  0.0010000000000000009,
+                  10.69647660970998
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "shotgun",
+            "time": 1.5999999999999992,
+            "camera": [
+              20.5,
+              1.602386078327484,
+              -12.5
+            ],
+            "pitch": -0.12347515844879599,
+            "yaw": 1.7499129024166378,
+            "drawCalls": 32,
+            "triangles": 55818,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.0010000000000000009,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  14.254961372021024,
+                  0.5610000000000003,
+                  15.084502360802526
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -14.457623687242462,
+                  0.45064349150457683,
+                  14.301123730322228
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  14.922138664847461,
+                  0.7445360646435483,
+                  -14.119513446468218
+                ],
+                "health": 36,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.042457723483688,
+                  0.0010000000000000009,
+                  14.4667707147884
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.932091720835516,
+                  0.0010000000000000009,
+                  -11.854005236521669
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  11.158582047895536,
+                  2.32182701004098,
+                  -12.335411854699633
+                ],
+                "health": 76,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.870754569203868,
+                  0.0010000000000000009,
+                  10.282037033615357
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "plasma",
+            "time": 2.199999999999997,
+            "camera": [
+              20.5,
+              1.6010871556252233,
+              -12.5
+            ],
+            "pitch": -0.1981431947644112,
+            "yaw": 1.0145676467268432,
+            "drawCalls": 31,
+            "triangles": 55638,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.0010000000000000009,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.073474134158896,
+                  0.0010000000000000009,
+                  13.013500327591043
+                ],
+                "health": 80,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.55018820695474,
+                  0.4506434915045797,
+                  13.631447005199444
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.08165653565437,
+                  0.0010000000000000009,
+                  -11.52549716747127
+                ],
+                "health": 24,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  15.532190354419267,
+                  0.8643171099228729,
+                  11.857035700980841
+                ],
+                "health": 84,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  18.59658322748597,
+                  0.0010000000000000009,
+                  -13.683369827727882
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  11.416405526553085,
+                  2.1929152707122044,
+                  -12.034373032460444
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.029680969855907,
+                  0.0010000000000000009,
+                  8.072172707908097
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "rail",
+            "time": 2.799999999999995,
+            "camera": [
+              20.5,
+              1.601004444313564,
+              -12.5
+            ],
+            "pitch": -0.12801103076064876,
+            "yaw": 0.3937005199791501,
+            "drawCalls": 32,
+            "triangles": 55182,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.0010000000000000009,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.077458733754018,
+                  0.0010000000000000009,
+                  10.434105981767997
+                ],
+                "health": 68,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.415813883857062,
+                  0.0010000000000000009,
+                  14.222983895811296
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  16.39854778844948,
+                  0.0010000000000000009,
+                  -13.284635200892804
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.50206125983414,
+                  0.0010000000000000009,
+                  8.93132248839427
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  19.158866735581157,
+                  0.0010000000000000009,
+                  -15.728633229694887
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "pulse"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  11.416405526553085,
+                  2.1929152707122044,
+                  -12.034373032460444
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -15.99460985029273,
+                  0.0010000000000000009,
+                  5.560338365437523
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              }
+            ]
+          },
+          {
+            "name": "rocket",
+            "time": 3.399999999999993,
+            "camera": [
+              20.5,
+              1.6010002058175359,
+              -12.5
+            ],
+            "pitch": -0.07379358914861746,
+            "yaw": 0.27584866713820555,
+            "drawCalls": 32,
+            "triangles": 55610,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.0010000000000000009,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  15.940388485220527,
+                  0.0010000000000000009,
+                  10.224438062677065
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.97169528772016,
+                  0.0010000000000000009,
+                  11.502704903207052
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  16.39854778844948,
+                  0.0010000000000000009,
+                  -13.284635200892804
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.852269549065763,
+                  0.0010000000000000009,
+                  5.984978259769274
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  18.842117853134685,
+                  0.0010000000000000009,
+                  -18.356894279287197
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "plasma"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  11.416405526553085,
+                  2.1929152707122044,
+                  -12.034373032460444
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.515617214791273,
+                  0.0010000000000000009,
+                  3.1917372477915227
+                ],
+                "health": 10,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              }
+            ]
+          },
+          {
+            "name": "rocket-fire",
+            "time": 3.433333333333326,
+            "camera": [
+              20.5,
+              1.6010000090159804,
+              -12.5
+            ],
+            "pitch": -0.07379358914861746,
+            "yaw": 0.27584866713820555,
+            "drawCalls": 32,
+            "triangles": 55506,
+            "programs": 24,
+            "textures": 27,
+            "actors": [
+              {
+                "id": 0,
+                "name": "YOU",
+                "kind": "player",
+                "alive": true,
+                "pos": [
+                  20.5,
+                  0.0010000000000000009,
+                  -12.5
+                ],
+                "health": 92,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rocket"
+              },
+              {
+                "id": 1,
+                "name": "Kerf",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  15.940388485220527,
+                  0.0010000000000000009,
+                  10.224438062677065
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 2,
+                "name": "Gloam",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -17.043603117140307,
+                  0.0010000000000000009,
+                  11.35151004753147
+                ],
+                "health": 88,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "rail"
+              },
+              {
+                "id": 3,
+                "name": "Patina",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  16.39854778844948,
+                  0.0010000000000000009,
+                  -13.284635200892804
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "rail"
+              },
+              {
+                "id": 4,
+                "name": "Shim",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  16.85114783637423,
+                  0.0010000000000000009,
+                  5.818315302048445
+                ],
+                "health": 60,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "shotgun"
+              },
+              {
+                "id": 5,
+                "name": "Ostra-9",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  18.935732160612673,
+                  0.0010000000000000009,
+                  -18.494789807743665
+                ],
+                "health": 100,
+                "armor": 0,
+                "frags": 1,
+                "weapon": "plasma"
+              },
+              {
+                "id": 6,
+                "name": "Halcyon",
+                "kind": "bot",
+                "alive": false,
+                "pos": [
+                  11.416405526553085,
+                  2.1929152707122044,
+                  -12.034373032460444
+                ],
+                "health": 0,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "pulse"
+              },
+              {
+                "id": 7,
+                "name": "Lichen",
+                "kind": "bot",
+                "alive": true,
+                "pos": [
+                  -16.51321206701551,
+                  0.0010000000000000009,
+                  3.306750394399928
+                ],
+                "health": 10,
+                "armor": 0,
+                "frags": 0,
+                "weapon": "plasma"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "smoke": [
+    {
+      "map": "foundry",
+      "simSeconds": 90,
+      "ticks": 5580,
+      "msPerSimSecond": 9.59222222222274,
+      "frags": 11,
+      "kills": 11,
+      "deaths": 11,
+      "eventCounts": {
+        "spawn": 14,
+        "matchPhase": 2,
+        "countdown": 4,
+        "fire": 653,
+        "hitscan": 624,
+        "footstep": 369,
+        "pickup": 61,
+        "weaponSwitch": 64,
+        "land": 31,
+        "projectileFired": 238,
+        "projectileHit": 238,
+        "damage": 114,
+        "kill": 11,
+        "firstBlood": 1,
+        "leadChange": 2,
+        "pickupRespawn": 58,
+        "reload": 15,
+        "jump": 17,
+        "jumpPad": 8,
+        "weaponReady": 8
+      },
+      "nan": false,
+      "drawCalls": 24,
+      "triangles": 64802,
+      "programs": 24,
+      "programsStart": 24,
+      "geometries": 47,
+      "textures": 26,
+      "drawCallsPeak": 27,
+      "particlePeak": {
+        "additive": 240,
+        "alpha": 49
+      },
+      "particleDropped": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "particleStolen": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "beamPeak": 5,
+      "bots": 3,
+      "navMs": 58.800000000046566,
+      "leak": {
+        "geometries": [
+          46,
+          46
+        ],
+        "textures": [
+          26,
+          26
+        ]
+      },
+      "errors": []
+    },
+    {
+      "map": "reactor",
+      "simSeconds": 90,
+      "ticks": 5580,
+      "msPerSimSecond": 8.707777777779848,
+      "frags": 9,
+      "kills": 9,
+      "deaths": 9,
+      "eventCounts": {
+        "spawn": 12,
+        "matchPhase": 2,
+        "countdown": 4,
+        "fire": 385,
+        "hitscan": 558,
+        "damage": 77,
+        "footstep": 366,
+        "pickup": 52,
+        "land": 36,
+        "weaponSwitch": 44,
+        "jump": 12,
+        "projectileFired": 102,
+        "weaponReady": 29,
+        "projectileHit": 93,
+        "pickupRespawn": 48,
+        "reload": 6,
+        "kill": 9,
+        "firstBlood": 1,
+        "leadChange": 5,
+        "jumpPad": 15
+      },
+      "nan": false,
+      "drawCalls": 25,
+      "triangles": 68008,
+      "programs": 24,
+      "programsStart": 24,
+      "geometries": 46,
+      "textures": 28,
+      "drawCallsPeak": 25,
+      "particlePeak": {
+        "additive": 193,
+        "alpha": 55
+      },
+      "particleDropped": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "particleStolen": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "beamPeak": 6,
+      "bots": 3,
+      "navMs": 64.79999999981374,
+      "leak": {
+        "geometries": [
+          45,
+          45
+        ],
+        "textures": [
+          28,
+          28
+        ]
+      },
+      "errors": []
+    },
+    {
+      "map": "spire",
+      "simSeconds": 90,
+      "ticks": 5580,
+      "msPerSimSecond": 9.647777777778295,
+      "frags": 10,
+      "kills": 10,
+      "deaths": 10,
+      "eventCounts": {
+        "spawn": 13,
+        "matchPhase": 2,
+        "countdown": 4,
+        "fire": 400,
+        "hitscan": 368,
+        "damage": 73,
+        "footstep": 353,
+        "pickup": 83,
+        "jump": 26,
+        "weaponSwitch": 88,
+        "land": 52,
+        "projectileFired": 164,
+        "weaponReady": 36,
+        "projectileHit": 118,
+        "pickupRespawn": 73,
+        "kill": 10,
+        "firstBlood": 1,
+        "leadChange": 5,
+        "jumpPad": 20,
+        "reload": 9
+      },
+      "nan": false,
+      "drawCalls": 25,
+      "triangles": 50092,
+      "programs": 24,
+      "programsStart": 24,
+      "geometries": 45,
+      "textures": 28,
+      "drawCallsPeak": 26,
+      "particlePeak": {
+        "additive": 259,
+        "alpha": 46
+      },
+      "particleDropped": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "particleStolen": {
+        "additive": 0,
+        "alpha": 0
+      },
+      "beamPeak": 7,
+      "bots": 3,
+      "navMs": 37,
+      "leak": {
+        "geometries": [
+          45,
+          45
+        ],
+        "textures": [
+          28,
+          28
+        ]
+      },
+      "errors": []
+    }
+  ],
+  "perfSmoke": [
+    "[smoke] foundry perf: kills 35 drawCalls 25 (peak 29) tris 68854 programs 24 20.0 ms/sim-s particles {\"additive\":423,\"alpha\":52} dropped {\"additive\":0,\"alpha\":0} stolen {\"additive\":0,\"alpha\":0} beams 18",
+    "[smoke] reactor perf: kills 36 drawCalls 25 (peak 27) tris 72688 programs 24 17.5 ms/sim-s particles {\"additive\":386,\"alpha\":49} dropped {\"additive\":0,\"alpha\":0} stolen {\"additive\":0,\"alpha\":0} beams 19",
+    "[smoke] spire perf: kills 45 drawCalls 26 (peak 29) tris 53012 programs 24 20.4 ms/sim-s particles {\"additive\":333,\"alpha\":50} dropped {\"additive\":0,\"alpha\":0} stolen {\"additive\":0,\"alpha\":0} beams 19"
+  ],
+  "firefight": {
+    "simSeconds": 60,
+    "shooters": 8,
+    "viewHz": 90,
+    "renders": 900,
+    "msPerSimSecond": 6785.003333333332,
+    "msPerViewUpdate": 0.14096296296329927,
+    "drawCallsPeak": 34,
+    "drawCallsAvg": 31.543333333333333,
+    "trianglesPeak": 22650,
+    "programs": 24,
+    "programsStart": 24,
+    "particlePeak": {
+      "additive": 474,
+      "alpha": 54
+    },
+    "particleDropped": {
+      "additive": 0,
+      "alpha": 0
+    },
+    "particleStolen": {
+      "additive": 0,
+      "alpha": 0
+    },
+    "beamPeak": 31,
+    "flashPeak": 8,
+    "projectilePeak": 27,
+    "eventCounts": {
+      "spawn": 41,
+      "matchPhase": 0,
+      "countdown": 0,
+      "fire": 1511,
+      "hitscan": 1738,
+      "damage": 312,
+      "weaponSwitch": 111,
+      "projectileFired": 719,
+      "kill": 41,
+      "firstBlood": 1,
+      "leadChange": 9,
+      "footstep": 575,
+      "projectileHit": 692,
+      "weaponReady": 47,
+      "reload": 20,
+      "multiKill": 9,
+      "pickup": 10,
+      "jumpPad": 2,
+      "land": 6,
+      "pickupRespawn": 8,
+      "spree": 2
+    },
+    "nan": false
+  },
+  "reactorSoak": {
+    "seed": 1,
+    "durationSeconds": 1800,
+    "status": "failed in both checkouts",
+    "before": [
+      "[",
+      "  {",
+      "    \"bot\": 3,",
+      "    \"mode\": \"path/retreat\",",
+      "    \"seconds\": 4.5166666666666515,",
+      "    \"start\": 744.5833333333334,",
+      "    \"trace\": [",
+      "      \"t=742.25 -15.4,3.6,-10.5 v 4.4,0.4 engage/path\",",
+      "      \"t=742.50 -15.4,3.6,-11.3 v -2.4,-2.3 engage/hold\",",
+      "      \"t=742.75 -15.9,4.3,-11.4 v -1.8,1.2 engage/hold\",",
+      "      \"t=743.00 -16.3,4.3,-10.9 v -0.9,3.3 engage/hold\",",
+      "      \"t=743.25 -16.2,4.0,-10.2 v 0.8,2.1 engage/path\",",
+      "      \"t=743.50 -16.0,3.9,-9.7 v 0.7,2.3 engage/path\",",
+      "      \"t=743.75 -16.2,3.5,-9.4 v 0.0,0.8 retreat/path\",",
+      "      \"t=744.00 -16.2,1.9,-9.4 v 0.0,-0.2 retreat/path\",",
+      "      \"t=744.25 -16.7,0.0,-9.6 v -4.8,-1.4 retreat/path\",",
+      "      \"t=744.50 -17.6,0.5,-9.6 v -3.0,1.2 retreat/path\",",
+      "      \"t=744.75 -18.0,0.8,-9.3 v -0.3,0.2 retreat/path\",",
+      "      \"t=745.00 -17.7,0.0,-9.5 v 2.8,-1.7 retreat/path\",",
+      "      \"t=745.25 -17.6,0.0,-9.5 v -1.0,0.7 retreat/path\",",
+      "      \"t=745.50 -17.6,0.0,-9.5 v 0.9,-1.2 retreat/path\",",
+      "      \"t=745.75 -17.6,0.0,-9.5 v 0.8,-0.2 retreat/path\",",
+      "      \"t=746.00 -17.6,0.1,-9.5 v 0.8,-1.4 retreat/path\",",
+      "      \"t=746.25 -17.6,0.8,-9.4 v -1.1,1.1 seekItem/path\",",
+      "      \"t=746.50 -17.6,0.4,-9.5 v 1.3,-0.7 seekItem/path\",",
+      "      \"t=746.75 -17.6,0.0,-9.5 v -2.1,0.5 seekItem/path\",",
+      "      \"t=747.00 -17.6,0.0,-9.5 v -0.2,-1.0 seekItem/path\",",
+      "      \"t=747.25 -17.6,0.0,-9.5 v 0.3,-1.5 seekItem/path\",",
+      "      \"t=747.50 -17.6,0.0,-9.5 v 0.4,-0.5 seekItem/path\",",
+      "      \"t=747.75 -17.5,0.7,-9.2 v 0.5,0.2 seekItem/path\",",
+      "      \"t=748.00 -17.6,0.7,-9.6 v -1.7,-1.9 retreat/path\",",
+      "      \"t=748.25 -17.7,0.0,-9.5 v 4.6,0.4 retreat/path\",",
+      "      \"t=748.50 -17.6,0.0,-9.5 v -1.2,-0.0 retreat/path\",",
+      "      \"t=748.75 -17.6,0.0,-9.5 v -0.1,1.0 retreat/path\",",
+      "      \"t=749.00 -17.6,0.0,-9.5 v -1.5,-0.1 retreat/path\",",
+      "    ],",
+      "  },",
+      "]"
+    ],
+    "after": [
+      "[",
+      "  {",
+      "    \"bot\": 3,",
+      "    \"mode\": \"path/retreat\",",
+      "    \"seconds\": 4.5166666666666515,",
+      "    \"start\": 744.5833333333334,",
+      "    \"trace\": [",
+      "      \"t=742.25 -15.4,3.6,-10.5 v 4.4,0.4 engage/path\",",
+      "      \"t=742.50 -15.4,3.6,-11.3 v -2.4,-2.3 engage/hold\",",
+      "      \"t=742.75 -15.9,4.3,-11.4 v -1.8,1.2 engage/hold\",",
+      "      \"t=743.00 -16.3,4.3,-10.9 v -0.9,3.3 engage/hold\",",
+      "      \"t=743.25 -16.2,4.0,-10.2 v 0.8,2.1 engage/path\",",
+      "      \"t=743.50 -16.0,3.9,-9.7 v 0.7,2.3 engage/path\",",
+      "      \"t=743.75 -16.2,3.5,-9.4 v 0.0,0.8 retreat/path\",",
+      "      \"t=744.00 -16.2,1.9,-9.4 v 0.0,-0.2 retreat/path\",",
+      "      \"t=744.25 -16.7,0.0,-9.6 v -4.8,-1.4 retreat/path\",",
+      "      \"t=744.50 -17.6,0.5,-9.6 v -3.0,1.2 retreat/path\",",
+      "      \"t=744.75 -18.0,0.8,-9.3 v -0.3,0.2 retreat/path\",",
+      "      \"t=745.00 -17.7,0.0,-9.5 v 2.8,-1.7 retreat/path\",",
+      "      \"t=745.25 -17.6,0.0,-9.5 v -1.0,0.7 retreat/path\",",
+      "      \"t=745.50 -17.6,0.0,-9.5 v 0.9,-1.2 retreat/path\",",
+      "      \"t=745.75 -17.6,0.0,-9.5 v 0.8,-0.2 retreat/path\",",
+      "      \"t=746.00 -17.6,0.1,-9.5 v 0.8,-1.4 retreat/path\",",
+      "      \"t=746.25 -17.6,0.8,-9.4 v -1.1,1.1 seekItem/path\",",
+      "      \"t=746.50 -17.6,0.4,-9.5 v 1.3,-0.7 seekItem/path\",",
+      "      \"t=746.75 -17.6,0.0,-9.5 v -2.1,0.5 seekItem/path\",",
+      "      \"t=747.00 -17.6,0.0,-9.5 v -0.2,-1.0 seekItem/path\",",
+      "      \"t=747.25 -17.6,0.0,-9.5 v 0.3,-1.5 seekItem/path\",",
+      "      \"t=747.50 -17.6,0.0,-9.5 v 0.4,-0.5 seekItem/path\",",
+      "      \"t=747.75 -17.5,0.7,-9.2 v 0.5,0.2 seekItem/path\",",
+      "      \"t=748.00 -17.6,0.7,-9.6 v -1.7,-1.9 retreat/path\",",
+      "      \"t=748.25 -17.7,0.0,-9.5 v 4.6,0.4 retreat/path\",",
+      "      \"t=748.50 -17.6,0.0,-9.5 v -1.2,-0.0 retreat/path\",",
+      "      \"t=748.75 -17.6,0.0,-9.5 v -0.1,1.0 retreat/path\",",
+      "      \"t=749.00 -17.6,0.0,-9.5 v -1.5,-0.1 retreat/path\",",
+      "    ],",
+      "  },",
+      "]"
+    ]
+  }
+}

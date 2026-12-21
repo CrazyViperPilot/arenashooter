@@ -13,6 +13,10 @@ mkdirSync(dir, { recursive: true });
 // Eye, target, optional bot positions on the floor. Seven weapon poses in the staged crossfire.
 const shots = {
   foundry: {
+    ego: [[-12.5,1.6,5],[0,4,0],[],true,false,'ego'],
+    spill: [[0,-0.9,-1.9],[0,-2.16,-5.48], [[-3.6,-2.5,-4.85],[-2.2,-2.5,-4.95],[-1.3,-2.5,-4.6],[0,-2.5,-4.9],[1.3,-2.5,-4.85],[2.5,-2.5,-4.7],[3.6,-2.5,-4.8]],false,false,'spill'],
+    melt: [[0,-0.9,1.9],[0,-1.46,-4.2], [[-4,-2.5,-4.2],[-2.8,-2.5,-3],[-1.4,-2.5,-4],[0,-2.5,-3.7],[1.45,-2.5,-4],[2.8,-2.5,-3.5],[4,-2.5,-4]],true],
+    blast: [[0,1.6,-7.2],[0,2.1,-15], [[-4,0,-13],[-2.8,0,-14],[-1.5,0,-12],[0,0,-13],[1.5,0,-12],[2.8,0,-13],[4,0,-11]],true],
     furnace: [[1,8.5,0],[0,6.9,-20]],
     fans: [[2,8.55,0],[0,7.3,20]],
     cargo: [[-6,8.5,-1],[-20,6.5,3]],
@@ -45,6 +49,11 @@ const shots = {
     apexSE: [[14.716,7.1005,6.1577],[18.5,4,6],[],true],
     mega: [[-3,9.6,2.3],[0,8.76,0],[],true],
     armor: [[-7.5,0.1,4],[-6.75,-0.45,0],[],true],
+    ego: [[15,1.6,-8.8],[0,4,0],[],true,false,'ego'],
+    white: [[9,1.6,-5.7],[13.5,1.1,-5.5], [[12.4,0,-9.6],[12.6,0,-8.25],[12,0,-6.8],[12,0,-5.55],[12,0,-4.3],[12.6,0,-3],[12.4,0,-1.7]],true],
+    tank: [[10,1.6,4.7],[13.5,1.48,5.5],[],true],
+    access: [[18.3,5.6,7.8],[19,4.35,3.8],[],true],
+    porcelain: [[16.9,5.6,0],[20.6,5.1,0], [[19.8,4,-3.6],[20,4,-2.4],[19.4,4,-1.2],[20,4,0],[19.4,4,1.2],[20,4,2.4],[19.8,4,3.6]],true],
     station: [[18.8,5.6,-0.2],[19,5.3,-7],[],true],
     fusion: [[12.2,1.6,3.8],[0,4.4,0]],
     crown: [[-3,9.6,2],[2,15,-3]],
@@ -74,6 +83,15 @@ const shots = {
     shield: [[1.6,-2.8,-10.5],[0,-1.7,-16.5],[],true],
     barrels: [[-10.5,-2.8,-1.6],[-16.5,-1.7,0],[],true],
     capacitor: [[10.5,-2.8,1.6],[16.5,-1.7,0],[],true],
+    ego: [[-12.5,1.609,-20.5],[0,1.6,0],[],true,false,'ego'],
+    spindle: [[0,7.6,4.89],[0,7.3,1.6], [[3.65,6,1.8],[2.45,6,0.15],[1.3,6,1.65],[0,6,1.64],[-1.25,6,1.7],[-2.45,6,0.15],[-3.65,6,1.8]],true],
+    pad: [[8.9,4.6,12.7],[5.8,3.76,8.5], [[4,3,10],[4.3,3,8.5],[5,3,7],[6,3,8.5],[7,3,9],[7.8,3,7],[8.9,3,8]],true],
+    launcher: [[-1.6,7.3,4.55],[0,6.85,3.6],[],true],
+    // Broadside views at the same spin phase as the traversal cameras.
+    railPickup: [[0.32,12.22,-0.29],[0,11.51,-1.7],[],true],
+    plasmaPickup: [[17.18,1.22,1.27],[16.5,0.51,0],[],true],
+    shotgunPickup: [[-15.62,1.22,-1.14],[-16.5,0.51,0],[],true],
+    rocketPickup: [[-1.41,7.22,3.28],[0,6.51,3.6],[],true],
     duel: [[0,7.6,4.89],[0,7.3,1.6], [[2.74,6,1.46],[0,6,1.64]],true,true],
     spawn: [[20.5,1.6,12.5],[0,1.6,0],[],true],
     approach: [[-6.2,4.6,11.4],[0,5,0],[],true],
@@ -94,6 +112,16 @@ const shots = {
     contrast: [[-4.7,7.6,3.8],[0,7.2,0], [[-1.15,6,1.6],[2.98,6,0.72]],true,true],
   },
 };
+// Optional package 7 inspection shots. Use the same meshes as the controller,
+// rotated towards the camera to reveal the bore and the underside of the grip.
+if (process.argv[4]?.includes('inspect')) {
+  for (const id of ['pulse','shotgun','plasma','rocket','rail'])
+    shots.spire['inspect-' + id] = [[12.5,1.6,20.5],[0,4,0],[],false,false,id];
+}
+if (process.argv[4]?.includes('equipped')) {
+  for (const id of ['shotgun','plasma','rocket','rail'])
+    shots.spire['equipped-' + id] = [...shots.spire.ego.slice(0,5), 'ego-' + id];
+}
 const server = await createServer({ configFile: false, server: { host: '127.0.0.1', port: 4198, hmr: false } });
 let browser;
 try {
@@ -106,6 +134,8 @@ try {
   await page.route('**/pose.html', route => route.fulfill({ contentType: 'text/html', body: '<body style="margin:0"></body>' }));
   await page.goto(server.resolvedUrls.local[0] + 'pose.html');
   await page.evaluate(async () => {
+    const { Viewmodel } = await import('/src/render/viewmodels/Viewmodel.ts');
+    const { buildViewmodel, weaponModelTriangles } = await import('/src/render/viewmodels/weaponModels.ts');
     const { GameRenderer } = await import('/src/render/Renderer.ts');
     const { LevelView } = await import('/src/render/LevelView.ts');
     const { buildColliders } = await import('/src/maps/builders/colliders.ts');
@@ -140,9 +170,10 @@ try {
       const buildMs = performance.now() - start;
       gr.scene.add(level.group);
       await gr.precompile();
-      return { map, preset, buildMs, bakeMs: level.bake.ms, calls: level.meshes.length, triangles: level.triangleCount };
+      return { map, preset, buildMs, bakeMs: level.bake.ms, calls: level.meshes.length, triangles: level.triangleCount,
+        weapons: WEAPON_ORDER.map(id => [id,weaponModelTriangles(id,'full'),weaponModelTriangles(id)]) };
     };
-    window.capture = ([[eye, target, positions = [], showItems = false, originalColours = false], step]) => {
+    window.capture = ([[eye, target, positions = [], showItems = false, originalColours = false, inspect], step]) => {
       const actors = positions.map(([x,y,z], i) => {
         const pos = { x,y,z };
         return {
@@ -181,12 +212,32 @@ try {
         glow.end();
         discs.end();
       }
+      if (inspect?.startsWith('ego')) {
+        const weapon = inspect.split('-')[1] ?? 'pulse';
+        const vm = new Viewmodel(new EventBus());
+        vm.attachToCamera(cam);
+        vm.sync({ player: () => ({ id:0, alive:true, weapon, weaponPhase:'idle', weapons:{[weapon]:{mag:40,reserve:weapon === 'pulse' ? 80 : 20}} }) },1);
+        vm.update(1/60);
+        resources.push(vm);
+      } else if (inspect && inspect !== 'spill') {
+        const { root } = buildViewmodel(inspect);
+        root.rotation.set(0.14, 2.5, 0.14);
+        root.position.set(0.19, 0.03, inspect === 'rail' ? -0.92 : -0.75);
+        cam.add(root);
+        resources.push({ dispose: () => root.removeFromParent() });
+      }
       const beams = new Beams(gr.scene,cam);
       if (positions.length === 7) {
         for (const i of [1,4]) {
           const [x,y,z] = positions[i];
           beams.spawn(x,y+1.25,z,eye[0]+(i-2),eye[1]-0.3,eye[2],{
             color: i===1 ? 0x55ddff : 0xff9922, width:0.055, life:0.15, speed:0, streakLen:0, alpha:0.9,
+          });
+        }
+        if (inspect === 'spill') {
+          // A low orange streak crosses the hot spillway behind the boots.
+          beams.spawn(-2.7,-2.32,-5.45,2.7,-2.41,-5.45,{
+            color: 0xff9922, width: 0.048, life: 0.15, speed: 0, streakLen: 0, alpha: 0.9,
           });
         }
         beams.update(0.02);

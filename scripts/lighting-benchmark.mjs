@@ -49,13 +49,13 @@ for (const id of layoutOnly ? [...ids, 'proto'] : ids) {
 
 // A gameplay ray ignores non-colliding panels. Test the actual rendered
 // triangles too, from each spawn to torso height over every pickup.
-function spireVisibility({ MAPS, LevelView }, quality) {
-  const level = new LevelView(MAPS.spire, quality);
+function visibility({ MAPS, LevelView }, id, quality) {
+  const level = new LevelView(MAPS[id], quality);
   const rays = [];
-  for (const spawn of MAPS.spire.spawns) {
+  for (const spawn of MAPS[id].spawns) {
     const eye = new Vector3(...spawn.pos);
     eye.y += 1.6;
-    for (const spot of MAPS.spire.pickups) {
+    for (const spot of MAPS[id].pickups) {
       const target = new Vector3(...spot.pos);
       target.y += 1.35;
       const ray = new Raycaster(eye, target.clone().sub(eye).normalize(), 0.05, eye.distanceTo(target) - 0.05);
@@ -68,9 +68,11 @@ function spireVisibility({ MAPS, LevelView }, quality) {
 
 if (layoutOnly) {
   for (const quality of ['balanced', 'performance']) {
-    const [before, after] = versions.map(v => spireVisibility(v, quality));
-    deepStrictEqual(after, before, quality + ' spire sightlines changed');
-    console.log(quality, before.length, 'spire sightlines unchanged,', before.filter(Boolean).length, 'clear');
+    for (const id of ids) {
+      const [before, after] = versions.map(v => visibility(v, id, quality));
+      deepStrictEqual(after, before, quality + ' ' + id + ' sightlines changed');
+      console.log(quality, id, before.length, 'sightlines unchanged,', before.filter(Boolean).length, 'clear');
+    }
   }
   process.exit(0);
 }

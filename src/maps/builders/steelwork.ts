@@ -6,7 +6,7 @@ import type { MatSlot } from '../MapDef';
 export type Point = [number, number, number];
 type XY = [number, number];
 export type Finish = keyof typeof palette;
-export type Face = (slot: MatSlot, tint: Point, polygon: Point[]) => void;
+export type Face = (slot: MatSlot, tint: Point, polygon: Point[], vertexTints?: Point[]) => void;
 
 // Linear multipliers on package 3's existing steel, plate and lamp slots.
 const palette = {

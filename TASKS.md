@@ -337,6 +337,13 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Inspect the geometry and lighting in separate passes. Record [paired views, production matches, budgets and test results](docs/void-spire/README.md).
 - [ ] On a physical Quest 3, check stereo clearances, highlights and sustained 72 Hz Balanced and 90 Hz Performance with seven bots.
 
+## Graphics package 7 — Arena polish
+
+- [x] Rework all five viewmodels, retain controller alignment and animated groups, and verify shared bot and pickup geometry. Add tests for bore depth, pump travel mask and alternating controller poses.
+- [x] Review seven-bot contrast with each arena palette, tune the slag channels and add Cryo frost, tank IDs and service hatches. Preserve Spire navigation cues and open edges.
+- [x] Compare all four layouts against `af9f225`, check 1,360 rendered rays per geometry profile and run the existing 14 launch sweeps. Record [paired captures, test results and budgets](docs/arena-polish/README.md).
+- [ ] Verify both hands and grip fit on physical Quest 3 controllers, stereo comfort, actual GPU memory and sustained 72 Hz Balanced / 90 Hz Performance with seven bots.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

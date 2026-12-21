@@ -436,7 +436,7 @@ export function buildSolidWorld(map: MapDef): CollisionWorld {
 // Fabricated details are already tessellated by part. Keep their face
 // boundaries sharp and their cost independent of the light grid.
 function detailWriter(slots: Map<MatSlot, Acc>): Face {
-  return (slot, tint, points) => {
+  return (slot, tint, points, vertexTints) => {
     const acc = slotAcc(slots, slot);
     const base = acc.vertexCount;
     const a = sub(points[1], points[0]), b = sub(points[2], points[0]);
@@ -444,7 +444,7 @@ function detailWriter(slots: Map<MatSlot, Acc>): Face {
     const length = Math.hypot(...n);
     if (length < 1e-9) return;
     n[0] /= length; n[1] /= length; n[2] /= length;
-    for (const p of points) acc.tint[pushVertex(acc, p, n, 2, true)] = tint;
+    for (let i = 0; i < points.length; i++) acc.tint[pushVertex(acc, points[i], n, 2, true)] = vertexTints?.[i] ?? tint;
     for (let i=2; i<points.length; i++) acc.idx.push(base,base+i-1,base+i);
   };
 }

@@ -5,8 +5,7 @@
 //   plasma  bulbous canister with a glowing violet core and three emitter prongs
 //   rocket  wide tube with a box magazine underneath and red bands
 //   rail    long slim twin rails with a green coil bar that fills with the cooldown (charge)
-// Materials: lit parts use bright mid-tone albedo (never near-black) so they read under hemi + directional light
-// without an env map; identity colour lives in emissive (unlit) accent parts.
+// Baked edge highlights on lit, vertex-coloured alloys. Function colours share the arena trim program.
 import {
   BufferGeometry,
   Color,
@@ -33,6 +32,10 @@ interface Part {
   /** box: size x,y,z. cyl (axis Z): [radius, length, sides]. */
   s: readonly [number, number, number];
   color: number;
+  /** Inside radius at the forward end of a recessed muzzle. */
+  bore?: number;
+  /** Ring fitted over an existing cylinder. Leave the centre clear. */
+  sleeve?: number;
   glow?: boolean;
   /** Rotation about X through the part centre (grip rake). */
   rx?: number;
@@ -41,9 +44,16 @@ interface Part {
   g?: PartGroup;
 }
 
-const GUN = 0x7b8596;
-const GUN2 = 0xaab4c4;
-const DARK = 0x56606e;
+// Graphite insulating layer, blued steel, brushed alloy and machined rims.
+// Keep broad faces below mid-grey even in the Spire key light.
+const BLACK = 0x141923;
+const STEEL = 0x343d49;
+const PLATE = 0x535f70;
+const EDGE = 0x8594a2;
+const edgeTint = new Color(EDGE);
+const detail = { d: true };
+const litDetail = { glow: true, d: true };
+
 /**
  * Grip rake (rotation about X, negative = the handle's lower end leans back toward +Z). The Touch Plus handle runs
  * from the ray origin down and back toward the palm at roughly 30° from vertical, so the gun's pistol grip is raked the
@@ -73,144 +83,183 @@ const y = (p: Part['p'], r: number, len: number, sides: number, color: number, o
 /** Pistol-grip handle: leans back, top tucked into the receiver. Its angle is the "grip rake" (see GRIP_RAKE). */
 const grip = (z: number, w: number, color: number, yc = -0.075, h = 0.12): Part[] => [
   b([0, yc, z], [w, h, w + 0.006], color, { rx: RAKE }),
-  // finger ridges (detail) + base cap
-  b([0, yc - 0.012, z + 0.0], [w + 0.008, 0.008, w + 0.012], DARK, { rx: RAKE, d: true }),
-  b([0, yc + 0.02, z - 0.0], [w + 0.008, 0.008, w + 0.012], DARK, { rx: RAKE, d: true }),
-  b([0, yc - h / 2 - 0.004, z + 0.026], [w + 0.01, 0.014, w + 0.016], DARK, { rx: RAKE, d: true }),
+  // Ridges and heel follow the handle axis.
+  b([0, yc - 0.012, z + 0.007], [w + 0.008, 0.008, w + 0.012], STEEL, { rx: RAKE, d: true }),
+  b([0, yc + 0.02, z - 0.011], [w + 0.008, 0.008, w + 0.012], STEEL, { rx: RAKE, d: true }),
+  b([0, yc - Math.cos(RAKE) * h / 2, z - Math.sin(RAKE) * h / 2], [w + 0.01, 0.014, w + 0.016], STEEL, { rx: RAKE, d: true }),
 ];
 /** Trigger + trigger guard under the receiver. */
 const trigger = (z: number, y: number): Part[] => [
-  b([0, y, z], [0.012, 0.03, 0.012], DARK, { rx: -0.2 }),
-  b([0, y - 0.016, z - 0.02], [0.012, 0.01, 0.06], DARK, { d: true }),
-  b([0, y - 0.004, z - 0.05], [0.012, 0.032, 0.01], DARK, { d: true }),
+  b([0, y, z], [0.012, 0.03, 0.012], STEEL, { rx: -0.2 }),
+  b([0, y - 0.016, z - 0.02], [0.012, 0.01, 0.06], STEEL, { d: true }),
+  b([0, y - 0.004, z - 0.05], [0.012, 0.032, 0.01], STEEL, { d: true }),
 ];
 
 const PARTS: Readonly<Record<WeaponId, readonly Part[]>> = {
   pulse: [
-    b([0, 0, -0.12], [0.058, 0.085, 0.36], GUN),
-    b([0, 0.0, 0.14], [0.044, 0.07, 0.12], GUN2),
-    b([0, -0.01, 0.215], [0.05, 0.095, 0.03], DARK, { d: true }), // butt pad
-    b([0, 0.012, -0.33], [0.05, 0.05, 0.16], GUN2),
-    y([0, 0.012, -0.44], 0.014, 0.14, 8, DARK),
-    y([0, 0.012, -0.505], 0.021, 0.03, 8, DARK, { d: true }), // muzzle brake
-    b([0, 0.05, -0.14], [0.026, 0.014, 0.34], GUN2, { d: true }),
-    b([0, 0.066, -0.06], [0.03, 0.026, 0.07], DARK, { d: true }),
-    b([0, 0.062, -0.27], [0.01, 0.024, 0.012], DARK, { d: true }), // front sight
-    b([0, 0.062, 0.02], [0.034, 0.02, 0.012], DARK, { d: true }), // rear sight
-    b([0.0305, -0.012, 0.0], [0.004, 0.03, 0.05], DARK, { d: true }), // side vents
-    b([-0.0305, -0.012, 0.0], [0.004, 0.03, 0.05], DARK, { d: true }),
-    b([0, -0.058, -0.06], [0.03, 0.03, 0.09], DARK, { d: true }),
-    b([0, -0.09, -0.13], [0.036, 0.1, 0.05], DARK, { g: 'mag', rx: -0.1 }),
-    ...grip(0.01, 0.04, GUN2),
+    // Split receiver, recessed bolt and telescoping stock.
+    b([0, 0, -0.062], [0.052, 0.077, 0.244], BLACK),
+    b([0, -0.021, -0.047], [0.062, 0.042, 0.205], STEEL),
+    b([0, 0.027, -0.059], [0.066, 0.035, 0.222], PLATE),
+    b([0, 0.004, 0.054], [0.067, 0.082, 0.022], STEEL),
+    b([0, 0.002, 0.113], [0.038, 0.05, 0.114], BLACK),
+    b([0, 0, 0.156], [0.05, 0.072, 0.11], PLATE),
+    b([0, -0.01, 0.215], [0.054, 0.095, 0.03], BLACK),
+    b([0, 0.049, -0.061], [0.039, 0.012, 0.204], BLACK, detail),
+    b([0, 0.057, -0.083], [0.029, 0.008, 0.135], STEEL, detail),
+    ...[-0.13, -0.105, -0.08].map(z => b([0, 0.062, z], [0.033, 0.005, 0.012], PLATE, detail)),
+    ...[-1, 1].flatMap(s => [
+      b([s * 0.029, 0.005, -0.05], [0.005, 0.009, 0.135], BLACK, detail),
+      b([s * 0.032, 0.005, -0.086], [0.003, 0.005, 0.045], C.pulse, litDetail),
+      b([s * 0.033, 0.027, -0.07], [0.002, 0.017, 0.132], STEEL, detail),
+      ...[-0.106, -0.084, -0.062, -0.04].map(z =>
+        b([s * 0.034, 0.027, z], [0.002, 0.013, 0.009], BLACK, { d: true, rx: -0.4 })),
+    ]),
+    // Compression rings clamp the exposed cell to the barrel jacket.
+    b([0, -0.027, -0.242], [0.052, 0.034, 0.184], STEEL),
+    y([0, 0.012, -0.25], 0.029, 0.152, 12, C.pulse, { glow: true }),
+    ...[-0.315, -0.251, -0.184].flatMap(z => [
+      y([0, 0.012, z], 0.039, 0.034, 12, BLACK),
+      y([0, 0.012, z], 0.041, 0.019, 12, STEEL, detail),
+    ]),
+    b([0, 0.047, -0.248], [0.02, 0.013, 0.167], STEEL, detail),
+    b([0, 0.059, -0.312], [0.011, 0.02, 0.012], BLACK, detail),
+    b([0, 0.067, -0.305], [0.006, 0.006, 0.002], C.pulse, litDetail),
+    y([0, 0.012, -0.362], 0.029, 0.068, 12, PLATE),
+    y([0, 0.012, -0.446], 0.016, 0.105, 12, BLACK),
+    y([0, 0.012, -0.404], 0.021, 0.014, 8, STEEL, detail),
+    y([0, 0.012, -0.492], 0.024, 0.056, 12, STEEL, { bore: 0.014 }),
+    y([0, 0.012, -0.474], 0.025, 0.006, 12, EDGE, detail),
+    b([0, -0.058, -0.065], [0.03, 0.03, 0.087], BLACK, detail),
+    b([0, -0.09, -0.13], [0.036, 0.1, 0.05], STEEL, { g: 'mag', rx: -0.1 }),
+    b([0, -0.135, -0.125], [0.045, 0.016, 0.058], BLACK, { d: true, g: 'mag', rx: -0.1 }),
+    ...grip(0.01, 0.04, BLACK),
     ...trigger(-0.03, -0.062),
-    // cyan coil rings + side strips + ammo window (emissive)
-    b([0, 0.012, -0.2], [0.07, 0.07, 0.014], C.pulse, { glow: true }),
-    b([0, 0.012, -0.26], [0.07, 0.07, 0.014], C.pulse, { glow: true }),
-    b([0, 0.012, -0.32], [0.07, 0.07, 0.014], C.pulse, { glow: true }),
-    b([0.031, 0.012, -0.1], [0.004, 0.02, 0.18], C.pulse, { glow: true, d: true }),
-    b([-0.031, 0.012, -0.1], [0.004, 0.02, 0.18], C.pulse, { glow: true, d: true }),
-    b([0.031, 0.03, 0.12], [0.004, 0.016, 0.07], C.pulse, { glow: true, d: true }),
-    b([-0.031, 0.03, 0.12], [0.004, 0.016, 0.07], C.pulse, { glow: true, d: true }),
   ],
   shotgun: [
-    b([0, 0, -0.06], [0.075, 0.1, 0.26], GUN),
-    b([0, -0.02, 0.15], [0.05, 0.09, 0.2], GUN2, { rx: 0.1 }),
-    b([0, -0.03, 0.255], [0.052, 0.11, 0.025], DARK, { d: true, rx: 0.1 }), // butt pad
-    y([-0.027, 0.025, -0.37], 0.026, 0.4, 10, GUN2),
-    y([0.027, 0.025, -0.37], 0.026, 0.4, 10, GUN2),
-    y([-0.027, 0.025, -0.58], 0.03, 0.03, 10, DARK, { d: true }), // muzzle collars
-    y([0.027, 0.025, -0.58], 0.03, 0.03, 10, DARK, { d: true }),
-    b([0, 0.05, -0.3], [0.03, 0.012, 0.3], DARK, { d: true }), // top rib
-    b([0, 0.061, -0.55], [0.008, 0.016, 0.01], DARK, { d: true }), // bead sight
-    b([0, -0.045, -0.2], [0.05, 0.03, 0.1], DARK, { d: true }),
-    b([0.0385, 0.0, -0.06], [0.004, 0.06, 0.2], DARK, { d: true }), // ejection / heat vents
-    b([-0.0385, 0.0, -0.06], [0.004, 0.06, 0.2], DARK, { d: true }),
-    ...grip(0.02, 0.05, GUN2, -0.08, 0.125),
+    b([0, 0, -0.06], [0.075, 0.1, 0.26], BLACK),
+    b([0, -0.02, 0.15], [0.05, 0.09, 0.2], STEEL, { rx: 0.1 }),
+    b([0, -0.03, 0.255], [0.052, 0.11, 0.025], BLACK, { d: true, rx: 0.1 }),
+    b([0, 0.011, -0.183], [0.105, 0.083, 0.05], STEEL),
+    // Twin breech blocks with inset shell indicators and separate chokes.
+    ...[-1, 1].flatMap(s => [
+      b([s * 0.023, 0.021, -0.052], [0.041, 0.076, 0.202], PLATE),
+      b([s * 0.023, 0.058, -0.065], [0.022, 0.007, 0.14], BLACK, detail),
+      b([s * 0.023, 0.062, -0.069], [0.011, 0.003, 0.099], C.shotgun, { glow: true }),
+      b([s * 0.044, 0.019, -0.065], [0.003, 0.026, 0.12], BLACK, detail),
+      b([s * 0.046, 0.019, -0.039], [0.002, 0.014, 0.053], C.shotgun, litDetail),
+      y([s * 0.029, 0.025, -0.36], 0.025, 0.334, 12, PLATE),
+      y([s * 0.029, 0.025, -0.232], 0.027, 0.032, 12, BLACK, detail),
+      y([s * 0.029, 0.025, -0.498], 0.027, 0.018, 12, C.shotgun, { glow: true }),
+      y([s * 0.029, 0.025, -0.546], 0.029, 0.068, 12, STEEL, { bore: 0.022 }),
+      y([s * 0.029, 0.025, -0.56], 0.03, 0.009, 12, BLACK, detail),
+    ]),
+    ...[-1, 1].flatMap(s => [
+      b([s * 0.037, 0.048, -0.37], [0.008, 0.006, 0.193], STEEL, detail),
+      b([s * 0.037, 0.051, -0.37], [0.005, 0.002, 0.137], EDGE, detail),
+      ...[-0.117, -0.092].map(z => b([s * 0.046, 0.019, z], [0.003, 0.019, 0.011], PLATE, detail)),
+    ]),
+    b([0, 0.019, -0.41], [0.012, 0.015, 0.291], BLACK, detail),
+    b([0, 0.044, -0.539], [0.014, 0.038, 0.019], STEEL, detail),
+    b([0, 0.065, -0.539], [0.007, 0.005, 0.011], C.shotgun, litDetail),
+    b([0, -0.022, -0.323], [0.04, 0.043, 0.298], STEEL),
+    ...grip(0.02, 0.05, BLACK, -0.08, 0.125),
     ...trigger(-0.02, -0.062),
-    b([0, -0.035, -0.31], [0.092, 0.05, 0.16], DARK, { g: 'pump' }),
-    b([0, -0.035, -0.31], [0.096, 0.01, 0.12], GUN2, { g: 'pump', d: true }),
-    // amber bands + top strip + shell indicators
-    b([0, 0.025, -0.52], [0.125, 0.075, 0.016], C.shotgun, { glow: true }),
-    b([0, 0.025, -0.2], [0.125, 0.075, 0.016], C.shotgun, { glow: true }),
-    b([0, 0.056, -0.04], [0.07, 0.012, 0.2], C.shotgun, { glow: true }),
-    b([0.0385, 0.03, 0.0], [0.004, 0.012, 0.04], C.shotgun, { glow: true, d: true }),
-    b([-0.0385, 0.03, 0.0], [0.004, 0.012, 0.04], C.shotgun, { glow: true, d: true }),
+    b([0, -0.035, -0.31], [0.102, 0.05, 0.16], BLACK, { g: 'pump' }),
+    ...[-2, -1, 0, 1, 2].map(i =>
+      b([0, -0.034, -0.31 + 0.028 * i], [0.111, 0.058, 0.017], STEEL, { g: 'pump', d: true })),
+    b([0, -0.033, -0.381], [0.114, 0.062, 0.012], C.shotgun, { g: 'pump' }),
   ],
   plasma: [
-    // open cage: four struts around the visible plasma core
-    b([0.046, 0.056, -0.12], [0.016, 0.016, 0.22], GUN),
-    b([-0.046, 0.056, -0.12], [0.016, 0.016, 0.22], GUN),
-    b([0.046, -0.036, -0.12], [0.016, 0.016, 0.22], GUN),
-    b([-0.046, -0.036, -0.12], [0.016, 0.016, 0.22], GUN),
-    y([0, 0.01, 0.0], 0.046, 0.1, 10, GUN2),
-    y([0, 0.01, -0.23], 0.074, 0.03, 12, GUN2),
-    y([0, 0.01, -0.01], 0.074, 0.03, 12, GUN2),
-    y([0, 0.01, 0.07], 0.034, 0.05, 8, DARK, { d: true }), // rear cap
-    b([0, 0.07, -0.16], [0.02, 0.025, 0.12], DARK, { d: true }),
-    b([0, 0.08, -0.16], [0.07, 0.008, 0.012], GUN2, { d: true }), // fin
-    b([0.0, 0.01, -0.12], [0.16, 0.008, 0.07], GUN2, { d: true }), // side fins
-    b([0, -0.045, -0.12], [0.04, 0.05, 0.1], DARK, { d: true }),
-    ...grip(0.005, 0.045, GUN2, -0.075, 0.12),
+    // Pressure vessel with three luminous chambers and dark isolation gaskets.
+    y([0, 0.01, -0.12], 0.048, 0.21, 12, BLACK, detail),
+    ...[-0.184, -0.12, -0.056].map(z => y([0, 0.01, z], 0.052, 0.052, 12, C.plasma, { glow: true })),
+    ...[-0.152, -0.088].flatMap(z => [
+      y([0, 0.01, z], 0.058, 0.013, 12, STEEL),
+      y([0, 0.01, z], 0.059, 0.005, 12, EDGE, detail),
+    ]),
+    ...[-0.23, -0.01].flatMap(z => [
+      y([0, 0.01, z], 0.072, 0.042, 16, BLACK),
+      y([0, 0.01, z], 0.075, 0.024, 16, PLATE, detail),
+    ]),
+    ...[-1, 1].flatMap(s => [
+      b([s * 0.046, 0.056, -0.12], [0.016, 0.016, 0.22], PLATE),
+      b([s * 0.046, -0.036, -0.12], [0.016, 0.016, 0.22], STEEL),
+      b([s * 0.046, 0.065, -0.12], [0.006, 0.003, 0.156], BLACK, detail),
+    ]),
+    y([0, 0.01, 0.04], 0.052, 0.06, 16, STEEL),
+    y([0, 0.01, 0.072], 0.044, 0.016, 16, BLACK, detail),
+    y([0, 0.01, 0.086], 0.033, 0.016, 12, PLATE, detail),
+    y([0, 0.01, 0.095], 0.022, 0.006, 12, BLACK, detail),
+    y([0, 0.01, 0.099], 0.011, 0.003, 12, C.plasma, litDetail),
+    b([0, -0.047, -0.117], [0.039, 0.037, 0.17], STEEL),
+    ...grip(0.005, 0.045, BLACK),
     ...trigger(-0.025, -0.065),
-    // three emitter prongs
-    b([0, 0.062, -0.31], [0.014, 0.014, 0.16], GUN2),
-    b([-0.05, -0.022, -0.31], [0.014, 0.014, 0.16], GUN2),
-    b([0.05, -0.022, -0.31], [0.014, 0.014, 0.16], GUN2),
-    // violet core + prong tips + coolant rings
-    y([0, 0.01, -0.12], 0.05, 0.24, 12, C.plasma, { glow: true }),
-    b([0, 0.062, -0.395], [0.02, 0.02, 0.02], C.plasma, { glow: true }),
-    b([-0.05, -0.022, -0.395], [0.02, 0.02, 0.02], C.plasma, { glow: true }),
-    b([0.05, -0.022, -0.395], [0.02, 0.02, 0.02], C.plasma, { glow: true }),
-    y([0, 0.01, -0.32], 0.012, 0.1, 6, C.plasma, { glow: true, d: true }),
-    y([0, 0.01, -0.09], 0.0555, 0.012, 12, C.plasma, { glow: true, d: true }),
-    y([0, 0.01, -0.15], 0.0555, 0.012, 12, C.plasma, { glow: true, d: true }),
+    ...[[0, 0.062], [-0.05, -0.022], [0.05, -0.022]].flatMap(([x, h]) => [
+      b([x, h, -0.31], [0.018, 0.018, 0.16], PLATE),
+      b([x, h, -0.28], [0.026, 0.026, 0.065], STEEL, detail),
+      b([x, h, -0.396], [0.022, 0.022, 0.025], C.plasma, { glow: true }),
+    ]),
+    y([0, 0.01, -0.27], 0.032, 0.042, 12, STEEL, detail),
+    y([0, 0.01, -0.325], 0.014, 0.083, 8, C.plasma, litDetail),
   ],
   rocket: [
-    y([0, 0.03, -0.2], 0.07, 0.62, 12, GUN),
-    y([0, 0.03, -0.52], 0.082, 0.05, 12, GUN2),
-    y([0, 0.03, 0.12], 0.086, 0.06, 12, GUN2),
-    y([0, 0.03, 0.175], 0.06, 0.05, 10, DARK, { d: true }), // rear exhaust cone
-    b([0, -0.07, -0.1], [0.09, 0.08, 0.22], DARK),
-    b([0, -0.07, -0.1], [0.094, 0.02, 0.12], GUN2, { d: true }),
-    b([0, 0.115, -0.15], [0.016, 0.034, 0.1], DARK, { d: true }),
-    b([0, 0.095, 0.0], [0.04, 0.02, 0.04], DARK, { d: true }),
-    b([0, 0.108, -0.5], [0.01, 0.025, 0.012], DARK, { d: true }), // front sight
-    b([0, -0.01, 0.1], [0.1, 0.012, 0.14], GUN2, { d: true }), // shoulder plate
-    ...grip(0.02, 0.05, GUN2, -0.105, 0.13),
+    // The barrel stops behind the recessed bore. No emissive disc across the opening.
+    y([0, 0.03, -0.139], 0.068, 0.49, 20, STEEL),
+    y([0, 0.03, -0.47], 0.078, 0.18, 20, PLATE, { bore: 0.061 }),
+    y([0, 0.03, -0.527], 0.083, 0.043, 20, BLACK, { sleeve: 0.078 }),
+    y([0, 0.03, -0.539], 0.084, 0.008, 20, EDGE, { sleeve: 0.083, d: true }),
+    y([0, 0.03, -0.42], 0.081, 0.028, 20, C.rocket, { glow: true, sleeve: 0.078 }),
+    y([0, 0.03, -0.326], 0.071, 0.099, 20, BLACK, detail),
+    y([0, 0.03, -0.283], 0.074, 0.016, 20, C.rocket, { glow: true }),
+    y([0, 0.03, -0.18], 0.072, 0.166, 20, PLATE),
+    y([0, 0.03, -0.08], 0.0735, 0.018, 20, C.rocket, { glow: true }),
+    y([0, 0.03, -0.055], 0.076, 0.022, 20, BLACK, detail),
+    y([0, 0.03, 0.12], 0.086, 0.06, 20, PLATE),
+    y([0, 0.03, 0.162], 0.068, 0.038, 12, BLACK, detail),
+    y([0, 0.03, 0.188], 0.06, 0.022, 14, STEEL, detail),
+    b([0, -0.07, -0.1], [0.09, 0.08, 0.22], BLACK),
+    b([0, -0.07, -0.1], [0.094, 0.041, 0.172], STEEL, detail),
+    b([0, 0.1, -0.17], [0.024, 0.022, 0.211], BLACK, detail),
+    b([0, 0.113, -0.17], [0.012, 0.006, 0.17], EDGE, detail),
+    b([0, 0.117, -0.52], [0.013, 0.026, 0.023], BLACK, detail),
+    ...[-1, 1].flatMap(s => [
+      b([s * 0.06, 0.068, -0.172], [0.013, 0.017, 0.145], STEEL, detail),
+      b([s * 0.066, 0.068, -0.19], [0.004, 0.01, 0.076], C.rocket, litDetail),
+    ]),
+    ...grip(0.02, 0.05, BLACK, -0.105, 0.13),
     ...trigger(-0.01, -0.09),
-    // red bands + hazard ticks on the magazine
-    y([0, 0.03, -0.08], 0.0735, 0.03, 12, C.rocket, { glow: true }),
-    y([0, 0.03, -0.3], 0.0735, 0.03, 12, C.rocket, { glow: true }),
-    y([0, 0.03, -0.44], 0.0735, 0.03, 12, C.rocket, { glow: true }),
-    y([0, 0.03, -0.548], 0.05, 0.006, 10, C.rocket, { glow: true, d: true }),
-    b([0.0475, -0.07, -0.1], [0.004, 0.03, 0.14], C.rocket, { glow: true, d: true }),
-    b([-0.0475, -0.07, -0.1], [0.004, 0.03, 0.14], C.rocket, { glow: true, d: true }),
   ],
   rail: [
-    b([0, 0, -0.08], [0.06, 0.08, 0.28], GUN),
-    b([0, 0.0, 0.15], [0.04, 0.08, 0.12], GUN2),
-    b([0, -0.01, 0.215], [0.044, 0.1, 0.03], DARK, { d: true }), // butt pad
-    b([-0.026, 0.026, -0.42], [0.016, 0.026, 0.64], GUN2),
-    b([0.026, 0.026, -0.42], [0.016, 0.026, 0.64], GUN2),
-    b([0, 0.012, -0.5], [0.05, 0.01, 0.4], DARK, { d: true }),
-    y([0, 0.078, -0.1], 0.02, 0.16, 8, DARK, { d: true }),
-    y([0, 0.078, -0.185], 0.015, 0.012, 8, C.rail, { glow: true, d: true }),
-    y([0, 0.078, -0.015], 0.017, 0.012, 8, DARK, { d: true }), // scope rear ring
-    b([0, 0.055, -0.1], [0.012, 0.03, 0.06], DARK, { d: true }), // scope mount
-    b([0, 0.01, -0.14], [0.052, 0.07, 0.03], DARK, { d: true }), // magazine well
-    ...grip(0.005, 0.04, GUN2, -0.075, 0.12),
+    b([0, 0, -0.08], [0.06, 0.08, 0.28], BLACK),
+    b([0, 0, 0.09], [0.037, 0.044, 0.097], STEEL),
+    b([0, 0, 0.15], [0.045, 0.08, 0.12], PLATE),
+    b([0, -0.01, 0.215], [0.049, 0.1, 0.03], BLACK, detail),
+    // Split guides. Leave a continuous channel for the existing charge animation.
+    ...[-1, 1].flatMap(s => [
+      b([s * 0.026, 0.026, -0.42], [0.016, 0.028, 0.64], PLATE),
+      b([s * 0.026, 0.041, -0.45], [0.009, 0.004, 0.55], STEEL, detail),
+      ...[-0.25, -0.37, -0.49, -0.61, -0.728].flatMap(z => [
+        b([s * 0.027, 0.026, z], [0.028, 0.048, 0.038], STEEL),
+        b([s * 0.027, 0.026, z], [0.029, 0.05, 0.009], dim(C.rail, 0.43), detail),
+      ]),
+      b([s * 0.03, -0.004, -0.086], [0.015, 0.053, 0.197], PLATE),
+      b([s * 0.038, 0, -0.09], [0.005, 0.03, 0.142], BLACK, detail),
+      b([s * 0.041, 0, -0.09], [0.003, 0.014, 0.122], C.rail, { glow: true }),
+    ]),
+    b([0, 0.009, -0.47], [0.055, 0.009, 0.52], BLACK, detail),
+    y([0, 0.078, -0.1], 0.02, 0.16, 10, STEEL),
+    ...[-0.139, -0.058].map(z => y([0, 0.078, z], 0.0215, 0.012, 10, PLATE, detail)),
+    y([0, 0.078, -0.171], 0.024, 0.04, 10, BLACK, detail),
+    y([0, 0.078, -0.193], 0.017, 0.006, 10, C.rail, litDetail),
+    y([0, 0.078, -0.026], 0.024, 0.032, 10, BLACK, detail),
+    y([0, 0.078, -0.009], 0.015, 0.005, 10, dim(C.rail, 0.46), litDetail),
+    y([0, 0.078, -0.006], 0.012, 0.003, 10, BLACK, detail),
+    b([0, 0.078, -0.004], [0.005, 0.005, 0.002], C.rail, litDetail),
+    b([0, 0.055, -0.1], [0.017, 0.034, 0.077], PLATE),
+    ...grip(0.005, 0.04, BLACK),
     ...trigger(-0.03, -0.06),
-    // static dim coil rings (lit, tinted) + front clamp
-    b([0, 0.026, -0.25], [0.07, 0.05, 0.014], dim(C.rail, 0.5), { d: true }),
-    b([0, 0.026, -0.37], [0.07, 0.05, 0.014], dim(C.rail, 0.5), { d: true }),
-    b([0, 0.026, -0.49], [0.07, 0.05, 0.014], dim(C.rail, 0.5), { d: true }),
-    b([0, 0.026, -0.61], [0.07, 0.05, 0.014], dim(C.rail, 0.5), { d: true }),
-    b([0, 0.026, -0.73], [0.07, 0.05, 0.02], GUN2),
-    // glowing cell on the side of the receiver
-    b([0.0305, 0.0, -0.1], [0.004, 0.03, 0.12], C.rail, { glow: true, d: true }),
-    b([-0.0305, 0.0, -0.1], [0.004, 0.03, 0.12], C.rail, { glow: true, d: true }),
-    // charge bar between the rails (pivot at its start; scales along Z with the cooldown)
-    b([0, 0.026, -0.4375], [0.02, 0.018, 0.575], C.rail, { glow: true, g: 'charge' }),
+    b([0, 0.032, -0.4375], [0.014, 0.018, 0.575], C.rail, { glow: true, g: 'charge' }),
   ],
 };
 
@@ -257,11 +306,11 @@ class GeoBuilder {
     this.cz = z;
   }
 
-  private vert(x: number, yy: number, z: number, nx: number, ny: number, nz: number): void {
+  private vert(x: number, yy: number, z: number, nx: number, ny: number, nz: number, gain = 1): void {
     const dy = yy - this.cy, dz = z - this.cz;
     this.pos.push(x, this.cy + dy * this.rc - dz * this.rs, this.cz + dy * this.rs + dz * this.rc);
     this.nrm.push(nx, ny * this.rc - nz * this.rs, ny * this.rs + nz * this.rc);
-    this.col.push(this.c.r, this.c.g, this.c.b);
+    this.col.push(this.c.r * gain, this.c.g * gain, this.c.b * gain);
   }
 
   private quad(
@@ -343,7 +392,10 @@ class GeoBuilder {
           const en = [0, 0, 0];
           en[a] = sa * k;
           en[b2] = sb * k;
+          // Exposed, machined facets catch a narrow cool highlight.
+          this.c.setHex(color).lerp(edgeTint, 0.32);
           this.poly([e[0]!, e[1]!, e[2]!, e[3]!], en[0]!, en[1]!, en[2]!);
+          this.c.setHex(color);
           // corner triangles
           for (const st of a === 0 ? S : []) {
             const cn = [0, 0, 0];
@@ -364,20 +416,51 @@ class GeoBuilder {
     }
   }
 
-  /** Cylinder along Z (radius, length, sides), closed with end caps: 4 triangles per side. */
-  cyl(x: number, yy: number, z: number, r: number, len: number, sides: number, color: number): void {
+  /** Recess the front cap inside an opaque sleeve. The inner wall faces the axis. */
+  cyl(x: number, yy: number, z: number, r: number, len: number, sides: number, color: number, bore = 0, sleeve = 0): void {
     this.c.setHex(color);
     const z0 = z - len / 2, z1 = z + len / 2;
     for (let i = 0; i < sides; i++) {
       const a0 = (i / sides) * Math.PI * 2, a1 = ((i + 1) / sides) * Math.PI * 2;
       const c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
-      const am = (a0 + a1) / 2;
-      this.quad(
-        x + c0 * r, yy + s0 * r, z1, x + c0 * r, yy + s0 * r, z0, x + c1 * r, yy + s1 * r, z0, x + c1 * r, yy + s1 * r, z1,
-        Math.cos(am), Math.sin(am), 0,
-      );
+      // Radial normals on the rolled surface, sharp splits at machined lips.
+      // Bake the narrow longitudinal highlights and contact darkening here,
+      // including on unlit pickup copies. No extra texture or shader variant.
+      const strip = (radius: number, near: number, far: number, inner: boolean) => {
+        const base = this.vertexCount;
+        const sign = inner ? -1 : 1;
+        const side = (c: number, s: number, forward: boolean) => {
+          const ridge = Math.max(0, 1 - Math.abs(s - 0.58) * 4);
+          const gain = inner ? (forward ? 0.035 : 1)
+            : 0.54 + 0.26 * s + 0.98 * ridge + (forward ? 0.14 : 0);
+          this.vert(x + radius * c, yy + radius * s, forward ? far : near, sign * c, sign * s, 0, gain);
+        };
+        side(c0, s0, !inner);
+        side(c0, s0, inner);
+        side(c1, s1, inner);
+        side(c1, s1, !inner);
+        this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      };
+      strip(r, z0, z1, false);
+      const hole = bore || sleeve;
+      if (hole) {
+        const u = x + c0 * hole, v = yy + s0 * hole, w = x + c1 * hole, t = yy + s1 * hole;
+        if (bore) this.c.setHex(EDGE);
+        this.quad(u, v, z0, w, t, z0, x + c1 * r, yy + s1 * r, z0, x + c0 * r, yy + s0 * r, z0, 0, 0, -1);
+        if (sleeve) {
+          this.quad(u, v, z1, x + c0 * r, yy + s0 * r, z1, x + c1 * r, yy + s1 * r, z1, w, t, z1, 0, 0, 1);
+          continue;
+        }
+        const back = z0 + len * 0.88;
+        this.c.setHex(STEEL);
+        strip(bore, z0, back, true);
+        this.c.setHex(0x040608);
+        this.tri(x, yy, back, w, t, back, u, v, back, 0, 0, -1);
+        this.c.setHex(color);
+      } else {
+        this.tri(x, yy, z0, x + c1 * r, yy + s1 * r, z0, x + c0 * r, yy + s0 * r, z0, 0, 0, -1);
+      }
       this.tri(x, yy, z1, x + c0 * r, yy + s0 * r, z1, x + c1 * r, yy + s1 * r, z1, 0, 0, 1);
-      this.tri(x, yy, z0, x + c1 * r, yy + s1 * r, z0, x + c0 * r, yy + s0 * r, z0, 0, 0, -1);
     }
   }
 
@@ -413,16 +496,29 @@ function buildGeometry(id: WeaponId, which: Which): BufferGeometry {
   for (const p of PARTS[id]) {
     if (!includes(p, which)) continue;
     if (lod && p.d) continue;
-    if (lod && p.g === 'pump') pumpStart = gb.vertexCount;
+    if (lod && p.g === 'pump' && pumpEnd === 0) pumpStart = gb.vertexCount;
+    // Compensate for the instance tint on bot guns and the small screen
+    // footprint of pickups. Preserve deep joints and all identity colours.
+    const color = lod && p.color === PLATE ? EDGE : lod && p.color === STEEL ? PLATE : p.color;
     gb.setRot(p.rx ?? 0, p.p[1], p.p[2]);
     if (p.shape === 'box') {
       const m = Math.min(p.s[0], p.s[1], p.s[2]);
       // full-detail model: chamfer lit boxes thick enough to show it (glow inserts stay crisp and flat)
-      if (!lod && !p.glow && m >= 0.02) gb.bevelBox(p.p[0], p.p[1], p.p[2], p.s[0], p.s[1], p.s[2], p.color, Math.min(0.006, m * 0.22));
-      else gb.box(p.p[0], p.p[1], p.p[2], p.s[0], p.s[1], p.s[2], p.color);
+      if (!lod && !p.glow && m >= 0.02 && p.color !== BLACK) gb.bevelBox(p.p[0], p.p[1], p.p[2], p.s[0], p.s[1], p.s[2], color, Math.min(0.006, m * 0.22));
+      else gb.box(p.p[0], p.p[1], p.p[2], p.s[0], p.s[1], p.s[2], color);
     }
-    else gb.cyl(p.p[0], p.p[1], p.p[2], p.s[0], p.s[1], lod ? Math.min(p.s[2], 6) : p.s[2], p.color);
+    else gb.cyl(p.p[0], p.p[1], p.p[2], p.s[0], p.s[1], lod ? Math.min(p.s[2], 6) : p.s[2], color, p.bore, p.sleeve);
     if (lod && p.g === 'pump') pumpEnd = gb.vertexCount;
+  }
+  // The display plane stays in its existing pose. Seat it in a solid,
+  // chamfered bezel with a support that meets the receiver.
+  if (which === 'body' || which === 'full') {
+    const { p: [x, y, z], rx } = WEAPON_DISPLAY[id];
+    gb.setRot(0, y, z);
+    const base = { pulse: 0.044, shotgun: 0.042, plasma: 0.066, rocket: 0.108, rail: 0.032 }[id];
+    gb.bevelBox(x, (base + y - 0.009) / 2, z - 0.009, 0.039, y - base - 0.009, 0.038, STEEL, 0.005);
+    gb.setRot(rx, y, z);
+    gb.bevelBox(x, y, z - 0.008, 0.082, 0.047, 0.014, BLACK, 0.003);
   }
   const g = gb.build();
   // Only BotViews reads this flag. No change to pickup or player transforms.
@@ -450,7 +546,7 @@ let glowMat: MeshBasicMaterial | null = null;
 let pickupMat: MeshBasicMaterial | null = null;
 function lit(): MeshLambertMaterial {
   // small emissive lift keeps shadowed sides readable without an env map
-  return (litMat ??= registerPersistentMaterial(new MeshLambertMaterial({ vertexColors: true, emissive: 0x2a313c })));
+  return (litMat ??= registerPersistentMaterial(new MeshLambertMaterial({ vertexColors: true, emissive: 0x080b10 })));
 }
 /**
  * Bots' held weapons are InstancedMeshes. A material that alternates between instanced and plain meshes switches its program

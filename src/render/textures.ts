@@ -7,6 +7,8 @@ import type { TexturePattern } from './themes';
 
 /** Edge length of the big tiles. One tile covers `uvScale` metres (default 2 m). */
 export const TEX_SIZE = 512;
+/** Edge length of the masonry tile (2 m per repeat on every slot). */
+export const ASHLAR_SIZE = 256;
 
 /** Square greyscale canvas with wrapping drawing primitives (so every pattern tiles seamlessly). */
 class Grey {
@@ -172,6 +174,40 @@ function plating(rng: Rng, kind: Plating): Grey {
   return g;
 }
 
+/**
+ * Dressed sandstone, 2 x 2 m: three tall courses in running bond with a tooled margin, pitting and washed-out bedding. Half
+ * the edge length of the plating tiles, because it repeats every 2 m on the wide slots too (same texel density).
+ */
+function ashlar(rng: Rng): Grey {
+  const n = ASHLAR_SIZE;
+  const g = new Grey(n, 0.5);
+  const bed = noise(rng); // 128 px, twice across the tile
+  let y = 0;
+  for (const [h, x0, w0] of [[94, 0, 158], [70, 78, 122], [92, 30, 144]] as const) {
+    for (const [x, w] of [[x0, w0], [x0 + w0, n - w0]] as const) {
+      const tone = 0.8 + 0.09 * rng.float();
+      const tilt = (rng.float() - 0.5) * 0.06;
+      for (let j = 1; j < h - 1; j++) {
+        for (let i = 1; i < w - 1; i++) {
+          const d = Math.min(i, w - 1 - i, j, h - 1 - j);
+          const worn = d + (bed.at(((x + i) >> 1) * 3, ((y + j) >> 1) * 3) - 0.5) * 1.5;
+          if (worn < 0.9) continue; // open joint with a chipped edge
+          const lip = d < 3 ? (j < 3 || i < 3 ? 1.07 : 0.86) : d < 9 ? 1.03 : 1;
+          const layer = bed.at((x + i) >> 2, ((y + j) >> 1) * 2) - 0.5;
+          g.set(x + i, y + j, tone * lip * (1 + 0.16 * layer + tilt * (j / h - 0.5)));
+        }
+      }
+    }
+    y += h;
+  }
+  for (let k = 0; k < 190; k++) { // pits, mostly hairline, a few finger-sized
+    const r = rng.float() < 0.12 ? 1.9 : 0.9;
+    g.disc(rng.int(n), rng.int(n), r, 0.52, 0.55);
+  }
+  g.grain(rng, 0.045);
+  return g;
+}
+
 /** Catwalk grating: square holes between bars, heavier frame members every half tile. Gaps are dark but not black. */
 function grate(rng: Rng): Grey {
   const n = TEX_SIZE;
@@ -292,6 +328,7 @@ export function generatePattern(pattern: TexturePattern | 'noise' | 'glow'): { s
   let g: Grey;
   switch (pattern) {
     case 'panels': case 'tiles': case 'alloy': case 'deck': g = plating(rng, pattern); break;
+    case 'ashlar': g = ashlar(rng); break;
     case 'grate': g = grate(rng); break;
     case 'hazard': g = hazard(rng); break;
     case 'grid': g = grid(); break;
@@ -372,7 +409,7 @@ export function getWideTexture(pattern: TexturePattern): DataTexture {
   let t = cache.get(key);
   if (!t) {
     t = getTexture(pattern).clone();
-    t.repeat.set(0.5, 0.5);
+    if (pattern !== 'ashlar') t.repeat.set(0.5, 0.5); // masonry keeps its 2 m bond
     t.name = `tex:${pattern}:wide`;
     cache.set(key, t);
   }
@@ -408,8 +445,11 @@ export function getReliefTexture(pattern: TexturePattern, wide: boolean): DataTe
   if (!t) {
     // Reuse the already generated albedo at upload precision.
     const color = wide ? getWideTexture(pattern) : getTexture(pattern);
-    const { data, width } = color.image;
-    const pixels = Float32Array.from({ length: width * width }, (_, i) => data![i * 4] / 255);
+    const { data, width: full } = color.image;
+    // Joints are wide and soft: half the resolution keeps the masonry inside the shared texture budget.
+    const step = pattern === 'ashlar' ? 2 : 1;
+    const width = full / step;
+    const pixels = Float32Array.from({ length: width * width }, (_, i) => data![(Math.floor(i / width) * full + (i % width)) * step * 4]! / 255);
     t = new DataTexture(generateRelief(pixels, width), width, width);
     t.name = key;
     t.wrapS = t.wrapT = RepeatWrapping;

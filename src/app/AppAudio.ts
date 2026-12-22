@@ -18,6 +18,7 @@ const CHRISTMAS_MUSIC: Record<ThemeId, readonly SongId[]> = {
   foundry: ['jingle-bells', 'deck-the-halls', 'we-wish-you'],
   reactor: ['deck-the-halls', 'we-wish-you', 'jingle-bells'],
   spire: ['we-wish-you', 'jingle-bells', 'deck-the-halls'],
+  temple: ['jingle-bells', 'we-wish-you', 'deck-the-halls'],
   grey: ['jingle-bells'],
 };
 

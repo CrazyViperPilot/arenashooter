@@ -4,9 +4,9 @@
 import type { SurfaceKind, ThemeId, Vec3T } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
 
-export type TexturePattern = 'alloy' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid';
-/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse. */
-export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse';
+export type TexturePattern = 'alloy' | 'ashlar' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid';
+/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring. */
+export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind';
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
 export interface Theme {
   id: ThemeId;
@@ -134,6 +134,32 @@ const spire: Theme = {
   },
 };
 
+/** GALE TEMPLE: pale sandstone, patinated bronze and dark turbine steel in warm daylight. Jade (accent, pad) marks wind only. */
+const temple: Theme = {
+  id: 'temple',
+  sky: { top: 0x3f7fae, horizon: 0xf3dcae, bottom: 0xb89a70, stars: false, dome: true, glow: 0.35 },
+  fog: { color: 0xd8bf94, near: 14, far: 92 },
+  hemi: { sky: 0xfff0dc, ground: 0xc4a884, intensity: 0.5 },
+  sun: { color: 0xffe2ae, intensity: 1.15, dir: [-0.42, -1, -0.3] },
+  bake: { base: [2.05, 1.84, 1.5], ao: 0.62, reach: 24, shade: 0.87, spread: 0.02, gain: 1.05 },
+  accent: 0x18b878, secondary: 0xffd9a0, padColor: 0x18b878,
+  exposure: 1.0,
+  envIntensity: 0.34,
+  anim: 'wind',
+  surfaces: { ...SURFACES, grate: 'grate' },
+  materials: {
+    floor: { color: 0x918b80, roughness: 0.82, metalness: 0.02, pattern: 'tiles' },
+    grate: { color: 0x7d7a5c, roughness: 0.6, metalness: 0.45, pattern: 'grate' },
+    wall: { color: 0xc6ae86, roughness: 0.9, metalness: 0.0, pattern: 'ashlar' },
+    metal: { color: 0xa08c60, roughness: 0.44, metalness: 0.6, pattern: 'alloy' },
+    dark: { color: 0x687074, roughness: 0.58, metalness: 0.5, pattern: 'alloy' },
+    trim: { color: 0xffd9a0, roughness: 0.5, metalness: 0.0, emissive: 0xffd9a0, emissiveIntensity: 0.7, pattern: 'plain' },
+    accent: { color: 0x18b878, roughness: 0.5, metalness: 0.0, emissive: 0x18b878, emissiveIntensity: 0.9, pattern: 'plain' },
+    hazard: { color: 0x8c8c8c, roughness: 0.82, metalness: 0.0, pattern: 'plain' },
+    pad: { color: 0x18b878, roughness: 0.5, metalness: 0.0, emissive: 0x18b878, emissiveIntensity: 1.0, pattern: 'plain' },
+  },
+};
+
 /** Lobby: dark navy deck under a starfield with cyan rims. */
 const lobby: Theme = {
   id: 'lobby',
@@ -159,4 +185,4 @@ const lobby: Theme = {
   },
 };
 
-export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, lobby };
+export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, lobby };

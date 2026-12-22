@@ -23,7 +23,7 @@ export type SfxId =
   // ui and match
   | 'ui_hover' | 'ui_click' | 'ui_back' | 'countdown_beep' | 'match_start' | 'match_end'
   // ambience loops
-  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_lobby';
+  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_lobby';
 
 export interface Recipe {
   /** Rendered length in seconds (exact: `samples(sampleRate, duration)` samples). */
@@ -789,6 +789,37 @@ function ambienceSpire(sr: number, rng: Rng): Float32Array {
   });
 }
 
+function ambienceTemple(sr: number, rng: Rng): Float32Array {
+  return ambienceFrame(sr, (o, n) => {
+    // low turbines: blade passing on integer cycles per loop, two machines beating slowly against each other
+    osc(o, sr, 'sine', 45, lfo(n, sr, 0.25, 0.42, 0.12));
+    osc(o, sr, 'triangle', 67.5, lfo(n, sr, 0.375, 0.2, 0.08, 1.1));
+    osc(o, sr, 'sine', 67.75, 0.13);
+    osc(o, sr, 'sine', 135, 0.07);
+    const body = pinkNoise(n, rng);
+    biquad(body, 'lowpass', sr, 210, 0.9);
+    addShaped(o, body, 1.5, lfo(n, sr, 1.5, 0.65, 0.35)); // the big rotor passes 12 times per loop
+    // wind drawn through the tall corridors: two bands that answer each other
+    const gust = smoothRandom(n, sr, 0.28, rng);
+    const pull = smoothRandom(n, sr, 0.2, rng);
+    const low = pinkNoise(n, rng);
+    biquadFn(low, 'bandpass', sr, (t) => 380 * Math.pow(2, 0.9 * pull[Math.min(n - 1, Math.round(t * sr))]!), 0.9);
+    addShaped(o, low, 1.9, mapCurve(gust, 0.5, 0.45));
+    const high = pinkNoise(n, rng);
+    biquadFn(high, 'bandpass', sr, (t) => 1500 * Math.pow(2, 0.7 * pull[(Math.round(t * sr) + (n >> 1)) % n]!), 1.4);
+    addShaped(o, high, 0.55, mapCurve(gust, 0.4, 0.4, Math.round(n / 2)));
+    // stone slits sounding like stopped pipes, only on the swell
+    for (const [hz, rate, gain, phase] of [[196, 0.25, 0.06, 0.4], [294, 0.375, 0.035, 2.1], [440, 0.125, 0.02, 4]] as const) {
+      const swell = lfo(n, sr, rate, 0.5, 0.5, phase);
+      for (let i = 0; i < n; i++) swell[i] = gain * swell[i]! * swell[i]!;
+      osc(o, sr, 'sine', hz, swell);
+    }
+    // a far bronze bell, stirred twice per loop
+    for (const [st, k] of [[2.1, 0.05], [5.9, 0.035]] as const) ping(o, sr, 233, 1.1, k, st, [1, 2.4, 3.9]);
+    biquad(o, 'lowpass', sr, 4800, 0.7);
+  });
+}
+
 function ambienceLobby(sr: number, rng: Rng): Float32Array {
   return ambienceFrame(sr, (o, n) => {
     // calm hall hum: detuned sines with slow tremolo + soft filtered air
@@ -863,6 +894,7 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
   ambience_foundry: { duration: AMB_LOOP, variants: 1, render: ambienceFoundry, loop: true, sampleRate: AMB_SR, gain: 0.7 },
   ambience_reactor: { duration: AMB_LOOP, variants: 1, render: ambienceReactor, loop: true, sampleRate: AMB_SR, gain: 0.5 },
   ambience_spire: { duration: AMB_LOOP, variants: 1, render: ambienceSpire, loop: true, sampleRate: AMB_SR, gain: 0.4 },
+  ambience_temple: { duration: AMB_LOOP, variants: 1, render: ambienceTemple, loop: true, sampleRate: AMB_SR, gain: 0.45 },
   ambience_lobby: { duration: AMB_LOOP, variants: 1, render: ambienceLobby, loop: true, sampleRate: AMB_SR, gain: 0.55 },
 };
 

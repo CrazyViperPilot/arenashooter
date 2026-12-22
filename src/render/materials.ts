@@ -22,7 +22,7 @@ export function setLevelTime(seconds: number): void {
   LEVEL_TIME.value = seconds;
 }
 
-const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3 };
+const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4 };
 
 // One shared GLSL function for all themes (the style is a per-material uniform) so every theme reuses one
 // glow program instead of compiling one variant per arena.
@@ -57,6 +57,18 @@ float levelAnim(vec3 p) {
     float amb = 0.93 + 0.07 * sin(uLvlTime * 1.5 + p.x * 0.2 + p.z * 0.2);
     return mix(amb, pulse, core);
   }
+  if (uLvlKind > 3.5) {
+    if (uLvlKind > 4.5) {
+      // Warm slot: lamps and blades stay steady, only the water falling into the cistern moves.
+      vec2 d = p.xz - vec2(15.9, 15.7);
+      return dot(d, d) < 0.3 && p.y < 5.4 ? 0.88 + 0.2 * sin(p.y * 6.0 + uLvlTime * 5.0) : 1.0;
+    }
+    // Temple: jade route lights run with the wind, clockwise around the ring and inwards through the short halls.
+    float along = abs(p.x) > abs(p.z) ? p.z * sign(p.x) : -p.x * sign(p.z);
+    if (min(abs(p.x), abs(p.z)) < 3.05 && max(abs(p.x), abs(p.z)) < 16.4) along = -length(p.xz);
+    float gust = 0.5 + 0.5 * sin(along * 0.9 - uLvlTime * 2.4);
+    return 0.72 + 0.5 * gust * gust;
+  }
   // Spire: keep the horizon and all route markers stationary.
   if (p.y >= 5.0 || dot(p.xz, p.xz) > 2.25) return 1.0;
   float crest = 0.5 + 0.5 * sin(p.y * 1.35 - uLvlTime * 0.92);
@@ -66,16 +78,40 @@ float levelAnim(vec3 p) {
   return (0.32 + 0.67 * flute * flute) * (0.82 + 0.54 * crest * crest);
 }`;
 
+// Slow machines of the temple: the great rotor under the roof eye and four wall fans turn in the vertex stage of the
+// same glow program. Each lives in a volume that holds nothing else of the glow slots (see builders/templeParts.ts).
+const SPIN_GLSL = `
+uniform float uLvlTime;
+uniform float uLvlKind;
+vec3 levelSpin(vec3 p) {
+  if (uLvlKind < 3.5) return p;
+  vec2 q;
+  if (p.y > 13.05 && p.y < 14.55 && dot(p.xz, p.xz) < 40.0) {
+    float a = uLvlTime * 0.42;
+    return vec3(p.x * cos(a) - p.z * sin(a), p.y, p.x * sin(a) + p.z * cos(a));
+  }
+  float far = max(abs(p.x), abs(p.z));
+  if (far < 21.05 || far > 21.47) return p;
+  bool side = abs(p.x) > abs(p.z);
+  q = vec2(side ? p.z + sign(p.x) * 19.0 : p.x - sign(p.z) * 19.0, p.y - 8.9);
+  if (dot(q, q) > 3.4) return p;
+  float a = uLvlTime * 1.15;
+  q = vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a));
+  p.y = 8.9 + q.y;
+  if (side) p.z = q.x - sign(p.x) * 19.0; else p.x = q.x + sign(p.z) * 19.0;
+  return p;
+}`;
+
 /** Patches a material so its glow is multiplied by `levelAnim(worldPos)`. */
-function applyAnim(m: Material, anim: LevelAnim): void {
-  const kind = { value: ANIM_KIND[anim] };
+function applyAnim(m: Material, anim: LevelAnim, warm = false): void {
+  const kind = { value: ANIM_KIND[anim] + (warm && anim === 'wind' ? 1 : 0) };
   m.customProgramCacheKey = (): string => 'lvl:diffuse';
   m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms): void => {
     shader.uniforms.uLvlTime = LEVEL_TIME;
     shader.uniforms.uLvlKind = kind;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLvlPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLvlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', `#include <common>\nvarying vec3 vLvlPos;\n${SPIN_GLSL}`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = levelSpin(transformed);\nvLvlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vLvlPos;\nuniform float uLvlTime;\n${ANIM_GLSL}`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= levelAnim(vLvlPos);');
@@ -96,7 +132,7 @@ function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality, anim:
   // Glow slots and pad discs are unlit; the emissive intensity is baked into the colour (> 1 burns to white under ACES).
   if (slot === 'trim' || slot === 'pad' || slot === 'accent') {
     const m = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.emissiveIntensity ?? 1), vertexColors: true });
-    applyAnim(m, slot === 'pad' ? 'none' : anim);
+    applyAnim(m, slot === 'pad' ? 'none' : anim, slot === 'trim');
     return m;
   }
   const wide = slot === 'wall' || slot === 'dark' || slot === 'floor';

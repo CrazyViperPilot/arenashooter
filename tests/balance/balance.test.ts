@@ -76,7 +76,7 @@ function uniformRuns(d: DifficultyId, map: MapId): TournamentResult[] {
 }
 
 describe('bot tournaments (headless, seeded)', () => {
-  it('each difficulty beats the one below (mixed 4 v 4, frag share >= 55 % in the short run, 2 seeds x 3 arenas)', () => {
+  it('each difficulty beats the one below (mixed 4 v 4, frag share >= 55 % in the short run, 2 seeds x 4 arenas)', () => {
     const pairs: [DifficultyId, DifficultyId][] = [['medium', 'easy'], ['hard', 'medium'], ['nightmare', 'hard']];
     for (const [hi, lo] of pairs) {
       let k = 0, t = 0;

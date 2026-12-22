@@ -140,6 +140,21 @@ export function blurbLines(measure: (s: string) => number, text: string, maxW: n
   return lines;
 }
 
+/** Card text for cards too narrow for any whole clause of the description (four arenas, five with the test arena). */
+const CARD_TAGLINES: Record<MapId, string> = {
+  proto: 'Greybox test arena.',
+  foundry: 'Slag pit under a high bridge.',
+  reactor: 'Coolant trench around a glowing core.',
+  spire: 'Islands and a spire over the void.',
+  temple: 'Wind temple with twelve updrafts.',
+};
+
+/** Lines of one arena card: the description, shortened at a clause, or the tagline where that would cut a clause. */
+export function cardBlurb(measure: (s: string) => number, mapId: MapId, maxW: number): string[] {
+  const lines = blurbLines(measure, MAPS[mapId].description, maxW, CARD_BLURB_LINES);
+  return lines.at(-1)!.endsWith('...') ? blurbLines(measure, CARD_TAGLINES[mapId], maxW, CARD_BLURB_LINES) : lines;
+}
+
 export const CARD_BLURB_PX = 20;
 export const CARD_BLURB_STEP = 24;
 export const CARD_BLURB_LINES = 3;
@@ -319,7 +334,7 @@ export class MainMenu extends MenuPanel {
     ctx.fillText(`${map.recommendedBots[0]}-${map.recommendedBots[1]} bots`, tx, card.y + 82);
     ctx.fillStyle = UI_COLORS.textDim;
     ctx.font = font(CARD_BLURB_PX, false);
-    const lines = blurbLines((t) => ctx.measureText(t).width, map.description, card.w - 28, CARD_BLURB_LINES);
+    const lines = cardBlurb((t) => ctx.measureText(t).width, card.mapId, card.w - 28);
     for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i]!, card.x + 14, card.y + 12 + thumb + 18 + i * CARD_BLURB_STEP);
   }
 }

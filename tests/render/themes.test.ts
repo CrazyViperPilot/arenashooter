@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { Color } from 'three';
 import { THEME_IDS } from '../../src/core/types';
 import { MAT_SLOTS } from '../../src/render/materials';
-import { generatePattern, getGlowTexture, getNoiseTexture, getTexture, getWideTexture, disposeTextures, TEX_SIZE } from '../../src/render/textures';
+import { generatePattern, getGlowTexture, getNoiseTexture, getTexture, getWideTexture, disposeTextures, ASHLAR_SIZE, TEX_SIZE } from '../../src/render/textures';
 import { THEMES } from '../../src/render/themes';
 import type { TexturePattern } from '../../src/render/themes';
 
-const PATTERNS: TexturePattern[] = ['deck', 'alloy', 'panels', 'grate', 'hazard', 'tiles', 'grid', 'plain'];
+const PATTERNS: TexturePattern[] = ['deck', 'alloy', 'panels', 'grate', 'hazard', 'tiles', 'grid', 'plain', 'ashlar'];
 
 function stats(data: Float32Array): { mean: number; sd: number; min: number; max: number } {
   let sum = 0, min = Infinity, max = -Infinity;
@@ -31,9 +31,9 @@ describe('procedural textures', () => {
   });
 
   it('albedo patterns are light enough to tint (mean 0.3..1) and carry detail', () => {
-    for (const p of ['deck', 'alloy', 'panels', 'grate', 'hazard', 'tiles'] as const) {
+    for (const p of ['deck', 'alloy', 'panels', 'grate', 'hazard', 'tiles', 'ashlar'] as const) {
       const { size, data } = generatePattern(p);
-      expect(size).toBe(TEX_SIZE);
+      expect(size).toBe(p === 'ashlar' ? ASHLAR_SIZE : TEX_SIZE);
       const s = stats(data);
       expect(s.mean).toBeGreaterThan(0.3);
       expect(s.mean).toBeLessThan(1.0);
@@ -42,7 +42,7 @@ describe('procedural textures', () => {
   });
 
   it('tile seamlessly: the wrap seam is no rougher than the interior', () => {
-    for (const p of ['panels', 'tiles', 'grate', 'hazard'] as const) {
+    for (const p of ['panels', 'tiles', 'grate', 'hazard', 'ashlar'] as const) {
       const { size: n, data: d } = generatePattern(p);
       const grad = (x0: number, x1: number): number => {
         let sum = 0;
@@ -103,7 +103,7 @@ describe('themes', () => {
   });
 
   it('no near-black structure: lit-surface albedos stay above a floor', () => {
-    for (const id of ['foundry', 'reactor', 'spire', 'lobby'] as const) {
+    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'lobby'] as const) {
       for (const slot of ['floor', 'grate', 'wall', 'metal', 'dark', 'hazard'] as const) {
         expect(luminance(THEMES[id].materials[slot].color)).toBeGreaterThan(0.025);
       }
@@ -112,21 +112,23 @@ describe('themes', () => {
 
   it('arena palettes are distinct (accent hue and fog colour)', () => {
     const hue = (hex: number): number => new Color(hex).getHSL({ h: 0, s: 0, l: 0 }).h;
-    const accents = (['foundry', 'reactor', 'spire'] as const).map((id) => hue(THEMES[id].accent));
+    const accents = (['foundry', 'reactor', 'spire', 'temple'] as const).map((id) => hue(THEMES[id].accent));
     for (let i = 0; i < accents.length; i++) {
       for (let j = i + 1; j < accents.length; j++) {
         const d = Math.abs((accents[i] as number) - (accents[j] as number));
         expect(Math.min(d, 1 - d)).toBeGreaterThan(0.08);
       }
     }
-    expect(new Set(['foundry', 'reactor', 'spire'].map((id) => THEMES[id as 'foundry'].fog.color)).size).toBe(3);
+    expect(new Set(['foundry', 'reactor', 'spire', 'temple'].map((id) => THEMES[id as 'foundry'].fog.color)).size).toBe(4);
   });
 
-  it('sky dome only where the sky is visible; spire and lobby have stars', () => {
+  it('sky dome only where the sky is visible; spire and lobby have stars, the temple a day sky', () => {
     expect(THEMES.foundry.sky.dome).toBe(false);
     expect(THEMES.reactor.sky.dome).toBe(false);
     expect(THEMES.spire.sky.dome).toBe(true);
     expect(THEMES.spire.sky.stars).toBe(true);
+    expect(THEMES.temple.sky.dome).toBe(true);
+    expect(THEMES.temple.sky.stars).toBe(false);
     expect(THEMES.lobby.sky.stars).toBe(true);
   });
 
@@ -134,5 +136,6 @@ describe('themes', () => {
     expect(THEMES.foundry.anim).toBe('slag');
     expect(THEMES.reactor.anim).toBe('core');
     expect(THEMES.spire.anim).toBe('pulse');
+    expect(THEMES.temple.anim).toBe('wind');
   });
 });

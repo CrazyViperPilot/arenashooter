@@ -16,7 +16,7 @@ const SPEC_IDS: SfxId[] = [
   'dry_fire', 'reload_start', 'reload_end', 'footstep_metal', 'footstep_grate', 'footstep_concrete', 'jump', 'land',
   'jumppad', 'pickup_health', 'pickup_mega', 'pickup_armor', 'pickup_shard', 'pickup_weapon', 'pickup_ammo',
   'item_respawn', 'hit_marker', 'kill_confirm', 'hurt', 'death_bot', 'respawn', 'ui_hover', 'ui_click', 'ui_back',
-  'countdown_beep', 'match_start', 'match_end', 'ambience_foundry', 'ambience_reactor', 'ambience_spire', 'ambience_lobby',
+  'countdown_beep', 'match_start', 'match_end', 'ambience_foundry', 'ambience_reactor', 'ambience_spire', 'ambience_temple', 'ambience_lobby',
 ];
 
 const TARGET = dbToLin(-1);
@@ -39,7 +39,7 @@ describe('recipes: table', () => {
       if (r.gain !== undefined) expect(r.gain).toBeGreaterThan(0);
       if (r.priority !== undefined) expect(r.priority).toBeLessThanOrEqual(100);
     }
-    for (const id of ['rocket_flight', 'ambience_foundry', 'ambience_reactor', 'ambience_spire', 'ambience_lobby'] as const) {
+    for (const id of ['rocket_flight', 'ambience_foundry', 'ambience_reactor', 'ambience_spire', 'ambience_temple', 'ambience_lobby'] as const) {
       expect(RECIPES[id].loop).toBe(true);
     }
     expect(RECIPES.rocket_flight.maxVoices).toBe(4);

@@ -5,8 +5,7 @@ import { createInputActions } from '../../src/input/InputActions';
 import { UiManager, type UiSpace } from '../../src/ui/UiManager';
 import { CALIBRATE_SECONDS, RESET_CONFIRM_SECONDS, SETTINGS_ROWS, SETTINGS_TABS, settingsLayout, SettingsMenu } from '../../src/ui/SettingsMenu';
 import { stepperHalves } from '../../src/ui/widgets';
-import { blurbLines, CARD_BLURB_LINES, CARD_BLURB_PX, CARD_BLURB_STEP, mainMenuLayout } from '../../src/ui/MainMenu';
-import { MAPS } from '../../src/maps/registry';
+import { blurbLines, cardBlurb, CARD_BLURB_LINES, CARD_BLURB_PX, CARD_BLURB_STEP, mainMenuLayout } from '../../src/ui/MainMenu';
 
 const ctxStub = new Proxy({}, {
   get: (_t, k) => (k === 'measureText' ? (s: string) => ({ width: s.length * 12 }) : () => undefined),
@@ -175,9 +174,8 @@ describe('lobby map cards', () => {
   });
 
   it('every arena description is shortened at a clause, fits in the lines and keeps a full stop', () => {
-    const l = mainMenuLayout(false);
-    for (const c of l.cards) {
-      const lines = blurbLines(measure, MAPS[c.mapId].description, c.w - 28, CARD_BLURB_LINES);
+    for (const c of [...mainMenuLayout(false).cards, ...mainMenuLayout(true).cards]) {
+      const lines = cardBlurb(measure, c.mapId, c.w - 28);
       expect(lines.length).toBeGreaterThan(0);
       expect(lines.length).toBeLessThanOrEqual(CARD_BLURB_LINES);
       for (const ln of lines) expect(measure(ln)).toBeLessThanOrEqual(c.w - 28);

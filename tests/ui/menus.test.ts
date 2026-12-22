@@ -46,7 +46,7 @@ describe('minimap', () => {
   });
 
   it('produces a background fill first and only in-canvas geometry for every arena', () => {
-    for (const id of ['proto', 'foundry', 'reactor', 'spire'] as const) {
+    for (const id of ['proto', 'foundry', 'reactor', 'spire', 'temple'] as const) {
       const map = MAPS[id];
       const size = 128;
       const cmds = buildMinimap(map, size, { spawns: true });
@@ -282,8 +282,8 @@ describe('layouts (VR hit areas)', () => {
     check(mainMenuLayout(false).widgets, 1024, 768);
     const dbg = mainMenuLayout(true);
     check(dbg.widgets, 1024, 768);
-    expect(dbg.cards.map((c) => c.mapId)).toEqual(['proto', 'foundry', 'reactor', 'spire']);
-    expect(mainMenuLayout(false).cards.map((c) => c.mapId)).toEqual(['foundry', 'reactor', 'spire']);
+    expect(dbg.cards.map((c) => c.mapId)).toEqual(['proto', 'foundry', 'reactor', 'spire', 'temple']);
+    expect(mainMenuLayout(false).cards.map((c) => c.mapId)).toEqual(['foundry', 'reactor', 'spire', 'temple']);
   });
   it('settings tabs', () => {
     for (const tab of SETTINGS_TABS) {

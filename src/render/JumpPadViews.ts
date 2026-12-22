@@ -12,12 +12,20 @@ import { fxRand, type Particles } from './effects/Particles';
 
 const MAX_PADS = 16;
 const STREAM_RATE = 7; // particles / s / pad
+const STREAM_PADS = 6; // idle streams never cost more than six full pads: an arena with more pads thins each of them
 const LIFT = 0.04;
 const DEFAULT_PAD = {
-  disc: [0.12, 0.72, 1], burst: [0.55, 0.95, 1], ring: [0.4, 0.85, 1], streak: [0.45, 0.9, 1], dot: [0.7, 1, 1],
+  disc: [0.12, 0.72, 1], column: [0.12, 0.72, 1], burst: [0.55, 0.95, 1], ring: [0.4, 0.85, 1], streak: [0.45, 0.9, 1], dot: [0.7, 1, 1],
 } as const;
 const FORGE_PAD = {
-  disc: [1, 0.49, 0.065], burst: [1, 0.77, 0.28], ring: [1, 0.64, 0.12], streak: [1, 0.69, 0.18], dot: [1, 0.88, 0.46],
+  disc: [1, 0.49, 0.065], column: [1, 0.49, 0.065], burst: [1, 0.77, 0.28], ring: [1, 0.64, 0.12], streak: [1, 0.69, 0.18], dot: [1, 0.88, 0.46],
+} as const;
+/**
+ * Jade: darker and bluer than the rail beam (0x6dff7a), more saturated than the health pickups (0x5dffd0). The disc shader
+ * mixes 65 % white into bright parts; the negative red and blue take it out again, so the rings stay jade on sunlit stone.
+ */
+const JADE_PAD = {
+  disc: [-1.8, 0.5, -0.45], column: [0.02, 0.5, 0.26], burst: [0.3, 0.95, 0.62], ring: [0.12, 0.8, 0.48], streak: [0.16, 0.78, 0.48], dot: [0.55, 0.95, 0.74],
 } as const;
 const COLUMN_HEIGHT = 2.4;
 const ROLL90 = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
@@ -29,7 +37,7 @@ export class JumpPadViews {
   private time = 0;
   private world: World | null = null;
 
-  private colors: typeof DEFAULT_PAD | typeof FORGE_PAD = DEFAULT_PAD;
+  private colors: typeof DEFAULT_PAD | typeof FORGE_PAD | typeof JADE_PAD = DEFAULT_PAD;
 
   private readonly m = new Matrix4();
   private readonly p = new Vector3();
@@ -61,7 +69,7 @@ export class JumpPadViews {
 
   sync(world: World, _alpha: number): void {
     this.world = world;
-    this.colors = world.map.id === 'spire' ? FORGE_PAD : DEFAULT_PAD;
+    this.colors = world.map.id === 'spire' ? FORGE_PAD : world.map.id === 'temple' ? JADE_PAD : DEFAULT_PAD;
   }
 
   /** Render-clock update: particle stream + timers. */
@@ -70,9 +78,10 @@ export class JumpPadViews {
     const w = this.world;
     if (w === null) return;
     const n = Math.min(w.pads.length, MAX_PADS);
+    const rate = STREAM_RATE * Math.min(1, STREAM_PADS / n);
     for (let i = 0; i < n; i++) {
       if (this.flash[i]! > 0) this.flash[i] = Math.max(0, this.flash[i]! - dt);
-      this.stream[i]! += dt * STREAM_RATE;
+      this.stream[i]! += dt * rate;
       while (this.stream[i]! >= 1) {
         this.stream[i]! -= 1;
         const pad = w.pads[i]!;
@@ -96,7 +105,7 @@ export class JumpPadViews {
     const w = this.world;
     if (w === null) return;
     const n = Math.min(w.pads.length, MAX_PADS);
-    const rgb = this.colors.disc;
+    const rgb = this.colors.disc, col = this.colors.column;
     for (let i = 0; i < n; i++) {
       const pad = w.pads[i]!;
       this.p.set(pad.pos.x, pad.pos.y + LIFT, pad.pos.z);
@@ -110,10 +119,10 @@ export class JumpPadViews {
       this.p.set(pad.pos.x, pad.pos.y + LIFT + h * 0.5, pad.pos.z);
       this.s.set(h, pad.radius * 1.5, 1);
       this.m.compose(this.p, this.qUp, this.s);
-      glow.add(this.m, rgb[0] * k, rgb[1] * k, rgb[2] * k, T_STREAK);
+      glow.add(this.m, col[0] * k, col[1] * k, col[2] * k, T_STREAK);
       this.qB.copy(ROLL90).multiply(this.qUp);
       this.m.compose(this.p, this.qB, this.s);
-      glow.add(this.m, rgb[0] * k, rgb[1] * k, rgb[2] * k, T_STREAK);
+      glow.add(this.m, col[0] * k, col[1] * k, col[2] * k, T_STREAK);
     }
   }
 

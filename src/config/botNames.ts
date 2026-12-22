@@ -29,7 +29,7 @@ export const BOT_ROSTER: readonly BotIdentity[] = [
 ];
 
 export type BotPaletteId = 'standard' | 'colorblind';
-export type BotPaletteTheme = 'default' | 'foundry' | 'reactor' | 'spire';
+export type BotPaletteTheme = 'default' | 'foundry' | 'reactor' | 'spire' | 'temple';
 type Eight = readonly [number, number, number, number, number, number, number, number];
 
 /** Identity colours per arena (index = roster index). `default` = grey proto / lobby = the original roster. */
@@ -42,12 +42,15 @@ export const BOT_PALETTES: Readonly<Record<BotPaletteId, Readonly<Record<BotPale
     reactor: [0xff9f3a, 0x9a6bff, 0xff5fb7, 0xffd23a, 0xd25cff, 0xfff0d8, 0x9be84a, 0xff5a4a],
     // magenta / gold arena: cool colours and reds
     spire: [0x35d6ff, 0x5ae070, 0x2fe0b0, 0xe8f4ff, 0xb0ff4a, 0x4a7aff, 0xb8ffd8, 0xff4a3a],
+    // sandstone / bronze / jade arena: blues, violets, reds and one acid yellow-green, no oranges, golds or teals
+    temple: [0x2f6bff, 0x9a3dff, 0x18b4ff, 0xf4f8ff, 0xff2fae, 0x1a2f9c, 0xb4f02a, 0xff2448],
   },
   colorblind: {
     default: [0xe69f00, 0x56b4e9, 0x00c896, 0xf0e442, 0xcc79a7, 0x3a86ff, 0xf4f4ff, 0xd55e00],
     foundry: [0x56b4e9, 0x3a6bff, 0x00c896, 0xf4f4ff, 0xe089c0, 0x9a8cff, 0xb8ffd8, 0x7fe8ff],
     reactor: [0xe69f00, 0xf0e442, 0xd55e00, 0xcc79a7, 0xfff4e0, 0x7a5cff, 0xb8e04a, 0xff3a5a],
     spire: [0x56b4e9, 0x00c896, 0x3a7bff, 0xf4f4ff, 0xe0443a, 0xb8ffd8, 0x9be84a, 0x2a4cd0],
+    temple: [0x1f8fe0, 0x2a3fd0, 0x9ad8ff, 0xf4f4ff, 0xd060b0, 0x5a1fa0, 0xc8f060, 0xd81e50],
   },
 };
 
@@ -64,7 +67,7 @@ function rebuildPatterns(): void {
 /** Selects the identity colours for the next bots: palette (settings) and map theme id (`MapDef.theme`, unknown = default). */
 export function setBotPalette(palette: BotPaletteId, themeId: string): void {
   activePalette = palette;
-  activeTheme = themeId === 'foundry' || themeId === 'reactor' || themeId === 'spire' ? themeId : 'default';
+  activeTheme = themeId === 'foundry' || themeId === 'reactor' || themeId === 'spire' || themeId === 'temple' ? themeId : 'default';
   rebuildPatterns();
 }
 

@@ -6,7 +6,7 @@ import { box, cylinder } from '../../src/maps/helpers';
 import type { MapDef, MatSlot } from '../../src/maps/MapDef';
 import { MAPS } from '../../src/maps/registry';
 
-const ARENAS = ['foundry', 'reactor', 'spire'] as const;
+const ARENAS = ['foundry', 'reactor', 'spire', 'temple'] as const;
 
 function colors(geos: Map<MatSlot, BufferGeometry>): Map<MatSlot, Float32Array> {
   const out = new Map<MatSlot, Float32Array>();
@@ -26,14 +26,12 @@ function bakeArena(id: (typeof ARENAS)[number]): { geos: Map<MatSlot, BufferGeom
 }
 
 describe('vertex bake', () => {
-  it('is deterministic: two bakes give identical colours', () => {
-    for (const id of ARENAS) {
-      const a = bakeArena(id);
-      const b = bakeArena(id);
-      const ca = colors(a.geos);
-      const cb = colors(b.geos);
-      for (const [slot, arr] of ca) expect(cb.get(slot)).toEqual(arr);
-    }
+  it.each(ARENAS)('is deterministic: two bakes of %s give identical colours', (id) => {
+    const a = bakeArena(id);
+    const b = bakeArena(id);
+    const ca = colors(a.geos);
+    const cb = colors(b.geos);
+    for (const [slot, arr] of ca) expect(cb.get(slot)).toEqual(arr);
   });
 
   it('AO and colours stay inside the budgeted range, no NaN', () => {
@@ -53,7 +51,7 @@ describe('vertex bake', () => {
         }
       }
     }
-  }, 30_000); // CI runners bake 3 arenas in ~6 s
+  }, 30_000); // CI runners bake 4 arenas in ~8 s
 
   it('preserves authored intensity on unlit slots through compaction and baking', () => {
     const map = MAPS.foundry;

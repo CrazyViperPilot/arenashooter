@@ -332,3 +332,85 @@ describe('knocked off an upper level', () => {
     expect(bot.pos.y).toBeCloseTo(4, 1);
   });
 });
+
+describe('carried past the opening of a drop link', () => {
+  // A deck 3.5 m above the floor. Its -x edge is closed by a chest-high parapet except for the opening at z < -1.3; a
+  // drop link leads diagonally through the opening to a node on the floor in front of the parapet.
+  const LEDGE: Prim[] = [
+    box([-12, -1, -8], [14, 0, 8], 'floor'),
+    box([0, 3.1, -8], [4, 3.5, 8], 'grate'),
+    box([0, 3.5, -1.3], [0.2, 4.6, 8], 'metal'),
+    ramp([4, 0, -8], [12, 3.5, -4], '-x', 'metal'), // the way up, at the back
+  ];
+  const put = (a: Actor, x: number, y: number, z: number): void => {
+    a.pos.set(x, y, z);
+    a.prevPos.copy(a.pos);
+    a.lastFreePos.copy(a.pos);
+    a.vel.set(0, 0, 0);
+  };
+  /** The drop link through the opening that ends farthest behind the parapet. */
+  const dropLink = (nav: NavGraph): NavGraph['links'][number] => {
+    const drops = nav.links.filter((l) => l.kind === 'drop' && nav.nodes[l.from]!.pos.x > 0 && nav.nodes[l.to]!.pos.x < 0);
+    return drops.sort((a, b) => nav.nodes[b.to]!.pos.z - nav.nodes[a.to]!.pos.z || a.id - b.id)[0]!;
+  };
+
+  it('a drop link is lost beside the opening, not on its line, where the way is open or in the air', () => {
+    const r = rig(LEDGE, 2, 3.5, -4);
+    const link = dropLink(r.nav);
+    const from = r.nav.nodes[link.from]!.pos;
+    expect(r.nav.nodes[link.to]!.pos.z).toBeGreaterThan(-1.3); // alongside the parapet
+    const f = new PathFollower();
+    f.set([link.from, link.to], [link.id], r.world.time);
+    const out = createSteerOut();
+    const lostAt = (x: number, y: number, z: number, grounded = true): boolean => {
+      put(r.bot, x, y, z);
+      r.bot.grounded = grounded;
+      f.steer(r.bot, r.world, r.nav, out);
+      return out.lost;
+    };
+    expect(lostAt(from.x, from.y, from.z)).toBe(false);
+    expect(lostAt((from.x + link.action.x) / 2, from.y, (from.z + link.action.z) / 2)).toBe(false);
+    expect(lostAt(0.55, 3.5, from.z - 1.2)).toBe(false); // off the line, but nothing in the way
+    expect(lostAt(0.55, 3.5, 1.5)).toBe(true); // against the parapet
+    expect(lostAt(0.55, 4.0, 1.5, false)).toBe(false); // decided on landing
+  });
+
+  it('a bot shoved along the parapet goes back to the opening and still fetches its item', () => {
+    const map: MapDef = { ...arena(LEDGE), spawns: [{ pos: [2, 3.5, -5], yawDeg: 90 }], pickups: [{ kind: 'armorLight', pos: [-1, 0, 2] }] };
+    const col = new CollisionWorld(buildColliders(map));
+    const nav = generateNavGraph(map, col);
+    const world = new World(map, col, validateMatchConfig({ ...DEFAULT_MATCH, botCount: 1, spectate: true, difficulty: 'nightmare' }));
+    const bots = new BotManager(world, nav, 'nightmare', 1);
+    const bot = bots.addBots(1)[0]!;
+    const brain = bots.brainOf(bot.id)!;
+    world.start();
+    const events: GameEvent[] = [];
+    const tick = (): void => {
+      bots.update();
+      world.step();
+      events.length = 0;
+      world.drainEvents(events);
+      bots.onEvents(events);
+    };
+    const onDrop = (): boolean => brain.goalPickup === 0 && brain.follower.currentLink(nav)?.kind === 'drop' && bot.grounded && bot.pos.y > 3.4;
+    for (let i = 0; i < 20 / SIM_DT && !onDrop(); i++) tick();
+    expect(onDrop()).toBe(true);
+    // Carried past the opening; from now on hits push it to and fro along the parapet, so that the stuck clock (0.5 m of
+    // progress) keeps restarting.
+    put(bot, 0.55, 3.5, 0);
+    let freed = Infinity, stuck = 0, shove = 1;
+    const t0 = world.time;
+    for (let i = 0; i < 12 / SIM_DT && bot.armor === 0; i++) {
+      if (i % 75 === 45 && bot.pos.y > 3.4 && bot.pos.x < 0.7 && bot.pos.z > -1.3) {
+        bot.vel.z = 12 * shove;
+        shove = -shove;
+      }
+      tick();
+      stuck = Math.max(stuck, brain.stuck.stuckFor(world.time));
+      if (freed === Infinity && bot.pos.y < 1) freed = world.time - t0;
+    }
+    expect(stuck).toBeLessThan(2); // the stuck escalation had no part in it
+    expect(freed).toBeLessThan(4);
+    expect(bot.armor).toBeGreaterThan(0);
+  });
+});

@@ -2,7 +2,8 @@
 // skip-ahead along straight walkable stretches, the ledge-safety probe, and stuck detection. Allocation-free.
 //
 // Link recipes (NavGraph.ts header): walk → steer to `to`; drop → wish speed ≤ link.speed, push past the ledge
-// (`action`) along the link once within 0.3 m of `to` horizontally while still above it, ledge safety off; jump →
+// (`action`) along the link once within 0.3 m of `to` horizontally while still above it, ledge safety off, lost when
+// off the link's line with the straight way to `to` barred; jump →
 // wish speed ≤ link.speed, press jump within JUMP_TAKEOFF_RADIUS of `action` or once past it, steer to `to`; pad →
 // walk onto the pad centre, then zero input until grounded again (landing at `to`).
 import { Vector3 } from 'three';
@@ -76,7 +77,7 @@ export interface SteerOut {
   hold: boolean; // pad flight: zero input
   committed: boolean; // drop / jump / pad in progress: combat movement must not override
   done: boolean; // path finished (or none)
-  lost: boolean; // far off the path / on another level / bad landing: request a new path
+  lost: boolean; // far off the path / on another level / beside a drop's opening / bad landing: request a new path
 }
 
 export function createSteerOut(): SteerOut {
@@ -103,6 +104,15 @@ export function distToSegmentXZ(p: Vector3, a: Vector3, b: Vector3): number {
   let t = l2 > 1e-9 ? ((p.x - a.x) * abx + (p.z - a.z) * abz) / l2 : 0;
   t = t < 0 ? 0 : t > 1 ? 1 : t;
   return Math.hypot(p.x - (a.x + abx * t), p.z - (a.z + abz * t));
+}
+
+/** The hull, raised by STEP_HEIGHT, fits along the straight line from feet position `p` to (x, y, z). */
+function hullPathClear(col: CollisionWorld, p: Vector3, x: number, y: number, z: number): boolean {
+  const hy = HULL_HEIGHT / 2 + STEP_HEIGHT;
+  _s.set(p.x, p.y + hy, p.z);
+  _e.set(x, y + hy, z);
+  col.traceBox(_s, _e, HULL, _tr);
+  return !_tr.startSolid && _tr.fraction >= 1;
 }
 
 /** Follows one nav path (node + link ids) with the documented link recipes. */
@@ -212,11 +222,7 @@ export class PathFollower {
     const p = actor.pos;
     const dy = t.y - p.y;
     if (Math.abs(dy) > 1.2) return false;
-    const hy = HULL_HEIGHT / 2 + STEP_HEIGHT;
-    _s.set(p.x, p.y + hy, p.z);
-    _e.set(t.x, t.y + hy, t.z);
-    col.traceBox(_s, _e, HULL, _tr);
-    if (_tr.startSolid || _tr.fraction < 1) return false;
+    if (!hullPathClear(col, p, t.x, t.y, t.z)) return false;
     const top = Math.max(p.y, t.y) + 0.6, bottom = Math.min(p.y, t.y) - STEP_HEIGHT - 0.15;
     const n = Math.min(SKIP_PROBES_MAX, Math.max(4, Math.ceil(Math.hypot(t.x - p.x, t.z - p.z) / SKIP_PROBE_STEP)));
     for (let k = 1; k < n; k++) {
@@ -282,6 +288,8 @@ export class PathFollower {
         else setDir(out, tx, tz, mag);
         if (actor.grounded && !above && d <= radius + 0.15 && Math.abs(to.y - p.y) <= ARRIVE_DY) this.advance(time);
         else if (actor.grounded && to.y - p.y > STEP_HEIGHT + 0.3) out.lost = true; // fell below the drop target
+        // Carried past the opening: only the link's own line is known to be clear, beside it a parapet may bar the way.
+        else if (actor.grounded && above && distToSegmentXZ(p, from, to) > ARRIVE_RADIUS && !hullPathClear(world.col, p, to.x, p.y, to.z)) out.lost = true;
         return;
       }
       case 'jump': {

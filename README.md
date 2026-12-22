@@ -79,7 +79,7 @@ npm run dev
 
 ## Deploy
 
-`.github/workflows/static.yml` runs typecheck, tests and the Vite build on every push to `main` (it also still lists the old working branch, and can be started by hand from the Actions tab) and publishes `dist/` to GitHub Pages. Repo setting: Settings, Pages, Source "GitHub Actions". The build uses relative asset paths (`base: './'`), so the Pages sub-path works.
+`.github/workflows/static.yml` runs typecheck, tests and the Vite build on every push to `main` (it can also be started by hand from the Actions tab) and publishes `dist/` to GitHub Pages. Repo setting: Settings, Pages, Source "GitHub Actions". The build uses relative asset paths (`base: './'`), so the Pages sub-path works.
 
 ## npm scripts
 

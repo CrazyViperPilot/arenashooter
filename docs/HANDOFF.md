@@ -32,17 +32,17 @@ npm run dev                         # https dev server with --host (open on the 
 
 - Playwright/Chromium are pre-installed in the cloud container; scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`. `vite preview` refuses a second instance for the same project — stop your own leftover previews before smoke/screenshots. If port 4173 or 4195 is held by someone else's server, the script talks to that build, so check that the port is free first.
 - Balance sweep (slow, gated): `BALANCE_SWEEP=1 npx vitest run tests/balance/sweep.test.ts --disableConsoleIntercept`.
-- Long soak (slow, gated, ~1 min wall for 6 x 1800 s): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22: seed 1 clean on every arena (see §4.1 for other seeds).
+- Long soak (slow, gated, ~1 min wall for 6 x 1800 s): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22, seeds 1-48: 273 of 288 runs clean, seed 1 clean on every arena (see §4.1 for the rest). Chained runs of neighbouring seeds share matches (match seed = seed + 100 + match number).
 - Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` deploy. Settings → Pages → Source must be "GitHub Actions": with "Deploy from a branch" a second run (`pages build and deployment`) publishes the raw sources and races the real build. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-22 on graphics package 8 with `main` at `3bca399`)
+## 3. Current state (verified 2026-12-22 on graphics package 8 with `main` at `8b7f0e4`, bot fixes included)
 
-- Typecheck and build pass; 837 unit tests pass (9 gated skipped).
-- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 24 (peak 27 / 25 / 26 on foundry / reactor / spire), shader programs constant 24, no geometry / texture growth, no console or page errors.
-- `npm run test:lighting` passes (15 loads, 7 Nightmare bots, all presets): 30 / 34 / 31 draw calls, 68,842 / 73,756 / 56,078 triangles in Balanced and Quality (47,906 / 50,894 / 46,066 in Performance), texture payload up to 29.8 MB, no growth on reload.
-- `npm run smoke -- --firefight --perf` passes with no dropped particles. The long soak was not rerun: package 8 changes rendering only, and the event counts of smoke and firefight equal `002f913`.
+- Typecheck and build pass; 841 unit tests pass (9 gated skipped).
+- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 24 (peak 27 / 25 / 26 on foundry / reactor / spire), shader programs constant 24, no geometry / texture growth, no console or page errors (measured before the bot fixes were merged, re-run in progress).
+- `npm run test:lighting` passes (15 loads, 7 Nightmare bots, all presets): 30 / 34 / 31 draw calls, 68,842 / 73,756 / 56,078 triangles in Balanced and Quality (47,906 / 50,894 / 46,066 in Performance), texture payload up to 29.8 MB, no growth on reload (measured before the bot fixes were merged, re-run in progress).
+- `npm run smoke -- --firefight --perf` passes with no dropped particles; event counts equal `main` (compared at `002f913`, comparison with `8b7f0e4` in progress), so package 8 leaves the simulation alone. Long soak and balance sweep: last run for the bot fixes, see INTEGRATION_NOTES "Two pinned bots".
 - **Remaining budget. Shared by all parallel branches: re-measure after merging `main`, update this table when you change it.**
 
   | Budget | Used | Left |
@@ -70,7 +70,8 @@ Done (details in INTEGRATION_NOTES "T5.4", dated note in TASKS "Playtest notes")
 5. Wall panels: `wall` / `dark` slots repeat every 4 m (`getWideTexture`).
 6. Desktop flow sweep (compact, via `__game`, 3 presets x 5 cycles, rematch included): clean. The menu cards themselves are not scripted.
 Remaining (all optional):
-- Bots pinned > 4.5 s: the reactor case (seed 1, t = 744.6 s, bot 3) is fixed, see INTEGRATION_NOTES "Bot on the wrong level". Other soak seeds still show two rarer, different cases (retreat / seekItem goal flicker on spire, drop link next to a wall on foundry), listed there.
+- Bots pinned > 4.5 s: the reactor case (seed 1), the retreat / seekItem shuttle and the drop link beside a parapet are fixed (INTEGRATION_NOTES "Bot on the wrong level" and "Two pinned bots"). Rarer, older mechanisms remain: a finished path is never renewed for the same goal, and walk links do not notice that the way is barred. Seeds, times and the side effect of the retreat fix are listed in "Two pinned bots".
+- `sim/damage.ts`: a hit below 1 damage heals an armored actor by up to almost 1 (armor share rounded up); same section.
 - Explosion / panel / loudness values are guesses until a Quest session (the screenshots were looked at on desktop only).
 - Lobby card text truncation (from the T5.1 follow-ups) was not looked at.
 

@@ -111,6 +111,35 @@ const shots = {
     fight: [[20.5,1.6,11.3],[15,1,14.9], [[14,0,10.5],[15.9,0,11.6],[13.2,0,14.6],[15.6,0,14.9],[16.65,0,15.2],[17.55,0,16.3],[18.8,0,17.1]],true],
     contrast: [[-4.7,7.6,3.8],[0,7.2,0], [[-1.15,6,1.6],[2.98,6,0.72]],true,true],
   },
+  temple: {
+    // Rooms from the ring entrance and from the gallery: turbine NE, cistern SE, archive SW, bells NW.
+    turbine: [[10.2,1.6,-18.9],[17.2,3.9,-14],[],true],
+    turbineUpper: [[10.4,6.1,-20.8],[20,7,-15],[],true],
+    cistern: [[18.9,1.6,10.2],[14,3.9,17.2],[],true],
+    cisternUpper: [[20.8,6.1,10.4],[15,7,20],[],true],
+    archive: [[-10.2,1.6,18.9],[-17.2,3.9,14],[],true],
+    archiveUpper: [[-10.4,6.1,20.8],[-20,7,15],[],true],
+    bells: [[-18.9,1.6,-10.2],[-14,3.9,-17.2],[],true],
+    bellsUpper: [[-20.8,6.1,-10.4],[-15,7,-20],[],true],
+    corridorEast: [[19.6,1.6,-8.2],[18.6,3.6,6],[],true],
+    corridorNorth: [[4.4,1.6,-17.4],[-8,4.4,-19.4],[],true],
+    catwalkEast: [[20.2,6.1,-3.9],[19.6,6.2,9],[],true],
+    catwalkSouth: [[4,6.1,20.4],[-9,6.6,19.4],[],true],
+    corridorUp: [[18.2,1.6,1.8],[19.4,8.6,-6],[],true],
+    hall: [[6.6,1.6,6.6],[-1.5,6.2,-2.5],[],true],
+    hallGallery: [[-6.8,6.1,-5.4],[1,7.6,1],[],true],
+    hallUp: [[4.4,1.6,5.2],[-0.4,13,-0.8],[],true],
+    platform: [[-2.3,10.6,2.2],[8,10,-1.4],[],true],
+    longLine: [[20.4,1.6,1],[0,1.5,1.3],[],true],
+    stubNorth: [[1.6,1.6,-19.8],[0.6,4.6,-7],[],true],
+    // Head cameras at the apex of a ring flight, a corridor flight and a hall flight.
+    apexRing: [[18.51,9.15,-8.25],[19.7,5.4,0.5],[],true],
+    apexNorth: [[1.6,8.1,-11.2],[1,6.2,0],[],true],
+    apexHall: [[2.9,12.4,1.85],[-1.5,9,-0.6],[],true],
+    bot: [[19.2,1.6,-6.5],[18.6,1,-1],[[18.6,0,-1.6]],true],
+    fight: [[6.4,1.6,5.6],[-0.6,1.7,-1.5], [[2.2,0,2.6],[-1.6,0,3.4],[4.6,0,-0.6],[2.9,0,-3.6],[-3.4,0,0.8],[-4.6,0,3.8],[5.6,0,2]],true],
+    fightCorridor: [[18.7,1.6,-7.6],[18.8,2,2], [[17.4,0,-2],[18.6,0,-0.4],[19.9,0,-3.2],[17.2,0,2.6],[18.8,0,3.4],[20.2,4.5,-1.6],[20.3,4.5,2.2]],true],
+  },
 };
 // Optional package 7 inspection shots. Use the same meshes as the controller,
 // rotated towards the camera to reveal the bore and the underside of the grip.
@@ -201,7 +230,7 @@ try {
         items.sync({ pickups, time: 2 },1);
         glow.begin();
         discs.begin(2);
-        if (level.map.id === 'spire') {
+        if (level.map.id === 'spire' || level.map.id === 'temple') {
           const pads = new JumpPadViews(particles,new EventBus());
           pads.sync({ map: level.map, pads: createPadStates(level.map) },1);
           pads.update(2);

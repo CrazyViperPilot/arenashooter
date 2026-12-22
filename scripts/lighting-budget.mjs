@@ -45,7 +45,7 @@ try {
   await page.waitForFunction(() => window.__game?.ready);
   const rows = [];
   for (const quality of ['balanced', 'performance', 'quality', 'balanced', 'balanced']) {
-    for (const map of ['foundry', 'reactor', 'spire']) {
+    for (const map of ['foundry', 'reactor', 'spire', 'temple']) {
       const row = await page.evaluate(async ([quality, mapId]) => {
         const game = window.__game;
         game.holdSim(true);
@@ -67,9 +67,9 @@ try {
       rows.push(row);
     }
   }
-  for (let i = 12; i < rows.length; i++) {
+  for (let i = 16; i < rows.length; i++) {
     for (const key of ['textures', 'geometries', 'bytes', 'programs']) {
-      if (rows[i][key] > rows[i-3][key]) errors.push('Growth on reload: ' + key);
+      if (rows[i][key] > rows[i-4][key]) errors.push('Growth on reload: ' + key);
     }
   }
   if (errors.length) throw Error(errors.join('\n'));

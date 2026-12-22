@@ -20,7 +20,7 @@ const shots = [
   })),
   { name: 'palette', count: 7, angle: 12, distance: 6.4, fov: 41, patterns: true },
 ];
-for (const map of ['foundry', 'reactor', 'spire']) {
+for (const map of ['foundry', 'reactor', 'spire', 'temple']) {
   shots.push({ name: map, map, count: 5, angle: 24, distance: 4.7, fov: 43 });
   for (const distance of [2, 5, 10, 15, 25]) {
     shots.push({ name: map + '-' + distance, map, count: 3, distance, fov: 75, range: true });
@@ -58,6 +58,7 @@ try {
         level?.dispose();
         gr.setEnvironment(THEMES[map]);
         level = new LevelView(MAPS[map]);
+        if (map === 'temple') level.group.rotation.y = Math.PI / 2; // its only 25 m lane runs along x, the cameras look along z
         gr.scene.add(level.group);
         gr.environment.ensureEnvMap(gr.renderer);
         gr.scene.onBeforeRender = () => {}; // freeze animated level trim at t=0
@@ -66,6 +67,7 @@ try {
         foundry: range ? [0, 0, -12] : [0, 0, 11.5],
         reactor: range ? [18.5, 4, -12] : [0, 4, -18.5],
         spire: range ? [17.45, 0, -12] : [18.4, 0, -10.6],
+        temple: range ? [1.8, 0, -12] : [1.2, 0, -12],
       }[map];
       setBotPalette(patterns ? 'colorblind' : 'standard', map);
       const actors = Array.from({ length: count }, (_, i) => {

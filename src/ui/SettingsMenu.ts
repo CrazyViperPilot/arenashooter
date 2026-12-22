@@ -70,6 +70,7 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
     { kind: 'choice', key: 'refreshRate', label: 'Refresh rate', options: opts([72, '72 Hz'], [90, '90 Hz']) },
     { kind: 'choice', key: 'botPalette', label: 'Bot colours', options: opts(['standard', 'Standard (per arena)'], ['colorblind', 'Colour-blind safe']) },
     { kind: 'toggle', key: 'showStats', label: 'Show stats' },
+    { kind: 'toggle', key: 'christmas', label: 'Christmas mode' },
   ],
   audio: [
     { kind: 'slider', key: 'masterVolume', label: 'Master volume', min: 0, max: 1, step: 0.05, format: pct },
@@ -83,7 +84,7 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
 const TAB_NOTE: Readonly<Record<SettingsTab, string>> = {
   comfort: 'Seated: sit upright, press Calibrate and look ahead for 3 s. Hold the Meta button to recenter.',
   controls: 'Grip jump swaps quick-switch to A / X. Mouse options apply on desktop only.',
-  graphics: 'Quality, refresh rate and bot colours apply to the next match / Enter VR.',
+  graphics: 'Quality, refresh rate, bot colours and Christmas mode apply to the next match / Enter VR.',
   audio: '',
 };
 

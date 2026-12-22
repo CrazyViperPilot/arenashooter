@@ -72,7 +72,7 @@ describe('settings persistence (T5.3)', () => {
     dominantHand: 'left', jumpButton: 'offhandTrigger', turnMode: 'smooth', snapAngleDeg: 90, snapBlink: false, smoothTurnDegPerSec: 75,
     moveDirection: 'head', vignette: 'high', seated: true, heightOffset: 0.35, knockback: 'full', reticle: 'dotBeam',
     autoSwitch: 'never', quality: 'quality', refreshRate: 90, masterVolume: 0.3, sfxVolume: 0.4, announcerVolume: 0.5,
-    ambienceVolume: 0.1, subtitles: false, botPalette: 'colorblind', haptics: 0.25, mouseSensitivity: 3.5, invertY: true, showStats: true,
+    ambienceVolume: 0.1, subtitles: false, botPalette: 'colorblind', haptics: 0.25, mouseSensitivity: 3.5, invertY: true, showStats: true, christmas: true,
   };
 
   it('has a test value for every setting, different from the default', () => {

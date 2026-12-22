@@ -30,6 +30,7 @@ import { axialFade, composeAxial } from './effects/axial';
 import { FIRE_FRAMES, T_DOT, T_FIRE, T_GLOW, T_JET, T_SMOKE, T_STREAK } from './effects/FxAtlas';
 import type { GlowSprites } from './effects/GlowSprites';
 import { ADDITIVE_CAPACITY, ALPHA_CAPACITY, fxRand, hexRgb, type Particles } from './effects/Particles';
+import { buildSnowballGeometry, SNOW_COLOR, SNOWBALL_RADIUS } from './effects/Snow';
 
 /** Metres of flight between two smoke segments / embers / plasma sparks (distance based: no beads, no frame-rate dependence). */
 const SMOKE_STEP = 0.8;
@@ -167,8 +168,9 @@ export class ProjectileViews {
   private readonly rocketRgb = { r: 1, g: 1, b: 1 };
   private readonly plasmaRgb = { r: 1, g: 1, b: 1 };
 
-  constructor(private readonly parent: Object3D, private readonly particles: Particles) {
-    const rg = buildRocketGeometry();
+  /** `snow` (Christmas mode): rockets and plasma are snowballs, both drawn by the rocket mesh. */
+  constructor(private readonly parent: Object3D, private readonly particles: Particles, private readonly snow = false) {
+    const rg = snow ? buildSnowballGeometry(2) : buildRocketGeometry();
     const rm = new MeshBasicMaterial({ vertexColors: true });
     this.geos.push(rg);
     this.mats.push(rm);
@@ -179,8 +181,8 @@ export class ProjectileViews {
     this.rockets.renderOrder = 3;
     this.rockets.setColorAt(0, this.colorScratch.set(0xffffff));
     parent.add(this.rockets);
-    hexRgb(WEAPONS.rocket.color, this.rocketRgb);
-    hexRgb(WEAPONS.plasma.color, this.plasmaRgb);
+    hexRgb(snow ? SNOW_COLOR : WEAPONS.rocket.color, this.rocketRgb);
+    hexRgb(snow ? SNOW_COLOR : WEAPONS.plasma.color, this.plasmaRgb);
   }
 
   get activeRockets(): number { return this.rocketCount; }
@@ -217,7 +219,7 @@ export class ProjectileViews {
 
   /** `playerId`: the local player (their own trail is drawn lighter: it lies on the line of sight). */
   sync(world: World, alpha: number, playerId = -1): void {
-    let nr = 0, np = 0;
+    let nr = 0, np = 0, n = 0;
     const list = world.projectiles;
     for (let i = 0; i < list.length && i < MAX_PROJECTILES; i++) {
       const pr = list[i]!;
@@ -250,7 +252,14 @@ export class ProjectileViews {
       const sc = 1 + (this.scale0[i]! - 1) * w * w;
       this.scale[i] = sc;
       this.rad[i] = pr.radius * sc;
-      if (k === 1) {
+      if (k === 1) nr++;
+      else np++;
+      if (this.snow) {
+        const r = SNOWBALL_RADIUS[pr.weapon] * sc;
+        this.m.makeScale(r, r, r).setPosition(this.px[i]!, this.py[i]!, this.pz[i]!);
+        this.rockets.setMatrixAt(n, this.m);
+        this.rockets.setColorAt(n++, this.colorScratch.setRGB(1, 1, 1));
+      } else if (k === 1) {
         this.p.set(this.px[i]!, this.py[i]!, this.pz[i]!);
         this.d.set(this.dx[i]!, this.dy[i]!, this.dz[i]!);
         this.q.setFromUnitVectors(Z_AXIS, this.d);
@@ -259,14 +268,13 @@ export class ProjectileViews {
         this.q.multiply(this.q2);
         this.s.set(sc, sc, sc);
         this.m.compose(this.p, this.q, this.s);
-        this.rockets.setMatrixAt(nr, this.m);
-        this.rockets.setColorAt(nr, this.colorScratch.setRGB(1, 1, 1));
-        nr++;
-      } else np++;
+        this.rockets.setMatrixAt(n, this.m);
+        this.rockets.setColorAt(n++, this.colorScratch.setRGB(1, 1, 1));
+      }
     }
     this.rocketCount = nr;
     this.plasmaCount = np;
-    this.rockets.count = nr;
+    this.rockets.count = n;
     this.rockets.instanceMatrix.needsUpdate = true;
     if (this.rockets.instanceColor) this.rockets.instanceColor.needsUpdate = true;
   }
@@ -289,7 +297,7 @@ export class ProjectileViews {
           const back = flown - this.trail[i]!;
           this.trail[i]! += SMOKE_STEP;
           if (P.alphaCount >= ALPHA_CAPACITY - TRAIL_ALPHA_RESERVE) continue;
-          const g = 0.4 + 0.12 * fxRand();
+          const g = (this.snow ? 0.8 : 0.4) + 0.12 * fxRand(); // powder snow or smoke
           P.emitAlpha(
             x - dx * back, y - dy * back, z - dz * back,
             -dx * 0.9 + (fxRand() - 0.5) * 0.12, -dy * 0.9 + 0.14 + fxRand() * 0.1, -dz * 0.9 + (fxRand() - 0.5) * 0.12,
@@ -303,7 +311,7 @@ export class ProjectileViews {
           if (P.additiveCount >= ADDITIVE_CAPACITY - TRAIL_ADDITIVE_RESERVE) continue;
           P.emitAdditive(
             x - dx * back, y - dy * back, z - dz * back, -dx * 2 + (fxRand() - 0.5) * 1.8, -dy * 2 + (fxRand() - 0.5) * 1.8 + 0.4, -dz * 2 + (fxRand() - 0.5) * 1.8,
-            0.3 + 0.15 * fxRand(), 0.02, 0.008, 1, 0.6, 0.2, 1, 5, 0.6, false, T_STREAK, 0.03,
+            0.3 + 0.15 * fxRand(), 0.02, 0.008, this.snow ? 0.8 : 1, this.snow ? 0.9 : 0.6, this.snow ? 1 : 0.2, 1, 5, 0.6, false, T_STREAK, 0.03,
           );
         }
       } else {
@@ -337,6 +345,16 @@ export class ProjectileViews {
       const ex = x - eye.x, ey = y - eye.y, ez = z - eye.z;
       const dist = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1;
       const away = (ex * dx + ey * dy + ez * dz) / dist;
+      if (this.snow) {
+        // no exhaust, only a pale halo; a big ball coming towards the eye keeps the rocket's wider warning corona
+        const front = k === 1 ? Math.max(0, -away) : 0;
+        const sz = SNOWBALL_RADIUS[k === 1 ? 'rocket' : 'plasma'] * 4.5 * this.scale[i]! + front * 0.03 * Math.min(dist, 25);
+        const v = 0.4 * exhaustView(away);
+        this.p.set(x, y, z);
+        this.m.compose(this.p, cq, this.s.set(sz, sz, 1));
+        glow.add(this.m, this.rocketRgb.r * v, this.rocketRgb.g * v, this.rocketRgb.b * v, T_GLOW);
+        continue;
+      }
       const flick = 0.92 + 0.08 * Math.sin(t * 61 + i * 3.1) + 0.06 * Math.sin(t * 97 + i);
       const out = this.flown[i]! - this.muzzleAt[i]!; // metres since the muzzle: the plume cannot reach back into the gun
       if (k === 1) {

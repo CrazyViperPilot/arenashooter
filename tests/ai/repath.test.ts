@@ -1,14 +1,16 @@
-// A bot must notice that its path no longer leads anywhere: it ended without the item, carried past it in the air
-// (ARCHITECTURE §8.5).
+// A bot must notice that its path no longer leads anywhere: it ended without the item (carried past it in the air), or
+// the way along a walk link is barred (knocked off the side of a ramp, a skip-ahead across a ledge) (ARCHITECTURE §8.5).
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { BotBrain } from '../../src/ai/BotBrain';
 import { BotManager } from '../../src/ai/BotManager';
 import { generateNavGraph } from '../../src/ai/navgraph/generate';
 import type { NavGraph } from '../../src/ai/navgraph/NavGraph';
+import { PathFollower, createSteerOut } from '../../src/ai/steering';
 import { SIM_DT } from '../../src/config/constants';
 import { DEFAULT_MATCH, validateMatchConfig } from '../../src/config/match';
 import { buildColliders } from '../../src/maps/builders/colliders';
-import { box } from '../../src/maps/helpers';
+import { box, ramp } from '../../src/maps/helpers';
 import type { MapDef, Prim } from '../../src/maps/MapDef';
 import type { Actor } from '../../src/sim/Actor';
 import { CollisionWorld } from '../../src/sim/collision/CollisionWorld';
@@ -82,5 +84,80 @@ describe('a path that ended without the item', () => {
     put(s.bot, 5.2, 1.4, 0);
     expect(s.nav.nearest(s.bot.pos)).toBe(s.nav.pickupNode[0]);
     expect(until(s, 2.5, () => s.bot.armor > 0)).toBeLessThan(2.5);
+  });
+});
+
+describe('a walk link whose way is barred', () => {
+  // A deck 3 m up behind a ramp with closed sides; free floor beside the ramp.
+  const RAMP: Prim[] = [
+    box([-12, -1, -8], [14, 0, 8], 'floor'),
+    ramp([-4, 0, -1.5], [4, 3, 1.5], '+x', 'metal'),
+    box([4, 0, -1.5], [10, 3, 1.5], 'metal'),
+  ];
+
+  it('is lost on the floor beside a ramp, not on the ramp, not where the way is open and not in the air', () => {
+    const s = scene(RAMP, [-8, 0, 0], [8, 3, 0]);
+    const link = s.nav.links.find((l) => {
+      const f = s.nav.nodes[l.from]!.pos, t = s.nav.nodes[l.to]!.pos;
+      return l.kind === 'walk' && f.x > -3.5 && f.y < 1.1 && t.x > f.x + 1 && t.y > f.y + 0.3 && Math.abs(f.z - t.z) < 0.6;
+    })!;
+    const from = s.nav.nodes[link.from]!.pos, to = s.nav.nodes[link.to]!.pos;
+    const f = new PathFollower();
+    f.set([link.from, link.to], [link.id], 0);
+    const out = createSteerOut();
+    const lostAt = (x: number, y: number, z: number, grounded = true): boolean => {
+      put(s.bot, x, y, z);
+      s.bot.grounded = grounded;
+      f.steer(s.bot, s.world, s.nav, out);
+      return out.lost;
+    };
+    const onRamp = (x: number): number => ((x + 4) * 3) / 8;
+    expect(lostAt(from.x, from.y, from.z)).toBe(false);
+    const side = from.z > 0 ? 1 : -1; // the ramp's side closer to the link's line
+    expect(lostAt(from.x, onRamp(from.x), -1.1 * side)).toBe(false); // off the line, but still on the ramp
+    expect(lostAt((from.x + to.x) / 2, 0, 2 * side)).toBe(true); // beside it, less than ARRIVE_DY below the link
+    expect(lostAt((from.x + to.x) / 2, 0.4, 2 * side, false)).toBe(false); // decided on landing
+  });
+
+  it('a bot knocked off the side of a ramp walks round to its foot and still takes its item', () => {
+    const s = scene(RAMP, [-8, 0, 0], [8, 3, 0]);
+    expect(until(s, 5, () => s.brain.goalPickup === 0 && s.bot.grounded && s.bot.pos.y > 0.6 && s.bot.pos.y < 0.9)).toBeLessThan(5);
+    const link = s.brain.follower.currentLink(s.nav)!;
+    put(s.bot, s.bot.pos.x + 0.6, 0, s.nav.nodes[link.to]!.pos.z > 0 ? 2 : -2); // off its line by less than OFF_PATH_DISTANCE
+    // Hits push it to and fro along the ramp's side, so that the stuck clock (0.5 m of progress) keeps restarting.
+    let hits = 0, next = s.world.time;
+    const t = until(s, 5, () => {
+      if (s.world.time >= next && s.bot.pos.y < 0.3 && s.bot.pos.x > -3.5) {
+        s.bot.vel.x += hits++ % 2 === 0 ? 5 : -5;
+        next = s.world.time + 0.6;
+      }
+      return s.bot.armor > 0;
+    });
+    expect(t).toBeLessThan(5);
+  });
+
+  it('skip-ahead does not cut across a ledge that is too high to step up, but still skips up a ramp', () => {
+    // The terrace 0.9 m up is reached over a ramp at the side; the raised, slanted hull line clears its edge from afar.
+    const s = scene([
+      box([-10, -1, -8], [10, 0, 8], 'floor'),
+      box([3, 0, -8], [10, 0.9, 8], 'metal'),
+      ramp([0, 0, 5], [3, 0.9, 8], '+x', 'metal'),
+    ], [-8, 0, -4], [6, 0.9, -4]);
+    const pos = (i: number): Vector3 => s.nav.nodes[i]!.pos;
+    const near = (x: number, y: number, z: number): number => s.nav.nearest(new Vector3(x, y, z));
+    const nodes: number[] = [], links: number[] = [];
+    const skipTo = (from: number, target: number): number => {
+      expect(s.nav.findPath(from, target, nodes, links)).toBe(true);
+      const f = new PathFollower();
+      f.set(nodes, links, 0);
+      put(s.bot, pos(from).x, pos(from).y, pos(from).z);
+      s.bot.grounded = true;
+      while (f.trySkipAhead(s.bot, s.world.col, s.nav));
+      return f.nextNode();
+    };
+    const top = near(4.5, 0.9, -4);
+    expect(pos(top).y).toBeCloseTo(0.9, 1);
+    expect(pos(skipTo(near(-1, 0, -4), top)).y).toBeLessThan(0.9 - 0.45); // over the ramp, not up the edge
+    expect(pos(skipTo(near(-3, 0, 6.5), near(4.5, 0.9, 6.5))).y).toBeCloseTo(0.9, 1);
   });
 });

@@ -1,9 +1,9 @@
 // Bot steering (ARCHITECTURE §8.5 "Steering"): path following with the per-link traversal recipes of NavGraph.ts,
 // skip-ahead along straight walkable stretches, the ledge-safety probe, and stuck detection. Allocation-free.
 //
-// Link recipes (NavGraph.ts header): walk → steer to `to`; drop → wish speed ≤ link.speed, push past the ledge
-// (`action`) along the link once within 0.3 m of `to` horizontally while still above it, ledge safety off, lost when
-// off the link's line with the straight way to `to` barred; jump →
+// Link recipes (NavGraph.ts header): walk → steer to `to`, lost when off the link's line with the straight way to `to`
+// barred; drop → wish speed ≤ link.speed, push past the ledge (`action`) along the link once within 0.3 m of `to`
+// horizontally while still above it, ledge safety off, lost like a walk link; jump →
 // wish speed ≤ link.speed, press jump within JUMP_TAKEOFF_RADIUS of `action` or once past it, steer to `to`; pad →
 // walk onto the pad centre, then zero input until grounded again (landing at `to`).
 import { Vector3 } from 'three';
@@ -39,6 +39,12 @@ const _tr = createTrace();
 const _s = new Vector3();
 const _e = new Vector3();
 const HULL = new Vector3(HULL_HALF_WIDTH, HULL_HEIGHT / 2, HULL_HALF_WIDTH);
+
+/** Height of the first floor on a vertical ray from `top` down to `bottom` at (x, z); `top` inside a solid, NaN without one. */
+function floorHeight(col: CollisionWorld, x: number, top: number, z: number, bottom: number): number {
+  if (!floorBelow(col, x, top, z, bottom)) return NaN;
+  return _tr.startSolid ? top : top - (top - bottom) * _tr.fraction;
+}
 
 /** True when a vertical ray from `top` down to `bottom` at (x, z) hits something (or starts inside a solid). */
 export function floorBelow(col: CollisionWorld, x: number, top: number, z: number, bottom: number): boolean {
@@ -77,7 +83,7 @@ export interface SteerOut {
   hold: boolean; // pad flight: zero input
   committed: boolean; // drop / jump / pad in progress: combat movement must not override
   done: boolean; // path finished (or none)
-  lost: boolean; // far off the path / on another level / beside a drop's opening / bad landing: request a new path
+  lost: boolean; // far off the path / on another level / off the line and the way barred / bad landing: request a new path
 }
 
 export function createSteerOut(): SteerOut {
@@ -216,7 +222,8 @@ export class PathFollower {
 
   /**
    * At think rate: skip the next node when the straight line to the one after it is clear for the hull (raised by
-   * STEP_HEIGHT) and has floor under it; both links must be walk links. Returns true if it skipped.
+   * STEP_HEIGHT) and has floor under it that never rises by more than a step; both links must be walk links.
+   * Returns true if it skipped.
    */
   trySkipAhead(actor: Actor, col: CollisionWorld, nav: NavGraph): boolean {
     if (!this.active || !actor.grounded || this.index + 1 >= this.links.length) return false;
@@ -230,9 +237,13 @@ export class PathFollower {
     if (!hullPathClear(col, p, t.x, t.y, t.z)) return false;
     const top = Math.max(p.y, t.y) + 0.6, bottom = Math.min(p.y, t.y) - STEP_HEIGHT - 0.15;
     const n = Math.min(SKIP_PROBES_MAX, Math.max(4, Math.ceil(Math.hypot(t.x - p.x, t.z - p.z) / SKIP_PROBE_STEP)));
-    for (let k = 1; k < n; k++) {
+    let prev = p.y;
+    for (let k = 1; k <= n; k++) {
       const f = k / n;
-      if (!floorBelow(col, p.x + (t.x - p.x) * f, top, p.z + (t.z - p.z) * f, bottom)) return false;
+      const h = k < n ? floorHeight(col, p.x + (t.x - p.x) * f, top, p.z + (t.z - p.z) * f, bottom) : t.y;
+      // No floor, or a ledge too high to step up (the slanted hull line above clears its edge from afar).
+      if (!(h - prev <= STEP_HEIGHT)) return false;
+      prev = h;
     }
     this.index++;
     this.resetLink(this.linkStart);
@@ -353,6 +364,8 @@ export class PathFollower {
         if (d > 0.2 && distToSegmentXZ(p, from, to) > OFF_PATH_DISTANCE) out.lost = true;
         // Standing on another level (fell off a balcony): `to` is right above / below and can never be reached.
         else if (actor.grounded && (p.y < Math.min(from.y, to.y) - ARRIVE_DY || p.y > Math.max(from.y, to.y) + ARRIVE_DY)) out.lost = true;
+        // Knocked off the side of a ramp or behind a corner: only the link's own line is known to be clear.
+        else if (actor.grounded && distToSegmentXZ(p, from, to) > ARRIVE_RADIUS && !hullPathClear(world.col, p, to.x, to.y, to.z)) out.lost = true;
       }
     }
   }

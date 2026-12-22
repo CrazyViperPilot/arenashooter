@@ -1,7 +1,7 @@
-// T5.2 balance checks. Always-on and fast (headless, seeded, ~15 s): item layout, weapon table sanity, and short
+// T5.2 balance checks. Always-on (headless, seeded, ~30 s): item layout, weapon table sanity, and short
 // bot tournaments (difficulty ladder, weapon share, item control, accuracy, stuck). The long sweep that produced the
 // numbers in TASKS.md (6 seeds x 180 s) is gated: `BALANCE_SWEEP=1 npx vitest run tests/balance/sweep.test.ts`.
-// The thresholds here are looser than the sweep targets because these runs are short (one or two seeds).
+// The thresholds here are looser than the sweep targets because these runs are short (two or three seeds).
 import { describe, expect, it } from 'vitest';
 import { PICKUPS } from '../../src/config/pickups';
 import { WEAPONS } from '../../src/config/weapons';
@@ -59,15 +59,18 @@ describe('item layout (spawn-side weapons)', () => {
 const log = (m: string): void => {
   if (env.BALANCE_VERBOSE === '1') console.log(m);
 };
-const SEED = 11;
+// Shares, item control and accuracy are pooled over these seeds: a single one has as few as 60 kills at easy, so any change in
+// the bots' paths could break a limit by chance. Stuck times are checked run by run.
+const SEEDS = [11, 12, 13] as const;
 const SECONDS = 120;
-const uniformRuns = new Map<string, TournamentResult>();
-function uniformRun(d: DifficultyId, map: MapId): TournamentResult {
+const uniformRunCache = new Map<string, TournamentResult[]>();
+/** One tournament per seed. */
+function uniformRuns(d: DifficultyId, map: MapId): TournamentResult[] {
   const key = `${d}/${map}`;
-  let r = uniformRuns.get(key);
+  let r = uniformRunCache.get(key);
   if (r === undefined) {
-    r = runTournament(map, uniform(d, 7), SECONDS, SEED);
-    uniformRuns.set(key, r);
+    r = SEEDS.map((seed) => runTournament(map, uniform(d, 7), SECONDS, seed));
+    uniformRunCache.set(key, r);
   }
   return r;
 }
@@ -91,12 +94,12 @@ describe('bot tournaments (headless, seeded)', () => {
     }
   }, 60000);
 
-  it('no weapon dominates: share of kills per weapon, pooled over the arenas', () => {
+  it('no weapon dominates: share of kills per weapon, pooled over arenas and seeds', () => {
     for (const d of DIFFICULTIES) {
       const w = emptyWeaponCounts();
-      for (const map of ARENAS) for (const id of WEAPON_ORDER) w[id] += uniformRun(d, map).killsByWeapon[id];
+      for (const map of ARENAS) for (const r of uniformRuns(d, map)) for (const id of WEAPON_ORDER) w[id] += r.killsByWeapon[id];
       const tot = WEAPON_ORDER.reduce((a, id) => a + w[id], 0);
-      expect(tot, `${d} kills`).toBeGreaterThan(40);
+      expect(tot, `${d} kills`).toBeGreaterThan(40 * SEEDS.length);
       for (const id of WEAPON_ORDER) {
         const s = w[id] / tot;
         expect(s, `${d} ${id} share`).toBeLessThanOrEqual(0.45);
@@ -111,8 +114,7 @@ describe('bot tournaments (headless, seeded)', () => {
   it('item control: mega + heavy armor are taken at least once a minute on average', () => {
     for (const d of DIFFICULTIES) {
       let n = 0, mins = 0;
-      for (const map of ARENAS) {
-        const r = uniformRun(d, map);
+      for (const map of ARENAS) for (const r of uniformRuns(d, map)) {
         n += (r.pickups.mega ?? 0) + (r.pickups.armorHeavy ?? 0);
         mins += SECONDS / 60;
       }
@@ -123,11 +125,10 @@ describe('bot tournaments (headless, seeded)', () => {
 
   it('bots are not stuck: no path-following or wants-to-move stretch >= 3 s, no NaN', () => {
     for (const d of DIFFICULTIES) {
-      for (const map of ARENAS) {
-        const r = uniformRun(d, map);
+      for (const map of ARENAS) for (const r of uniformRuns(d, map)) {
         expect(r.nan).toBe(false);
-        expect(r.stuckMax, `${d} ${map} path stuck`).toBeLessThan(3);
-        expect(r.brainStuckMax, `${d} ${map} brain stuck`).toBeLessThan(3);
+        expect(r.stuckMax, `${d} ${map} seed ${r.seed} path stuck`).toBeLessThan(3);
+        expect(r.brainStuckMax, `${d} ${map} seed ${r.seed} brain stuck`).toBeLessThan(3);
       }
     }
   }, 60000);
@@ -138,13 +139,13 @@ describe('bot tournaments (headless, seeded)', () => {
     };
     for (const d of DIFFICULTIES) {
       let shots = 0, hits = 0;
-      for (const map of ARENAS) {
-        const g = uniformRun(d, map).groups[0]!;
+      for (const map of ARENAS) for (const r of uniformRuns(d, map)) {
+        const g = r.groups[0]!;
         shots += g.pulseShots;
         hits += g.pulseHits;
       }
       log(`[balance] ${d} pulse accuracy ${(100 * hits / shots).toFixed(1)} % of ${shots}`);
-      expect(shots, `${d} pulse shots`).toBeGreaterThan(300);
+      expect(shots, `${d} pulse shots`).toBeGreaterThan(300 * SEEDS.length);
       expect(hits / shots, `${d} pulse accuracy`).toBeGreaterThanOrEqual(bands[d][0]);
       expect(hits / shots, `${d} pulse accuracy`).toBeLessThanOrEqual(bands[d][1]);
     }

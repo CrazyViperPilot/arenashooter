@@ -141,12 +141,25 @@ describe('settings menu (T5.3)', () => {
     expect(out.at(-1)!.jumpButton).toBe('dominantGrip');
   });
 
-  it('move direction option in comfort toggles stick <-> head', () => {
+  it('move direction option in comfort cycles stick -> head -> headFixed -> stick', () => {
     const { out, click } = rig();
     click('s:moveDirection:inc');
     expect(out.at(-1)!.moveDirection).toBe('head');
-    click('s:moveDirection');
+    click('s:moveDirection:inc');
+    expect(out.at(-1)!.moveDirection).toBe('headFixed');
+    click('s:moveDirection:inc');
     expect(out.at(-1)!.moveDirection).toBe('stick');
+  });
+});
+
+describe('turn speed row', () => {
+  it('is adjustable for smooth turning and for turning with the gaze', () => {
+    const row = SETTINGS_ROWS.comfort.find((r) => r.kind === 'slider' && r.key === 'smoothTurnDegPerSec')!;
+    const on = (over: Partial<Settings>): boolean => row.kind === 'slider' && row.enabledWhen!({ ...DEFAULT_SETTINGS, ...over });
+    expect(on({ turnMode: 'snap', moveDirection: 'stick' })).toBe(false);
+    expect(on({ turnMode: 'snap', moveDirection: 'headFixed' })).toBe(false);
+    expect(on({ turnMode: 'smooth', moveDirection: 'stick' })).toBe(true);
+    expect(on({ turnMode: 'snap', moveDirection: 'head' })).toBe(true);
   });
 });
 

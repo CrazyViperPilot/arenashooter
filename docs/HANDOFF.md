@@ -39,7 +39,7 @@ npm run dev                         # https dev server with --host (open on the 
 
 ## 3. Current state (verified 2026-12-22 on graphics package 8 merged with `main` at `714d5d7`; budgets measured with `8b7f0e4`, the VR input commit after it changes no graphics)
 
-- Typecheck and build pass; 867 unit tests pass (9 gated skipped).
+- Typecheck and build pass; 891 unit tests pass (9 gated skipped).
 - `npm run smoke` passes (3 bots, 90 s per arena): draw calls 24–26 (peak 27 / 25 / 26 on foundry / reactor / spire), shader programs constant 24, no geometry / texture growth, no console or page errors.
 - `npm run test:lighting` passes (15 loads, 7 Nightmare bots, all presets): 30 / 34 / 31 draw calls, 68,842 / 73,756 / 56,078 triangles in Balanced and Quality (47,906 / 50,902 / 46,066 in Performance), texture payload up to 29.8 MB, no growth on reload.
 - `npm run smoke -- --firefight --perf` passes with no dropped particles; event counts equal `main` at `8b7f0e4`, so package 8 leaves the simulation alone. Long soak and balance sweep: last run for the bot fixes, see INTEGRATION_NOTES "Two pinned bots".
@@ -56,7 +56,7 @@ npm run dev                         # https dev server with --host (open on the 
   | Particles (512 additive / 64 alpha) | 460 / 54 with 7 Nightmare bots | `FxDirector.amount()` thins sparks above 300 |
 
   Static and viewmodel figures come from the package 7 report, match peaks and particles from `docs/combat-fx/README.md`.
-- Features done: VR lobby/match setup (arena, bots, difficulty, frag/time limit), 5 weapons with weapon wheel and quick-switch, pickups with respawn timers, jump pads, bots (nav graph, patrol/chase/strafe/item goals, 4 difficulties), kill feed, scoreboard, results with rematch, desktop fallback controls, Quest Touch controls (smooth locomotion, snap/smooth turn, comfort vignette, snap blink, seated mode, left-handed, recenter), stylized PBR arenas with baked lighting, effects, synthesized spatial audio + announcer, quality presets, colour-blind bot palette, settings persistence, optional Christmas mode (`docs/christmas/README.md`: at most 2 more draw calls, no new shader program).
+- Features done: VR lobby/match setup (arena, bots, difficulty, frag/time limit), 5 weapons with weapon wheel and quick-switch, pickups with respawn timers, jump pads, bots (nav graph, patrol/chase/strafe/item goals, 4 difficulties), kill feed, scoreboard, results with rematch, desktop fallback controls, Quest Touch controls (smooth locomotion, snap/smooth turn, optional turning with the gaze, comfort vignette, snap blink, seated mode, left-handed, recenter), stylized PBR arenas with baked lighting, effects, synthesized spatial audio + announcer, quality presets, colour-blind bot palette, settings persistence, optional Christmas mode (`docs/christmas/README.md`: at most 2 more draw calls, no new shader program).
 - **Nothing has been tested on a real Quest 3.** All "feel" values (aim offset, haptics, audio levels, vignette, explosion brightness, pulse damage) are numeric guesses.
 
 ## 4. Open work (in order)

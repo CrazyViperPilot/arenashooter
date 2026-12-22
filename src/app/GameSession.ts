@@ -334,13 +334,19 @@ export class GameSession {
     ev.length = 0;
   }
 
+  /** Locomotion is simulated: alive and neither countdown nor match end (`World.step`). */
+  private playerCanMove(p: { readonly alive: boolean }): boolean {
+    const phase = this.world.match.phase;
+    return p.alive && phase !== 'countdown' && phase !== 'ended';
+  }
+
   /** Writes the local player's command for the next tick (scripted input or the builder). */
   private writePlayerCommand(): void {
     const p = this.world.player();
     if (p === null) return;
     const s = this.scripted;
     if (s === null) {
-      this.builder.writeTo(p.cmd);
+      this.builder.writeTo(p.cmd, this.playerCanMove(p));
       const rc = this.builder.takeRecenter();
       if (rc !== null) applyRecenter(p, rc);
       return;
@@ -643,7 +649,7 @@ export class GameSession {
           this.vignette.snapTurnPulse();
           if (this.xr && this.deps.getSettings().snapBlink) this.vignette.snapTurnBlink();
         }
-        else turnRate = Math.abs(actions.turnDelta) / dt;
+        else turnRate = Math.abs(actions.turnDelta + (this.playerCanMove(player) ? actions.gazeTurnDelta : 0)) / dt;
       }
       this.vignetteState.speed = speed;
       this.vignetteState.moveSpeed = world.moveSpeed;

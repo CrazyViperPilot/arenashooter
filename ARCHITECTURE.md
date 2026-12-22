@@ -259,6 +259,7 @@ src/
     DesktopInput.ts          Keyboard, mouse, pointer lock → InputActions.
     bindings.ts              Button index tables (xr-standard mapping) and desktop key codes.
     stick.ts                 Deadzone, snap-turn trigger state machine, flick detection (pure).
+    gazeTurn.ts              Turning with the gaze: head-to-body angle, turn rate, learned controller angle (pure).
     wheel.ts                 wheelSectorFromStick() (pure).
   ui/
     Panel.ts                 Canvas-texture panel base class (dirty flag, max redraw rate, widget hit test).
@@ -423,6 +424,7 @@ export interface InputActions {
   moveBasisYaw: number;            // tracking-space yaw of the gaze (XR) or 0 (desktop); the builder may swap in the body heading
   turnDelta: number;               // rad to turn this frame (snap step, smooth-turn rate × dt, desktop mouse X)
   snapTurn: boolean;               // turnDelta came from a snap
+  gazeTurnDelta: number;           // XR, moveDirection 'head': rad to turn towards the gaze; applied only while the player can move (§6.4)
   pitchDelta: number;              // desktop only (mouse Y); XR: 0
   // Held
   fireHeld: boolean;
@@ -448,7 +450,7 @@ export interface InputActions {
   readonly pointer: PointerRay;    // TrackedRay & { hand: Hand | 'mouse'; selectPressed: boolean; selectHeld: boolean }
 }
 export function createInputActions(): InputActions;
-export function resetFrameEdges(a: InputActions): void;   // clears edge fields, turnDelta + snapTurn, pitchDelta, selectWeapon, pointer.selectPressed
+export function resetFrameEdges(a: InputActions): void;   // clears edge fields, turnDelta + snapTurn, gazeTurnDelta, pitchDelta, selectWeapon, pointer.selectPressed
 ```
 
 ### 4.4 ActorCommand — `sim/ActorCommand.ts`
@@ -489,7 +491,7 @@ export class PlayerCommandBuilder {
   /** Per render frame: OR edges, sum turnDelta, keep latest held states and poses. */
   accumulate(a: InputActions): void;
   /** Per sim tick: write into cmd. Edges and turnDelta go to the first tick after they happened, then reset. */
-  writeTo(cmd: ActorCommand): void;
+  writeTo(cmd: ActorCommand, canMove?: boolean): void; // canMove false (dead, countdown, match over): drops the gaze turn
   /** While menus / wheel are open: suppress fire, movement, weapon edges (turning is never suppressed). */
   setSuppressed(s: Suppression): void;                 // Suppression = { fire?, move?, weapons? }
   /** Recenter (reference-space reset): the head jump is absorbed by the rig, not read as roomscale walking. */
@@ -957,7 +959,7 @@ export interface Settings {
   snapAngleDeg: 30 | 45 | 60 | 90;                 // default 45
   snapBlink: boolean;                              // brief edge darkening on snap turns, default true
   smoothTurnDegPerSec: number;                     // 60..180, default 120
-  moveDirection: 'stick' | 'head';                 // VR only, default 'stick' (body heading turned by the turn stick); legacy 'controller' → default
+  moveDirection: 'stick' | 'head' | 'headFixed';   // VR only, default 'stick' (body heading turned by the turn stick); 'head' = gaze + turning with it (§6.4), 'headFixed' = gaze only; legacy 'controller' → default
   vignette: 'off' | 'low' | 'medium' | 'high';     // default 'medium'
   seated: boolean;                                 // default false
   heightOffset: number;                            // m, -0.5..1.0, default 0
@@ -1189,7 +1191,12 @@ Render side, `PlayerRig.followActor(actor, alpha, dt)`: `root.position = lerp(pr
 - Deadzone 0.15 radial, rescaled to 0..1 (`MOVE_DEADZONE`).
 - Snap turn: dominant stick x ≥ 0.7 inside ±45° of the x-axis fires one snap of `snapAngleDeg` (right stick right = turn right = negative yaw); re-arm when |x| < 0.3. Smooth turn: `turnDelta = −x · smoothTurnDegPerSec · dt` (deadzone 0.2).
 - Weapon cycle: dominant stick flick ≥ 0.75 inside ±35° of the y-axis: up = next, down = previous; re-arm < 0.3. Disabled while the wheel is open (the stick drives the wheel).
-- Locomotion: off-hand stick; `moveBasisYaw` = gaze yaw. `PlayerCommandBuilder` writes `cmd.moveYaw` = gaze yaw (`'head'`), or for `'stick'` a body heading fixed in tracking space, so only the turn stick (`rigYaw`) rotates it in the world; it is re-anchored to the gaze on spawn (`anchorBodyToHead`), on recenter and when the mode is switched on. The sim's world wish direction is `forward(rigYaw + moveYaw) · y + right(…) · x`.
+- Locomotion: off-hand stick; `moveBasisYaw` = gaze yaw. `PlayerCommandBuilder` writes `cmd.moveYaw` = gaze yaw (`'head'`, `'headFixed'`), or for `'stick'` a body heading fixed in tracking space, so only the turn stick (`rigYaw`) rotates it in the world; it is re-anchored to the gaze on spawn (`anchorBodyToHead`), on recenter and when the mode is switched on. The sim's world wish direction is `forward(rigYaw + moveYaw) · y + right(…) · x`.
+- Turning with the gaze (`'head'` only, `input/gazeTurn.ts`): pushing the move stick forward while looking aside turns the rig towards the gaze, for players who sit or do not turn around. The owner asked for this camera motion; it is opt-in (default is `'stick'`) and the vignette counts it as turning.
+  - The headset only knows the head, so the off-hand controller's heading stands in for the torso. Angle = head yaw − controller yaw − learned resting angle. A real body turn moves both and causes no turn.
+  - A turn starts above 20°, runs down to 5° (ending it at the start angle would leave the neck twisted) and never changes sides. Rate = angle / 60° (max 1) × forward stick × `smoothTurnDegPerSec`, eased with 0.1 s.
+  - The resting angle is learned slowly outside turns and from turns longer than 4 s, so a new way of holding the controller fades out instead of turning forever.
+  - `XRInput` writes it to `gazeTurnDelta`, not `turnDelta`: the lobby ignores it, and the builder drops it while movement is suppressed or `writeTo(cmd, canMove = false)` (dead, countdown, match over). No turn while the weapon wheel is open or a pose is lost.
 - No acceleration curves beyond the movement constants; no head bob, no camera shake, no FOV change in VR.
 
 ### 6.5 Controller mapping (Quest Touch Plus, xr-standard gamepad: buttons 0 trigger, 1 squeeze, 3 stick press, 4 A/X, 5 B/Y; axes 2/3 stick)

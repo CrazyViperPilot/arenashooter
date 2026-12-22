@@ -5,6 +5,7 @@ import { yawOf } from '../core/math';
 import { WEAPON_ORDER, type Hand } from '../core/types';
 import { createInputActions, resetFrameEdges, type InputActions, type TrackedPose } from '../input/InputActions';
 import { xrBindingsFor, XR_AXIS, XR_BUTTON } from '../input/bindings';
+import { GazeTurnState, handHeadingYaw } from '../input/gazeTurn';
 import { FlickState, SnapTurnState, MOVE_DEADZONE, SMOOTH_TURN_DEADZONE, applyRadialDeadzone } from '../input/stick';
 import { wheelSectorFromStick } from '../input/wheel';
 
@@ -17,7 +18,7 @@ export interface XRInputHost {
   getCamera?(): { position: Vector3; quaternion: Quaternion; cameras?: readonly unknown[] };
 }
 
-type InputSettings = Pick<Settings, 'dominantHand' | 'jumpButton' | 'turnMode' | 'snapAngleDeg' | 'smoothTurnDegPerSec'>;
+type InputSettings = Pick<Settings, 'dominantHand' | 'jumpButton' | 'turnMode' | 'snapAngleDeg' | 'smoothTurnDegPerSec' | 'moveDirection'>;
 
 interface HandState {
   connected: boolean;
@@ -64,6 +65,7 @@ export class XRInput {
   private readonly grips: Object3D[];
   private readonly snap = new SnapTurnState();
   private readonly flick = new FlickState();
+  private readonly gazeTurn = new GazeTurnState();
   private readonly dz = new Vector2();
   private readonly tmpV = new Vector3();
   private lastHeadYaw = 0;
@@ -199,6 +201,18 @@ export class XRInput {
       }
     }
     a.moveBasisYaw = this.lastHeadYaw;
+
+    // Turn towards the gaze while running forward. Sampled in every mode, so the controller's resting angle is known.
+    const offRay = this.rayOf(b.offhandHand);
+    const gazeTurn = this.gazeTurn.update(
+      a.head.valid ? this.lastHeadYaw : null,
+      offRay && offRay.visible ? handHeadingYaw(offRay.quaternion) : null,
+      a.move.y,
+      (s.smoothTurnDegPerSec * Math.PI) / 180,
+      dt,
+    );
+    if (s.moveDirection === 'head' && !a.wheelHeld) a.gazeTurnDelta = gazeTurn;
+    else this.gazeTurn.stop();
 
     // Dominant stick: wheel, snap/smooth turn, weapon cycle
     let rawX = 0;

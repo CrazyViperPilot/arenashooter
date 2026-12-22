@@ -115,7 +115,8 @@ describe('settings persistence (T5.3)', () => {
     expect(validateSettings({ jumpButton: 'stick' }).jumpButton).toBe('primary');
   });
 
-  it('moveDirection is stick or head; the former off-hand-controller value falls back to stick', () => {
+  it('moveDirection is stick, head or headFixed; the former off-hand-controller value falls back to stick', () => {
+    expect(validateSettings({ moveDirection: 'headFixed' }).moveDirection).toBe('headFixed');
     expect(validateSettings({ moveDirection: 'head' }).moveDirection).toBe('head');
     expect(validateSettings({ moveDirection: 'stick' }).moveDirection).toBe('stick');
     expect(validateSettings({ moveDirection: 'controller' }).moveDirection).toBe('stick');

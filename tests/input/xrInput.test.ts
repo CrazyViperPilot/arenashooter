@@ -317,6 +317,47 @@ describe('XRInput sources and pointer', () => {
     expect(input.sample(null, 0.011).moveBasisYaw).toBe(0); // no head pose
   });
 
+  describe('gaze turn', () => {
+    /** Looks straight ahead for a second, then 50° to the left with the move stick at (0, 1); returns the turn in 1 s. */
+    function lookLeft(over: Partial<Settings>, opts: { wheel?: boolean; bodyTurn?: boolean } = {}): { gaze: number; stick: number } {
+      const cam = { position: new Vector3(0, 1.6, 0), quaternion: new Quaternion() };
+      const { input, pads, rays } = setup(over, { getCamera: () => cam });
+      const lefty = over.dominantHand === 'left';
+      const off = lefty ? 1 : 0; // ray index of the off hand
+      for (let i = 0; i < 72; i++) input.sample(null, 1 / 72);
+      const yaw = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), (50 * Math.PI) / 180);
+      cam.quaternion.copy(yaw);
+      if (opts.bodyTurn) rays[off].quaternion.copy(yaw);
+      pads[lefty ? 'right' : 'left'].axes[3] = -1;
+      if (opts.wheel) press(pads.right, 5);
+      const sum = { gaze: 0, stick: 0 };
+      for (let i = 0; i < 72; i++) {
+        const a = input.sample(null, 1 / 72);
+        sum.gaze += a.gazeTurnDelta;
+        sum.stick += a.turnDelta;
+      }
+      return sum;
+    }
+
+    it("'head' turns towards the gaze, separately from the turn stick, for both handednesses", () => {
+      expect(lookLeft({ moveDirection: 'head' }).gaze).toBeGreaterThan(0.6);
+      expect(lookLeft({ moveDirection: 'head' }).stick).toBeCloseTo(0);
+      expect(lookLeft({ moveDirection: 'head', dominantHand: 'left' }).gaze).toBeGreaterThan(0.6);
+    });
+
+    it('follows the turn speed setting', () => {
+      const slow = lookLeft({ moveDirection: 'head', smoothTurnDegPerSec: 60 }).gaze;
+      expect(lookLeft({ moveDirection: 'head', smoothTurnDegPerSec: 180 }).gaze / slow).toBeCloseTo(3, 1);
+    });
+
+    it('does nothing for a real body turn, in the other modes or while the weapon wheel is open', () => {
+      expect(lookLeft({ moveDirection: 'head' }, { bodyTurn: true }).gaze).toBe(0);
+      expect(lookLeft({ moveDirection: 'stick' }).gaze).toBe(0);
+      expect(lookLeft({ moveDirection: 'headFixed' }).gaze).toBe(0);
+      expect(lookLeft({ moveDirection: 'head' }, { wheel: true }).gaze).toBe(0);
+    });
+  });
+
   it('head pose samples from XRFrame, host.getFrame() or host.getCamera() and keeps yaw across steep pitch / dropped frames', () => {
     const ref = {} as XRReferenceSpace;
     const qRight = new Quaternion().setFromEuler(new Euler(-0.4, -Math.PI / 2, 0.15, 'YXZ'));

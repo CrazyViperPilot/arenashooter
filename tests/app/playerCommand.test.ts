@@ -221,6 +221,46 @@ describe('PlayerCommandBuilder VR move direction', () => {
     expect(cmd.moveYaw).toBeCloseTo(0.9);
   });
 
+  it("'headFixed': forward follows the gaze like 'head'", () => {
+    const { b, cmd, look } = xrSetup('headFixed');
+    look(0.4);
+    b.writeTo(cmd);
+    look(-0.6);
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBeCloseTo(-0.6);
+  });
+
+  it('gaze turn is summed across frames, reaches one tick and adds to the stick turn', () => {
+    const { b, a, cmd, look } = xrSetup('head');
+    a.gazeTurnDelta = 0.02;
+    look(0);
+    a.turnDelta = 0.1;
+    look(0);
+    b.writeTo(cmd);
+    expect(cmd.turnDelta).toBeCloseTo(0.14);
+    b.writeTo(cmd);
+    expect(cmd.turnDelta).toBe(0);
+  });
+
+  it('gaze turn is dropped while the player cannot move (menu, countdown, dead); the turn stick still works', () => {
+    const { b, a, cmd, look } = xrSetup('head');
+    a.gazeTurnDelta = 0.02;
+    a.turnDelta = 0.1;
+    look(0);
+    b.writeTo(cmd, false);
+    expect(cmd.turnDelta).toBeCloseTo(0.1);
+    b.setSuppressed({ move: true });
+    look(0);
+    b.writeTo(cmd);
+    expect(cmd.turnDelta).toBeCloseTo(0.1);
+    a.gazeTurnDelta = 0;
+    a.turnDelta = 0;
+    b.setSuppressed({ move: false });
+    look(0);
+    b.writeTo(cmd);
+    expect(cmd.turnDelta).toBe(0); // nothing left over
+  });
+
   it('desktop input ignores the setting', () => {
     const { b, a, cmd } = xrSetup('stick');
     a.source = 'desktop';

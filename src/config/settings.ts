@@ -12,9 +12,10 @@ export interface Settings {
   turnMode: 'snap' | 'smooth'; // default 'snap'
   snapAngleDeg: 30 | 45 | 60 | 90; // default 45
   snapBlink: boolean; // brief edge darkening on snap turns, default true
-  smoothTurnDegPerSec: number; // 60..180, default 120
-  // VR only: forward of the move stick is the body heading turned with the turn stick ('stick'), or the gaze ('head').
-  moveDirection: 'stick' | 'head'; // default 'stick'
+  smoothTurnDegPerSec: number; // 60..180, default 120; also the fastest turn with the gaze (moveDirection 'head')
+  // VR only: forward of the move stick is the body heading turned with the turn stick ('stick'), the gaze, which also
+  // turns the player while running forward ('head'), or the gaze without turning ('headFixed').
+  moveDirection: 'stick' | 'head' | 'headFixed'; // default 'stick'
   vignette: 'off' | 'low' | 'medium' | 'high'; // default 'medium'
   seated: boolean; // default false
   heightOffset: number; // m, -0.5..1.0, default 0
@@ -96,7 +97,7 @@ export function validateSettings(raw: unknown): Settings {
     snapBlink: bool(r.snapBlink, d.snapBlink),
     smoothTurnDegPerSec: num(r.smoothTurnDegPerSec, d.smoothTurnDegPerSec, 60, 180),
     // 'controller' (the former off-hand-controller basis) maps onto the default.
-    moveDirection: oneOf(r.moveDirection, ['stick', 'head'] as const, d.moveDirection),
+    moveDirection: oneOf(r.moveDirection, ['stick', 'head', 'headFixed'] as const, d.moveDirection),
     vignette: oneOf(r.vignette, ['off', 'low', 'medium', 'high'] as const, d.vignette),
     seated: bool(r.seated, d.seated),
     heightOffset: num(r.heightOffset, d.heightOffset, -0.5, 1.0),

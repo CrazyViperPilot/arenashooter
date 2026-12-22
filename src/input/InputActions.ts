@@ -21,6 +21,7 @@ export interface InputActions {
   moveBasisYaw: number; // tracking-space yaw of the locomotion reference (head or off-hand controller)
   turnDelta: number; // rad to turn this frame (snap step, smooth-turn rate × dt, desktop mouse X)
   snapTurn: boolean; // turnDelta came from a snap
+  gazeTurnDelta: number; // XR, moveDirection 'head': rad to turn towards the gaze this frame; applied only while the player can move
   pitchDelta: number; // desktop only (mouse Y); XR: 0
   // Held
   fireHeld: boolean;
@@ -60,6 +61,7 @@ export function createInputActions(): InputActions {
     moveBasisYaw: 0,
     turnDelta: 0,
     snapTurn: false,
+    gazeTurnDelta: 0,
     pitchDelta: 0,
     fireHeld: false,
     jumpHeld: false,
@@ -82,7 +84,7 @@ export function createInputActions(): InputActions {
   };
 }
 
-/** Clears edge fields, turnDelta (+ snapTurn), pitchDelta, selectWeapon and pointer.selectPressed. */
+/** Clears edge fields, turnDelta (+ snapTurn), gazeTurnDelta, pitchDelta, selectWeapon and pointer.selectPressed. */
 export function resetFrameEdges(a: InputActions): void {
   a.firePressed = false;
   a.jumpPressed = false;
@@ -94,6 +96,7 @@ export function resetFrameEdges(a: InputActions): void {
   a.selectWeapon = null;
   a.turnDelta = 0;
   a.snapTurn = false;
+  a.gazeTurnDelta = 0;
   a.pitchDelta = 0;
   a.pointer.selectPressed = false;
 }

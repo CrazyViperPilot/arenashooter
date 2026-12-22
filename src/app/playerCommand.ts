@@ -24,6 +24,7 @@ export class PlayerCommandBuilder {
   private select: WeaponId | null = null;
   private cycle: -1 | 0 | 1 = 0;
   private turnDelta = 0;
+  private gazeTurnDelta = 0;
   private snapTurn = false;
   // Latest held states
   private fireHeld = false;
@@ -69,6 +70,7 @@ export class PlayerCommandBuilder {
       if (a.prevWeaponPressed) this.cycle = -1;
     }
     this.turnDelta += a.turnDelta;
+    this.gazeTurnDelta += a.gazeTurnDelta;
     if (a.snapTurn) this.snapTurn = true;
 
     this.fireHeld = a.fireHeld;
@@ -98,8 +100,11 @@ export class PlayerCommandBuilder {
     }
   }
 
-  /** Per sim tick: write into cmd. Edges and turnDelta go to the first tick after they happened, then reset. */
-  writeTo(cmd: ActorCommand): void {
+  /**
+   * Per sim tick: write into cmd. Edges and turnDelta go to the first tick after they happened, then reset.
+   * `canMove` false (dead, countdown, match over): no turn with the gaze, which belongs to running.
+   */
+  writeTo(cmd: ActorCommand, canMove = true): void {
     const move = !this.suppressMove;
     let mx = move ? this.moveX : 0;
     let my = move ? this.moveY : 0;
@@ -119,7 +124,7 @@ export class PlayerCommandBuilder {
     cmd.jumpHeld = move && (this.jumpHeld || this.jumpPressed);
 
     cmd.tracked = true;
-    cmd.turnDelta = this.turnDelta;
+    cmd.turnDelta = this.turnDelta + (move && canMove ? this.gazeTurnDelta : 0);
     cmd.snapTurn = this.snapTurn;
     cmd.head.set(this.head.x, this.head.y, this.head.z);
     cmd.headYaw = this.headYaw;
@@ -165,6 +170,7 @@ export class PlayerCommandBuilder {
     this.select = null;
     this.cycle = 0;
     this.turnDelta = 0;
+    this.gazeTurnDelta = 0;
     this.snapTurn = false;
   }
 

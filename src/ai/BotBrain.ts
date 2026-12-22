@@ -321,7 +321,7 @@ export class BotBrain {
     const reacted = visible && now >= this.reactAt;
     // A retreat outlives the lost view: the way out usually breaks the line of sight, and a goal on the other side
     // (seekItem) would lead straight back into it. It ends once the enemy is forgotten or dead, the bot recovered or
-    // its way is over (a finished path is not renewed for the same goal: holding on to it would mean standing still).
+    // its way is over: whoever got there without the item decides afresh instead of holding on to the flight.
     const underWay = this.moveMode !== 'path' || !this.steerOut.done || ctx.paths.pending(a.id);
     const fleeing = this.state === 'retreat' && underWay && this.lostTarget >= 0 && now - this.lostAt < p.memoryTime &&
       world.actors[this.lostTarget]!.alive;
@@ -592,7 +592,8 @@ export class BotBrain {
       this.follower.finalRadius = finalRadius;
     }
     if (node < 0) return;
-    const following = this.follower.active && this.follower.goalNode === node;
+    // A finished path to an item that is still the goal did not get it (flew over it, knocked away): plan again.
+    const following = this.follower.active && this.follower.goalNode === node && !(pickup >= 0 && this.follower.finished);
     if (same && (following || ctx.paths.pending(this.actor.id))) return;
     if (same && now - this.requestAt < PATH_RETRY) return;
     this.requestPath(ctx, node, now);

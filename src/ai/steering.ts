@@ -148,12 +148,12 @@ export class PathFollower {
     this.hasFinal = this.active;
   }
 
-  /** Final approach past the last node; false (and the approach ends) once arrived or when out of reach. */
+  /** Final approach past the last node; false (and it ends) once arrived or out of reach (too far, overhead). */
   private approachFinal(p: Vector3, out: SteerOut): boolean {
     if (!this.hasFinal) return false;
     const fx = this.finalPoint.x - p.x, fz = this.finalPoint.z - p.z;
     const d = Math.hypot(fx, fz);
-    if (d <= this.finalRadius || d > FINAL_APPROACH_MAX || Math.abs(this.finalPoint.y - p.y) > ARRIVE_DY) {
+    if (d <= this.finalRadius || d > FINAL_APPROACH_MAX || this.finalPoint.y - p.y > ARRIVE_DY) {
       this.hasFinal = false;
       return false;
     }
@@ -168,6 +168,11 @@ export class PathFollower {
   /** Remaining links (0 when done). */
   get remaining(): number {
     return this.active ? Math.max(0, this.links.length - this.index) : 0;
+  }
+
+  /** The path is walked to its end, the final approach included (or given up: carried past the item in the air). */
+  get finished(): boolean {
+    return this.active && this.index >= this.links.length && !this.hasFinal;
   }
 
   currentLink(nav: NavGraph): NavLink | null {

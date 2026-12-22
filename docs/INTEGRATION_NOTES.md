@@ -1,6 +1,6 @@
 # Integration notes (coordinator-maintained)
 
-Running log of deviations from ARCHITECTURE.md and cross-task notes reported by implementation tasks. Read this after ARCHITECTURE.md; where it conflicts, this file wins.
+Running log of deviations from ARCHITECTURE.md and cross-task notes reported by implementation tasks. This is the history of M1–M5; its content is folded into ARCHITECTURE.md, and where they differ the code wins. New work is logged per branch in [`docs/work/`](work/README.md) so parallel agents do not edit the same file.
 
 ## Graphics package 8 (combat effects)
 - `fx.sync` runs after `botViews.update` / `viewmodel.update` in `GameSession.updateViews`: effects anchor to the muzzle as drawn, after recoil. Keep that order.

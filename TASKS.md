@@ -2,7 +2,7 @@
 
 Milestones: **M1 MVP → M2 Core Gameplay → M3 Bots & Maps → M4 Graphics & Audio → M5 Polish**.
 
-> **Taking over?** Start with `docs/HANDOFF.md` (status, how to verify, open work, headset checklist).
+> **Taking over?** Start with `AGENTS.md` (rules, parallel work), then `docs/HANDOFF.md` (status, how to verify, open work, headset checklist).
 Read `ARCHITECTURE.md` first; its names, signatures and numbers are binding.
 
 ## How tasks work

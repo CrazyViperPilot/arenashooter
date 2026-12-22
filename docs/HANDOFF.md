@@ -1,16 +1,18 @@
-# ArenaShooter — Handoff (status 2026-12-20)
+# ArenaShooter — Handoff (status 2026-12-22)
 
 Private hobby project of the owner: a fast VR arena shooter for **Meta Quest 3**, built as a **WebXR app (three.js + Vite + TypeScript)** for the Quest Browser. No public release, no store, no marketing. Load times of 1–5 s are fine; in-match frame rate (72–90 Hz, no hitches) matters.
 
-This file is the entry point for an agent taking over. Read it fully, then the documents in the order given below.
+Working rules for every agent, including parallel work, are in [`AGENTS.md`](../AGENTS.md); read that first. This file holds the current state, the remaining budgets and the open work. Then read the documents below as your task needs them.
 
 ## 1. Where things are
 
 | What | Where | Status |
 |---|---|---|
-| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets incl. §2.7 measured numbers, §4 interfaces, §11 testing) | Updated to the code as of 2026-12-20 (README/architecture pass). The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
-| Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.4 done, T5.5 + T5.R open. "Playtest notes" holds every review's findings. |
-| Actual APIs and deviations per task | `docs/INTEGRATION_NOTES.md` | Per-task change log, up to date through T5.4. |
+| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets, §4 interfaces, §9 art direction and arenas, §11 testing) | §9 covers graphics packages 1–7. §2.7 is the historical M5 measurement; current numbers are in §3 below. The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
+| Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.5 done, T5.R open. Graphics packages 1–7 done on the desktop. "Playtest notes" holds every review's findings. |
+| Actual APIs and deviations per task | `docs/INTEGRATION_NOTES.md` | Per-task change log of M1–M5 (history). New work is logged in `docs/work/`. |
+| Work in progress and per-branch notes | `docs/work/` | One note per branch, see its README. |
+| Graphics package reports (before / after, measurements, reproduction) | `docs/enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish` | Packages 1–7 in this order. |
 | This handoff | `docs/HANDOFF.md` | — |
 
 Code layout (details in ARCHITECTURE §3): `src/sim` (deterministic 60 Hz simulation, no DOM/random/time), `src/ai` (nav graph, A*, bot brains), `src/maps` (3 arenas + proto, builders, bake), `src/render` (renderer, level/bot/pickup views, effects, viewmodels), `src/xr`, `src/input`, `src/ui` (canvas-texture panels), `src/audio` (WebAudio engine, synthesized SFX, announcer), `src/app` (App, GameSession, AppAudio), `src/debug` (`window.__game` hook used by smoke/screenshot scripts), `src/config` (weapons, pickups, difficulty, settings, bot names/colours, announcer lines).
@@ -28,16 +30,31 @@ npm run screenshots                 # 11 PNGs → test-results/screenshots/
 npm run dev                         # https dev server with --host (open on the Quest via LAN IP)
 ```
 
-- Playwright/Chromium are pre-installed in the cloud container; scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`. `vite preview` refuses a second instance for the same project — kill leftover previews before smoke/screenshots.
+- Playwright/Chromium are pre-installed in the cloud container; scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`. `vite preview` refuses a second instance for the same project — stop your own leftover previews before smoke/screenshots. If port 4173 or 4195 is held by someone else's server, the script talks to that build, so check that the port is free first.
 - Balance sweep (slow, gated): `BALANCE_SWEEP=1 npx vitest run tests/balance/sweep.test.ts --disableConsoleIntercept`.
 - Long soak (slow, gated, ~1 min wall for 6 x 1800 s): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22: seed 1 clean on every arena (see §4.1 for other seeds).
-- Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` (and the working branch) deploy. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
-- Branch: work was developed on `claude/dreamy-dirac-b0e096`; `main` is at the same state. Commit per task, push, then fast-forward `main` when a step is verified.
+- Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` deploy. Settings → Pages → Source must be "GitHub Actions": with "Deploy from a branch" a second run (`pages build and deployment`) publishes the raw sources and races the real build. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
+- Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-20 on the last commit)
+## 3. Current state (verified 2026-12-22 on `002f913`)
 
-- 761 unit tests pass (9 gated skipped). Smoke passes on all arenas: draw calls 22–25 (peak 25; budget 80), triangles 29k–58k (budget 150k), shader programs constant 22 during a match, no geometry/texture growth.
+- Typecheck and build pass; 814 unit tests pass (9 gated skipped).
+- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 23–24 (peak 27 / 25 / 26 on foundry / reactor / spire), shader programs constant 24, no geometry / texture growth, no console or page errors.
+- `npm run test:lighting` passes (15 loads, 7 Nightmare bots, all presets): 30 / 34 / 30 draw calls, 68,796 / 73,778 / 56,052 triangles in Balanced and Quality (47,988 / 51,076 / 46,152 in Performance), texture payload up to 28.7 MB, no growth on reload.
+- `smoke --firefight --perf` and the long soak were not rerun for this update; last results are in `docs/arena-polish/README.md` and INTEGRATION_NOTES "Bot on the wrong level".
+- **Remaining budget. Shared by all parallel branches: re-measure after merging `main`, update this table when you change it.**
+
+  | Budget | Used | Left |
+  |---|---|---|
+  | Shader programs (24) | 24 in Balanced and Quality, 23 in Performance | **0**: a new material variant must replace or share an existing program |
+  | Static triangles SLAGWORKS (60,000 / 38,000 Performance) | 55,558 / 34,754 | 4,442 / 3,246 |
+  | Static triangles CRYO REACTOR | 59,394 / 36,708 | **606** / 1,292: replace or simplify, do not add |
+  | Static triangles VOID SPIRE | 40,838 / 30,938 | 19,162 / 7,062 |
+  | Weapon viewmodel triangles (1,500 each) | 1,304–1,496 | 4–196 |
+  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 35 peak, 75,354 peak, 28.7 MB | ample |
+
+  Static, viewmodel and peak match figures come from the package 7 report; only bot steering changed since.
 - Features done: VR lobby/match setup (arena, bots, difficulty, frag/time limit), 5 weapons with weapon wheel and quick-switch, pickups with respawn timers, jump pads, bots (nav graph, patrol/chase/strafe/item goals, 4 difficulties), kill feed, scoreboard, results with rematch, desktop fallback controls, Quest Touch controls (smooth locomotion, snap/smooth turn, comfort vignette, snap blink, seated mode, left-handed, recenter), stylized PBR arenas with baked lighting, effects, synthesized spatial audio + announcer, quality presets, colour-blind bot palette, settings persistence.
 - **Nothing has been tested on a real Quest 3.** All "feel" values (aim offset, haptics, audio levels, vignette, explosion brightness, pulse damage) are numeric guesses.
 
@@ -60,7 +77,7 @@ Remaining (all optional):
 `README.md` exists (controls, comfort, run on Quest, deploy, layout, debug params, credits). Optional left: CI smoke job in `static.yml`.
 
 ### 4.3 T5.R Final review (`[Opus-high]`)
-All checks green; ARCHITECTURE.md was brought up to the code on 2026-12-20 — re-check §4.17/§6.9/§10.1 (audio XR visibility) and §9 effects against the T5.4 changes; `GAME_VERSION` in `src/debug/debugHook.ts` still says `0.3.0-m3`; optionally drop the old working branch from `static.yml` triggers; move remaining ideas to TASKS "Backlog".
+All checks green; ARCHITECTURE.md was brought up to the code on 2026-12-20 — re-check §4.17/§6.9/§10.1 (audio XR visibility) and §9 effects against the T5.4 changes; `GAME_VERSION` in `src/debug/debugHook.ts` still says `0.3.0-m3`; move remaining ideas to TASKS "Backlog".
 
 ### 4.4 Needs the owner with a Quest 3 (cannot be done in the cloud)
 Collected in TASKS.md Playtest notes (M1–M4 "Pending (no headset)"). Short list:

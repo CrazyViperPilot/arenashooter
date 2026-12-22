@@ -10,6 +10,33 @@ export type Face = (slot: MatSlot, tint: Point, polygon: Point[], vertexTints?: 
 
 // Linear multipliers on package 3's existing steel, plate and lamp slots.
 const palette = {
+  // Gale temple: dressed stone, bronze and its patina, painted cloth and plaster on the neutral hazard slot, warm lamps
+  // and jade for the wind machinery. The dim rotor bronze sits on the unlit lamp slot, which carries the slow spin.
+  stone: ['wall', [1, 1, 1]],
+  pale: ['wall', [1.24, 1.23, 1.2]],
+  shade: ['wall', [0.6, 0.57, 0.54]],
+  pave: ['floor', [0.66, 0.63, 0.6]],
+  paveLight: ['floor', [1.3, 1.28, 1.24]],
+  umber: ['wall', [0.34, 0.31, 0.3]],
+  bronze: ['metal', [1.2, 0.92, 0.62]],
+  gilt: ['metal', [2.4, 1.95, 1.1]],
+  verdigris: ['metal', [0.42, 1.0, 1.62]],
+  gunmetal: ['dark', [1, 1, 1]],
+  soot: ['dark', [0.4, 0.4, 0.42]],
+  jade: ['accent', [1, 1, 1]],
+  jadeDim: ['accent', [0.42, 0.46, 0.5]],
+  jadeHot: ['accent', [1.5, 1.35, 1.5]],
+  sunlamp: ['trim', [1.5, 1.42, 1.28]],
+  rotor: ['trim', [0.3, 0.36, 0.5]],
+  rotorEdge: ['trim', [0.9, 0.86, 0.82]],
+  rotorLight: ['trim', [0.42, 0.5, 0.68]],
+  stream: ['trim', [0.55, 0.95, 1.9]],
+  ochreCloth: ['hazard', [1.75, 1.18, 0.3]],
+  indigo: ['hazard', [0.3, 0.52, 1.25]],
+  oxblood: ['hazard', [1.02, 0.3, 0.3]],
+  ivory: ['hazard', [1.95, 1.85, 1.6]],
+  basalt: ['hazard', [0.3, 0.3, 0.31]],
+  water: ['hazard', [0.3, 0.72, 0.98]],
   // Spire inlays. The accent material also carries the cool edge paint.
   nickel: ['metal', [2.85, 2.8, 2.45]],
   slate: ['metal', [0.42, 0.53, 0.72]],

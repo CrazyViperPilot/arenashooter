@@ -13,6 +13,7 @@ export interface PrimBase {
   edgeGlow?: boolean; // builder adds emissive 'trim' strips along the top outer edges
   skirt?: MatSlot; // box sides and underside, stair risers and stringers. Collision uses mat.
   roomFace?: RampDir | '-y' | '+y'; // sealed shell boxes only. Keep the whole brush for movement and AO.
+  cell?: number; // coarsens the light grid of this prim by a factor, for large quiet faces such as high ceilings
   uvScale?: number; // texture metres per repeat, default 2
 }
 export interface BoxPrim extends PrimBase {
@@ -44,6 +45,7 @@ export interface MapDef {
   theme: ThemeId;
   bounds: { min: Vec3T; max: Vec3T }; // all geometry inside; grid extent
   killY: number; // below → 'void' death
+  minimapTop?: number; // menu thumbnail: prims starting at or above this height (roof slabs, lintels) are left out
   prims: Prim[];
   spawns: SpawnDef[]; // ≥ 8 (proto ≥ 4)
   dummySpots?: SpawnDef[]; // debug target dummies (proto)

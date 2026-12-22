@@ -99,7 +99,8 @@ export function buildMinimap(map: MapDef, size: number, opts: MinimapOptions = {
 
   const boundsArea = (map.bounds.max[0] - map.bounds.min[0]) * (map.bounds.max[2] - map.bounds.min[2]);
   const visible = map.prims.filter(
-    (pr) => pr.visible !== false && !(botOf(pr) >= CEILING_MIN_HEIGHT && areaOf(pr) > boundsArea * CEILING_AREA_FRACTION),
+    (pr) => pr.visible !== false && botOf(pr) < (map.minimapTop ?? Infinity) &&
+      !(botOf(pr) >= CEILING_MIN_HEIGHT && areaOf(pr) > boundsArea * CEILING_AREA_FRACTION),
   );
   let maxTop = 1;
   for (const pr of visible) maxTop = Math.max(maxTop, topOf(pr));

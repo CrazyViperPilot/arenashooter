@@ -26,6 +26,7 @@ for (const map of ['foundry', 'reactor', 'spire', 'temple']) {
     shots.push({ name: map + '-' + distance, map, count: 3, distance, fov: 75, range: true });
   }
 }
+shots.push({ name: 'temple-colorblind', map: 'temple', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 
 const server = await createServer({ configFile: false, server: { host: '127.0.0.1', port: 4196, hmr: false } });
 let browser;
@@ -58,7 +59,11 @@ try {
         level?.dispose();
         gr.setEnvironment(THEMES[map]);
         level = new LevelView(MAPS[map]);
-        if (map === 'temple') level.group.rotation.y = Math.PI / 2; // its only 25 m lane runs along x, the cameras look along z
+        if (map === 'temple') { // its only 25 m lane runs along x, the cameras look along z; level matrices are frozen
+          level.group.rotation.y = Math.PI / 2;
+          level.group.updateMatrix();
+          level.group.updateMatrixWorld(true);
+        }
         gr.scene.add(level.group);
         gr.environment.ensureEnvMap(gr.renderer);
         gr.scene.onBeforeRender = () => {}; // freeze animated level trim at t=0
@@ -67,7 +72,7 @@ try {
         foundry: range ? [0, 0, -12] : [0, 0, 11.5],
         reactor: range ? [18.5, 4, -12] : [0, 4, -18.5],
         spire: range ? [17.45, 0, -12] : [18.4, 0, -10.6],
-        temple: range ? [1.8, 0, -12] : [1.2, 0, -12],
+        temple: range ? [1.5, 0, -12] : [0.2, 0, -12],
       }[map];
       setBotPalette(patterns ? 'colorblind' : 'standard', map);
       const actors = Array.from({ length: count }, (_, i) => {

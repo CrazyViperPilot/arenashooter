@@ -1,5 +1,6 @@
 // A bot must notice that its path no longer leads anywhere: it ended without the item (carried past it in the air), or
-// the way along a walk link is barred (knocked off the side of a ramp, a skip-ahead across a ledge) (ARCHITECTURE §8.5).
+// the way along a walk link is barred (knocked off the side of a ramp, a skip-ahead across a ledge), or a jump pad threw
+// it off a drop link (ARCHITECTURE §8.5).
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { BotBrain } from '../../src/ai/BotBrain';
@@ -21,12 +22,12 @@ type V3 = [number, number, number];
 interface Scene { world: World; nav: NavGraph; bot: Actor; brain: BotBrain; tick: () => void }
 
 /** One nightmare bot, one light armour, no enemy. */
-function scene(prims: Prim[], spawn: V3, armor: V3): Scene {
+function scene(prims: Prim[], spawn: V3, armor: V3, jumpPads: MapDef['jumpPads'] = []): Scene {
   const map: MapDef = {
     id: 'proto', name: 'TEST', description: 'repath test', theme: 'grey',
     bounds: { min: [-30, -10, -30], max: [30, 20, 30] }, killY: -20,
     prims, spawns: [{ pos: spawn, yawDeg: 0 }], pickups: [{ kind: 'armorLight', pos: armor }],
-    jumpPads: [], lights: [], recommendedBots: [1, 3],
+    jumpPads, lights: [], recommendedBots: [1, 3],
   };
   const col = new CollisionWorld(buildColliders(map));
   const nav = generateNavGraph(map, col);
@@ -159,5 +160,40 @@ describe('a walk link whose way is barred', () => {
     expect(pos(top).y).toBeCloseTo(0.9, 1);
     expect(pos(skipTo(near(-1, 0, -4), top)).y).toBeLessThan(0.9 - 0.45); // over the ramp, not up the edge
     expect(pos(skipTo(near(-3, 0, 6.5), near(4.5, 0.9, 6.5))).y).toBeCloseTo(0.9, 1);
+  });
+});
+
+describe('a drop link that ends on a jump pad', () => {
+  it('is given up when the pad throws the bot: it flies on, plans again and does not bounce on the pad', () => {
+    // From the deck (y 3) the way down leads onto the pad, which throws straight up to the balcony beside it.
+    const s = scene([
+      box([-12, -1, -8], [12, 0, 8], 'floor'),
+      box([-12, 2.5, -8], [-4, 3, 8], 'metal'),
+      box([0, 5.5, -8], [12, 6, 8], 'metal'),
+    ], [-8, 3, 0], [-10, 0, 0], [{ pos: [-2.5, 0, 0], target: [2, 6, 0], apex: 2, radius: 0.9 }]);
+    const pad = s.nav.links.find((l) => l.kind === 'pad')!;
+    const drop = s.nav.links.find((l) => l.kind === 'drop' && l.to === pad.from)!;
+    const from = s.nav.nodes[drop.from]!.pos;
+    const f = new PathFollower();
+    f.set([drop.from, drop.to], [drop.id], s.world.time);
+    const out = createSteerOut();
+    put(s.bot, from.x, from.y, from.z);
+    s.bot.grounded = true;
+    f.steer(s.bot, s.world, s.nav, out);
+    expect(out.hold || out.lost).toBe(false);
+    // Thrown on contact, before the drop counts as landed.
+    put(s.bot, -2.5, 0.3, 0);
+    s.bot.grounded = false;
+    s.bot.padLockUntil = s.world.time + 0.35;
+    f.steer(s.bot, s.world, s.nav, out);
+    expect(out.hold).toBe(true);
+    expect(out.lost).toBe(false);
+    s.bot.padLockUntil = s.world.time - 0.01;
+    f.steer(s.bot, s.world, s.nav, out);
+    expect(out.hold).toBe(true); // still in flight
+    put(s.bot, 2, 6, 0);
+    s.bot.grounded = true;
+    f.steer(s.bot, s.world, s.nav, out);
+    expect(out.lost).toBe(true);
   });
 });

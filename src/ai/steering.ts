@@ -3,7 +3,7 @@
 //
 // Link recipes (NavGraph.ts header): walk → steer to `to`, lost when off the link's line with the straight way to `to`
 // barred; drop → wish speed ≤ link.speed, push past the ledge (`action`) along the link once within 0.3 m of `to`
-// horizontally while still above it, ledge safety off, lost like a walk link; jump →
+// horizontally while still above it, ledge safety off, lost like a walk link and after a jump pad at `to` threw it; jump →
 // wish speed ≤ link.speed, press jump within JUMP_TAKEOFF_RADIUS of `action` or once past it, steer to `to`; pad →
 // walk onto the pad centre, then zero input until grounded again (landing at `to`).
 import { Vector3 } from 'three';
@@ -297,6 +297,16 @@ export class PathFollower {
       }
       case 'drop': {
         out.safetyOff = true;
+        // The drop ends on a jump pad, which throws the bot before it lands: steering back to `to` would mean bouncing
+        // on the pad for good. Fly where the pad sends it and plan again from there.
+        if (actor.padLockUntil > time) this.launched = true;
+        if (this.launched) {
+          out.hold = true;
+          out.committed = true;
+          setDir(out, 0, 0, 0);
+          if (actor.grounded && time >= actor.padLockUntil) out.lost = true;
+          return;
+        }
         const above = p.y - to.y > STEP_HEIGHT;
         if (!above || !actor.grounded) out.committed = true;
         const mag = Math.min(1, link.speed / maxSpeed);

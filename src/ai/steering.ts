@@ -76,7 +76,7 @@ export interface SteerOut {
   hold: boolean; // pad flight: zero input
   committed: boolean; // drop / jump / pad in progress: combat movement must not override
   done: boolean; // path finished (or none)
-  lost: boolean; // far off the path / bad landing: request a new path
+  lost: boolean; // far off the path / on another level / bad landing: request a new path
 }
 
 export function createSteerOut(): SteerOut {
@@ -338,6 +338,8 @@ export class PathFollower {
         }
         setDir(out, gx - p.x, gz - p.z, 1);
         if (d > 0.2 && distToSegmentXZ(p, from, to) > OFF_PATH_DISTANCE) out.lost = true;
+        // Standing on another level (fell off a balcony): `to` is right above / below and can never be reached.
+        else if (actor.grounded && (p.y < Math.min(from.y, to.y) - ARRIVE_DY || p.y > Math.max(from.y, to.y) + ARRIVE_DY)) out.lost = true;
       }
     }
   }
@@ -373,9 +375,12 @@ export class StuckDetector {
     return time - this.anchorTime;
   }
 
-  /** `wantsMove` = the bot asks for movement this tick. Returns the action to take now (each escalation once). */
-  update(pos: Vector3, time: number, wantsMove: boolean): StuckAction {
-    const dx = pos.x - this.anchor.x, dy = pos.y - this.anchor.y, dz = pos.z - this.anchor.z;
+  /**
+   * `wantsMove` = the bot asks for movement this tick. Returns the action to take now (each escalation once). Height
+   * counts as progress only where the bot stands: a jump on the spot (STUCK_JUMP: 0.8 m) must not restart the clock.
+   */
+  update(pos: Vector3, time: number, wantsMove: boolean, grounded = true): StuckAction {
+    const dx = pos.x - this.anchor.x, dy = grounded ? pos.y - this.anchor.y : 0, dz = pos.z - this.anchor.z;
     if (!wantsMove || dx * dx + dy * dy + dz * dz >= 0.25) {
       this.reset(pos, time);
       return STUCK_NONE;

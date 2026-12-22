@@ -2,6 +2,7 @@
 // walkway over the void that must not be cut), the final approach to an off-node point, and stuck escalation.
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { BotManager } from '../../src/ai/BotManager';
 import { generateNavGraph } from '../../src/ai/navgraph/generate';
 import type { NavGraph } from '../../src/ai/navgraph/NavGraph';
 import {
@@ -16,6 +17,7 @@ import { box, ramp } from '../../src/maps/helpers';
 import type { MapDef, Prim } from '../../src/maps/MapDef';
 import type { Actor } from '../../src/sim/Actor';
 import { CollisionWorld } from '../../src/sim/collision/CollisionWorld';
+import type { GameEvent } from '../../src/sim/events';
 import { World } from '../../src/sim/World';
 
 function arena(prims: Prim[]): MapDef {
@@ -205,5 +207,128 @@ describe('StuckDetector', () => {
     }
     for (let i = 91; i <= 400; i++) expect(s.update(pos, i / 60, false)).toBe(STUCK_NONE);
     expect(s.stuckFor(400 / 60)).toBe(0);
+  });
+
+  // Real movement: the bot runs into a wall and every STUCK_JUMP is a real 0.8 m jump on the spot.
+  it('its own jumps on the spot are not progress: repath and new goal still follow', () => {
+    const { world, bot } = rig([box([-5, -1, -5], [5, 0, 5], 'floor'), box([1, 0, -5], [2, 6, 5], 'wall')], 0.7, 0, 0);
+    const s = new StuckDetector();
+    s.reset(bot.pos, world.time);
+    const t0 = world.time;
+    const at: Partial<Record<StuckAction, number>> = {};
+    let apex = 0;
+    for (let i = 0; i < 5 / SIM_DT; i++) {
+      const action = s.update(bot.pos, world.time, true, bot.grounded);
+      if (action !== STUCK_NONE) at[action] ??= world.time - t0;
+      bot.cmd.moveYaw = yawOf(1, 0);
+      bot.cmd.moveForward = 1;
+      bot.cmd.jumpPressed = action === STUCK_JUMP;
+      world.step();
+      apex = Math.max(apex, bot.pos.y);
+    }
+    expect(apex).toBeGreaterThan(0.7); // the jump rises past the 0.5 m progress radius
+    expect(at[STUCK_JUMP]).toBeCloseTo(1, 1);
+    expect(at[STUCK_REPATH]).toBeCloseTo(2, 1);
+    expect(at[STUCK_NEW_GOAL]).toBeCloseTo(4, 1);
+  });
+
+  it('height counts once the bot stands on it (jumped onto a crate), horizontal travel also in the air', () => {
+    const s = new StuckDetector();
+    s.reset(new Vector3(), 0);
+    s.update(new Vector3(0.1, 0.7, 0), 0.9, true, false);
+    expect(s.stuckFor(0.9)).toBeCloseTo(0.9, 5);
+    s.update(new Vector3(0.2, 0.6, 0), 0.95, true, true);
+    expect(s.stuckFor(0.95)).toBe(0);
+    s.update(new Vector3(0.8, 1.2, 0), 1.5, true, false);
+    expect(s.stuckFor(1.5)).toBe(0);
+  });
+});
+
+describe('knocked off an upper level', () => {
+  // A deck 4 m above the floor (open underneath), reached only by the ramp on its +x end; the item lies at the far end.
+  const DECK: Prim[] = [
+    box([-15, -1, -8], [15, 0, 8], 'floor'),
+    box([-14, 3.6, -2], [5, 4, 2], 'grate'),
+    ramp([5, 0, -2], [13, 4, 2], '-x', 'metal'),
+    box([5, 0, -2.4], [13, 6, -2], 'wall'), // cheeks: the ramp is entered at its foot only
+    box([5, 0, 2], [13, 6, 2.4], 'wall'),
+  ];
+
+  it('a walk link is lost when the bot stands a level below it, not on the ramp or during a jump', () => {
+    const r = rig(DECK, 4, 4, 0);
+    const link = r.nav.links.find((l) => l.kind === 'walk' &&
+      Math.abs(r.nav.nodes[l.from]!.pos.y - 4) < 0.1 && Math.abs(r.nav.nodes[l.to]!.pos.y - 4) < 0.1)!;
+    const f = new PathFollower();
+    f.set([link.from, link.to], [link.id], r.world.time);
+    const out = createSteerOut();
+    const from = r.nav.nodes[link.from]!.pos;
+    const lostAt = (y: number, grounded: boolean): boolean => {
+      r.bot.pos.set(from.x, y, from.z);
+      r.bot.grounded = grounded;
+      f.steer(r.bot, r.world, r.nav, out);
+      return out.lost;
+    };
+    expect(lostAt(4, true)).toBe(false);
+    expect(lostAt(4.8, false)).toBe(false); // jumping
+    expect(lostAt(1, false)).toBe(false); // still falling: decided on landing
+    expect(lostAt(0, true)).toBe(true);
+
+    // Walking the whole ramp up and along the deck never loses the path.
+    const climb = rig(DECK, 14, 0, 0);
+    const g = new PathFollower();
+    const nodes: number[] = [], links: number[] = [];
+    expect(climb.nav.findPath(climb.nav.nearest(climb.bot.pos), climb.nav.nearest(new Vector3(-12, 4, 0)), nodes, links)).toBe(true);
+    g.set(nodes, links, climb.world.time);
+    for (let t = 0; t < 12 / SIM_DT; t++) {
+      g.steer(climb.bot, climb.world, climb.nav, out);
+      expect(out.lost).toBe(false);
+      if (out.done) break;
+      climb.bot.cmd.moveYaw = yawOf(out.dirX, out.dirZ);
+      climb.bot.cmd.moveForward = out.speed;
+      climb.world.step();
+    }
+    expect(out.done).toBe(true);
+    expect(climb.bot.pos.y).toBeCloseTo(4, 1);
+  });
+
+  it('a bot that falls off the deck mid-route plans a new route and still fetches its item', () => {
+    const map: MapDef = { ...arena(DECK), spawns: [{ pos: [3, 4, 0], yawDeg: 90 }], pickups: [{ kind: 'armorLight', pos: [-12, 4, 0] }] };
+    const col = new CollisionWorld(buildColliders(map));
+    const nav = generateNavGraph(map, col);
+    const world = new World(map, col, validateMatchConfig({ ...DEFAULT_MATCH, botCount: 1, spectate: true, difficulty: 'nightmare' }));
+    const bots = new BotManager(world, nav, 'nightmare', 1);
+    const bot = bots.addBots(1)[0]!;
+    const brain = bots.brainOf(bot.id)!;
+    world.start();
+    const events: GameEvent[] = [];
+    const tick = (): void => {
+      bots.update();
+      world.step();
+      events.length = 0;
+      world.drainEvents(events);
+      bots.onEvents(events);
+    };
+    const until = (seconds: number, ok: () => boolean): number => {
+      for (let i = 0; i < seconds / SIM_DT; i++) {
+        if (ok()) return i * SIM_DT;
+        tick();
+      }
+      return ok() ? seconds : Infinity;
+    };
+    // Under way along the deck to the item, more than one link to go ...
+    expect(until(90, () => brain.goalPickup === 0 && brain.follower.remaining >= 2 && bot.grounded && bot.pos.x < 1 && bot.pos.y > 3.9)).toBeLessThan(90);
+    // ... then on the floor right below the node it was heading for (4 m up: arriving there is impossible).
+    const next = nav.nodes[brain.follower.nextNode()]!.pos;
+    expect(next.y).toBeCloseTo(4, 1);
+    bot.pos.set(next.x, 0, next.z);
+    bot.prevPos.copy(bot.pos);
+    bot.lastFreePos.copy(bot.pos);
+    bot.vel.set(0, 0, 0);
+    const requests = brain.metrics.pathRequests;
+    expect(until(1, () => brain.metrics.pathRequests > requests)).toBeLessThan(0.5);
+    // The only way back is the ramp behind it: real progress on the new route, then the item.
+    expect(until(5, () => bot.pos.x > 4)).toBeLessThan(5);
+    expect(until(15, () => bot.armor > 0)).toBeLessThan(15);
+    expect(bot.pos.y).toBeCloseTo(4, 1);
   });
 });

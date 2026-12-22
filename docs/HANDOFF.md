@@ -30,7 +30,7 @@ npm run dev                         # https dev server with --host (open on the 
 
 - Playwright/Chromium are pre-installed in the cloud container; scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`. `vite preview` refuses a second instance for the same project — kill leftover previews before smoke/screenshots.
 - Balance sweep (slow, gated): `BALANCE_SWEEP=1 npx vitest run tests/balance/sweep.test.ts --disableConsoleIntercept`.
-- Long soak (slow, gated, ~1 min wall for 6 x 1800 s): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-20: clean except one reactor 4.5 s stuck (see §4.1).
+- Long soak (slow, gated, ~1 min wall for 6 x 1800 s): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22: seed 1 clean on every arena (see §4.1 for other seeds).
 - Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` (and the working branch) deploy. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
 - Branch: work was developed on `claude/dreamy-dirac-b0e096`; `main` is at the same state. Commit per task, push, then fast-forward `main` when a step is verified.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
@@ -52,7 +52,7 @@ Done (details in INTEGRATION_NOTES "T5.4", dated note in TASKS "Playtest notes")
 5. Wall panels: `wall` / `dark` slots repeat every 4 m (`getWideTexture`).
 6. Desktop flow sweep (compact, via `__game`, 3 presets x 5 cycles, rematch included): clean. The menu cards themselves are not scripted.
 Remaining (all optional):
-- Reactor continuous soak seed 1, t = 744.6 s, bot 3 pinned at (-17.6, 0, -9.5) for 4.5 s+ after a drop (the one red assertion of `SOAK=1 ... soak.test.ts`; the brain escapes). `StuckDetector` counts its own jump as progress (3-D distance): see INTEGRATION_NOTES T5.4 "Open from the soak".
+- Bots pinned > 4.5 s: the reactor case (seed 1, t = 744.6 s, bot 3) is fixed, see INTEGRATION_NOTES "Bot on the wrong level". Other soak seeds still show two rarer, different cases (retreat / seekItem goal flicker on spire, drop link next to a wall on foundry), listed there.
 - Explosion / panel / loudness values are guesses until a Quest session (the screenshots were looked at on desktop only).
 - Lobby card text truncation (from the T5.1 follow-ups) was not looked at.
 

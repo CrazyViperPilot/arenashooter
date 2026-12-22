@@ -799,7 +799,7 @@ export class BotBrain {
 
     // Stuck escalation (§8.5).
     if (!frozen && !hold) {
-      let action = this.stuck.update(a.pos, now, wantMag > 0.2);
+      let action = this.stuck.update(a.pos, now, wantMag > 0.2, a.grounded);
       if (action === STUCK_NONE && this.moveMode === 'hold' && this.stuck.stuckFor(now) >= HOLD_RELOCATE_STUCK) {
         // Strafing in place (a ledge keeps flipping the strafe, a crate pins one side): walk somewhere else, shooting.
         action = STUCK_NEW_GOAL;

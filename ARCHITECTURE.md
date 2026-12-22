@@ -3,7 +3,9 @@
 Game title **ArenaShooter** (repo/package `arenashooter`; the title lives in `GAME_TITLE` in src/core/types.ts). Private hobby project for the owner only — no public release, store listing or marketing work.
 A fast, single-player VR arena shooter (deathmatch vs. bots) for **Meta Quest 3**, running as a **WebXR app in the Quest Browser**, with a full desktop fallback (mouse + keyboard) used for development and headless tests.
 
-**Status (2026-12-20): this document now reflects the code as of 2026-12-20** (M1–M5 implemented; file names, signatures and numbers were checked against `src/`). `docs/INTEGRATION_NOTES.md` is the per-task change log: it records, task by task, why and when something deviated from the original design; its content is folded in below, so read it only for history and rationale. Where the two differ, the code wins. Areas the bug-bash task (T5.4) may still change (explosion and glow comfort caps, SFX loudness, audio / visibility handling in XR) are described generically; check the code for exact numbers there. Nothing has been tested on a real Quest 3 yet; all "feel" values (aim offset, haptics, loudness, vignette, explosion brightness) are guesses.
+Working rules for agents are in `AGENTS.md`, the current state in `docs/HANDOFF.md`.
+
+**Status: this document reflects the code as of 2026-12-20** (M1–M5 implemented), **with the module layout and §9 updated for graphics packages 1–7 (2026-12-22)** (file names, signatures and numbers were checked against `src/`). `docs/INTEGRATION_NOTES.md` is the per-task change log: it records, task by task, why and when something deviated from the original design; its content is folded in below, so read it only for history and rationale. Where the two differ, the code wins. Areas the bug-bash task (T5.4) may still change (explosion and glow comfort caps, SFX loudness, audio / visibility handling in XR) are described generically; check the code for exact numbers there. Nothing has been tested on a real Quest 3 yet; all "feel" values (aim offset, haptics, loudness, vignette, explosion brightness) are guesses.
 
 Originally this document was the contract for all implementation agents: file names, type names, function signatures and numbers in here are binding, and a contract change goes into this file in the same commit as the code change.
 
@@ -208,6 +210,10 @@ src/
     builders/colliders.ts    MapDef → Brush[].
     builders/geometry.ts     MapDef → merged BufferGeometry per MatSlot (uv, normals, vertex colours, edge glow).
     builders/bake.ts         Vertex lighting / AO bake into vertex colours.
+    builders/steelwork.ts    Shared low-poly fabrication tools (Frame, faces, finishes) that write into the level streams.
+    builders/foundry*.ts     SLAGWORKS visuals: Details (entry), Plant (furnace, exhaust, cooling, cargo), Structure.
+    builders/reactor*.ts     CRYO REACTOR visuals: Details (entry), Core, Sectors.
+    builders/spire*.ts       VOID SPIRE visuals: Details (entry), Forge, Stations, Parts (shared pieces).
   render/
     Renderer.ts              GameRenderer: WebGLRenderer, scene, camera, quality, stats, precompile.
     themes.ts                Theme table per ThemeId (palette, fog, lights, material specs).
@@ -290,9 +296,17 @@ scripts/
   smoke.mjs                  Headless Playwright smoke test (§11.2).
   gen-announcer.mjs          Offline announcer clip generation (espeak-ng + ffmpeg).
   screenshots.mjs            Headless per-arena screenshots (11 PNGs) for visual review.
+  lighting-screenshots.mjs   Fixed cameras in the game renderer: arenas, weapons, pickups (label, preset, shot, map filters).
+  lighting-budget.mjs        `npm run test:lighting`: 15 loads with 7 bots, asserts draw calls, triangles, programs, texture bytes, no growth.
+  lighting-benchmark.mjs     Compares with a reference checkout: layout equality (`--check-layout`) and build times.
+  bot-screenshots.mjs        Fixed enemy poses.
+  animation-screenshots.mjs  Fixed-step enemy animation sequences.
+  polish-match.mjs           Match captures from the production build, all weapons.
+  spire-match.mjs            Match captures of VOID SPIRE.
+  spire-soak.mjs             Five-minute bot simulation compared tick by tick with a reference checkout.
 public/audio/announcer/*.ogg Generated announcer clips (27 files, Ogg Opus, mono, 36 kbps, ≈ 131 KB).
 tests/                       Vitest, mirrors src/ (tests/sim/…, tests/ai/…, tests/balance/… incl. gated soak / sweep), environment "node".
-docs/                        HANDOFF.md (state, open work), INTEGRATION_NOTES.md (per-task change log).
+docs/                        HANDOFF.md (state, open work), INTEGRATION_NOTES.md (M1–M5 change log), work/ (one note per branch), one report folder per graphics package.
 .github/workflows/static.yml Typecheck + test + build → GitHub Pages on push to main (§12).
 ```
 
@@ -1486,7 +1500,7 @@ ambience loops (stereo, slow random gain/filter modulation)                ─�
 
 ## 11. Testing strategy
 
-### 11.1 Unit tests (Vitest, `tests/**/*.test.ts`, environment `node`; 768 tests pass, 9 gated ones skipped after graphics package 1)
+### 11.1 Unit tests (Vitest, `tests/**/*.test.ts`, environment `node`; current counts in `docs/HANDOFF.md` §3)
 | Area | Tests |
 |---|---|
 | core | FixedStepper (tick counts for 72/90 Hz frame sequences, max steps, alpha range), Rng determinism + distribution sanity, EventBus (typed subscribe/unsubscribe), Pool/RingBuffer |

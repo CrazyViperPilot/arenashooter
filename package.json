@@ -14,7 +14,6 @@
     "screenshots": "node scripts/screenshots.mjs",
     "screenshots:bots": "node scripts/bot-screenshots.mjs",
     "screenshots:animations": "node scripts/animation-screenshots.mjs",
-    "screenshots:combat": "node scripts/combat-fx.mjs",
     "screenshots:lighting": "node scripts/lighting-screenshots.mjs",
     "test:lighting": "node scripts/lighting-budget.mjs"
   },

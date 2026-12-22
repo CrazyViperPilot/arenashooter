@@ -142,8 +142,8 @@ git worktree add --detach ../arena-reference 002f913
 cp scripts/combat-fx.mjs ../arena-reference/scripts/
 
 (cd ../arena-reference && npm run build && node scripts/combat-fx.mjs before)
-npm run build && npm run screenshots:combat -- after
-npm run screenshots:combat -- after-diag --diag --scenes=fire-rocket   # Ebenen einzeln
+npm run build && node scripts/combat-fx.mjs after
+node scripts/combat-fx.mjs after-diag --diag --scenes=fire-rocket   # Ebenen einzeln
 
 node scripts/combat-fx-gallery.mjs ../arena-reference/test-results/combat-fx/before test-results/combat-fx/after
 

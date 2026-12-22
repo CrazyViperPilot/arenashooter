@@ -17,7 +17,6 @@ Die Notiz entstand nachträglich: `AGENTS.md` kam erst nach Beginn der Arbeit in
 ## Änderungen an gemeinsam genutzten Dateien
 - `src/app/GameSession.ts`: Mündungsquellen für Spieler und Bots, `fx.sync` läuft jetzt nach `botViews.update` und `viewmodel.update`.
 - `src/debug/debugHook.ts`: zusätzlich `poseHand`.
-- `package.json`: Skript `screenshots:combat`.
 
 ## Ergebnis und Hinweise für andere
 - `fx.sync` muss nach Viewmodel und Bots laufen, weil Effekte an der gezeichneten Mündung nach dem Rückstoß hängen.

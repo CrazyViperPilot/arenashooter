@@ -1,8 +1,8 @@
-// Arena 4 - GALE TEMPLE (ARCHITECTURE §9.6): an old wind temple rebuilt as a turbine station.
+// Arena 4 - GALE TEMPLE (ARCHITECTURE §9.7): an old wind temple rebuilt as a turbine station.
 // Four corner rooms, four ring corridors, four short halls ("stubs") and a central hall. +x east, -z north.
 // Levels: ground 0, galleries and catwalks 4.5, high platform and its bridges 9.
 //
-//     [NW]====N====[NE]     rooms 12 x 12 m, 12 m high       NE / SW: tall machine, stairs to the gallery
+//     [NW]====N====[NE]     rooms 12 x 12 m, 12 m high       NE / SW: tall machine; every room has stairs to its gallery
 //      ||     |     ||      ring corridors 5 m, 10.5 m high  NW / SE: round plinth under a hanging body
 //      W --[HALL]-- E       stubs 6 m wide                   E / W stub: stairs 4.5 -> 9 above the long sight line
 //      ||     |     ||      hall 15 x 15 m, 16 m high        N / S stub: catwalk beside the flight lane

@@ -351,6 +351,13 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Record [paired time sequences, measurements and test results](docs/combat-fx/README.md) for all three arenas.
 - [ ] On Quest 3, check effect brightness, near explosions and both hands in stereo, and sustained 72 Hz Balanced / 90 Hz Performance with seven bots.
 
+## Arena 4 — GALE TEMPLE
+
+- [x] Build the playable temple: four rooms, tall two-level corridors, central hall, twelve commissioned updrafts. Verify symmetry, pad-free access, flights, head clearance, navigation and bot usage with tests.
+- [x] Add masonry, room machines, daylight bake, wind animation, ambience and bot palettes within 55,000 / 35,000 static triangles, eight draw calls and the 24 shared programs. Keep geometry and bake of the other arenas bit-identical.
+- [x] Four visual passes, menu cards for four and five arenas. Record [captures, measurements and bot usage](docs/gale-temple/README.md).
+- [ ] On Quest 3, check frame rate with seven bots, comfort of the ring flights (9.9 m/s), brightness, jade against health pickups and the rail beam, and the ambience.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

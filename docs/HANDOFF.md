@@ -8,16 +8,16 @@ Working rules for every agent, including parallel work, are in [`AGENTS.md`](../
 
 | What | Where | Status |
 |---|---|---|
-| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets, §4 interfaces, §9 art direction and arenas, §11 testing) | §9 covers graphics packages 1–8. §2.7 is the historical M5 measurement; current numbers are in §3 below. The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
+| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets, §4 interfaces, §9 art direction and arenas, §11 testing) | §9 covers graphics packages 1–8 and GALE TEMPLE (§9.7). §2.7 is the historical M5 measurement; current numbers are in §3 below. The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
 | Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.5 done, T5.R open. Graphics packages 1–8 done on the desktop. "Playtest notes" holds every review's findings. |
 | Actual APIs and deviations per task | `docs/INTEGRATION_NOTES.md` | Per-task change log of M1–M5 (history). New work is logged in `docs/work/`. |
 | Work in progress and per-branch notes | `docs/work/` | One note per branch, see its README. |
-| Graphics package reports (before / after, measurements, reproduction) | `docs/enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish`, `combat-fx` | Packages 1–8 in this order. |
+| Graphics package reports (before / after, measurements, reproduction) | `docs/enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish`, `combat-fx`, `gale-temple` | Packages 1–8 in this order, then arena 4. |
 | This handoff | `docs/HANDOFF.md` | — |
 
-Code layout (details in ARCHITECTURE §3): `src/sim` (deterministic 60 Hz simulation, no DOM/random/time), `src/ai` (nav graph, A*, bot brains), `src/maps` (3 arenas + proto, builders, bake), `src/render` (renderer, level/bot/pickup views, effects, viewmodels), `src/xr`, `src/input`, `src/ui` (canvas-texture panels), `src/audio` (WebAudio engine, synthesized SFX, announcer), `src/app` (App, GameSession, AppAudio), `src/debug` (`window.__game` hook used by smoke/screenshot scripts), `src/config` (weapons, pickups, difficulty, settings, bot names/colours, announcer lines).
+Code layout (details in ARCHITECTURE §3): `src/sim` (deterministic 60 Hz simulation, no DOM/random/time), `src/ai` (nav graph, A*, bot brains), `src/maps` (4 arenas + proto, builders, bake), `src/render` (renderer, level/bot/pickup views, effects, viewmodels), `src/xr`, `src/input`, `src/ui` (canvas-texture panels), `src/audio` (WebAudio engine, synthesized SFX, announcer), `src/app` (App, GameSession, AppAudio), `src/debug` (`window.__game` hook used by smoke/screenshot scripts), `src/config` (weapons, pickups, difficulty, settings, bot names/colours, announcer lines).
 
-Arenas: SLAGWORKS (`foundry`), CRYO REACTOR (`reactor`), VOID SPIRE (`spire`); `proto` is a test map (debug only).
+Arenas: SLAGWORKS (`foundry`), CRYO REACTOR (`reactor`), VOID SPIRE (`spire`), GALE TEMPLE (`temple`); `proto` is a test map (debug only).
 
 ## 2. How to build, test and deploy
 
@@ -26,22 +26,22 @@ npm ci
 npm run typecheck && npm test && npm run build
 npm run smoke                       # headless Chromium, 90 s per arena with bots; asserts draw calls, programs constant (≤ 24), no leaks, no page errors
 npm run smoke -- --firefight --perf # 8 shooters + perf scenario
-npm run screenshots                 # 11 PNGs → test-results/screenshots/
+npm run screenshots                 # 14 PNGs → test-results/screenshots/
 npm run dev                         # https dev server with --host (open on the Quest via LAN IP)
 ```
 
 - Playwright/Chromium are pre-installed in the cloud container; scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`. `vite preview` refuses a second instance for the same project — stop your own leftover previews before smoke/screenshots. If port 4173 or 4195 is held by someone else's server, the script talks to that build, so check that the port is free first.
 - Balance sweep (slow, gated): `BALANCE_SWEEP=1 npx vitest run tests/balance/sweep.test.ts --disableConsoleIntercept`.
-- Long soak (slow, gated, ~1 min wall for 6 x 1800 s): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22, seeds 1-48: 285 of 288 runs clean (273 before the fixes for finished paths, barred walk links and drop links onto jump pads), see §4.1 for the rest. Chained runs of neighbouring seeds share matches (match seed = seed + 100 + match number).
+- Long soak (slow, gated, 8 x 1800 s: every arena continuous and chained): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22, seeds 1-48: 285 of 288 runs clean (273 before the fixes for finished paths, barred walk links and drop links onto jump pads), see §4.1 for the rest (three old arenas). GALE TEMPLE, 2026-12-22: 32 extra runs of 1800 s on Hard and Nightmare, none pinned. Chained runs of neighbouring seeds share matches (match seed = seed + 100 + match number).
 - Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` deploy. Settings → Pages → Source must be "GitHub Actions": with "Deploy from a branch" a second run (`pages build and deployment`) publishes the raw sources and races the real build. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-22 on graphics package 8 merged with `main` at `714d5d7`; budgets measured with `8b7f0e4`, the VR input commit after it changes no graphics)
+## 3. Current state (verified 2026-12-22 on branch `claude/kind-carson-2ftlxw` = `main` at `222c542` plus GALE TEMPLE)
 
-- Typecheck and build pass; 891 unit tests pass (9 gated skipped).
-- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 24–26 (peak 27 / 25 / 26 on foundry / reactor / spire), shader programs constant 24, no geometry / texture growth, no console or page errors.
-- `npm run test:lighting` passes (15 loads, 7 Nightmare bots, all presets): 30 / 34 / 31 draw calls, 68,842 / 73,756 / 56,078 triangles in Balanced and Quality (47,906 / 50,902 / 46,066 in Performance), texture payload up to 29.8 MB, no growth on reload.
+- Typecheck and build pass; 925 unit tests pass (11 gated skipped).
+- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 23–26 (peak 27 / 25 / 26 / 26 on foundry / reactor / spire / temple), shader programs constant 24, no geometry / texture growth, no console or page errors.
+- `npm run test:lighting` passes (20 loads, 7 Nightmare bots, all presets): 30 / 34 / 31 / 31 draw calls, 68,842 / 74,000 / 56,078 / 70,726 triangles in Balanced and Quality (47,906 / 51,120 / 46,066 / 51,122 in Performance), texture payload up to 30.3 MB, no growth on reload.
 - `npm run smoke -- --firefight --perf` passes with no dropped particles; event counts equal `main` at `8b7f0e4`, so package 8 leaves the simulation alone. Long soak and balance sweep: last run for the bot fixes, see INTEGRATION_NOTES "Two pinned bots".
 - **Remaining budget. Shared by all parallel branches: re-measure after merging `main`, update this table when you change it.**
 
@@ -51,8 +51,9 @@ npm run dev                         # https dev server with --host (open on the 
   | Static triangles SLAGWORKS (60,000 / 38,000 Performance) | 55,558 / 34,754 | 4,442 / 3,246 |
   | Static triangles CRYO REACTOR | 59,394 / 36,708 | **606** / 1,292: replace or simplify, do not add |
   | Static triangles VOID SPIRE | 40,838 / 30,938 | 19,162 / 7,062 |
+  | Static triangles GALE TEMPLE | 54,412 / 34,958 | 5,588 / 3,042 (588 / **42** to the commissioned 55,000 / 35,000) |
   | Weapon viewmodel triangles (1,500 each) | 1,304–1,496 | 4–196 |
-  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 35 peak, 75,488 peak, 29.8 MB | ample |
+  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 35 peak, 75,488 peak, 30.3 MB | ample |
   | Particles (512 additive / 64 alpha) | 460 / 54 with 7 Nightmare bots | `FxDirector.amount()` thins sparks above 300 |
 
   Static and viewmodel figures come from the package 7 report, match peaks and particles from `docs/combat-fx/README.md`.
@@ -74,7 +75,8 @@ Remaining (all optional):
 - Bots pinned > 4.5 s: the reactor case (seed 1), the retreat / seekItem shuttle and the drop link beside a parapet are fixed (INTEGRATION_NOTES "Bot on the wrong level" and "Two pinned bots"). Finished paths that were never renewed and barred walk links are fixed too (`docs/work/claude-elegant-einstein-9fqdx1.md`, "Auftrag 2"). A drop link that ends on a jump pad no longer keeps a bot bouncing. Left over: (1) bots waiting beside an item that is about to respawn, held up by an obstacle (`pace`, foundry seeds 12 and 44); (2) engaged bots that strafe within 1 m on a narrow spot with the enemy in view, which the soak counts as pinned (spire seed 33); (3) stretches of 3-3.5 s in short tournaments: a *walk* link that ends on a jump pad (easy spire, seed 6) and a bot on a crate right above the target of its drop link (easy foundry, seed 16).
 - `sim/damage.ts`: a hit below 1 damage heals an armored actor by up to almost 1 (armor share rounded up); same section.
 - Explosion / panel / loudness values are guesses until a Quest session (the screenshots were looked at on desktop only).
-- Lobby card text truncation (from the T5.1 follow-ups) was not looked at.
+- GALE TEMPLE: 23 frags per minute on Nightmare against 37–41 elsewhere (rooms break the view), Easy bots leave two ring pads unused.
+- Bots keep standing beside a weapon that was just taken while no other item nearby scores 0.35 (`seekItem` keeps its goal). GALE TEMPLE avoids it with its item layout (ARCHITECTURE §9.7), the AI itself is unchanged.
 
 ### 4.2 T5.5 README — done
 `README.md` exists (controls, comfort, run on Quest, deploy, layout, debug params, credits). Optional left: CI smoke job in `static.yml`.
@@ -84,7 +86,7 @@ All checks green; ARCHITECTURE.md was brought up to the code on 2026-12-20 — r
 
 ### 4.4 Needs the owner with a Quest 3 (cannot be done in the cloud)
 Collected in TASKS.md Playtest notes (M1–M4 "Pending (no headset)"). Short list:
-- Enter VR over HTTPS, steady 72 Hz (90 Hz in performance preset) with 7 Nightmare bots on each arena; any hitch on the first XR frame (possible shader compile for the XR render target), first explosion, first pickup.
+- Enter VR over HTTPS, steady 72 Hz (90 Hz in performance preset) with 7 Nightmare bots on each arena (GALE TEMPLE also: ring flights at 9.9 m/s, brightness, jade against health and rail); any hitch on the first XR frame (possible shader compile for the XR render target), first explosion, first pickup.
 - Gun alignment with the controller (`XR_OFFSET[2]`, `GRIP_RAKE` in `src/render/viewmodels/`), reticle on target, haptics per weapon.
 - Floor height standing/seated, seated calibration, recenter with the Meta button, left-handed play and hand switch from the pause menu.
 - Snap/smooth turn, vignette levels, snap blink, explosion flash comfort.

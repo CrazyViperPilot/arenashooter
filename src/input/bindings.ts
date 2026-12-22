@@ -1,5 +1,6 @@
 // Controller and keyboard binding tables (ARCHITECTURE §6.5). XR bindings are expressed relative to the dominant hand,
 // so left-handed mirroring is just swapping which physical hand is "dominant".
+import type { JumpButton } from '../config/settings';
 import type { Hand } from '../core/types';
 
 /** xr-standard gamepad layout (Quest Touch Plus). */
@@ -9,10 +10,12 @@ export const XR_AXIS = { x: 2, y: 3, touchpadX: 0, touchpadY: 1 } as const;
 export interface XRBindings {
   /** Hand whose stick moves. */
   moveHand: Hand;
-  /** Hand whose stick turns / cycles weapons / drives the wheel; also fires, jumps, quick-switches. */
+  /** Hand whose stick turns / cycles weapons / drives the wheel; also fires and quick-switches. */
   dominantHand: Hand;
   offhandHand: Hand;
-  // Dominant hand
+  /** Hand whose button triggers jump (dominant for 'primary' / 'dominantGrip', off-hand for 'offhandTrigger'). */
+  jumpHand: Hand;
+  // Dominant hand (jumpButton lives on jumpHand)
   fireButton: number;
   jumpButton: number;
   wheelButton: number;
@@ -27,28 +30,47 @@ export function otherHand(h: Hand): Hand {
   return h === 'left' ? 'right' : 'left';
 }
 
-function makeBindings(dominant: Hand): Readonly<XRBindings> {
+function makeBindings(dominant: Hand, jump: JumpButton): Readonly<XRBindings> {
+  const offhand = otherHand(dominant);
+  const jumpHand: Hand = jump === 'offhandTrigger' ? offhand : dominant;
+  const jumpButton = jump === 'offhandTrigger' ? XR_BUTTON.trigger : jump === 'dominantGrip' ? XR_BUTTON.squeeze : XR_BUTTON.primary;
+  // Dominant-grip jump swaps with quick-switch so one grip press never both jumps and swaps weapons.
+  const quickSwitchButton = jump === 'dominantGrip' ? XR_BUTTON.primary : XR_BUTTON.squeeze;
   return Object.freeze({
     dominantHand: dominant,
-    offhandHand: otherHand(dominant),
-    moveHand: otherHand(dominant),
+    offhandHand: offhand,
+    moveHand: offhand,
+    jumpHand,
     fireButton: XR_BUTTON.trigger,
-    jumpButton: XR_BUTTON.primary,
+    jumpButton,
     wheelButton: XR_BUTTON.secondary,
-    quickSwitchButton: XR_BUTTON.squeeze,
+    quickSwitchButton,
     reloadButton: XR_BUTTON.squeeze,
     scoreboardButton: XR_BUTTON.primary,
     pauseButton: XR_BUTTON.secondary,
   });
 }
-const BINDINGS: Readonly<Record<Hand, Readonly<XRBindings>>> = { right: makeBindings('right'), left: makeBindings('left') };
+
+function makeHandTables(dominant: Hand): Readonly<Record<JumpButton, Readonly<XRBindings>>> {
+  return Object.freeze({
+    primary: makeBindings(dominant, 'primary'),
+    offhandTrigger: makeBindings(dominant, 'offhandTrigger'),
+    dominantGrip: makeBindings(dominant, 'dominantGrip'),
+  });
+}
+
+const BINDINGS: Readonly<Record<Hand, Readonly<Record<JumpButton, Readonly<XRBindings>>>>> = {
+  right: makeHandTables('right'),
+  left: makeHandTables('left'),
+};
 
 /**
- * Right-handed: jump A, wheel B, quick right grip, reload left grip, scoreboard X, pause Y. Left-handed mirrors all of it.
+ * Right-handed defaults: jump A, wheel B, quick right grip, reload left grip, scoreboard X, pause Y.
+ * `jump` rebinds jump to off-hand trigger or dominant grip (swapping quick-switch to A/X). Left-handed mirrors all of it.
  * Returns a shared frozen table (called every XR frame: no allocation).
  */
-export function xrBindingsFor(dominant: Hand): Readonly<XRBindings> {
-  return BINDINGS[dominant];
+export function xrBindingsFor(dominant: Hand, jump: JumpButton = 'primary'): Readonly<XRBindings> {
+  return BINDINGS[dominant][jump];
 }
 
 export const DESKTOP_KEYS = {

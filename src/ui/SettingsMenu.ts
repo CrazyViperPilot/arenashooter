@@ -18,13 +18,24 @@ const TAB_LABEL: Readonly<Record<SettingsTab, string>> = { comfort: 'COMFORT', c
 type SettingKey = Exclude<keyof Settings, 'version'>;
 export interface ChoiceOption { value: string | number; text: string }
 export type SettingRow =
-  | { kind: 'choice'; key: SettingKey; label: string; options: readonly ChoiceOption[]; enabledWhen?: (s: Settings) => boolean }
+  | { kind: 'choice'; key: SettingKey; label: string; options: readonly ChoiceOption[]; format?: (v: string | number, s: Settings) => string; enabledWhen?: (s: Settings) => boolean }
   | { kind: 'slider'; key: SettingKey; label: string; min: number; max: number; step: number; format: (v: number) => string; enabledWhen?: (s: Settings) => boolean }
   | { kind: 'toggle'; key: SettingKey; label: string }
   | { kind: 'action'; id: 'calibrate'; label: string };
 
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 const opts = (...pairs: (readonly [string | number, string])[]): ChoiceOption[] => pairs.map(([value, text]) => ({ value, text }));
+
+const JUMP_LABEL_RIGHT: Readonly<Record<Settings['jumpButton'], string>> = {
+  primary: 'A button',
+  offhandTrigger: 'Left trigger',
+  dominantGrip: 'Right grip',
+};
+const JUMP_LABEL_LEFT: Readonly<Record<Settings['jumpButton'], string>> = {
+  primary: 'X button',
+  offhandTrigger: 'Right trigger',
+  dominantGrip: 'Left grip',
+};
 
 export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>> = {
   comfort: [
@@ -40,6 +51,13 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
     { kind: 'action', id: 'calibrate', label: 'Calibrate seated height' },
   ],
   controls: [
+    {
+      kind: 'choice',
+      key: 'jumpButton',
+      label: 'Jump button (VR)',
+      options: opts(['primary', 'A button'], ['offhandTrigger', 'Left trigger'], ['dominantGrip', 'Right grip']),
+      format: (v, s) => (s.dominantHand === 'left' ? JUMP_LABEL_LEFT : JUMP_LABEL_RIGHT)[v as Settings['jumpButton']] ?? String(v),
+    },
     { kind: 'choice', key: 'reticle', label: 'Reticle', options: opts(['dot', 'Dot'], ['dotBeam', 'Dot + beam'], ['off', 'Off']) },
     { kind: 'choice', key: 'knockback', label: 'Knockback', options: opts(['reduced', 'Reduced (comfort)'], ['full', 'Full (rocket jumps)'], ['off', 'Off']) },
     { kind: 'choice', key: 'autoSwitch', label: 'Auto-switch on pickup', options: opts(['better', 'Better weapon'], ['always', 'Always'], ['never', 'Never']) },
@@ -64,7 +82,7 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
 
 const TAB_NOTE: Readonly<Record<SettingsTab, string>> = {
   comfort: 'Seated: sit upright, press Calibrate and look ahead for 3 s. Hold the Meta button to recenter.',
-  controls: 'Mouse options only apply when playing on desktop.',
+  controls: 'Grip jump swaps quick-switch to A / X. Mouse options apply on desktop only.',
   graphics: 'Quality, refresh rate and bot colours apply to the next match / Enter VR.',
   audio: '',
 };
@@ -217,6 +235,10 @@ export class SettingsMenu extends MenuPanel {
       ws.push(r);
       if (row.kind === 'choice') {
         const { left, right } = stepperHalves(r);
+        if (!enabled) {
+          left.enabled = false;
+          right.enabled = false;
+        }
         ws.push(left, right);
       }
     }
@@ -334,7 +356,7 @@ export class SettingsMenu extends MenuPanel {
       const st = this.stateOf(id);
       if (row.kind === 'choice') {
         const cur = this.settings[row.key] as string | number;
-        const text = row.options.find((o) => o.value === cur)?.text ?? String(cur);
+        const text = row.format ? row.format(cur, this.settings) : (row.options.find((o) => o.value === cur)?.text ?? String(cur));
         this.drawChoice(ctx, w, row.label, text, st);
       } else if (row.kind === 'slider') {
         const v = this.settings[row.key] as number;

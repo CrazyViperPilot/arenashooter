@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Group, Quaternion, Vector3, type Object3D } from 'three';
+import { Euler, Group, Quaternion, Vector3, type Object3D } from 'three';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/config/settings';
 import { XRInput, type XRInputHost } from '../../src/xr/XRInput';
 import { xrBindingsFor } from '../../src/input/bindings';
@@ -17,13 +17,14 @@ function press(p: FakePad, i: number, v = true): void {
   p.buttons[i] = { pressed: v, value: v ? 1 : 0 };
 }
 
-function setup(over: Partial<Settings> = {}) {
+function setup(over: Partial<Settings> = {}, hostOver: Partial<XRInputHost> = {}) {
   const rays = [new Group(), new Group()];
   const grips = [new Group(), new Group()];
   const host: XRInputHost = {
     getController: (i) => rays[i] as Object3D,
     getControllerGrip: (i) => grips[i] as Object3D,
     getReferenceSpace: () => null,
+    ...hostOver,
   };
   const settings: Settings = { ...DEFAULT_SETTINGS, ...over };
   const input = new XRInput(host, () => settings);
@@ -75,6 +76,59 @@ describe('XRInput mapping, right-handed', () => {
     a = input.sample(null, 0.011);
     expect(a.reloadPressed).toBe(true);
     expect(a.quickSwitchPressed).toBe(false);
+  });
+
+  it('jumpButton=offhandTrigger binds jump to left trigger (mirrored to right trigger left-handed)', () => {
+    const rh = setup({ dominantHand: 'right', jumpButton: 'offhandTrigger' });
+    press(rh.pads.right, 4); // A does not jump
+    expect(rh.input.sample(null, 0.011).jumpPressed).toBe(false);
+    press(rh.pads.right, 4, false);
+
+    press(rh.pads.left, 0); // left index trigger = jump
+    let a = rh.input.sample(null, 0.011);
+    expect(a.jumpPressed && a.jumpHeld).toBe(true);
+    expect(a.fireHeld).toBe(false);
+    a = rh.input.sample(null, 0.011);
+    expect(a.jumpPressed).toBe(false);
+    expect(a.jumpHeld).toBe(true);
+    press(rh.pads.left, 0, false);
+
+    press(rh.pads.right, 1); // right grip still quick-switches
+    expect(rh.input.sample(null, 0.011).quickSwitchPressed).toBe(true);
+
+    const lh = setup({ dominantHand: 'left', jumpButton: 'offhandTrigger' });
+    press(lh.pads.right, 0); // right trigger jumps when left-handed
+    a = lh.input.sample(null, 0.011);
+    expect(a.jumpPressed && a.jumpHeld).toBe(true);
+    expect(a.fireHeld).toBe(false);
+  });
+
+  it('jumpButton=dominantGrip binds jump to right grip and swaps quick-switch to A (mirrored left-handed)', () => {
+    const rh = setup({ dominantHand: 'right', jumpButton: 'dominantGrip' });
+    press(rh.pads.right, 1); // right middle-finger grip = jump, NOT quick-switch
+    let a = rh.input.sample(null, 0.011);
+    expect(a.jumpPressed && a.jumpHeld).toBe(true);
+    expect(a.quickSwitchPressed).toBe(false);
+    a = rh.input.sample(null, 0.011);
+    expect(a.jumpPressed).toBe(false);
+    expect(a.jumpHeld).toBe(true);
+    press(rh.pads.right, 1, false);
+
+    press(rh.pads.right, 4); // A = quick-switch, NOT jump
+    a = rh.input.sample(null, 0.011);
+    expect(a.quickSwitchPressed).toBe(true);
+    expect(a.jumpPressed || a.jumpHeld).toBe(false);
+
+    const lh = setup({ dominantHand: 'left', jumpButton: 'dominantGrip' });
+    press(lh.pads.left, 1); // left grip = jump
+    a = lh.input.sample(null, 0.011);
+    expect(a.jumpPressed && a.jumpHeld).toBe(true);
+    expect(a.quickSwitchPressed).toBe(false);
+    press(lh.pads.left, 1, false);
+    press(lh.pads.left, 4); // X = quick-switch
+    a = lh.input.sample(null, 0.011);
+    expect(a.quickSwitchPressed).toBe(true);
+    expect(a.jumpPressed).toBe(false);
   });
 
   it('left stick moves (forward = stick up), deadzoned', () => {
@@ -137,6 +191,10 @@ describe('XRInput mapping, left-handed (mirrored)', () => {
     expect(xrBindingsFor('right').moveHand).toBe('left');
     expect(xrBindingsFor('left').moveHand).toBe('right');
     expect(xrBindingsFor('left').dominantHand).toBe('left');
+    expect(xrBindingsFor('right', 'offhandTrigger').jumpHand).toBe('left');
+    expect(xrBindingsFor('left', 'offhandTrigger').jumpHand).toBe('right');
+    expect(xrBindingsFor('right', 'dominantGrip').jumpHand).toBe('right');
+    expect(xrBindingsFor('left', 'dominantGrip').jumpHand).toBe('left');
   });
 });
 
@@ -257,7 +315,46 @@ describe('XRInput sources and pointer', () => {
     const { input, rays } = setup();
     rays[0].quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
     expect(input.sample(null, 0.011).moveBasisYaw).toBe(0); // no head pose
-    void Quaternion;
+  });
+
+  it('head pose samples from XRFrame, host.getFrame() or host.getCamera() and keeps yaw across steep pitch / dropped frames', () => {
+    const ref = {} as XRReferenceSpace;
+    const qRight = new Quaternion().setFromEuler(new Euler(-0.4, -Math.PI / 2, 0.15, 'YXZ'));
+    const qUp = new Quaternion().setFromEuler(new Euler(Math.PI / 2, 0, 0, 'YXZ'));
+    const frameWith = (q: Quaternion): XRFrame => ({
+      getViewerPose: () => ({ transform: { position: { x: 0.1, y: 1.65, z: -0.2 }, orientation: { x: q.x, y: q.y, z: q.z, w: q.w } } }),
+    }) as unknown as XRFrame;
+
+    // 1. Direct XRFrame
+    const direct = setup({}, { getReferenceSpace: () => ref });
+    let a = direct.input.sample(frameWith(qRight), 0.011);
+    expect(a.head.valid).toBe(true);
+    expect(a.moveBasisYaw).toBeCloseTo(-Math.PI / 2, 5);
+    // Looking straight up keeps the previous horizontal gaze yaw (no gimbal flip).
+    a = direct.input.sample(frameWith(qUp), 0.011);
+    expect(a.moveBasisYaw).toBeCloseTo(-Math.PI / 2, 5);
+    // Dropped frame keeps the previous horizontal gaze yaw instead of snapping to 0.
+    a = direct.input.sample(null, 0.011);
+    expect(a.head.valid).toBe(false);
+    expect(a.moveBasisYaw).toBeCloseTo(-Math.PI / 2, 5);
+
+    // 2. Fallback to host.getFrame() when frame argument is null
+    const qLeft = new Quaternion().setFromEuler(new Euler(0.2, 0.8, 0, 'YXZ'));
+    const viaGetFrame = setup({}, { getReferenceSpace: () => ref, getFrame: () => frameWith(qLeft) });
+    a = viaGetFrame.input.sample(null, 0.011);
+    expect(a.head.valid).toBe(true);
+    expect(a.moveBasisYaw).toBeCloseTo(0.8, 5);
+
+    // 3. Fallback to host.getCamera() when getViewerPose fails or ref is null
+    const camQ = new Quaternion().setFromEuler(new Euler(0, -1.1, 0, 'YXZ'));
+    const viaCam = setup({}, {
+      getReferenceSpace: () => null,
+      getCamera: () => ({ position: new Vector3(0, 1.7, 0), quaternion: camQ, cameras: [{}, {}] }),
+    });
+    a = viaCam.input.sample(null, 0.011);
+    expect(a.head.valid).toBe(true);
+    expect(a.head.position.y).toBeCloseTo(1.7);
+    expect(a.moveBasisYaw).toBeCloseTo(-1.1, 5);
   });
 
   it('aim ray is the dominant controller target ray in tracking space', () => {

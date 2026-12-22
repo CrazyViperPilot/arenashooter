@@ -33,8 +33,8 @@ npm run dev                         # https dev server with --host (open on the 
 - Playwright/Chromium are pre-installed in the cloud container; scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`. `vite preview` refuses a second instance for the same project — stop your own leftover previews before smoke/screenshots. If port 4173 or 4195 is held by someone else's server, the script talks to that build, so check that the port is free first.
 - Balance sweep (slow, gated): `BALANCE_SWEEP=1 npx vitest run tests/balance/sweep.test.ts --disableConsoleIntercept`.
 - Long soak (slow, gated, ~1 min wall for 6 x 1800 s): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22: seed 1 clean on every arena (see §4.1 for other seeds).
-- Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` (and the working branch) deploy. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
-- Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. The GitHub default branch was still the old `claude/dreamy-dirac-b0e096` (12 commits behind) on that day, so a fresh session may start there: fast-forward to `origin/main` first. Integration rules: `AGENTS.md` §3.
+- Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` deploy. Settings → Pages → Source must be "GitHub Actions": with "Deploy from a branch" a second run (`pages build and deployment`) publishes the raw sources and races the real build. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
+- Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
 ## 3. Current state (verified 2026-12-22 on `002f913`)
@@ -77,7 +77,7 @@ Remaining (all optional):
 `README.md` exists (controls, comfort, run on Quest, deploy, layout, debug params, credits). Optional left: CI smoke job in `static.yml`.
 
 ### 4.3 T5.R Final review (`[Opus-high]`)
-All checks green; ARCHITECTURE.md was brought up to the code on 2026-12-20 — re-check §4.17/§6.9/§10.1 (audio XR visibility) and §9 effects against the T5.4 changes; `GAME_VERSION` in `src/debug/debugHook.ts` still says `0.3.0-m3`; optionally drop the old working branch from `static.yml` triggers; move remaining ideas to TASKS "Backlog".
+All checks green; ARCHITECTURE.md was brought up to the code on 2026-12-20 — re-check §4.17/§6.9/§10.1 (audio XR visibility) and §9 effects against the T5.4 changes; `GAME_VERSION` in `src/debug/debugHook.ts` still says `0.3.0-m3`; move remaining ideas to TASKS "Backlog".
 
 ### 4.4 Needs the owner with a Quest 3 (cannot be done in the cloud)
 Collected in TASKS.md Playtest notes (M1–M4 "Pending (no headset)"). Short list:

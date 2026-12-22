@@ -1,4 +1,4 @@
-# ArenaShooter — Handoff (status 2026-12-20)
+# ArenaShooter — Handoff (status 2026-12-22)
 
 Private hobby project of the owner: a fast VR arena shooter for **Meta Quest 3**, built as a **WebXR app (three.js + Vite + TypeScript)** for the Quest Browser. No public release, no store, no marketing. Load times of 1–5 s are fine; in-match frame rate (72–90 Hz, no hitches) matters.
 
@@ -30,14 +30,14 @@ npm run dev                         # https dev server with --host (open on the 
 
 - Playwright/Chromium are pre-installed in the cloud container; scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`. `vite preview` refuses a second instance for the same project — kill leftover previews before smoke/screenshots.
 - Balance sweep (slow, gated): `BALANCE_SWEEP=1 npx vitest run tests/balance/sweep.test.ts --disableConsoleIntercept`.
-- Long soak (slow, gated, ~1 min wall for 6 x 1800 s): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22: seed 1 clean on every arena (see §4.1 for other seeds).
+- Long soak (slow, gated, ~1 min wall for 6 x 1800 s): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22, seeds 1-48: 273 of 288 runs clean, seed 1 clean on every arena (see §4.1 for the rest).
 - Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` (and the working branch) deploy. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
 - Branch: work was developed on `claude/dreamy-dirac-b0e096`; `main` is at the same state. Commit per task, push, then fast-forward `main` when a step is verified.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-20 on the last commit)
+## 3. Current state (verified 2026-12-22)
 
-- 761 unit tests pass (9 gated skipped). Smoke passes on all arenas: draw calls 22–25 (peak 25; budget 80), triangles 29k–58k (budget 150k), shader programs constant 22 during a match, no geometry/texture growth.
+- 818 unit tests pass (9 gated skipped). Smoke passes on all arenas: draw calls 24–26 (peak 27; budget 80), triangles 50k–68k (budget 150k), shader programs constant 24 during a match, no geometry/texture growth.
 - Features done: VR lobby/match setup (arena, bots, difficulty, frag/time limit), 5 weapons with weapon wheel and quick-switch, pickups with respawn timers, jump pads, bots (nav graph, patrol/chase/strafe/item goals, 4 difficulties), kill feed, scoreboard, results with rematch, desktop fallback controls, Quest Touch controls (smooth locomotion, snap/smooth turn, comfort vignette, snap blink, seated mode, left-handed, recenter), stylized PBR arenas with baked lighting, effects, synthesized spatial audio + announcer, quality presets, colour-blind bot palette, settings persistence.
 - **Nothing has been tested on a real Quest 3.** All "feel" values (aim offset, haptics, audio levels, vignette, explosion brightness, pulse damage) are numeric guesses.
 
@@ -52,7 +52,8 @@ Done (details in INTEGRATION_NOTES "T5.4", dated note in TASKS "Playtest notes")
 5. Wall panels: `wall` / `dark` slots repeat every 4 m (`getWideTexture`).
 6. Desktop flow sweep (compact, via `__game`, 3 presets x 5 cycles, rematch included): clean. The menu cards themselves are not scripted.
 Remaining (all optional):
-- Bots pinned > 4.5 s: the reactor case (seed 1, t = 744.6 s, bot 3) is fixed, see INTEGRATION_NOTES "Bot on the wrong level". Other soak seeds still show two rarer, different cases (retreat / seekItem goal flicker on spire, drop link next to a wall on foundry), listed there.
+- Bots pinned > 4.5 s: the reactor case (seed 1), the retreat / seekItem shuttle and the drop link beside a parapet are fixed (INTEGRATION_NOTES "Bot on the wrong level" and "Two pinned bots"). Rarer, older mechanisms remain: a finished path is never renewed for the same goal, and walk links do not notice that the way is barred. Seeds, times and the side effect of the retreat fix are listed in "Two pinned bots".
+- `sim/damage.ts`: a hit below 1 damage heals an armored actor by up to almost 1 (armor share rounded up); same section.
 - Explosion / panel / loudness values are guesses until a Quest session (the screenshots were looked at on desktop only).
 - Lobby card text truncation (from the T5.1 follow-ups) was not looked at.
 

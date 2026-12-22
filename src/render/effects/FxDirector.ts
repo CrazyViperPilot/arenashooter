@@ -14,7 +14,8 @@ import {
 } from 'three';
 import { WEAPONS } from '../../config/weapons';
 import type { EventBus } from '../../core/events';
-import type { SurfaceKind, WeaponId } from '../../core/types';
+import type { WeaponId } from '../../core/types';
+import { createTrace } from '../../sim/collision/trace';
 import type { GameEvent } from '../../sim/events';
 import type { World } from '../../sim/World';
 import { JumpPadViews } from '../JumpPadViews';
@@ -22,31 +23,30 @@ import { PickupViews } from '../PickupViews';
 import { ProjectileViews } from '../ProjectileViews';
 import { Beams, type BeamStyle } from './Beams';
 import { FloorDiscs } from './FloorDiscs';
-import { FIRE_FRAMES, T_DOT, T_FIRE, T_GLOW, T_RING, T_SHARD, T_SMOKE, T_STAR, T_STREAK, T_WAVE } from './FxAtlas';
+import { FIRE_FRAMES, T_ARC, T_BURST, T_DOT, T_FIRE, T_GLOW, T_RING, T_SCORCH, T_SHARD, T_SMOKE, T_STAR, T_STREAK, T_WAVE } from './FxAtlas';
 import { GlowSprites } from './GlowSprites';
-import { MuzzleFlash } from './MuzzleFlash';
-import { fxRand, hexRgb, Particles } from './Particles';
+import { impactMaterialAt, type ImpactMaterial } from './impactMaterial';
+import { MuzzleFlash, type ActorMuzzleSource, type MuzzleSource } from './MuzzleFlash';
+import { ALPHA_CAPACITY, FLIP_CHIP, FLIP_CHIP_HOT, fxRand, hexRgb, Particles } from './Particles';
 
 export type FxQuality = 'performance' | 'balanced' | 'quality';
 
 const IMPACT_CAPACITY = 40;
 
-const STYLE_PULSE: BeamStyle = { color: WEAPONS.pulse.color, width: 0.03, life: 0.5, speed: 170, streakLen: 3.5, alpha: 1, core: 0.65 };
-const STYLE_SHOTGUN: BeamStyle = { color: WEAPONS.shotgun.color, width: 0.012, life: 0.05, speed: 0, streakLen: 0, alpha: 0.5, core: 0.4 };
-const STYLE_RAIL: BeamStyle = { color: WEAPONS.rail.color, width: 0.035, life: 0.8, speed: 0, streakLen: 0, alpha: 1, core: 0.8 };
-const STYLE_RAIL_GLOW: BeamStyle = { color: WEAPONS.rail.color, width: 0.1, life: 0.55, speed: 0, streakLen: 0, alpha: 0.4, core: 0 };
-const STYLE_OTHER: BeamStyle = { color: 0xffffff, width: 0.03, life: 0.3, speed: 160, streakLen: 3, alpha: 0.8 };
+const STYLE_PULSE: BeamStyle = { color: WEAPONS.pulse.color, width: 0.016, life: 0.5, speed: 170, streakLen: 2.8, alpha: 1, core: 0.8 };
+const STYLE_SHOTGUN: BeamStyle = { color: WEAPONS.shotgun.color, width: 0.007, life: 0.05, speed: 0, streakLen: 0, alpha: 0.5, core: 0.45 };
+/** Lancer: a precise white-hot core that is gone after 0.16 s inside a narrow green afterglow. */
+const STYLE_RAIL: BeamStyle = { color: WEAPONS.rail.color, width: 0.012, life: 0.16, speed: 0, streakLen: 0, alpha: 1, core: 1 };
+const STYLE_RAIL_GLOW: BeamStyle = { color: WEAPONS.rail.color, width: 0.05, life: 0.5, speed: 0, streakLen: 0, alpha: 0.75, core: 0.1, fade: 2.4 };
+const STYLE_OTHER: BeamStyle = { color: 0xffffff, width: 0.02, life: 0.3, speed: 160, streakLen: 3, alpha: 0.8 };
 
-const SURFACE_COLOR: Readonly<Record<SurfaceKind, number>> = {
-  metal: 0xffc880,
-  grate: 0xffa850,
-  concrete: 0xd8d4cc,
-  energy: 0x66e8ff,
-};
-const ACTOR_HIT_COLOR = 0xff6a48;
-const FLASH_SIZE: Readonly<Record<WeaponId, number>> = { pulse: 0.16, shotgun: 0.3, plasma: 0.22, rocket: 0.36, rail: 0.32 };
-const PLAYER_FLASH_SCALE = 0.7;
-const MAX_RAIL_SPARKLES = 60;
+/** Sparks and ripples on an actor that still has armour. */
+const ARMOR_HIT_COLOR = 0x8fe4ff;
+/** Bots' flashes are drawn larger than life: at 15 m a life-size one is a few pixels, and it tells who is shooting. */
+const BOT_FLASH_SCALE = 1.5;
+/** The desktop viewmodel is small and seen from behind, which hides half of a true-to-scale flash. */
+const OWN_FLASH_MIN_SCALE = 0.75;
+const MAX_RAIL_SPARKLES = 36;
 /** Light pool: one PointLight, strongest pulse / projectile wins. */
 const LIGHT_DISTANCE = 16;
 const LIGHT_EXPLOSION = 110;
@@ -67,6 +67,9 @@ interface Impact {
   billboard: boolean;
   /** Surface-bound flash that fades out as the view gets grazing (explosion shock ring / scorch, T5.4). */
   graze: boolean;
+  /** Cools from yellow-white through red while it fades (burn marks). */
+  cool: boolean;
+  roll: number;
 }
 
 /**
@@ -102,7 +105,9 @@ export class FxDirector {
    * Visual muzzle of the local player's weapon (world space), set by GameSession from `Viewmodel.getMuzzleWorld`.
    * Returns false when unavailable (tracer then starts at the event origin).
    */
-  playerMuzzle: ((out: Vector3) => boolean) | null = null;
+  playerMuzzle: MuzzleSource | null = null;
+  /** Same for the weapon in another actor's hands (BotViews.getMuzzleWorld). */
+  actorMuzzle: ActorMuzzleSource | null = null;
 
   private playerId = -1;
   private world: World | null = null;
@@ -113,6 +118,15 @@ export class FxDirector {
   private readonly camera: Object3D;
   private readonly unsub: (() => void)[] = [];
   private readonly muzzle = new Vector3();
+  private readonly frame = new Matrix4();
+  /** unit direction of the shot being shown (zero: none) */
+  private readonly inc = new Vector3();
+  private readonly trace = createTrace();
+  /** armour at the last rendered frame: event handlers already see the actor after the damage */
+  private readonly shots = Array.from({ length: 16 }, () => ({ actor: -1, shotgun: false, scale: 1, x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0 }));
+  private shotCount = 0;
+  private readonly armorBefore = new Float32Array(32);
+  private readonly qRoll = new Quaternion();
   private readonly m = new Matrix4();
   private readonly p = new Vector3();
   private readonly s = new Vector3();
@@ -120,6 +134,7 @@ export class FxDirector {
   private readonly u = new Vector3();
   private readonly v = new Vector3();
   private readonly cq = new Quaternion();
+  private readonly q = new Quaternion();
   private readonly camPos = new Vector3();
   private readonly rgb = { r: 1, g: 1, b: 1 };
   // quality / light
@@ -143,12 +158,13 @@ export class FxDirector {
     this.beams = new Beams(parent, camera);
     this.muzzleFlash = new MuzzleFlash(camera);
     this.projectiles = new ProjectileViews(parent, this.particles);
+    this.projectiles.muzzleOf = this.drawnMuzzle;
     this.pickups = new PickupViews(parent, camera, this.particles, bus);
     this.jumpPads = new JumpPadViews(this.particles, bus);
     this.light = new PointLight(0xffffff, 0, LIGHT_DISTANCE, 2);
     this.light.name = 'fx.light';
     for (let i = 0; i < IMPACT_CAPACITY; i++) {
-      this.impacts.push({ x: 0, y: 0, z: 0, q: new Quaternion(), r: 1, g: 1, b: 1, size0: 0.2, size1: 0.2, life: 0.14, age: 0, tile: T_GLOW, billboard: false, graze: false });
+      this.impacts.push({ x: 0, y: 0, z: 0, q: new Quaternion(), r: 1, g: 1, b: 1, size0: 0.2, size1: 0.2, life: 0.14, age: 0, tile: T_GLOW, billboard: false, graze: false, cool: false, roll: 0 });
     }
     this.unsub.push(
       bus.on('hitscan', (e) => this.onHitscan(e)),
@@ -216,61 +232,99 @@ export class FxDirector {
 
   // ---- event handlers -------------------------------------------------------------------------------------------
 
+  /** Current muzzle of `actor`'s drawn weapon -> this.muzzle, its world matrix -> this.frame. False: not drawn / unknown. */
+  private muzzleOf(actor: number): boolean {
+    this.frame.identity();
+    if (actor === this.playerId) return this.playerMuzzle !== null && this.playerMuzzle(this.muzzle, this.frame);
+    return this.actorMuzzle !== null && this.actorMuzzle(actor, this.muzzle, this.frame);
+  }
+
+  /** Muzzle position into `out`; returns the scale the weapon is drawn at, 0 when it is not drawn. */
+  private readonly drawnMuzzle = (actor: number, out: Vector3): number => {
+    if (!this.muzzleOf(actor)) return 0;
+    out.copy(this.muzzle);
+    return this.frameScale();
+  };
+
+  private frameScale(): number {
+    const e = this.frame.elements;
+    return Math.hypot(e[0]!, e[1]!, e[2]!);
+  }
+
   private onFire(e: Extract<GameEvent, { type: 'fire' }>): void {
-    const own = e.actor === this.playerId && this.playerMuzzle !== null && this.playerMuzzle(this.muzzle);
-    let x: number, y: number, z: number;
-    if (own) {
+    const own = e.actor === this.playerId;
+    const drawn = this.muzzleOf(e.actor);
+    let x: number, y: number, z: number, scale = BOT_FLASH_SCALE;
+    if (drawn) {
       x = this.muzzle.x; y = this.muzzle.y; z = this.muzzle.z;
-      this.flash(x, y, z, e.dir[0], e.dir[1], e.dir[2], e.weapon, PLAYER_FLASH_SCALE, true);
+      if (own) scale = Math.max(OWN_FLASH_MIN_SCALE, this.frameScale()); // drawn at 0.45 on desktop, 1 in VR
     } else {
-      // bots: the event origin is the eye; the held weapon sits ~0.5 m ahead and a little lower
+      // no model (tests, first frame): the event origin is the eye; the held weapon sits ~0.5 m ahead and a little lower
       x = e.origin[0] + e.dir[0] * 0.5; y = e.origin[1] + e.dir[1] * 0.5 - 0.15; z = e.origin[2] + e.dir[2] * 0.5;
-      this.flash(x, y, z, e.dir[0], e.dir[1], e.dir[2], e.weapon, 1);
     }
+    this.muzzleFlash.spawn(x, y, z, e.dir[0], e.dir[1], e.dir[2], WEAPONS[e.weapon].color, scale, own && drawn, e.weapon, !own && drawn ? e.actor : -1);
     if (this.lightOn) {
       hexRgb(WEAPONS[e.weapon].color, this.rgb);
       const big = e.weapon === 'rocket' || e.weapon === 'shotgun' || e.weapon === 'rail';
       this.pulse(x + e.dir[0] * 0.3, y + e.dir[1] * 0.3, z + e.dir[2] * 0.3, this.rgb.r, this.rgb.g, this.rgb.b,
         (own ? LIGHT_MUZZLE_OWN : LIGHT_MUZZLE_OTHER) * (big ? 1.4 : 1), 0.08);
     }
-    // shell / spark puff at the muzzle for the heavy weapons
-    if (e.weapon === 'shotgun' || e.weapon === 'rocket' || e.weapon === 'rail') {
-      hexRgb(WEAPONS[e.weapon].color, this.rgb);
-      const cnt = Math.round((e.weapon === 'shotgun' ? 6 : 4) * this.density);
-      for (let i = 0; i < cnt; i++) {
-        const sp = 2 + fxRand() * 4;
-        this.particles.emitAdditive(
-          x, y, z, e.dir[0] * sp + (fxRand() - 0.5) * 2, e.dir[1] * sp + (fxRand() - 0.5) * 2, e.dir[2] * sp + (fxRand() - 0.5) * 2,
-          0.2 + fxRand() * 0.1, 0.02, 0.01, 1, 0.85, 0.55, 1, 4, 1, false, T_STREAK, 0.03,
-        );
-      }
+    // a few sparks thrown forward out of the barrel of the heavy weapons
+    if ((e.weapon === 'shotgun' || e.weapon === 'rocket') && this.shotCount < this.shots.length) {
+      const s = this.shots[this.shotCount++]!;
+      s.actor = drawn ? e.actor : -1; s.shotgun = e.weapon === 'shotgun'; s.scale = scale;
+      s.x = x; s.y = y; s.z = z; s.dx = e.dir[0]; s.dy = e.dir[1]; s.dz = e.dir[2];
     }
   }
 
-  private flash(x: number, y: number, z: number, dx: number, dy: number, dz: number, w: WeaponId, scale: number, own = false): void {
-    this.muzzleFlash.spawn(x, y, z, dx, dy, dz, WEAPONS[w].color, FLASH_SIZE[w] * scale, own);
+  /** Muzzle sparks of the shots since the last frame, thrown from the muzzles as they are drawn now (after recoil). */
+  private muzzleSparks(): void {
+    for (let k = 0; k < this.shotCount; k++) {
+      const s = this.shots[k]!;
+      if (s.actor >= 0 && this.muzzleOf(s.actor)) { s.x = this.muzzle.x; s.y = this.muzzle.y; s.z = this.muzzle.z; }
+      const scale = s.scale;
+      const cnt = this.amount(s.shotgun ? 6 : 4);
+      const thick = 0.012 + 0.006 * scale;
+      for (let i = 0; i < cnt; i++) {
+        const sp = (4 + fxRand() * 6) * scale;
+        const w = 2.2 * scale;
+        this.particles.emitAdditive(
+          s.x, s.y, s.z, s.dx * sp + (fxRand() - 0.5) * w, s.dy * sp + (fxRand() - 0.5) * w, s.dz * sp + (fxRand() - 0.5) * w,
+          0.12 + fxRand() * 0.12, thick, thick * 0.4, 1, 0.72, 0.36, 1, 5, 2, false, T_STREAK, 0.02,
+        );
+      }
+    }
+    this.shotCount = 0;
   }
 
   private onHitscan(e: Extract<GameEvent, { type: 'hitscan' }>): void {
     let fx = e.from[0], fy = e.from[1], fz = e.from[2];
-    if (e.actor === this.playerId && this.playerMuzzle !== null && this.playerMuzzle(this.muzzle)) {
-      fx = this.muzzle.x; fy = this.muzzle.y; fz = this.muzzle.z;
-    }
-    this.tracer(fx, fy, fz, e.to[0], e.to[1], e.to[2], e.weapon);
+    if (this.muzzleOf(e.actor)) { fx = this.muzzle.x; fy = this.muzzle.y; fz = this.muzzle.z; }
+    this.tracer(fx, fy, fz, e.to[0], e.to[1], e.to[2], e.weapon, e.actor);
     const nl = e.normal[0] * e.normal[0] + e.normal[1] * e.normal[1] + e.normal[2] * e.normal[2];
     const valid = nl >= 0.25;
-    if (e.hitActor >= 0) this.actorHit(e.to[0], e.to[1], e.to[2], valid ? e.normal[0] : 0, valid ? e.normal[1] : 1, valid ? e.normal[2] : 0, e.weapon);
-    else if (valid) this.surfaceHit(e.to[0], e.to[1], e.to[2], e.normal[0], e.normal[1], e.normal[2], e.surface ?? 'metal', e.weapon);
+    this.incidence(e.to[0] - e.from[0], e.to[1] - e.from[1], e.to[2] - e.from[2]);
+    if (e.hitActor >= 0) this.actorHit(e.to[0], e.to[1], e.to[2], valid ? e.normal[0] : -this.inc.x, valid ? e.normal[1] : -this.inc.y, valid ? e.normal[2] : -this.inc.z, e.weapon, e.hitActor);
+    else if (valid) {
+      const mat = impactMaterialAt(this.world?.map ?? null, e.to[0], e.to[1], e.to[2], e.normal[1], e.surface);
+      this.surfaceHit(e.to[0], e.to[1], e.to[2], e.normal[0], e.normal[1], e.normal[2], mat, e.weapon);
+    }
     if (e.weapon === 'rail') this.railSparkles(fx, fy, fz, e.to[0], e.to[1], e.to[2]);
   }
 
-  private tracer(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: WeaponId): void {
-    const style = w === 'pulse' ? STYLE_PULSE : w === 'shotgun' ? STYLE_SHOTGUN : w === 'rail' ? STYLE_RAIL : STYLE_OTHER;
-    this.beams.spawn(ax, ay, az, bx, by, bz, style);
-    if (w === 'rail' && this.beams.activeCount < 20) this.beams.spawn(ax, ay, az, bx, by, bz, STYLE_RAIL_GLOW);
+  private incidence(dx: number, dy: number, dz: number): void {
+    const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (l > 1e-6) this.inc.set(dx / l, dy / l, dz / l);
+    else this.inc.set(0, 0, 0);
   }
 
-  /** Spiral of orbiting sparkle dashes around the rail beam (up to 60). */
+  private tracer(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: WeaponId, actor = -1): void {
+    const style = w === 'pulse' ? STYLE_PULSE : w === 'shotgun' ? STYLE_SHOTGUN : w === 'rail' ? STYLE_RAIL : STYLE_OTHER;
+    this.beams.spawn(ax, ay, az, bx, by, bz, style, actor);
+    if (w === 'rail' && this.beams.activeCount < 20) this.beams.spawn(ax, ay, az, bx, by, bz, STYLE_RAIL_GLOW, actor);
+  }
+
+  /** Short dashes peeling off the rail beam in a loose spiral: they carry the direction of the shot, not brightness. */
   private railSparkles(ax: number, ay: number, az: number, bx: number, by: number, bz: number): void {
     const dx = bx - ax, dy = by - ay, dz = bz - az;
     const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -279,159 +333,285 @@ export class FxDirector {
     // any vector not parallel to n -> perpendicular basis (u, v)
     this.u.set(Math.abs(this.n.y) < 0.9 ? 0 : 1, Math.abs(this.n.y) < 0.9 ? 1 : 0, 0).cross(this.n).normalize();
     this.v.copy(this.n).cross(this.u);
-    const count = Math.min(Math.round(MAX_RAIL_SPARKLES * this.density), Math.floor(len * 1.5));
+    const count = Math.min(this.amount(MAX_RAIL_SPARKLES), Math.floor(len * 1.2));
     hexRgb(WEAPONS.rail.color, this.rgb);
     for (let i = 0; i < count; i++) {
-      const t = (i + fxRand() * 0.3) / count;
+      const t = 0.06 + (0.94 * (i + 0.4 + fxRand() * 0.5)) / count; // free of the muzzle
       const ang = t * len * 2.6;
       const sa = Math.sin(ang), ca = Math.cos(ang);
-      const r = 0.1;
-      const cx = ca * r, cy = sa * r;
-      // orbiting direction (tangent of the circle) + a little outward drift and forward motion
-      const tx = -sa * 1.4 + ca * 0.3, ty = ca * 1.4 + sa * 0.3;
+      const cx = ca * 0.045, cy = sa * 0.045;
+      const tx = ca * 0.5 - sa * 0.35, ty = sa * 0.5 + ca * 0.35;
       this.particles.emitAdditive(
         ax + dx * t + this.u.x * cx + this.v.x * cy,
         ay + dy * t + this.u.y * cx + this.v.y * cy,
         az + dz * t + this.u.z * cx + this.v.z * cy,
-        this.u.x * tx + this.v.x * ty + this.n.x * 0.5, this.u.y * tx + this.v.y * ty + this.n.y * 0.5 + 0.1, this.u.z * tx + this.v.z * ty + this.n.z * 0.5,
-        0.5 + fxRand() * 0.3, 0.035, 0.012, 0.6 + this.rgb.r * 0.4, 0.8 + this.rgb.g * 0.2, 0.6 + this.rgb.b * 0.4, 0.95, 0, 1.2, false, T_STREAK, 0.16,
+        this.u.x * tx + this.v.x * ty + this.n.x * 1.6, this.u.y * tx + this.v.y * ty + this.n.y * 1.6, this.u.z * tx + this.v.z * ty + this.n.z * 1.6,
+        0.28 + fxRand() * 0.3, 0.018, 0.006, 0.3 + this.rgb.r * 0.5, this.rgb.g, 0.3 + this.rgb.b * 0.5, 0.9, 0, 1.6, false, T_STREAK, 0.09,
       );
     }
   }
 
-  /** Streak sparks thrown off a surface: bright, velocity-stretched, falling. */
-  private sparks(x: number, y: number, z: number, nx: number, ny: number, nz: number, hex: number, count: number, speed: number, life: number, spread = 0.8): void {
+  /** Particle count for `n` wished sparks: preset density, thinned out as the additive pool fills up (nothing is dropped). */
+  private amount(n: number): number {
+    const fill = Math.min(1, Math.max(0, (this.particles.additiveCount - 300) / 170));
+    return Math.round(n * this.density * (1 - 0.85 * fill));
+  }
+
+  /**
+   * Streak sparks thrown off a surface. `along`: how much they follow the reflected shot (this.inc) instead of the normal,
+   * `flat`: 1 keeps them close to the surface.
+   */
+  private sparks(
+    x: number, y: number, z: number, nx: number, ny: number, nz: number, hex: number, count: number, speed: number, life: number,
+    spread = 0.8, along = 0, flat = 0, thick = 0.024,
+  ): void {
     hexRgb(hex, this.rgb);
-    const cnt = Math.max(1, Math.round(count * this.density));
+    const dn = this.inc.x * nx + this.inc.y * ny + this.inc.z * nz;
+    const cx = nx * (1 - flat * 0.75) + (this.inc.x - 2 * dn * nx) * along;
+    const cy = ny * (1 - flat * 0.75) + (this.inc.y - 2 * dn * ny) * along;
+    const cz = nz * (1 - flat * 0.75) + (this.inc.z - 2 * dn * nz) * along;
+    const cnt = this.amount(count);
     for (let i = 0; i < cnt; i++) {
-      const rx = fxRand() * 2 - 1, ry = fxRand() * 2 - 1, rz = fxRand() * 2 - 1;
-      const sp = speed * (0.4 + fxRand() * 0.8);
+      let vx = cx + (fxRand() * 2 - 1) * spread, vy = cy + (fxRand() * 2 - 1) * spread, vz = cz + (fxRand() * 2 - 1) * spread;
+      const into = vx * nx + vy * ny + vz * nz;
+      if (into < 0.05) { const k = 0.05 - into; vx += nx * k; vy += ny * k; vz += nz * k; } // never into the wall
+      const sp = speed * (0.35 + fxRand() * 0.85);
       this.particles.emitAdditive(
-        x + nx * 0.03, y + ny * 0.03, z + nz * 0.03,
-        (nx + rx * spread) * sp, (ny + ry * spread) * sp, (nz + rz * spread) * sp,
-        life * (0.6 + fxRand() * 0.8), 0.03, 0.012, this.rgb.r, this.rgb.g, this.rgb.b, 1, 9, 0.6, false, T_STREAK, 0.028,
+        x + nx * 0.03, y + ny * 0.03, z + nz * 0.03, vx * sp, vy * sp, vz * sp,
+        life * (0.5 + fxRand() * 0.8), thick, thick * 0.4, this.rgb.r, this.rgb.g, this.rgb.b, 1, 10, 0.8, false, T_STREAK, 0.022,
       );
     }
   }
 
-  private dust(x: number, y: number, z: number, nx: number, ny: number, nz: number, shade: number, count: number): void {
-    const cnt = Math.round(count * this.density);
+  /** Solid fragments: `hot` ones start glowing and cool down, the others are bits of the surface itself. */
+  private chips(x: number, y: number, z: number, nx: number, ny: number, nz: number, hex: number, count: number, speed: number, size: number, life: number, hot: boolean): void {
+    hexRgb(hex, this.rgb);
+    const cnt = this.amount(count);
+    for (let i = 0; i < cnt; i++) {
+      const sp = speed * (0.5 + fxRand() * 0.7), s = size * (0.6 + fxRand() * 0.8), l = 0.75 + fxRand() * 0.35;
+      this.particles.emitAdditive(
+        x + nx * 0.05, y + ny * 0.05, z + nz * 0.05,
+        (nx + (fxRand() * 2 - 1) * 0.8) * sp, (ny + (fxRand() * 2 - 1) * 0.8) * sp + speed * 0.25, (nz + (fxRand() * 2 - 1) * 0.8) * sp,
+        life * (0.7 + fxRand() * 0.6), s, s * 0.8, this.rgb.r * l, this.rgb.g * l, this.rgb.b * l, 1, 12, 0.4, false, T_SHARD, 0, (fxRand() - 0.5) * 24,
+        hot ? FLIP_CHIP_HOT : FLIP_CHIP,
+      );
+    }
+  }
+
+  private dust(x: number, y: number, z: number, nx: number, ny: number, nz: number, shade: number, count: number, size = 0.32, alpha = 0.3): void {
+    if (this.particles.alphaCount >= ALPHA_CAPACITY - 16) return; // explosions need the rest of the pool
+    const cnt = Math.max(1, Math.round(count * this.density));
     for (let i = 0; i < cnt; i++) {
       const g = shade * (0.85 + fxRand() * 0.3);
       this.particles.emitAlpha(
         x + nx * 0.06, y + ny * 0.06, z + nz * 0.06,
-        nx * 0.8 + (fxRand() - 0.5) * 0.6, ny * 0.8 + 0.2 + (fxRand() - 0.5) * 0.6, nz * 0.8 + (fxRand() - 0.5) * 0.6,
-        0.55, 0.05, 0.3, g, g, g * 0.98, 0.32, 0, 2.4, false, T_SMOKE, (fxRand() - 0.5) * 2,
+        nx * 0.8 + (fxRand() - 0.5) * 0.5, ny * 0.8 + 0.15 + (fxRand() - 0.5) * 0.5, nz * 0.8 + (fxRand() - 0.5) * 0.5,
+        0.4 + fxRand() * 0.2, 0.05, size, g, g, g, alpha, 0, 2.6, false, T_SMOKE, 0, (fxRand() - 0.5) * 2,
       );
     }
   }
 
-  /** Surface-tinted bullet / beam impact: flash star + sparks, plus dust on concrete and a crackle on energy walls. */
-  private surfaceHit(x: number, y: number, z: number, nx: number, ny: number, nz: number, surface: SurfaceKind, w: WeaponId): void {
-    const hex = SURFACE_COLOR[surface];
-    const rail = w === 'rail';
-    const shot = w === 'shotgun';
-    const size = shot ? 0.14 : rail ? 0.5 : 0.24;
-    this.addImpact(x, y, z, nx, ny, nz, T_STAR, hex, size * 0.7, size * 1.3, rail ? 0.22 : 0.16, false);
-    this.addImpact(x, y, z, nx, ny, nz, T_GLOW, hex, size * 1.3, size * 2.4, rail ? 0.26 : 0.12, false);
+  /**
+   * Bullet / beam impact, told apart by finish: metal throws hot sparks along the ricochet and keeps a glowing spot, ceramic
+   * breaks into pale chips and powder, floor plates spray low and flat with a little dust, energy surfaces ripple and arc.
+   */
+  private surfaceHit(x: number, y: number, z: number, nx: number, ny: number, nz: number, mat: ImpactMaterial, w: WeaponId): void {
+    const rail = w === 'rail', shot = w === 'shotgun';
+    const size = shot ? 0.13 : rail ? 0.32 : 0.23;
+    const hex = WEAPONS[w].color;
     if (rail) {
-      hexRgb(WEAPONS.rail.color, this.rgb);
-      this.addImpact(x, y, z, nx, ny, nz, T_WAVE, WEAPONS.rail.color, 0.3, 1.8, 0.35, false);
+      this.addImpact(x, y, z, nx, ny, nz, T_GLOW, hex, 0.35, 0.7, 0.2, false);
+      this.addImpact(x, y, z, nx, ny, nz, T_RING, hex, 0.15, 1.0, 0.24, false);
     }
-    const base = shot ? 3 : rail ? 14 : 6;
-    switch (surface) {
+    switch (mat) {
       case 'metal':
-        this.sparks(x, y, z, nx, ny, nz, hex, base, 4.2, 0.28);
+        this.addImpact(x, y, z, nx, ny, nz, T_STAR, 0xffe2b0, size * 1.1, size * 1.8, 0.09, false);
+        this.addImpact(x, y, z, nx, ny, nz, T_SCORCH, 0xffa04a, size * 0.9, size, rail ? 0.9 : 0.5, false, false, true);
+        this.sparks(x, y, z, nx, ny, nz, 0xffb861, shot ? 2 : rail ? 14 : 5, rail ? 8 : 6, 0.3, 0.45, 0.8);
         break;
-      case 'grate':
-        this.sparks(x, y, z, nx, ny, nz, hex, base, 3.4, 0.4, 1.1);
+      case 'deck':
+        this.addImpact(x, y, z, nx, ny, nz, T_BURST, 0xffc890, size, size * 1.9, 0.1, false);
+        this.sparks(x, y, z, nx, ny, nz, 0xffa24e, shot ? 2 : rail ? 12 : 6, 5, 0.3, 0.75, 0.55, 1);
+        if (!shot || fxRand() < 0.3) this.dust(x, y, z, nx, ny, nz, 0.58, rail ? 2 : 1, 0.34, 0.4);
+        this.addImpact(x, y, z, nx, ny, nz, T_SCORCH, 0xff8a3c, size * 0.8, size * 0.9, rail ? 0.7 : 0.35, false, false, true);
+        break;
+      case 'ceramic':
+        this.addImpact(x, y, z, nx, ny, nz, T_GLOW, 0xd8f4ff, size * 1.3, size * 2, 0.08, false);
+        this.chips(x, y, z, nx, ny, nz, 0xe6edf0, shot ? 1 : rail ? 8 : 3, 2.8, 0.045, 0.5, false);
+        this.sparks(x, y, z, nx, ny, nz, 0xe8f6ff, shot ? 1 : rail ? 5 : 2, 4, 0.16, 0.7, 0.4);
+        if (!shot || fxRand() < 0.35) this.dust(x, y, z, nx, ny, nz, 0.86, rail ? 3 : 1, rail ? 0.5 : 0.32, 0.36);
         break;
       case 'concrete':
-        this.sparks(x, y, z, nx, ny, nz, 0xeeeeee, Math.ceil(base * 0.5), 3.0, 0.22);
-        this.dust(x, y, z, nx, ny, nz, 0.62, shot ? 1 : rail ? 3 : 2);
+        this.addImpact(x, y, z, nx, ny, nz, T_GLOW, 0xffe8c8, size, size * 1.8, 0.08, false);
+        this.chips(x, y, z, nx, ny, nz, 0x8f8d88, shot ? 1 : rail ? 7 : 3, 2.6, 0.04, 0.5, false);
+        if (!shot || fxRand() < 0.35) this.dust(x, y, z, nx, ny, nz, 0.6, rail ? 3 : 2, 0.36, 0.32);
         break;
       case 'energy':
-        this.sparks(x, y, z, nx, ny, nz, hex, base + 2, 3.0, 0.32, 1.3);
-        this.addImpact(x, y, z, nx, ny, nz, T_RING, hex, size * 0.4, size * 3, 0.22, false);
+        this.addImpact(x, y, z, nx, ny, nz, T_RING, 0x66e8ff, size * 0.8, size * 3.4, 0.22, false);
+        this.addImpact(x, y, z, nx, ny, nz, T_RING, 0x66e8ff, size * 0.6, size * 5, 0.34, false, false, false, 0.07);
+        if (!shot) for (let i = 0; i < 2; i++) this.addImpact(x, y, z, nx, ny, nz, T_ARC, 0xa6f4ff, size * 2.2, size * 3, 0.16 + i * 0.06, false);
+        this.sparks(x, y, z, nx, ny, nz, 0x8cf0ff, shot ? 1 : 4, 2.6, 0.3, 1.2);
         break;
     }
   }
 
-  /** Hit on a bot / dummy: hot flash + red-orange sparks + a stinging ring (no dust). */
-  private actorHit(x: number, y: number, z: number, nx: number, ny: number, nz: number, w: WeaponId): void {
-    const rail = w === 'rail';
-    const size = rail ? 0.7 : w === 'shotgun' ? 0.22 : 0.36;
-    this.addImpact(x, y, z, nx, ny, nz, T_STAR, 0xfff0d8, size * 0.9, size * 1.5, 0.16, true);
-    this.addImpact(x, y, z, nx, ny, nz, T_GLOW, ACTOR_HIT_COLOR, size * 1.4, size * 2.8, 0.14, true);
-    this.addImpact(x, y, z, nx, ny, nz, T_RING, 0xffb890, size * 0.5, size * 2.6, 0.2, true);
-    this.sparks(x, y, z, nx, ny, nz, ACTOR_HIT_COLOR, rail ? 14 : w === 'shotgun' ? 3 : 7, 4.5, 0.3, 1.2);
+  /**
+   * Hit on a bot / dummy. Bare hull: hot sparks off the plating plus fragments in the victim's identity colour. While armour is
+   * left it answers instead: a cool ripple on the plate, an arc and pale sparks. Both stay small so the target stays readable.
+   */
+  private actorHit(x: number, y: number, z: number, nx: number, ny: number, nz: number, w: WeaponId, actor: number): void {
+    const rail = w === 'rail', shot = w === 'shotgun';
+    const size = rail ? 0.4 : shot ? 0.13 : 0.22;
+    const victim = this.world?.actors[actor];
+    const armored = victim !== undefined && (victim.armor > 0 || (this.armorBefore[actor] ?? 0) > 0);
+    const identity = victim?.color ?? 0xff6a48;
+    if (armored) {
+      this.addImpact(x, y, z, nx, ny, nz, T_RING, ARMOR_HIT_COLOR, size, size * 3.2, 0.24, true);
+      this.addImpact(x, y, z, nx, ny, nz, T_ARC, 0xe0fbff, size * 2, size * 3, 0.18, true);
+      this.addImpact(x, y, z, 0, 0, 0, T_GLOW, ARMOR_HIT_COLOR, size * 1.1, size * 1.7, 0.1, true);
+      this.sparks(x, y, z, nx, ny, nz, 0xc4f6ff, rail ? 10 : shot ? 2 : 5, 5, 0.24, 0.8, 0.6);
+    } else {
+      this.addImpact(x, y, z, 0, 0, 0, T_STAR, 0xffe6c4, size * 1.1, size * 1.9, 0.1, true);
+      this.addImpact(x, y, z, 0, 0, 0, T_GLOW, 0xff7a3c, size * 1.1, size * 1.8, 0.12, true);
+      this.sparks(x, y, z, nx, ny, nz, 0xff9a4a, rail ? 12 : shot ? 2 : 6, 5.5, 0.28, 0.8, 0.5);
+      this.chips(x, y, z, nx, ny, nz, identity, rail ? 5 : shot ? 1 : 2, 3, 0.05, 0.5, true);
+    }
   }
 
   private onProjectileHit(e: Extract<GameEvent, { type: 'projectileHit' }>): void {
     const nl = e.normal[0] * e.normal[0] + e.normal[1] * e.normal[1] + e.normal[2] * e.normal[2];
     const nx = nl > 0.25 ? e.normal[0] : 0, ny = nl > 0.25 ? e.normal[1] : 1, nz = nl > 0.25 ? e.normal[2] : 0;
-    if (e.weapon === 'rocket') this.explosion(e.pos[0], e.pos[1], e.pos[2], nx, ny, nz, e.radius > 0 ? e.radius : WEAPONS.rocket.splashRadius);
-    else if (e.weapon === 'plasma') this.plasmaBurst(e.pos[0], e.pos[1], e.pos[2], nx, ny, nz);
-    else this.surfaceHit(e.pos[0], e.pos[1], e.pos[2], nx, ny, nz, 'metal', e.weapon);
+    const x = e.pos[0], y = e.pos[1], z = e.pos[2];
+    this.inc.set(0, 0, 0);
+    if (e.weapon === 'rocket') this.explosion(x, y, z, nx, ny, nz, e.radius > 0 ? e.radius : WEAPONS.rocket.splashRadius, e.hitActor >= 0 || nl <= 0.25);
+    else if (e.weapon === 'plasma') {
+      const mat = e.hitActor >= 0 ? null : impactMaterialAt(this.world?.map ?? null, x, y, z, ny, null);
+      this.plasmaBurst(x, y, z, nx, ny, nz, mat);
+    } else this.surfaceHit(x, y, z, nx, ny, nz, 'metal', e.weapon);
+    if (e.hitActor >= 0) this.actorHit(x, y, z, nx, ny, nz, e.weapon, e.hitActor);
   }
 
-  /** Rocket explosion: white-hot flash, noise-flipbook fireball lobes, ground shock ring, sparks, embers and smoke. */
-  private explosion(x: number, y: number, z: number, nx: number, ny: number, nz: number, radius: number): void {
+  /** Is there a surface under the point `r` metres from (x, y, z) in the plane of normal `this.n`, direction `a`? */
+  private supported(x: number, y: number, z: number, a: number, r: number): boolean {
+    const c = Math.cos(a) * r, s = Math.sin(a) * r, n = this.n;
+    const px = x + this.u.x * c + this.v.x * s, py = y + this.u.y * c + this.v.y * s, pz = z + this.u.z * c + this.v.z * s;
+    this.p.set(px + n.x * 0.12, py + n.y * 0.12, pz + n.z * 0.12);
+    this.s.set(px - n.x * 0.12, py - n.y * 0.12, pz - n.z * 0.12);
+    this.world!.col.traceRay(this.p, this.s, this.trace);
+    return this.trace.fraction < 1 && !this.trace.startSolid;
+  }
+
+  /**
+   * Largest radius up to `want` whose rim still lies on the surface around (x, y, z): shock ring and burn mark neither hang over
+   * a ledge nor run into the wall next to it.
+   */
+  private surfaceRadius(x: number, y: number, z: number, nx: number, ny: number, nz: number, want: number): number {
+    if (this.world === null) return want;
+    this.n.set(nx, ny, nz).normalize();
+    this.u.set(Math.abs(this.n.y) < 0.9 ? 0 : 1, Math.abs(this.n.y) < 0.9 ? 1 : 0, 0).cross(this.n).normalize();
+    this.v.copy(this.n).cross(this.u);
+    let r = want;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      while (r > want * 0.2 && !this.supported(x, y, z, a, r * 0.9)) r *= 0.72;
+    }
+    return r;
+  }
+
+  /**
+   * Rocket explosion in stages: white-hot core (70 ms) -> fire lobes bursting out over the surface and cooling (0.45 s), directed
+   * sparks and glowing fragments, a shock ring and a cooling burn mark on the surface itself, then thin smoke (from 80 ms on).
+   * `airborne`: it went off on an actor; the marks go to the floor or stay away when there is none close by.
+   */
+  private explosion(x: number, y: number, z: number, nx: number, ny: number, nz: number, radius: number, airborne = false): void {
     const P = this.particles;
     const dn = this.density;
-    // billboards are depth-clipped by the surface they sit on: lift the fireball along the normal (more on floors)
-    const lift = 0.15 + radius * (ny > 0.6 ? 0.42 : 0.3);
+    const lift = radius * (ny > 0.6 ? 0.2 : 0.16);
     const px = x + nx * lift, py = y + ny * lift, pz = z + nz * lift;
-    // fireball cores and smoke may recycle live particles when a pool is full (trails yield first, see ProjectileViews)
-    P.emitAdditive(px, py, pz, 0, 0, 0, 0.09, radius * 0.4, radius * 1.0, 1, 0.9, 0.6, 1, 0, 0, true, T_GLOW);
-    P.emitAdditive(px, py, pz, nx * 0.6, ny * 0.6 + 0.4, nz * 0.6, 0.6, radius * 0.7, radius * 1.75, 1, 0.62, 0.22, 1, 0, 1.5, true, T_FIRE, 0, (fxRand() - 0.5) * 1.5, FIRE_FRAMES);
-    const lobes = dn < 1 ? 2 : 3;
+    // 1 core. Cores, fire and smoke may recycle live particles when a pool is full (trails yield first, see ProjectileViews)
+    P.emitAdditive(px, py, pz, 0, 0, 0, 0.075, radius * 0.3, radius * 0.8, 1, 0.9, 0.66, 1, 0, 0, true, T_GLOW);
+    this.addImpact(px, py, pz, 0, 0, 0, T_STAR, 0xffe6bc, radius * 0.5, radius * 1.0, 0.08, true);
+    // 2 fire: one billow in the middle, lobes thrown over the hemisphere of the surface
+    P.emitAdditive(px, py, pz, nx * 0.8, ny * 0.8 + 0.5, nz * 0.8, 0.42, radius * 0.25, radius * 0.95, 1, 1, 1, 1, 0, 1.5, true, T_FIRE, 0, (fxRand() - 0.5) * 2, FIRE_FRAMES);
+    const lobes = dn < 1 ? 4 : 6;
+    const turn = fxRand() * Math.PI * 2;
     for (let i = 0; i < lobes; i++) {
-      const a = fxRand() * Math.PI * 2, d = radius * (0.2 + fxRand() * 0.3);
+      const a = turn + ((i + fxRand() * 0.5) / lobes) * Math.PI * 2, up = 0.1 + fxRand() * 0.8;
+      let dx = Math.cos(a) + nx * up, dy = (i % 2) * 0.5 - 0.1 + ny * up, dz = Math.sin(a) + nz * up;
+      const into = dx * nx + dy * ny + dz * nz;
+      if (into < 0.12) { dx += nx * (0.12 - into); dy += ny * (0.12 - into); dz += nz * (0.12 - into); }
+      const sp = radius * (1.2 + fxRand() * 0.8), s = 0.42 + fxRand() * 0.24;
       P.emitAdditive(
-        px + Math.cos(a) * d, py + fxRand() * radius * 0.25, pz + Math.sin(a) * d,
-        Math.cos(a) * 1.2 + nx * 2, 0.6 + fxRand() * 1.0 + ny * 2, Math.sin(a) * 1.2 + nz * 2,
-        0.42 + fxRand() * 0.2, radius * 0.32, radius * (1.0 + fxRand() * 0.45), 1, 0.55, 0.2, 0.95, 0, 2, true, T_FIRE, 0, (fxRand() - 0.5) * 3, FIRE_FRAMES,
+        px, py, pz, dx * sp, dy * sp, dz * sp, 0.3 + fxRand() * 0.18, radius * 0.16, radius * s, 1, 1, 1, 0.95, -2, 4.5, true,
+        T_FIRE, 0, (fxRand() - 0.5) * 4, FIRE_FRAMES, fxRand() * 0.035,
       );
     }
-    this.sparks(x, y, z, nx, ny, nz, 0xffb050, 18, 10, 0.6, 0.9);
-    const embers = Math.round(8 * dn);
+    // 3 directed sparks, glowing fragments, a few slow embers
+    this.sparks(x, y, z, nx, ny, nz, 0xffbe6a, 14, 11, 0.42, 0.75, 0, 0, 0.03);
+    this.chips(x, y, z, nx, ny, nz, 0x4a4038, 6, 7, 0.09, 0.9, true);
+    const embers = this.amount(6);
     for (let i = 0; i < embers; i++) {
       P.emitAdditive(
-        px, py, pz, (nx + (fxRand() - 0.5) * 1.6) * 4, (ny + fxRand() * 1.2) * 4 + 2, (nz + (fxRand() - 0.5) * 1.6) * 4,
-        0.8 + fxRand() * 0.5, 0.05, 0.015, 1, 0.5, 0.15, 1, 7, 0.7, false, T_DOT,
+        px, py, pz, (nx + (fxRand() - 0.5) * 1.8) * 3, (ny + (fxRand() - 0.3) * 1.2) * 3 + 1, (nz + (fxRand() - 0.5) * 1.8) * 3,
+        0.7 + fxRand() * 0.5, 0.035, 0.01, 1, 0.45, 0.12, 1, 2.5, 1.4, false, T_DOT, 0, 0, 0, 0.05,
       );
     }
-    const puffs = Math.round(6 * dn);
+    // 4 smoke: fades in while the fire goes out, thin enough to see through
+    const puffs = Math.round(5 * dn);
     for (let i = 0; i < puffs; i++) {
-      const g = 0.22 + fxRand() * 0.1;
+      const g = 0.3 + fxRand() * 0.12;
       P.emitAlpha(
-        px + (fxRand() - 0.5) * radius * 0.6, py + (fxRand() - 0.2) * radius * 0.4, pz + (fxRand() - 0.5) * radius * 0.6,
-        (fxRand() - 0.5) * 1.4 + nx, 0.8 + fxRand() * 0.9 + ny, (fxRand() - 0.5) * 1.4 + nz,
-        1.1 + fxRand() * 0.4, radius * 0.3, radius * 1.0, g, g, g, 0.6, 0, 1.3, true, T_SMOKE, (fxRand() - 0.5) * 1.2,
+        px + (fxRand() - 0.5) * radius * 0.6, py + (fxRand() - 0.3) * radius * 0.3, pz + (fxRand() - 0.5) * radius * 0.6,
+        (fxRand() - 0.5) * 1.2 + nx * 0.8, 0.7 + fxRand() * 0.7 + ny * 0.5, (fxRand() - 0.5) * 1.2 + nz * 0.8,
+        0.8 + fxRand() * 0.45, radius * 0.25, radius * 0.75, g, g * 0.98, g * 0.96, 0.5, 0, 1.4, true, T_SMOKE, 0, (fxRand() - 0.5) * 1.2, 0, 0.08 + i * 0.03,
       );
     }
-    // flash sprites: surface-bound shock wave + scorch glow, plus a camera-facing hot core
-    // (T5.4: capped at 2 x blast radius across and faded by view angle; before: 10 m ring / 7.7 m scorch at grazing angles)
-    this.addImpact(x, y, z, nx, ny, nz, T_WAVE, 0xffa860, radius * 0.5, radius * 2.0, 0.32, false, true);
-    this.addImpact(x, y, z, nx, ny, nz, T_GLOW, 0xff8030, radius * 1.0, radius * 1.9, 0.3, false, true);
-    this.addImpact(px, py, pz, 0, 0, 0, T_STAR, 0xffe0b0, radius * 0.9, radius * 1.7, 0.14, true);
+    // 5 surface: shock ring + cooling burn mark, kept inside the surface it lies on
+    let gx = x, gy = y, gz = z, gnx = nx, gny = ny, gnz = nz, near = 1;
+    if (this.world !== null) {
+      // the rocket bursts one radius off the surface; marks belong onto it
+      const reach = airborne ? radius * 0.7 : 0.5;
+      const ax = airborne ? 0 : nx, ay = airborne ? 1 : ny, az = airborne ? 0 : nz;
+      this.p.set(x + ax * 0.05, y + ay * 0.05, z + az * 0.05);
+      this.s.set(x - ax * reach, y - ay * reach, z - az * reach);
+      this.world.col.traceRay(this.p, this.s, this.trace);
+      const t = this.trace;
+      if (t.fraction < 1 && !t.startSolid) {
+        near = airborne ? 1 - 0.7 * t.fraction : 1;
+        gx = t.endPos.x; gy = t.endPos.y; gz = t.endPos.z;
+        gnx = t.normal.x; gny = t.normal.y; gnz = t.normal.z;
+      } else if (airborne) near = 0;
+    }
+    if (near > 0) {
+      const r = this.surfaceRadius(gx, gy, gz, gnx, gny, gnz, radius * 0.95);
+      const mark = Math.min(r, radius * 0.4) * near;
+      this.addImpact(gx, gy, gz, gnx, gny, gnz, T_WAVE, 0xffa860, r * 0.35, r * 2, 0.24, false, true);
+      this.addImpact(gx, gy, gz, gnx, gny, gnz, T_SCORCH, 0xb8602a, mark * 1.8, mark * 2, 0.95, false, true, true);
+    }
     this.pulse(px, py + 0.4, pz, 1, 0.62, 0.28, LIGHT_EXPLOSION, 0.3);
   }
 
-  private plasmaBurst(x: number, y: number, z: number, nx: number, ny: number, nz: number): void {
+  /** Ion hit: a small turbulent ball collapsing into arcs that crawl over the surface. */
+  private plasmaBurst(x: number, y: number, z: number, nx: number, ny: number, nz: number, mat: ImpactMaterial | null = 'metal'): void {
     const P = this.particles;
-    hexRgb(WEAPONS.plasma.color, this.rgb);
+    const hex = WEAPONS.plasma.color;
+    hexRgb(hex, this.rgb);
     const { r, g, b } = this.rgb;
-    P.emitAdditive(x + nx * 0.06, y + ny * 0.06, z + nz * 0.06, 0, 0, 0, 0.2, 0.25, 0.9, r, g, b, 0.9, 0, 0, false, T_GLOW);
-    P.emitAdditive(x + nx * 0.1, y + ny * 0.1, z + nz * 0.1, 0, 0, 0, 0.16, 0.3, 0.7, 1, 0.95, 1, 0.9, 0, 0, false, T_STAR);
-    this.sparks(x, y, z, nx, ny, nz, WEAPONS.plasma.color, 11, 5, 0.38, 1.1);
-    const drops = Math.round(4 * this.density);
+    const ox = x + nx * 0.08, oy = y + ny * 0.08, oz = z + nz * 0.08;
+    P.emitAdditive(ox, oy, oz, 0, 0, 0, 0.09, 0.16, 0.36, 1, 0.92, 1, 1, 0, 0, false, T_GLOW);
+    P.emitAdditive(ox, oy, oz, 0, 0, 0, 0.2, 0.3, 0.72, r, g, b, 0.9, 0, 0, false, T_FIRE + 1, 0, 9);
+    P.emitAdditive(ox, oy, oz, 0, 0, 0, 0.26, 0.24, 0.9, r * 0.8, g * 0.6, b, 0.7, 0, 0, false, T_FIRE + 3, 0, -6);
+    this.sparks(x, y, z, nx, ny, nz, 0xe4a6ff, 7, 4.5, 0.28, 1.0);
+    const drops = this.amount(4);
     for (let i = 0; i < drops; i++) {
-      P.emitAdditive(x, y, z, (nx + (fxRand() - 0.5)) * 1.8, (ny + (fxRand() - 0.5)) * 1.8, (nz + (fxRand() - 0.5)) * 1.8, 0.5, 0.09, 0.02, r, g, b, 0.9, 1.5, 1.2, false, T_DOT);
+      P.emitAdditive(x, y, z, (nx + (fxRand() - 0.5)) * 1.8, (ny + (fxRand() - 0.5)) * 1.8, (nz + (fxRand() - 0.5)) * 1.8, 0.45, 0.05, 0.01, r, g, b, 0.9, 1.5, 1.2, false, T_DOT);
     }
-    this.addImpact(x, y, z, nx, ny, nz, T_WAVE, WEAPONS.plasma.color, 0.2, 1.3, 0.28, false);
-    this.addImpact(x, y, z, nx, ny, nz, T_GLOW, WEAPONS.plasma.color, 0.6, 1.2, 0.2, false);
+    if (mat !== null) {
+      this.addImpact(x, y, z, nx, ny, nz, T_RING, hex, 0.18, 1.0, 0.2, false);
+      const arcs = mat === 'metal' || mat === 'deck' || mat === 'energy' ? 3 : 1; // conductive surfaces carry the discharge
+      for (let i = 0; i < arcs; i++) this.addImpact(x, y, z, nx, ny, nz, T_ARC, 0xe0a0ff, 0.5, 0.9, 0.16 + i * 0.07, false, false, false, i * 0.03);
+      if (mat === 'ceramic' || mat === 'concrete') this.chips(x, y, z, nx, ny, nz, mat === 'ceramic' ? 0xe6edf0 : 0x8f8d88, 3, 2.4, 0.045, 0.45, false);
+    }
     this.pulse(x + nx * 0.4, y + ny * 0.4, z + nz * 0.4, r, g, b, 22, 0.2);
   }
 
@@ -442,37 +622,36 @@ export class FxDirector {
   }
 
   /**
-   * Bot / actor death: colour-coded flash, shock ring, tumbling shards, streak sparks and a soft smoke puff.
-   * (x, y, z) is the burst centre (chest height); `hex` the actor identity colour. Public so integration can reuse it.
+   * Bot / actor elimination, all in the victim's identity colour: short core, one thin ring, armour plates flying apart, rising
+   * motes. (x, y, z) is the burst centre (chest height); `hex` the identity colour. Public so integration can reuse it.
    */
   deathBurst(x: number, y: number, z: number, hex: number): void {
     hexRgb(hex, this.rgb);
-    const r = 0.45 + this.rgb.r * 0.55, g = 0.45 + this.rgb.g * 0.55, b = 0.45 + this.rgb.b * 0.55; // lifted towards white
+    const { r, g, b } = this.rgb;
     const P = this.particles;
-    P.emitAdditive(x, y, z, 0, 0, 0, 0.22, 0.4, 1.7, this.rgb.r, this.rgb.g, this.rgb.b, 0.85, 0, 0, true, T_GLOW);
-    P.emitAdditive(x, y, z, 0, 0, 0, 0.14, 0.6, 1.8, 1, 1, 1, 0.9, 0, 0, true, T_STAR);
-    P.emitAdditive(x, y - 0.5, z, 0, 0.2, 0, 0.4, 0.4, 3.0, r, g, b, 0.7, 0, 0, true, T_WAVE);
-    const shards = Math.round(12 * this.density);
-    for (let i = 0; i < shards; i++) {
+    this.inc.set(0, 0, 0);
+    P.emitAdditive(x, y, z, 0, 0, 0, 0.1, 0.3, 0.9, 0.5 + r * 0.5, 0.5 + g * 0.5, 0.5 + b * 0.5, 0.95, 0, 0, true, T_GLOW);
+    P.emitAdditive(x, y, z, 0, 0, 0, 0.3, 0.4, 1.9, r, g, b, 1, 0, 0, true, T_RING);
+    P.emitAdditive(x, y, z, 0, 0.3, 0, 0.26, 0.4, 1.3, r, g, b, 0.75, 0, 0.5, true, T_FIRE + 1, 0, 3);
+    this.chips(x, y, z, 0, 0.6, 0, hex, 9, 4.2, 0.13, 0.85, false);
+    this.chips(x, y, z, 0, 0.6, 0, 0x3a3d44, 5, 4.6, 0.11, 0.85, true);
+    this.sparks(x, y, z, 0, 1, 0, hex, 9, 6, 0.4, 1.3, 0, 0.6, 0.026);
+    const motes = this.amount(7);
+    hexRgb(hex, this.rgb);
+    for (let i = 0; i < motes; i++) {
       P.emitAdditive(
-        x, y, z, (fxRand() - 0.5) * 7, 1.5 + fxRand() * 5, (fxRand() - 0.5) * 7,
-        0.7 + fxRand() * 0.4, 0.13, 0.04, r, g, b, 1, 11, 0.5, false, T_SHARD, 0, (fxRand() - 0.5) * 18,
+        x + (fxRand() - 0.5) * 0.6, y + (fxRand() - 0.7) * 1.1, z + (fxRand() - 0.5) * 0.6, (fxRand() - 0.5) * 0.7, 0.9 + fxRand() * 1.1, (fxRand() - 0.5) * 0.7,
+        0.6 + fxRand() * 0.5, 0.05, 0.012, r, g, b, 1, -0.6, 0.6, false, T_DOT, 0, 0, 0, 0.06 + fxRand() * 0.1,
       );
     }
-    const sparks = Math.round(14 * this.density);
-    for (let i = 0; i < sparks; i++) {
-      P.emitAdditive(
-        x, y, z, (fxRand() - 0.5) * 9, 1 + fxRand() * 6, (fxRand() - 0.5) * 9,
-        0.5 + fxRand() * 0.4, 0.03, 0.012, 1, 0.9, 0.7, 1, 9, 0.6, false, T_STREAK, 0.03,
-      );
-    }
-    P.emitAlpha(x, y - 0.2, z, 0, 0.6, 0, 1.0, 0.3, 1.1, 0.2, 0.2, 0.22, 0.4, 0, 1.2, false, T_SMOKE, 0.5);
-    this.pulse(x, y + 0.2, z, this.rgb.r, this.rgb.g, this.rgb.b, LIGHT_DEATH, 0.3);
+    for (let i = 0; i < 2; i++) P.emitAlpha(x, y - 0.3 + i * 0.4, z, (fxRand() - 0.5) * 0.6, 0.6, (fxRand() - 0.5) * 0.6, 0.8, 0.3, 0.95, 0.24, 0.24, 0.26, 0.32, 0, 1.2, false, T_SMOKE, 0, 0.6, 0, 0.05);
+    this.pulse(x, y + 0.2, z, r, g, b, LIGHT_DEATH, 0.3);
   }
 
+  /** `cool`: the sprite cools like hot metal (white-yellow -> red -> out). `delay`: seconds until it appears. */
   private addImpact(
     x: number, y: number, z: number, nx: number, ny: number, nz: number,
-    tile: number, color: number, size0: number, size1: number, life: number, billboard: boolean, graze = false,
+    tile: number, color: number, size0: number, size1: number, life: number, billboard: boolean, graze = false, cool = false, delay = 0,
   ): void {
     let im: Impact;
     if (this.impactCount < IMPACT_CAPACITY) im = this.impacts[this.impactCount++]!;
@@ -489,14 +668,17 @@ export class FxDirector {
     im.y = y + this.n.y * lift;
     im.z = z + this.n.z * lift;
     im.q.setFromUnitVectors(Z_AXIS, this.n);
+    im.roll = fxRand() * Math.PI * 2;
+    im.q.multiply(this.qRoll.setFromAxisAngle(Z_AXIS, im.roll));
     hexRgb(color, this.rgb); // sprites bypass colour management: display-space components
     im.r = this.rgb.r; im.g = this.rgb.g; im.b = this.rgb.b;
     im.size0 = size0; im.size1 = size1;
     im.life = life;
-    im.age = 0;
+    im.age = -delay;
     im.tile = tile;
     im.billboard = billboard;
     im.graze = graze;
+    im.cool = cool;
   }
 
   // ---- frame ----------------------------------------------------------------------------------------------------
@@ -506,13 +688,15 @@ export class FxDirector {
     this.world = world;
     const pl = world.player();
     this.playerId = pl !== null && pl.kind === 'player' ? pl.id : -1;
-    this.projectiles.sync(world, alpha);
+    for (let i = 0; i < world.actors.length && i < this.armorBefore.length; i++) this.armorBefore[i] = world.actors[i]!.armor;
+    this.projectiles.sync(world, alpha, this.playerId);
     this.pickups.sync(world, alpha);
     this.jumpPads.sync(world, alpha);
   }
 
   update(dt: number): void {
-    this.beams.update(dt);
+    this.beams.update(dt, this.drawnMuzzle);
+    this.muzzleSparks();
     this.projectiles.update(dt);
     this.pickups.update(dt);
     this.jumpPads.update(dt);
@@ -520,7 +704,7 @@ export class FxDirector {
     const glow = this.glow;
     glow.begin();
     this.discs.begin(dt);
-    this.muzzleFlash.update(dt, this.playerMuzzle, glow);
+    this.muzzleFlash.update(dt, this.playerMuzzle, glow, this.actorMuzzle);
     this.projectiles.writeGlow(glow, this.camera);
     this.pickups.write(glow, this.discs);
     this.jumpPads.write(this.discs, glow);
@@ -539,11 +723,12 @@ export class FxDirector {
         }
         continue;
       }
+      if (im.age < 0) { i++; continue; } // scheduled
       const t = im.age / im.life;
       const f = 1 - t;
       let sc = im.size0 + (im.size1 - im.size0) * Math.sqrt(t); // fast out, slow settle
       this.p.set(im.x, im.y, im.z);
-      let k = f * f * (im.tile === T_WAVE || im.tile === T_RING ? 1.2 : 1.6);
+      let k = f * f * (im.tile === T_WAVE || im.tile === T_RING ? 1.1 : 1.4);
       if (im.billboard) {
         // camera-facing flash: never wider than 0.8 x its distance and dimmed when it would cover most of the view
         const dx = im.x - cam.x, dy = im.y - cam.y, dz = im.z - cam.z;
@@ -561,8 +746,10 @@ export class FxDirector {
         }
       }
       this.s.set(sc, sc, 1);
-      this.m.compose(this.p, im.billboard ? cq : im.q, this.s);
-      glow.add(this.m, im.r * k, im.g * k, im.b * k, im.tile);
+      if (im.billboard) this.q.copy(cq).multiply(this.qRoll.setFromAxisAngle(Z_AXIS, im.roll));
+      this.m.compose(this.p, im.billboard ? this.q : im.q, this.s);
+      if (im.cool) glow.add(this.m, im.r * k, im.g * k * (0.35 + 0.65 * f), im.b * k * f, im.tile);
+      else glow.add(this.m, im.r * k, im.g * k, im.b * k, im.tile);
       i++;
     }
     if (this.impactCount > this.impactPeak) this.impactPeak = this.impactCount;
@@ -609,19 +796,20 @@ export class FxDirector {
     // muzzle flashes + tracers, one per weapon
     ids.forEach((w, i) => {
       at(2, (i - 2) * 0.6, 0, a);
-      this.flash(a.x, a.y, a.z, fx, 0, fz, w, 1);
+      this.muzzleFlash.spawn(a.x, a.y, a.z, fx, 0, fz, WEAPONS[w].color, BOT_FLASH_SCALE, false, w);
       at(14, (i - 2) * 0.8, 0.2, b);
       this.tracer(a.x, a.y, a.z, b.x, b.y, b.z, w);
       if (w === 'rail') this.railSparkles(a.x, a.y, a.z, b.x, b.y, b.z);
     });
     // surface impacts
-    const sc: SurfaceKind[] = ['metal', 'grate', 'concrete', 'energy'];
+    const sc: ImpactMaterial[] = ['metal', 'deck', 'ceramic', 'concrete', 'energy'];
+    this.inc.set(fx, 0, fz);
     sc.forEach((k, i) => {
-      at(8, (i - 1.5) * 0.7, -0.2, a);
+      at(8, (i - 2) * 0.7, -0.2, a);
       this.surfaceHit(a.x, a.y, a.z, -fx, 0, -fz, k, 'pulse');
     });
     at(8, 3, -0.2, a);
-    this.actorHit(a.x, a.y, a.z, -fx, 0, -fz, 'pulse');
+    this.actorHit(a.x, a.y, a.z, -fx, 0, -fz, 'pulse', -1);
     // rocket explosion + plasma burst + death burst
     at(10, -3, -0.5, a);
     this.explosion(a.x, a.y, a.z, 0, 1, 0, WEAPONS.rocket.splashRadius > 0 ? WEAPONS.rocket.splashRadius : 3);
@@ -646,6 +834,7 @@ export class FxDirector {
     this.glow.clear();
     this.discs.clear();
     this.impactCount = 0;
+    this.shotCount = 0;
     this.pulseAge = 99;
     this.pulsePeak = 0;
     if (this.lightOn) this.light.intensity = 0;

@@ -1,16 +1,21 @@
 // Particle systems (ARCHITECTURE §9.1): one additive (512) and one alpha (64) pool, each one draw call.
+// Both pools blend premultiplied (ONE, ONE_MINUS_SRC_ALPHA) with one shared program: the shader writes how much of the
+// background a sprite hides. Glows hide nothing (additive), smoke and debris hide what they cover, fire sits in between, so
+// overlapping flames keep their structure instead of adding up to a white disc (package 8).
 // Quads are billboarded in the vertex shader in view space (correct per eye). CPU simulation is struct-of-arrays;
 // only the active range of the instance attributes is uploaded. No allocations after construction.
 import {
-  AdditiveBlending,
+  AddEquation,
   BufferAttribute,
+  CustomBlending,
   DataTexture,
   DynamicDrawUsage,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   LinearFilter,
   Mesh,
-  NormalBlending,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   RGBAFormat,
   ShaderMaterial,
   UnsignedByteType,
@@ -33,6 +38,16 @@ export const PARTICLE_NEAR_DIM = 0.4;
 /** T5.4: billboards are lifted toward the eye by this fraction of their size (max PARTICLE_LIFT_MAX m): soft wall clipping. */
 export const PARTICLE_LIFT_FRAC = 0.35;
 export const PARTICLE_LIFT_MAX = 1.2;
+/**
+ * Sprites fade out between these view depths (metres), so nothing is cut open by the near plane or pasted over an eye. Shared
+ * with GlowSprites. The far end stays below the depth of the desktop muzzle (0.47 m) and of an arm's-length VR muzzle.
+ */
+export const NEAR_FADE: readonly [number, number] = [0.14, 0.4];
+/** Thinnest drawn spark (radians of view): below that the width is held and the brightness drops instead (no flicker). */
+export const MIN_SPARK_ANGLE = 0.0016;
+/** `flip` values below 0: opaque debris in the additive pool. */
+export const FLIP_CHIP_HOT = -1; // starts glowing, cools to its own colour
+export const FLIP_CHIP = -2; // cold fragment
 
 let seed = 0x9e3779b9;
 /** Cheap render-side random in [0, 1) (visual variation only; the sim never sees it). */
@@ -76,12 +91,15 @@ void main() {
   vMisc = vec3(misc.x, misc.z, misc.w);
   vec4 mv = modelViewMatrix * vec4(posSize.xyz, 1.0);
   float s = posSize.w;
+  float near = smoothstep(${NEAR_FADE[0].toFixed(2)}, ${NEAR_FADE[1].toFixed(2)}, -mv.z);
   if (vel.w > 0.0) {
     vec2 v = (modelViewMatrix * vec4(vel.xyz, 0.0)).xy;
     float sp = length(v);
     vec2 d = sp > 1e-3 ? v / sp : vec2(1.0, 0.0);
     float len = s + vel.w * sp;
-    mv.xy += d * (position.x * len) + vec2(-d.y, d.x) * (position.y * s);
+    float thin = max(s, ${MIN_SPARK_ANGLE.toFixed(4)} * -mv.z);
+    vFade = s / max(thin, 1e-5);
+    mv.xy += d * (position.x * len) + vec2(-d.y, d.x) * (position.y * thin);
   } else {
     float depth = max(-mv.z, 0.05);
     // T5.4 comfort: a sprite wider than ~0.6 x its view depth dims to ${PARTICLE_NEAR_DIM.toFixed(2)} (a close rocket flashes instead of whiting out)
@@ -96,10 +114,12 @@ void main() {
     float c = cos(misc.y), sn = sin(misc.y);
     mv.xy += vec2(c * position.x - sn * position.y, sn * position.x + c * position.y) * s;
   }
+  vFade *= near;
   gl_Position = projectionMatrix * mv;
 }`;
 const FRAG = /* glsl */ `
 uniform sampler2D map;
+uniform float occlusion; // of plain sprites: 0 additive pool, 1 smoke pool
 varying vec4 vColor;
 varying vec2 vUv;
 varying vec3 vMisc;
@@ -107,19 +127,31 @@ varying float vFade;
 ${ATLAS_GLSL}
 void main() {
   float a;
+  float hide = occlusion;
   vec3 rgb = vColor.rgb;
   if (vMisc.z > 0.5) {
-    // noise flipbook: cross-fade the eroding frames over the particle's life, heat ramp white -> orange -> red
+    // Fire: cross-fade the eroding frames. Local temperature falls with age, so every lobe runs white -> yellow -> orange ->
+    // dark red -> soot from its rim inwards; the sooty parts hide the background, the hot ones shine over it.
     float pos = vMisc.y * (vMisc.z - 1.0);
     float i = floor(pos);
-    float f = pos - i;
-    float j = min(i + 1.0, vMisc.z - 1.0);
-    a = mix(texture2D(map, atlasUv(vMisc.x + i, vUv)).a, texture2D(map, atlasUv(vMisc.x + j, vUv)).a, f);
-    rgb *= mix(vec3(1.0), vec3(1.0, 0.36, 0.1), smoothstep(0.05, 0.85, vMisc.y));
+    vec4 t = mix(texture2D(map, atlasUv(vMisc.x + i, vUv)), texture2D(map, atlasUv(vMisc.x + min(i + 1.0, vMisc.z - 1.0), vUv)), pos - i);
+    a = t.a;
+    float temp = clamp(0.42 + t.r * 0.95 - vMisc.y * 1.05, 0.0, 1.0);
+    rgb *= mix(mix(vec3(0.05, 0.04, 0.04), vec3(0.62, 0.12, 0.03), smoothstep(0.0, 0.3, temp)),
+      mix(vec3(1.0, 0.45, 0.09), vec3(1.0, 0.9, 0.62), smoothstep(0.6, 1.0, temp)), smoothstep(0.22, 0.62, temp));
+    hide = 0.82 - 0.3 * temp;
   } else {
-    a = texture2D(map, atlasUv(vMisc.x, vUv)).a;
+    vec4 t = texture2D(map, atlasUv(vMisc.x, vUv));
+    a = t.a;
+    if (vMisc.z < -0.5) {
+      hide = 1.0;
+      rgb = vMisc.z < -1.5 ? rgb : mix(vec3(1.0, 0.62, 0.2), rgb, smoothstep(0.05, 0.5, vMisc.y));
+    } else {
+      rgb = mix(rgb, vec3(1.0), t.r * 0.7) * t.g;
+    }
   }
-  gl_FragColor = vec4(rgb, vColor.a * a * vFade);
+  a *= vColor.a * vFade;
+  gl_FragColor = vec4(rgb * a, a * hide);
 }`;
 
 class ParticlePool {
@@ -154,7 +186,7 @@ class ParticlePool {
   private readonly uploadPos: (count: number) => void; private readonly uploadCol: (count: number) => void;
   private readonly uploadMisc: (count: number) => void; private readonly uploadVel: (count: number) => void;
 
-  constructor(readonly capacity: number, additive: boolean, map: DataTexture, order: number) {
+  constructor(readonly capacity: number, private readonly additive: boolean, map: DataTexture, order: number) {
     const c = capacity;
     const f = (): Float32Array => new Float32Array(c);
     this.px = f(); this.py = f(); this.pz = f();
@@ -187,12 +219,15 @@ class ParticlePool {
     this.uploadVel = persistentRange(this.velAttr);
 
     this.material = new ShaderMaterial({
-      uniforms: { map: { value: map } },
+      uniforms: { map: { value: map }, occlusion: { value: additive ? 0 : 1 } },
       vertexShader: VERT,
       fragmentShader: FRAG,
       transparent: true,
       depthWrite: false,
-      blending: additive ? AdditiveBlending : NormalBlending,
+      blending: CustomBlending,
+      blendEquation: AddEquation,
+      blendSrc: OneFactor,
+      blendDst: OneMinusSrcAlphaFactor,
     });
     this.mesh = new Mesh(this.geometry, this.material);
     this.mesh.frustumCulled = false;
@@ -203,7 +238,7 @@ class ParticlePool {
   emit(
     x: number, y: number, z: number, vx: number, vy: number, vz: number,
     life: number, s0: number, s1: number, r: number, g: number, b: number, a: number, grav: number, drag: number,
-    steal: boolean, tile: number, stretch: number, spin: number, flip: number,
+    steal: boolean, tile: number, stretch: number, spin: number, flip: number, delay: number,
   ): void {
     let i: number;
     if (this.count < this.capacity) {
@@ -220,7 +255,7 @@ class ParticlePool {
     }
     this.px[i] = x; this.py[i] = y; this.pz[i] = z;
     this.vx[i] = vx; this.vy[i] = vy; this.vz[i] = vz;
-    this.age[i] = 0; this.life[i] = life;
+    this.age[i] = -delay; this.life[i] = life;
     this.s0[i] = s0; this.s1[i] = s1;
     this.cr[i] = r; this.cg[i] = g; this.cb[i] = b; this.ca[i] = a;
     this.grav[i] = grav; this.drag[i] = drag;
@@ -249,6 +284,13 @@ class ParticlePool {
         if (i !== last) this.move(i, last);
         continue;
       }
+      if (age < 0) { // scheduled (a later stage of an explosion): holds its slot, draws nothing, does not move yet
+        this.posSize[i * 4 + 3] = 0;
+        this.colors[i * 4 + 3] = 0;
+        this.velA[i * 4 + 3] = 0;
+        i++;
+        continue;
+      }
       const damp = Math.max(0, 1 - this.drag[i]! * dt);
       const vx = (this.vx[i]! *= damp);
       const vy = (this.vy[i]! = this.vy[i]! * damp - this.grav[i]! * dt);
@@ -257,15 +299,16 @@ class ParticlePool {
       const t = age / life;
       const o = i * 4;
       this.posSize[o] = x; this.posSize[o + 1] = y; this.posSize[o + 2] = z;
-      this.posSize[o + 3] = this.s0[i]! + (this.s1[i]! - this.s0[i]!) * t;
       const f = 1 - t;
+      const flip = this.flip[i]!;
+      this.posSize[o + 3] = this.s0[i]! + (this.s1[i]! - this.s0[i]!) * (flip > 0 ? 1 - f * f * f : t); // fire bursts out, then hangs
       this.colors[o] = this.cr[i]!; this.colors[o + 1] = this.cg[i]!; this.colors[o + 2] = this.cb[i]!;
-      // flipbook (fire) keeps full strength longer, the frames themselves erode; the rest fades linearly
-      this.colors[o + 3] = this.ca[i]! * (this.flip[i]! > 0 ? Math.min(1, f * 1.8) : f);
+      // fire keeps full strength longer (its frames erode), debris vanishes at the end, smoke also fades in; glows fade linearly
+      this.colors[o + 3] = this.ca[i]! * (flip > 0 ? Math.min(1, f * 1.8) : flip < 0 ? Math.min(1, f * 4) : this.additive ? f : f * Math.min(1, t * 8));
       this.miscA[o] = this.tile[i]!;
       this.miscA[o + 1] = this.roll[i]! + this.spin[i]! * age;
       this.miscA[o + 2] = t;
-      this.miscA[o + 3] = this.flip[i]!;
+      this.miscA[o + 3] = flip;
       this.velA[o] = vx; this.velA[o + 1] = vy; this.velA[o + 2] = vz; this.velA[o + 3] = this.stretch[i]!;
       i++;
     }
@@ -317,23 +360,24 @@ export class Particles {
    * `steal`: when the pool is full, overwrite a live particle instead of dropping this one (explosion cores).
    * `tile`: atlas tile (T_*; default soft glow). `stretch` > 0: velocity-aligned streak of `s0..s1` thickness and
    * `size + stretch * screenSpeed` length (sparks). `spin`: roll rate rad/s. `flip` > 0: noise flipbook with that many
-   * frames starting at `tile` (use FIRE_FRAMES + T_FIRE), with a heat colour ramp.
+   * frames starting at `tile` (use FIRE_FRAMES + T_FIRE), with a heat colour ramp; < 0: solid debris (FLIP_CHIP*).
+   * `delay`: seconds before the particle appears (stages of one explosion).
    */
   emitAdditive(
     x: number, y: number, z: number, vx: number, vy: number, vz: number,
     life: number, s0: number, s1: number, r: number, g: number, b: number, a = 1, grav = 0, drag = 0, steal = false,
-    tile = 0, stretch = 0, spin = 0, flip = 0,
+    tile = 0, stretch = 0, spin = 0, flip = 0, delay = 0,
   ): void {
-    this.add.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag, steal, tile, stretch, spin, flip);
+    this.add.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag, steal, tile, stretch, spin, flip, delay);
   }
 
   /** Alpha-blended particle (smoke). Same parameters as emitAdditive. */
   emitAlpha(
     x: number, y: number, z: number, vx: number, vy: number, vz: number,
     life: number, s0: number, s1: number, r: number, g: number, b: number, a = 0.5, grav = 0, drag = 0, steal = false,
-    tile = 4, stretch = 0, spin = 0, flip = 0,
+    tile = 4, stretch = 0, spin = 0, flip = 0, delay = 0,
   ): void {
-    this.alpha.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag, steal, tile, stretch, spin, flip);
+    this.alpha.emit(x, y, z, vx, vy, vz, life, s0, s1, r, g, b, a, grav, drag, steal, tile, stretch, spin, flip, delay);
   }
 
   update(dt: number): void {

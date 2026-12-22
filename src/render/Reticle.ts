@@ -14,7 +14,10 @@ const COLOR_ENEMY = 0xff3030;
 export const HIT_MARKER_MS = 120;
 export const KILL_MARKER_MS = 240;
 const HIT_ANGLE = 1.0 * (Math.PI / 180);
-const KILL_ANGLE = 1.8 * (Math.PI / 180);
+const KILL_ANGLE = 1.9 * (Math.PI / 180);
+const COLOR_HIT = 0xffffff;
+const COLOR_HIT_ARMOR = 0x8fe4ff; // same hue as the ripple on the armour itself (FxDirector)
+const COLOR_KILL = 0xff2a2a;
 const MARKER_FALLBACK_DIST = 8;
 
 /** Marker progress 0..1 (1 = just triggered) for `elapsedMs` since the trigger and total `durationMs`; 0 when over. */
@@ -22,25 +25,27 @@ export function markerStrength(elapsedMs: number, durationMs: number): number {
   return elapsedMs >= durationMs || elapsedMs < 0 ? 0 : 1 - elapsedMs / durationMs;
 }
 
-/** X made of two crossed bars in the unit square (z = 0), 8 vertices. */
-function buildXGeometry(): BufferGeometry {
-  const h = 0.5;
-  const t = 0.09;
-  const bar = (sign: number): number[] => {
-    // bar along direction (1, sign) / sqrt2, thickness 2t
-    const dx = Math.SQRT1_2;
-    const dy = Math.SQRT1_2 * sign;
-    const nx = -dy * t;
-    const ny = dx * t;
-    const ax = dx * h * 1.4;
-    const ay = dy * h * 1.4;
-    return [-ax - nx, -ay - ny, 0, ax - nx, ay - ny, 0, ax + nx, ay + ny, 0, -ax + nx, -ay + ny, 0];
-  };
+/**
+ * Four short ticks on the diagonals of the unit square (z = 0), tapered outwards. The centre stays open, so the marker never
+ * covers the spot being aimed at (package 8; before: a closed X).
+ */
+export function buildMarkerGeometry(): BufferGeometry {
+  const inner = 0.3, outer = 0.72, wIn = 0.075, wOut = 0.045;
+  const pos: number[] = [], idx: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + (i * Math.PI) / 2, dx = Math.cos(a), dy = Math.sin(a);
+    pos.push(
+      dx * inner + dy * wIn, dy * inner - dx * wIn, 0, dx * outer + dy * wOut, dy * outer - dx * wOut, 0,
+      dx * outer - dy * wOut, dy * outer + dx * wOut, 0, dx * inner - dy * wIn, dy * inner + dx * wIn, 0,
+    );
+    const o = i * 4;
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
   const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute([...bar(1), ...bar(-1)], 3));
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   // Facing normals (unused by the unlit material) put the marker in the reticle's program (T5.1).
-  g.setAttribute('normal', new Float32BufferAttribute(new Array<number>(8 * 3).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0)), 3));
-  g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  g.setAttribute('normal', new Float32BufferAttribute(new Array<number>(16 * 3).fill(0).map((_, i) => (i % 3 === 2 ? 1 : 0)), 3));
+  g.setIndex(idx);
   return g;
 }
 
@@ -54,7 +59,7 @@ export class Reticle {
   private readonly b = new Vector3();
   private enemy = false;
   private readonly parent: Object3D;
-  private readonly markerGeometry = buildXGeometry();
+  private readonly markerGeometry = buildMarkerGeometry();
   private readonly markerMaterial: MeshBasicMaterial;
   private readonly marker: Mesh;
   private markerStart = -1e9;
@@ -79,19 +84,19 @@ export class Reticle {
     parent.add(this.marker);
   }
 
-  /** Trigger the hit marker (white X, 120 ms) or the kill marker (bigger, red, 240 ms). */
-  showHit(kill: boolean): void {
+  /** Trigger the hit marker (white; ice blue while the target still has armour; 120 ms) or the kill marker (bigger, red, 240 ms). */
+  showHit(kill: boolean, armor = false): void {
     const now = performance.now();
     if (!kill && this.markerDuration === KILL_MARKER_MS && markerStrength(now - this.markerStart, KILL_MARKER_MS) > 0) return; // keep the kill marker
     this.markerStart = now;
     this.markerDuration = kill ? KILL_MARKER_MS : HIT_MARKER_MS;
-    this.markerMaterial.color.setHex(kill ? 0xff2a2a : 0xffffff);
+    this.markerMaterial.color.setHex(kill ? COLOR_KILL : armor ? COLOR_HIT_ARMOR : COLOR_HIT);
   }
 
   /** Subscribe to the bus: damage dealt by `ownerId` -> hit marker, kill by `ownerId` -> kill marker. Returns unsubscribe. */
   connect(bus: EventBus<GameEvent>, ownerId: number): () => void {
     const offD = bus.on('damage', (e) => {
-      if (e.attacker === ownerId && e.victim !== ownerId) this.showHit(false);
+      if (e.attacker === ownerId && e.victim !== ownerId) this.showHit(false, e.armor > 0);
     });
     const offK = bus.on('kill', (e) => {
       if (e.killer === ownerId && e.victim !== ownerId) this.showHit(true);

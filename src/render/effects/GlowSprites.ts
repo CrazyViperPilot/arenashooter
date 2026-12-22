@@ -3,6 +3,7 @@
 // Owners write into it once per frame between `begin()` and `end()` (FxDirector.update). Allocation-free.
 import {
   AdditiveBlending,
+  DoubleSide,
   DynamicDrawUsage,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -13,6 +14,7 @@ import {
   type Object3D,
 } from 'three';
 import { ATLAS_GLSL } from './FxAtlas';
+import { NEAR_FADE } from './Particles';
 import { persistentRange } from './updateRange';
 
 export const GLOW_CAPACITY = 256;
@@ -26,7 +28,10 @@ void main() {
   vRgb = aCol.rgb;
   vTile = aCol.a;
   vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  // Per vertex: long quads (rocket plume, tracer jets) that reach past the eye thin out instead of being cut by the near plane.
+  vRgb *= smoothstep(${NEAR_FADE[0].toFixed(2)}, ${NEAR_FADE[1].toFixed(2)}, -mv.z);
+  gl_Position = projectionMatrix * mv;
 }`;
 const FRAG = /* glsl */ `
 uniform sampler2D map;
@@ -35,8 +40,10 @@ varying float vTile;
 varying vec2 vUv;
 ${ATLAS_GLSL}
 void main() {
-  float a = texture2D(map, atlasUv(vTile, vUv)).a;
-  gl_FragColor = vec4(vRgb * a, a);
+  vec4 t = texture2D(map, atlasUv(vTile, vUv));
+  // heat channel: jets, arcs and streaks run white along their core, scaled by their own brightness
+  vec3 rgb = mix(vRgb, vec3(max(max(vRgb.r, vRgb.g), vRgb.b)), t.r * 0.75);
+  gl_FragColor = vec4(rgb * t.a, t.a);
 }`;
 
 export class GlowSprites {
@@ -61,7 +68,9 @@ export class GlowSprites {
       transparent: true,
       blending: AdditiveBlending,
       depthWrite: false,
+      side: DoubleSide, // muzzle rings are seen from both ends of the barrel; mirrored arcs flip their winding
     });
+    this.mat.forceSinglePass = true;
     this.mesh = new InstancedMesh(this.geo, this.mat, capacity);
     this.mesh.name = 'fx.glow';
     this.mesh.count = 0;

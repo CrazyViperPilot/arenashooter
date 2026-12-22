@@ -1,6 +1,6 @@
 // window.__game debug API (ARCHITECTURE §4.19). Used by scripts/smoke.mjs and by manual debugging in the console.
 // Client-only; `any` is not needed here but the debug folder is the only place it would be allowed.
-import { Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import type { App, AppState } from '../app/App';
 import type { ScriptedInput } from '../app/GameSession';
 import type { MatchConfig } from '../config/match';
@@ -80,6 +80,11 @@ export interface GameDebugApi {
   setPitch(pitchRad: number | null): void;
   holdSim(on: boolean): void;
   showWheel(stick: { x: number; y: number } | null): void;
+  /**
+   * Desktop stand-in for a tracked controller (screenshots of weapons and muzzle effects, no headset involved): mounts the
+   * weapon at XR size and offset on a hand 0.24 m beside, 0.3 m below and 0.32 m ahead of the camera, aimed at a world point.
+   */
+  poseHand(hand: 'left' | 'right' | null, aimAt?: Vec3T): void;
   /** Spawns every effect in front of the camera (same as ?debug=1 + F). */
   spawnFx(): void;
   /** One rocket explosion effect at a world point with a surface normal (screenshots; no damage). */
@@ -126,6 +131,8 @@ export function installDebugHook(app: App): GameDebugApi {
     if (s.scripted === null) s.scripted = { moveForward: 0, moveRight: 0, fireHeld: false, jumpHeld: false, aimAt: null };
     return s.scripted;
   };
+
+  const handPose = new Group();
 
   const api: GameDebugApi = {
     ready: false,
@@ -216,6 +223,21 @@ export function installDebugHook(app: App): GameDebugApi {
     holdSim: (on) => { app.holdSim = on; },
     showWheel(stick): void {
       needSession().wheelOverride = stick === null ? null : { held: true, x: stick.x, y: stick.y };
+    },
+    poseHand(hand, aimAt): void {
+      const vm = needSession().viewmodel, cam = app.gr.camera;
+      handPose.removeFromParent();
+      vm.detach();
+      if (hand === null) { vm.attachToCamera(cam); return; }
+      (cam.parent ?? app.gr.scene).add(handPose);
+      handPose.position.set(hand === 'left' ? -0.24 : 0.24, -0.3, -0.32).add(cam.position);
+      handPose.quaternion.identity();
+      handPose.updateWorldMatrix(true, false);
+      if (aimAt !== undefined) {
+        const to = handPose.worldToLocal(new Vector3(aimAt[0], aimAt[1], aimAt[2])).normalize();
+        handPose.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), to);
+      }
+      vm.attachToController(handPose);
     },
     spawnFx(): void {
       const s = needSession();

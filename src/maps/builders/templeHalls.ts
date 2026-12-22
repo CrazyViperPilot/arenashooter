@@ -1,7 +1,10 @@
 // Ring corridors, short halls and the central hall of the GALE TEMPLE. Ribs and piers give the tall passages their
 // rhythm; ribs that a flight passes under carry a jade arch, so the route can be read before the launch.
-import { Frame, horizontal, radial, type Point } from './steelwork';
+import { Frame, horizontal, radial, type Finish, type Point } from './steelwork';
 import { archPoint, arrow, banner, block, coffers, course, glyph, handrail, jamb, lantern, medallion, pier, place, rib, ring, signs } from './templeParts';
+
+/** Painted room marks on the corridor walls: the colour and sign of the room that lies ahead. */
+const INK: readonly Finish[] = ['ochreCloth', 'indigo', 'oxblood', 'umber'];
 
 /** Jade line along both faces of a rib: the gate of a flight route. */
 function gate(f: Frame, half: number, spring: number, crown: number, z: number, faces: readonly number[] = signs): void {
@@ -55,12 +58,12 @@ export function corridor(g: Frame, id: number, next: number): void {
   for (const z of g.fine ? [-5.6, -1.2, 1.2, 5.6] : [-5.6, 5.6]) {
     outer.panel('shade', z, 1.9, 0.012, 1.7, 2.3, 0.2);
     if (g.fine) outer.panel('stone', z, 1.9, 0.018, 1.48, 2.08, 0.16);
-    if (g.fine) glyph(outer, z < 0 ? id : next, z, 1.95, 0.026, 0.95, 'umber');
+    if (g.fine) glyph(outer, z < 0 ? id : next, z, 1.95, 0.026, 0.95, INK[z < 0 ? id : next]!);
   }
   for (const s of signs) { // the same field on the inner wall, larger
     inner.panel('shade', s * 5.6, 2.35, 0.012, 2.5, 3.2, 0.24);
     if (g.fine) inner.panel('stone', s * 5.6, 2.35, 0.018, 2.24, 2.94, 0.2);
-    glyph(inner, s > 0 ? id : next, s * 5.6, 2.4, 0.026, 1.5, 'umber');
+    glyph(inner, s > 0 ? id : next, s * 5.6, 2.4, 0.026, 1.5, INK[s > 0 ? id : next]!);
   }
 
   // Paving: a darker runner with bronze seams.
@@ -100,7 +103,7 @@ export function corridor(g: Frame, id: number, next: number): void {
   for (const [z, turn] of [[5.2, 2], [6.2, 0]] as const) {
     const f = place(g, 17.6, 0, z, turn);
     f.panel('shade', 0, 1.95, 0.01, 1.7, 2.5, 0.2);
-    glyph(f, turn === 2 ? next : id, 0, 2.05, 0.02, 1.1, 'umber');
+    glyph(f, turn === 2 ? next : id, 0, 2.05, 0.02, 1.1, INK[turn === 2 ? next : id]!);
   }
   // Catwalk fascia and lanterns.
   const edge = place(g, 18.9, 0, 0, 3);
@@ -184,7 +187,7 @@ export function flightHall(g: Frame): void {
       const f = place(g, x, 0, z + dz, turn);
       f.panel('shade', 0, 2.05, 0.01, w - 0.4, 3.3, 0.26);
       if (g.fine) f.panel('stone', 0, 2.05, 0.016, w - 0.7, 3, 0.2);
-      glyph(f, g.fine ? 1 : 0, 0, 2.05, 0.024, 1.7, 'umber');
+      for (const y of g.fine ? [1.15, 2.05, 2.95] : [2.05]) f.face('umber', [-0.34, y, 0.024], [0, y - 0.4, 0.024], [0.34, y, 0.024], [0, y + 0.4, 0.024]); // no room mark: this way leads to the hall
     }
   }
   const lintel = place(g, 0, 0, -10, 2);

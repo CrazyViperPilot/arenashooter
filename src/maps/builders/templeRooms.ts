@@ -182,6 +182,7 @@ export function room(g: Frame, id: number): void {
     south.panel('sunlamp', x, 9.1, 0.02, 0.12, 2.3);
     if (g.fine) for (const s of signs) jamb(south, 'pale', x + s * 0.6, 7.5, 10.7, 0.2, 0.1);
   }
+  if (g.fine) for (const x of [-11.9, -14.9, -17.1]) for (const [a, b] of [[0, 4.4], [4.4, 7.9], [7.9, 11.45]] as const) jamb(south, 'pale', x, a, b, 0.5, 0.13);
   banner(west, id, 13.4, 5.9, 10.9, 2.5);
   banner(north, id, 12.6, 7.5, 11.1, 1.7);
   banner(east, id, -12.6, 7.5, 11.1, 1.7);

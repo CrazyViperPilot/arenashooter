@@ -18,7 +18,11 @@ export interface Theme {
   accent: number; secondary: number; padColor: number;
   exposure: number;
   /** Linear reflected tint, short AO strength, key cone (metres, attenuation, spread) and fixture gain. */
-  bake?: { base: Vec3T; ao: number; reach: number; shade: number; spread: number; gain: number };
+  bake?: {
+    base: Vec3T; ao: number; reach: number; shade: number; spread: number; gain: number;
+    /** Daylit halls: tint of full shade, shade of faces turned from the sun (0..1) and brightness of ceilings (0.72 without). */
+    cool?: Vec3T; away?: number; ceiling?: number;
+  };
   /** Scale of the shared PMREM environment map (`Scene.environmentIntensity`); 0 disables image-based light. */
   envIntensity: number;
   /** Which animated emissive style the `trim` / `accent` slots use. */
@@ -141,16 +145,16 @@ const temple: Theme = {
   fog: { color: 0xd8bf94, near: 14, far: 92 },
   hemi: { sky: 0xfff0dc, ground: 0xc4a884, intensity: 0.5 },
   sun: { color: 0xffe2ae, intensity: 1.15, dir: [-0.42, -1, -0.3] },
-  bake: { base: [2.05, 1.84, 1.5], ao: 0.62, reach: 24, shade: 0.87, spread: 0.02, gain: 1.05 },
+  bake: { base: [2.3, 2.06, 1.68], ao: 0.62, reach: 24, shade: 0.74, spread: 0.02, gain: 0.95, cool: [0.84, 1.0, 1.42], away: 0.66, ceiling: 0.62 },
   accent: 0x18b878, secondary: 0xffd9a0, padColor: 0x18b878,
   exposure: 1.0,
   envIntensity: 0.34,
   anim: 'wind',
   surfaces: { ...SURFACES, grate: 'grate' },
   materials: {
-    floor: { color: 0x918b80, roughness: 0.82, metalness: 0.02, pattern: 'tiles' },
+    floor: { color: 0x7f7a71, roughness: 0.82, metalness: 0.02, pattern: 'tiles' },
     grate: { color: 0x7d7a5c, roughness: 0.6, metalness: 0.45, pattern: 'grate' },
-    wall: { color: 0xc6ae86, roughness: 0.9, metalness: 0.0, pattern: 'ashlar' },
+    wall: { color: 0xc4b08e, roughness: 0.9, metalness: 0.0, pattern: 'ashlar' },
     metal: { color: 0xa08c60, roughness: 0.44, metalness: 0.6, pattern: 'alloy' },
     dark: { color: 0x687074, roughness: 0.58, metalness: 0.5, pattern: 'alloy' },
     trim: { color: 0xffd9a0, roughness: 0.5, metalness: 0.0, emissive: 0xffd9a0, emissiveIntensity: 0.7, pattern: 'plain' },

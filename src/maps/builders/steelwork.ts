@@ -31,7 +31,7 @@ const palette = {
   rotorEdge: ['trim', [0.9, 0.86, 0.82]],
   rotorLight: ['trim', [0.42, 0.5, 0.68]],
   stream: ['trim', [0.55, 0.95, 1.9]],
-  ochreCloth: ['hazard', [1.75, 1.18, 0.3]],
+  ochreCloth: ['hazard', [2.1, 0.98, 0.3]],
   indigo: ['hazard', [0.3, 0.52, 1.25]],
   oxblood: ['hazard', [1.02, 0.3, 0.3]],
   ivory: ['hazard', [1.95, 1.85, 1.6]],

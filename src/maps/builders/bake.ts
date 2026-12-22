@@ -80,6 +80,8 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
   const canopyStrength = opts.canopyStrength ?? profile?.shade ?? 0.22;
   const lightGain = opts.lightGain ?? profile?.gain ?? 0.6;
   const base = profile?.base ?? [1, 1, 1];
+  const cool = profile?.cool;
+  const ceiling = profile?.ceiling ?? 0.72;
   const key = new Vector3(...theme.sun.dir).normalize().negate();
   const lights = map.lights.map(l => ({
     x: l.pos[0], y: l.pos[1], z: l.pos[2], ...new Color(l.color),
@@ -141,7 +143,7 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
           const f = hit(sx, sy, sz, key.x + k * spread, key.y, key.z - k * spread, canopyRange);
           if (f < 1) shelter += (1 - f * f) / 3;
         }
-      }
+      } else if (profile?.away !== undefined) shelter = profile.away;
       // Low frequency, continuous in world space across mesh boundaries.
       // Carbon deposits collect low in the pit, ceramic stays cleaner.
       const patina = profile ? Math.sin(px * 0.57 + py * 0.74) * Math.cos(pz * 0.43 - py * 0.28) : 0;
@@ -149,7 +151,7 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
       const chimney = map.id === 'foundry' && pz < -16 && py > 9
         ? 0.12 * (py - 9) * Math.max(0, 1 - Math.abs(px) / 6) : 0;
       const soot = map.theme === 'foundry' && py < 0 ? 0.08 * Math.max(-2.5, py) : 0;
-      const fill = (1 - canopyStrength * shelter) * (ny < -0.5 ? 0.72 : 1) * (1 + wear * patina + soot - chimney);
+      const fill = (1 - canopyStrength * shelter) * (ny < -0.5 ? ceiling : 1) * (1 + wear * patina + soot - chimney);
       if (ao < aoMin) aoMin = ao;
       if (ao > aoMax) aoMax = ao;
 
@@ -183,9 +185,10 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
         lg += L.g * w;
         lb += L.b * w;
       }
-      const r = compress(ao * (fill * base[0] + lr) * (tint?.[v * 3 + 0] ?? 1), maxValue);
-      const g = compress(ao * (fill * base[1] + lg) * (tint?.[v * 3 + 1] ?? 1), maxValue);
-      const b = compress(ao * (fill * base[2] + lb) * (tint?.[v * 3 + 2] ?? 1), maxValue);
+      const sr = cool ? 1 + (cool[0] - 1) * shelter : 1, sg = cool ? 1 + (cool[1] - 1) * shelter : 1, sb = cool ? 1 + (cool[2] - 1) * shelter : 1;
+      const r = compress(ao * (fill * base[0] * sr + lr) * (tint?.[v * 3 + 0] ?? 1), maxValue);
+      const g = compress(ao * (fill * base[1] * sg + lg) * (tint?.[v * 3 + 1] ?? 1), maxValue);
+      const b = compress(ao * (fill * base[2] * sb + lb) * (tint?.[v * 3 + 2] ?? 1), maxValue);
       ca[v * 3] = r;
       ca[v * 3 + 1] = g;
       ca[v * 3 + 2] = b;

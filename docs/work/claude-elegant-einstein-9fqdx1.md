@@ -37,7 +37,7 @@ Auf `22a5a58` (gleicher Code):
 
 # Auftrag 2: Abgelaufener Pfad und versperrter Walk-Link
 
-- Basis: `8b7f0e4`, `origin/main` (`bce4c4e`) und `7911899` eingemergt · Datum: 2026-12-22
+- Basis: `8b7f0e4`, `origin/main` (`bce4c4e`) und `dc1d1e4` eingemergt · Datum: 2026-12-22
 - Status: bereit zur Integration
 
 ## Ziel
@@ -59,12 +59,12 @@ Nachtrag zu D (`06684d5`): Der neue Pfad kann mit demselben Link beginnen, dann 
 
 **Pad** (`5fda585`). Ein Drop-Link kann auf einem Jump-Pad enden, das den Bot vor der Landung wegschleudert. Er steuerte im Flug zurück auf das Pad, und neue Pfade gibt es erst am Boden. Jetzt fliegt er ohne Eingabe und plant nach der Landung neu. Der alte Code hatte das auch (3 von 192 Turnieren).
 
-**Balance-Test** (`8d99ca7`). Seed 11 allein war Glückssache: Über die Seeds 1-16 riss der alte Code bei 6 Seeds eine der Grenzen, auf easy entscheiden rund 60 Abschüsse. Anteile, Items und Trefferquoten werden jetzt über die Seeds 11-13 gepoolt, Grenzen unverändert, Mindestmengen mit der Seed-Zahl skaliert, Stillstand weiter je Lauf. Items auf easy liegen mit rund 1,1 je Minute knapp über der Grenze 1.
+**Balance-Test** (`8d99ca7`). Seed 11 allein war Glückssache: Über die Seeds 1-16 riss der alte Code bei 6 Seeds eine der Grenzen, auf easy entscheiden rund 60 Abschüsse. Anteile, Items und Trefferquoten werden jetzt über die Seeds 11-13 gepoolt, Grenzen unverändert, Mindestmengen mit der Seed-Zahl skaliert, Stillstand weiter je Lauf. Items auf easy liegen über die Seeds 11-13 genau auf der Grenze (1,00 je Minute, Grenze 1), also ohne Reserve. Keine Verschlechterung: über die Seeds 1-16 sind es 1,17 statt vorher 1,08
 
 Gegenproben im jeweiligen Originalmatch, bis zum Umschalten Zustand für Zustand gleich, nur für den betroffenen Bot umgeschaltet: spire Seeds 2, 20 und reactor 35 (C), reactor 2, 48, Match-Seed 143 und spire 8 (D), foundry Match-Seed 145 (Endanflug). In allen verschwindet der Hänger. Die Abkürzungsregel wirkt nur vor dem Hänger, die Erkennung auch danach.
 
 ## Prüfungen
-Alles auf `210680b` (`origin/main` `7911899` eingemergt):
+Alles auf `210680b` (`origin/main` `dc1d1e4` eingemergt):
 - `npm run typecheck`, `npm run build`, `npm run smoke`, `npm run smoke -- --firefight --perf`, `npm run test:lighting` → bestanden. Höchstwerte: 34 Draw Calls, 74.000 Dreiecke, 24 Programme, 29,8 MB Texturen.
 - `npm test` → 867 bestanden, 9 übersprungen.
 - Soak Seeds 1-48: 285 / 288, vor Auftrag 2 273 / 288.

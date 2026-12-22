@@ -136,7 +136,8 @@ function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality, anim:
     return m;
   }
   const wide = slot === 'wall' || slot === 'dark' || slot === 'floor';
-  const map = spec.pattern === 'plain' ? null : wide ? getWideTexture(spec.pattern) : getTexture(spec.pattern);
+  // The painted `hazard` slot of the temple keeps a (4 px, white) map: without one it would need a shader program of its own.
+  const map = spec.pattern === 'plain' && slot !== 'hazard' ? null : wide ? getWideTexture(spec.pattern) : getTexture(spec.pattern);
   if (quality === 'performance') {
     const m = new MeshLambertMaterial({ color: new Color(spec.color), map, vertexColors: true });
     if (spec.emissive !== undefined) {

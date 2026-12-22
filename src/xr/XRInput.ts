@@ -1,9 +1,10 @@
 // XR controllers → InputActions (ARCHITECTURE §4.3, §6.1, §6.4, §6.5). All poses are in tracking space.
-import { Euler, Vector2, Vector3, type Object3D } from 'three';
+import { Vector2, Vector3, type Object3D, type Quaternion } from 'three';
 import type { Settings } from '../config/settings';
+import { yawOf } from '../core/math';
 import { WEAPON_ORDER, type Hand } from '../core/types';
 import { createInputActions, resetFrameEdges, type InputActions, type TrackedPose } from '../input/InputActions';
-import { xrBindingsFor, XR_AXIS } from '../input/bindings';
+import { xrBindingsFor, XR_AXIS, XR_BUTTON } from '../input/bindings';
 import { FlickState, SnapTurnState, MOVE_DEADZONE, SMOOTH_TURN_DEADZONE, applyRadialDeadzone } from '../input/stick';
 import { wheelSectorFromStick } from '../input/wheel';
 
@@ -12,9 +13,11 @@ export interface XRInputHost {
   getController(index: number): Object3D;
   getControllerGrip(index: number): Object3D;
   getReferenceSpace(): XRReferenceSpace | null;
+  getFrame?(): XRFrame | null;
+  getCamera?(): { position: Vector3; quaternion: Quaternion; cameras?: readonly unknown[] };
 }
 
-type InputSettings = Pick<Settings, 'dominantHand' | 'turnMode' | 'snapAngleDeg' | 'smoothTurnDegPerSec'>;
+type InputSettings = Pick<Settings, 'dominantHand' | 'jumpButton' | 'turnMode' | 'snapAngleDeg' | 'smoothTurnDegPerSec'>;
 
 interface HandState {
   connected: boolean;
@@ -23,16 +26,31 @@ interface HandState {
   prevSqueeze: boolean;
   prevPrimary: boolean;
   prevSecondary: boolean;
-  prevWheel: boolean;
   prevPointerTrigger: boolean;
 }
 
 function newHand(): HandState {
-  return { connected: false, gamepad: null, prevTrigger: false, prevSqueeze: false, prevPrimary: false, prevSecondary: false, prevWheel: false, prevPointerTrigger: false };
+  return { connected: false, gamepad: null, prevTrigger: false, prevSqueeze: false, prevPrimary: false, prevSecondary: false, prevPointerTrigger: false };
+}
+
+function prevOf(h: HandState, button: number): boolean {
+  if (button === XR_BUTTON.trigger) return h.prevTrigger;
+  if (button === XR_BUTTON.squeeze) return h.prevSqueeze;
+  if (button === XR_BUTTON.primary) return h.prevPrimary;
+  return h.prevSecondary;
+}
+
+function savePrevButtons(h: HandState): void {
+  const gp = h.gamepad;
+  h.prevTrigger = btn(gp, XR_BUTTON.trigger);
+  h.prevSqueeze = btn(gp, XR_BUTTON.squeeze);
+  h.prevPrimary = btn(gp, XR_BUTTON.primary);
+  h.prevSecondary = btn(gp, XR_BUTTON.secondary);
 }
 
 const FORWARD = new Vector3(0, 0, -1);
 const HANDS: readonly Hand[] = ['left', 'right'];
+const HEAD_FWD_EPS_SQ = 1e-6;
 
 export class XRInput {
   readonly actions: InputActions = createInputActions();
@@ -47,7 +65,8 @@ export class XRInput {
   private readonly snap = new SnapTurnState();
   private readonly flick = new FlickState();
   private readonly dz = new Vector2();
-  private readonly euler = new Euler();
+  private readonly tmpV = new Vector3();
+  private lastHeadYaw = 0;
   private pointerHand: Hand | null = null;
   private wheelWasHeld = false;
   private readonly cleanup: (() => void)[] = [];
@@ -131,19 +150,20 @@ export class XRInput {
     const a = this.actions;
     resetFrameEdges(a);
     const s = this.getSettings();
-    const b = xrBindingsFor(s.dominantHand);
+    const b = xrBindingsFor(s.dominantHand, s.jumpButton);
 
     this.sampleHead(frame, a.head);
     this.samplePoses(b.dominantHand, b.offhandHand);
 
     const dom = this.hands[b.dominantHand];
     const off = this.hands[b.offhandHand];
+    const jumpHand = this.hands[b.jumpHand];
     const domGp = dom.gamepad;
     const offGp = off.gamepad;
 
     // Buttons
     const domTrigger = btn(domGp, b.fireButton);
-    const domJump = btn(domGp, b.jumpButton);
+    const jumpDown = btn(jumpHand.gamepad, b.jumpButton);
     const domWheel = btn(domGp, b.wheelButton);
     const domQuick = btn(domGp, b.quickSwitchButton);
     const offReload = btn(offGp, b.reloadButton);
@@ -151,22 +171,17 @@ export class XRInput {
     const offPause = btn(offGp, b.pauseButton);
 
     a.fireHeld = domTrigger;
-    a.firePressed = domTrigger && !dom.prevTrigger;
-    a.jumpHeld = domJump;
-    a.jumpPressed = domJump && !dom.prevPrimary;
-    a.quickSwitchPressed = domQuick && !dom.prevSqueeze;
-    a.reloadPressed = offReload && !off.prevSqueeze;
+    a.firePressed = domTrigger && !prevOf(dom, b.fireButton);
+    a.jumpHeld = jumpDown;
+    a.jumpPressed = jumpDown && !prevOf(jumpHand, b.jumpButton);
+    a.quickSwitchPressed = domQuick && !prevOf(dom, b.quickSwitchButton);
+    a.reloadPressed = offReload && !prevOf(off, b.reloadButton);
     a.scoreboardHeld = offScore;
-    a.pausePressed = offPause && !off.prevSecondary;
+    a.pausePressed = offPause && !prevOf(off, b.pauseButton);
     a.wheelHeld = domWheel;
 
-    dom.prevTrigger = domTrigger;
-    dom.prevPrimary = domJump;
-    dom.prevSqueeze = domQuick;
-    dom.prevSecondary = domWheel;
-    off.prevSqueeze = offReload;
-    off.prevPrimary = offScore;
-    off.prevSecondary = offPause;
+    savePrevButtons(dom);
+    savePrevButtons(off);
 
     // Locomotion: off-hand stick
     if (offGp) {
@@ -175,8 +190,15 @@ export class XRInput {
     } else {
       a.move.set(0, 0);
     }
-    // Gaze basis; PlayerCommandBuilder swaps in the body heading when `moveDirection` is 'stick'.
-    a.moveBasisYaw = a.head.valid ? this.euler.setFromQuaternion(a.head.quaternion, 'YXZ').y : 0;
+    // Gaze basis from horizontal head forward (keeps last valid yaw when looking straight up/down or on a dropped pose).
+    // PlayerCommandBuilder swaps in the body heading when `moveDirection` is 'stick'.
+    if (a.head.valid) {
+      this.tmpV.copy(FORWARD).applyQuaternion(a.head.quaternion);
+      if (this.tmpV.x * this.tmpV.x + this.tmpV.z * this.tmpV.z > HEAD_FWD_EPS_SQ) {
+        this.lastHeadYaw = yawOf(this.tmpV.x, this.tmpV.z);
+      }
+    }
+    a.moveBasisYaw = this.lastHeadYaw;
 
     // Dominant stick: wheel, snap/smooth turn, weapon cycle
     let rawX = 0;
@@ -230,15 +252,30 @@ export class XRInput {
 
   private sampleHead(frame: XRFrame | null, out: TrackedPose): void {
     out.valid = false;
-    if (!frame) return;
-    const ref = this.host.getReferenceSpace();
-    if (!ref) return;
-    const pose = frame.getViewerPose(ref);
-    if (!pose) return;
-    const t = pose.transform;
-    out.position.set(t.position.x, t.position.y, t.position.z);
-    out.quaternion.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w);
-    out.valid = true;
+    const f = frame ?? this.host.getFrame?.() ?? null;
+    if (f) {
+      const ref = this.host.getReferenceSpace();
+      if (ref) {
+        try {
+          const pose = f.getViewerPose(ref);
+          const t = pose?.transform ?? pose?.views?.[0]?.transform;
+          if (t) {
+            out.position.set(t.position.x, t.position.y, t.position.z);
+            out.quaternion.set(t.orientation.x, t.orientation.y, t.orientation.z, t.orientation.w);
+            out.valid = true;
+            return;
+          }
+        } catch {
+          // Fall through to Three's XR camera below.
+        }
+      }
+    }
+    const cam = this.host.getCamera?.();
+    if (cam && (cam.cameras === undefined || cam.cameras.length > 0)) {
+      out.position.copy(cam.position);
+      out.quaternion.copy(cam.quaternion);
+      out.valid = true;
+    }
   }
 
   private samplePoses(dominant: Hand, offhand: Hand): void {

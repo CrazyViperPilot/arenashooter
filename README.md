@@ -20,9 +20,9 @@ Right-handed is the default. Left-handed mirrors every hand (setting "dominant h
 | Look up / down | head | head | mouse |
 | Next / previous weapon | right stick flick up / down | left stick flick up / down | mouse wheel |
 | Fire | right trigger | left trigger | left mouse button |
-| Jump | A | X | Space |
+| Jump | A (or left trigger / right grip in Controls) | X (or right trigger / left grip) | Space |
 | Weapon wheel (hold, pick with the stick, release to select) | B | Y | keys 1 to 5 |
-| Quick-switch to last weapon | right grip | left grip | Q |
+| Quick-switch to last weapon | right grip (A when jump is right grip) | left grip (X when jump is left grip) | Q |
 | Reload | left grip | right grip | R |
 | Scoreboard (hold) | X | A | Tab |
 | Pause menu | Y | B | Esc |
@@ -38,6 +38,7 @@ All in the settings menu (main menu or pause menu), saved in the browser (`local
 | Setting | Options (default) |
 |---|---|
 | Dominant hand | right, left (right) |
+| Jump button (VR) | A button, left trigger, right grip — mirrored left-handed (A button) |
 | Turn mode | snap, smooth (snap) |
 | Snap angle | 30, 45, 60, 90 degrees (45) |
 | Snap blink (brief edge darkening on snap turns) | on, off (on) |

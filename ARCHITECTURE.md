@@ -950,6 +950,7 @@ Nav link traversal (steering): `walk` → steer to `to`; `drop` → speed ≤ `l
 export interface Settings {
   version: 1;
   dominantHand: Hand;                              // default 'right'
+  jumpButton: 'primary' | 'offhandTrigger' | 'dominantGrip'; // VR only, default 'primary' (A/X); 'dominantGrip' swaps quick-switch to A/X
   turnMode: 'snap' | 'smooth';                     // default 'snap'
   snapAngleDeg: 30 | 45 | 60 | 90;                 // default 45
   snapBlink: boolean;                              // brief edge darkening on snap turns, default true
@@ -1196,9 +1197,9 @@ Render side, `PlayerRig.followActor(actor, alpha, dt)`: `root.position = lerp(pr
 | Look up/down | head | head | mouse y |
 | Next / previous weapon | right stick flick up / down | left stick flick up / down | mouse wheel |
 | Fire | right trigger | left trigger | left mouse |
-| Jump | A | X | Space |
+| Jump | A (or left trigger / right grip via `jumpButton`) | X (or right trigger / left grip) | Space |
 | Weapon wheel (hold, select with stick, release confirms) | B | Y | — (keys 1–5) |
-| Quick-switch to last weapon | right grip | left grip | Q |
+| Quick-switch to last weapon | right grip (A when jump is right grip) | left grip (X when jump is left grip) | Q |
 | Reload | left grip | right grip | R |
 | Scoreboard (hold) | X | A | Tab |
 | Pause menu | Y | B | Esc |

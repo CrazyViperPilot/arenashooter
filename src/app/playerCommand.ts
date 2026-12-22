@@ -1,10 +1,13 @@
 // InputActions (per render frame) → ActorCommand (per sim tick), ARCHITECTURE §4.4.
-import { Euler } from 'three';
+import { Vector3 } from 'three';
 import type { Settings } from '../config/settings';
+import { yawOf } from '../core/math';
 import type { WeaponId } from '../core/types';
 import type { InputActions } from '../input/InputActions';
 import type { ActorCommand } from '../sim/ActorCommand';
 import type { RecenterDelta } from '../xr/PlayerRig';
+
+const HEAD_FWD_EPS_SQ = 1e-6;
 
 export interface Suppression {
   fire?: boolean;
@@ -38,7 +41,7 @@ export class PlayerCommandBuilder {
   private readonly head = { x: 0, y: 1.6, z: 0 };
   private readonly aimOrigin = { x: 0, y: 1.6, z: 0 };
   private readonly aimDir = { x: 0, y: 0, z: -1 };
-  private readonly euler = new Euler();
+  private readonly fwd = new Vector3();
   private suppressFire = false;
   private suppressMove = false;
   private suppressWeapons = false;
@@ -80,7 +83,10 @@ export class PlayerCommandBuilder {
       this.head.x = a.head.position.x;
       this.head.y = a.head.position.y;
       this.head.z = a.head.position.z;
-      this.headYaw = this.euler.setFromQuaternion(a.head.quaternion, 'YXZ').y;
+      this.fwd.set(0, 0, -1).applyQuaternion(a.head.quaternion);
+      if (this.fwd.x * this.fwd.x + this.fwd.z * this.fwd.z > HEAD_FWD_EPS_SQ) {
+        this.headYaw = yawOf(this.fwd.x, this.fwd.z);
+      }
     }
     if (a.aim.valid) {
       this.aimOrigin.x = a.aim.origin.x;
@@ -104,10 +110,11 @@ export class PlayerCommandBuilder {
     }
     cmd.moveRight = mx;
     cmd.moveForward = my;
-    const bodyMode = this.source === 'xr' && this.getSettings().moveDirection === 'stick';
+    const xr = this.source === 'xr';
+    const bodyMode = xr && this.getSettings().moveDirection === 'stick';
     if (bodyMode && !this.bodyMode) this.bodyYaw = this.headYaw;
     this.bodyMode = bodyMode;
-    cmd.moveYaw = bodyMode ? this.bodyYaw : this.moveYaw;
+    cmd.moveYaw = xr ? (bodyMode ? this.bodyYaw : this.headYaw) : this.moveYaw;
     cmd.jumpPressed = move && this.jumpPressed;
     cmd.jumpHeld = move && (this.jumpHeld || this.jumpPressed);
 

@@ -37,14 +37,14 @@ Auf `22a5a58` (gleicher Code):
 
 # Auftrag 2: Abgelaufener Pfad und versperrter Walk-Link
 
-- Basis: `8b7f0e4`, `origin/main` (`bce4c4e`) eingemergt · Datum: 2026-12-22
-- Status: Fixes fertig, **noch nicht integrieren**: ein Test ist rot (siehe Offen)
+- Basis: `8b7f0e4`, `origin/main` (`bce4c4e`) und `7911899` eingemergt · Datum: 2026-12-22
+- Status: bereit zur Integration
 
 ## Ziel
-Die beiden bekannten Ursachen der verbleibenden Bot-Hänger beheben, ein Commit je Ursache. Nicht dazu gehören: `sim/damage.ts`, Grafik, Levelgeometrie, Waffen und Balancewerte.
+Die beiden bekannten Ursachen der verbleibenden Bot-Hänger beheben, ein Commit je Ursache. Danach zusätzlich freigegeben: Pad-Korrektur und Umstellung des Balance-Tests auf mehrere Seeds. Nicht dazu gehören: `sim/damage.ts`, Grafik, Levelgeometrie, Waffen und Balancewerte.
 
 ## Beanspruchte Dateien
-- `src/ai/BotBrain.ts`, `src/ai/steering.ts` (geändert), `tests/ai/repath.test.ts` (neu)
+- `src/ai/BotBrain.ts`, `src/ai/steering.ts` (geändert), `tests/ai/repath.test.ts` (neu), `tests/balance/balance.test.ts` (geändert)
 - `ARCHITECTURE.md` §8.5, `docs/HANDOFF.md` §2, §3, §4.1 (nur betroffene Zeilen)
 
 ## Änderungen an gemeinsam genutzten Dateien
@@ -55,21 +55,23 @@ Keine.
 
 **D, versperrter Walk-Link** (`4d19181`). Wer am Boden mehr als 0,6 m neben der Linie steht und keinen freien geraden Weg zum nächsten Knoten hat, plant neu, wie bei Drop-Links. Zusätzlich nimmt die Abkürzung (`trySkipAhead`) keine Linie mehr, deren Boden um mehr als eine Stufe ansteigt. In zwei Reactor-Fällen hatte sie den unbegehbaren Weg selbst erzeugt.
 
+Nachtrag zu D (`06684d5`): Der neue Pfad kann mit demselben Link beginnen, dann drückte der Bot weiter gegen die Ecke (reactor, nightmare, Seed 1: 3,5 s, ohne D 1,0 s). Er geht jetzt so lange zum Anfang des Links zurück, außer dieser liegt mehr als eine Stufe höher. Ab derselben Stelle eingeschaltet: 0,3 s.
+
+**Pad** (`5fda585`). Ein Drop-Link kann auf einem Jump-Pad enden, das den Bot vor der Landung wegschleudert. Er steuerte im Flug zurück auf das Pad, und neue Pfade gibt es erst am Boden. Jetzt fliegt er ohne Eingabe und plant nach der Landung neu. Der alte Code hatte das auch (3 von 192 Turnieren).
+
+**Balance-Test** (`8d99ca7`). Seed 11 allein war Glückssache: Über die Seeds 1-16 riss der alte Code bei 6 Seeds eine der Grenzen, auf easy entscheiden rund 60 Abschüsse. Anteile, Items und Trefferquoten werden jetzt über die Seeds 11-13 gepoolt, Grenzen unverändert, Mindestmengen mit der Seed-Zahl skaliert, Stillstand weiter je Lauf. Items auf easy liegen mit rund 1,1 je Minute knapp über der Grenze 1.
+
 Gegenproben im jeweiligen Originalmatch, bis zum Umschalten Zustand für Zustand gleich, nur für den betroffenen Bot umgeschaltet: spire Seeds 2, 20 und reactor 35 (C), reactor 2, 48, Match-Seed 143 und spire 8 (D), foundry Match-Seed 145 (Endanflug). In allen verschwindet der Hänger. Die Abkürzungsregel wirkt nur vor dem Hänger, die Erkennung auch danach.
 
 ## Prüfungen
-Nach dem Merge (`fc4e294`):
+Alles auf `210680b` (`origin/main` `7911899` eingemergt):
 - `npm run typecheck`, `npm run build`, `npm run smoke`, `npm run smoke -- --firefight --perf`, `npm run test:lighting` → bestanden. Höchstwerte: 34 Draw Calls, 74.000 Dreiecke, 24 Programme, 29,8 MB Texturen.
-- `npm test` → 852 bestanden, 9 übersprungen, **1 rot** (siehe Offen).
-- Soak Seeds 1-6 → 36 / 36.
-
-Vor dem Merge, gleicher Bot-Code:
-- Soak Seeds 1-48: 286 / 288, vorher 273 / 288.
+- `npm test` → 867 bestanden, 9 übersprungen.
+- Soak Seeds 1-48: 285 / 288, vor Auftrag 2 273 / 288.
 - `BALANCE_SWEEP=1`, alt gegen neu: im Rauschen (Leiter gesamt 72 / 66 / 62 / 88 % statt 70 / 65 / 63 / 90 %).
 
 ## Offen
-- **Roter Test:** `balance.test.ts` "bots are not stuck", easy foundry 3,15 s bei Grenze 3 s. Ursache ist ein dritter, älterer Mechanismus: Ein Drop-Link endet auf einem Jump-Pad, das den Bot vor der Landung wegschleudert. Er steuert im Flug zurück auf das Pad, und neue Pfade gibt es erst am Boden. Der alte Code reißt die Grenze ebenso (3 von 192 Turnieren, neu 1 von 192). Ein Fix ist erprobt, aber nicht enthalten: im Drop-Link nach dem Pad-Abwurf wie bei Pad-Links ohne Eingabe fliegen und nach der Landung neu planen.
-- **Einzel-Seed-Test:** Mit diesem Pad-Fix ist die Stillstandsgrenze grün, dafür reißt bei Seed 11 der Raketenanteil auf easy (48 % von 61 Abschüssen, Grenze 45 %). Über die Seeds 1-16 reißt der alte Code eine der Grenzen (Stillstand, Waffenanteile, Items) bei 6 Seeds, C+D bei 6, mit Pad-Fix bei 5. Gepoolt liegt der Raketenanteil auf easy bei 31 % (alt) und 34 %.
-- spire Seeds 22 und 37: Bot im Zielkampf (`hold`), Gegner sichtbar, strafet gut 4,5 s innerhalb von 1 m. Keine der beiden Ursachen.
+- Die drei roten Soak-Läufe: foundry Seeds 12 und 44, Bot wartet neben einem Item kurz vor dessen Rückkehr (`pace`) und läuft gegen ein Hindernis; spire Seed 33, Zielkampf (`hold`) auf engem Raum. Beides ist keine der behobenen Ursachen.
+- Kurze Stillstände von 3 bis 3,5 s in Turnieren: *Walk*-Link, der auf einem Jump-Pad endet (easy spire, Seed 6); Bot auf einer Kiste direkt über dem Ziel seines Drop-Links (easy foundry, Seed 16).
 - `sim/damage.ts`: Treffer unter 1 Schaden heilen Bots mit Rüstung (unverändert).
 - Keine Prüfung auf einer Quest 3.

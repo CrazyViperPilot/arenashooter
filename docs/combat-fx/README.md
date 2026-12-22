@@ -70,22 +70,22 @@ Getroffene Gegner wurden bisher für 80 ms fast weiß. Jetzt leuchten sie in ihr
 
 ![Rakete im Anflug auf Void Spire](anflug-spire.jpg)
 
-Die Rakete hat vorne einen roten Schein und ist ab dem Abschuss zu erkennen, vorher erst in den letzten Metern. Dafür verdeckt sie den Schützen etwas stärker: höchstens 17–19 % statt 5–7 % seiner Fläche.
+Die Rakete hat vorne einen roten Schein und ist ab dem Abschuss zu erkennen, vorher erst in den letzten Metern. Dafür verdeckt sie den Schützen etwas stärker: höchstens 16–19 % statt 5–7 % seiner Fläche.
 
 ## Messwerte
 
-Höchstwert je Szene in den drei Arenen. „Weiß“ ist der Anteil ausgebrannter Pixel am ganzen Bild.
+Höchstwert je Szene in den drei Arenen, aus zwei Nachher-Läufen. Funken und Feuer streuen zufällig, deshalb schwanken die Werte zwischen den Läufen. „Weiß“ ist der Anteil ausgebrannter Pixel am ganzen Bild.
 
 | Szene | Gegner verdeckt vorher → nachher | Weiß vorher → nachher |
 | --- | --- | --- |
-| Hammerhead abfeuern | 100 % → 1,6–2,3 % | 0,44–0,79 % → 0,08–0,40 % |
-| Ion abfeuern | 100 % → 5,0–6,6 % | 0,41–0,90 % → 0,06–0,16 % |
+| Hammerhead abfeuern | 100 % → 1,6–2,3 % | 0,44–0,79 % → 0,08–0,42 % |
+| Ion abfeuern | 100 % → 4,7–6,6 % | 0,41–0,90 % → 0,06–0,16 % |
 | Breacher abfeuern | 7–13 % → 3–4 % | 0,26–0,75 % → 0,12–0,34 % |
 | Explosion beim Gegner | 87–100 % → 53–94 % | 0,43–3,86 % → 0,09–0,44 % |
 | Explosion in 2,4 m | 100 % → 53–100 % | 0,62–3,08 % → 0,23–0,50 % |
-| Rakete im Anflug | 5–7 % → 17–19 % | 0–0,03 % → 0,01–0,10 % |
+| Rakete im Anflug | 5–7 % → 16–19 % | 0–0,03 % → 0,01–0,11 % |
 
-Eine nahe Explosion verdeckt den Gegner im stärksten Bild also weiterhin, im Mittel über die Szene aber weniger (Slagworks 46 → 28 %, Cryo 51 → 19 %, Void Spire 52 → 39 %).
+Eine nahe Explosion verdeckt den Gegner im stärksten Bild also weiterhin, im Mittel über die Szene aber weniger (Slagworks 46 → 28 %, Cryo 51 → 19–27 %, Void Spire 52 → 39 %).
 
 ### Technische Budgets
 
@@ -112,17 +112,17 @@ Die drei Partikelwerte stehen für Slagworks, Cryo Reactor und Void Spire. Der T
 
 ## Tests
 
-Alle Prüfungen liefen auf dem endgültigen Code, einschließlich `main` bis `3bca399`.
+Alle Prüfungen liefen auf dem endgültigen Code, zusammengeführt mit `main` bis `714d5d7` (Bot-Fixes und VR-Eingabe).
 
 | Prüfung | Ergebnis |
 | --- | --- |
 | Typprüfung und Produktionsbuild | bestanden |
-| Vitest | 837 bestanden, 9 übersprungen (Referenz: 814 / 9; die 9 sind bestehende Langläufer) |
+| Vitest | 848 bestanden, 9 übersprungen (davon 23 neu in diesem Paket; die 9 sind bestehende Langläufer) |
 | `npm run smoke` | bestanden, keine Konsolenfehler |
 | `npm run smoke -- --firefight --perf` | bestanden, neu und Referenz |
 | `npm run test:lighting` | bestanden, 15 Sitzungen, kein Anstieg der Programme oder Texturen im Wiederholungslauf |
 
-**Spielregeln unverändert.** Die Dateien unter `src/sim`, `src/ai` und `src/config` sind nicht angefasst. Smoke in drei Arenen und das Firefight mit acht Schützen liefern vorher und nachher exakt dieselbe Zahl an Schüssen, Treffern, Schaden, Abschüssen und Pickups.
+**Spielregeln unverändert.** Die Dateien unter `src/sim`, `src/ai` und `src/config` sind nicht angefasst. Smoke in drei Arenen und das Firefight mit acht Schützen liefern vorher und nachher exakt dieselbe Zahl an Schüssen, Treffern, Schaden, Abschüssen und Pickups, sowohl gegen `002f913` als auch nach den Bot-Fixes gegen `main` (`8b7f0e4`).
 
 23 neue Tests in `tests/render/combatFx.test.ts` prüfen unter anderem die Startposition an der gezeichneten Mündung, die Ausrichtung an beiden Händen, die Materialzuordnung in allen Arenen und die Atlas-Rundung. In `tests/render/effects.test.ts` leiten zwei Hilfsfunktionen die Kachelgröße jetzt aus der Atlasgröße ab, die Prüfungen selbst sind gleich streng.
 

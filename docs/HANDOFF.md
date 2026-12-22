@@ -37,12 +37,12 @@ npm run dev                         # https dev server with --host (open on the 
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-22 on graphics package 8 with `main` at `8b7f0e4`, bot fixes included)
+## 3. Current state (verified 2026-12-22 on graphics package 8 merged with `main` at `714d5d7`; budgets measured with `8b7f0e4`, the VR input commit after it changes no graphics)
 
-- Typecheck and build pass; 841 unit tests pass (9 gated skipped).
-- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 24 (peak 27 / 25 / 26 on foundry / reactor / spire), shader programs constant 24, no geometry / texture growth, no console or page errors (measured before the bot fixes were merged, re-run in progress).
-- `npm run test:lighting` passes (15 loads, 7 Nightmare bots, all presets): 30 / 34 / 31 draw calls, 68,842 / 73,756 / 56,078 triangles in Balanced and Quality (47,906 / 50,894 / 46,066 in Performance), texture payload up to 29.8 MB, no growth on reload (measured before the bot fixes were merged, re-run in progress).
-- `npm run smoke -- --firefight --perf` passes with no dropped particles; event counts equal `main` (compared at `002f913`, comparison with `8b7f0e4` in progress), so package 8 leaves the simulation alone. Long soak and balance sweep: last run for the bot fixes, see INTEGRATION_NOTES "Two pinned bots".
+- Typecheck and build pass; 848 unit tests pass (9 gated skipped).
+- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 24–26 (peak 27 / 25 / 26 on foundry / reactor / spire), shader programs constant 24, no geometry / texture growth, no console or page errors.
+- `npm run test:lighting` passes (15 loads, 7 Nightmare bots, all presets): 30 / 34 / 31 draw calls, 68,842 / 73,756 / 56,078 triangles in Balanced and Quality (47,906 / 50,902 / 46,066 in Performance), texture payload up to 29.8 MB, no growth on reload.
+- `npm run smoke -- --firefight --perf` passes with no dropped particles; event counts equal `main` at `8b7f0e4`, so package 8 leaves the simulation alone. Long soak and balance sweep: last run for the bot fixes, see INTEGRATION_NOTES "Two pinned bots".
 - **Remaining budget. Shared by all parallel branches: re-measure after merging `main`, update this table when you change it.**
 
   | Budget | Used | Left |
@@ -52,8 +52,8 @@ npm run dev                         # https dev server with --host (open on the 
   | Static triangles CRYO REACTOR | 59,394 / 36,708 | **606** / 1,292: replace or simplify, do not add |
   | Static triangles VOID SPIRE | 40,838 / 30,938 | 19,162 / 7,062 |
   | Weapon viewmodel triangles (1,500 each) | 1,304–1,496 | 4–196 |
-  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 35 peak, 75,480 peak, 29.8 MB | ample |
-  | Particles (512 additive / 64 alpha) | 460 / 49 with 7 Nightmare bots | `FxDirector.amount()` thins sparks above 300 |
+  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 35 peak, 75,488 peak, 29.8 MB | ample |
+  | Particles (512 additive / 64 alpha) | 460 / 54 with 7 Nightmare bots | `FxDirector.amount()` thins sparks above 300 |
 
   Static and viewmodel figures come from the package 7 report, match peaks and particles from `docs/combat-fx/README.md`.
 - Features done: VR lobby/match setup (arena, bots, difficulty, frag/time limit), 5 weapons with weapon wheel and quick-switch, pickups with respawn timers, jump pads, bots (nav graph, patrol/chase/strafe/item goals, 4 difficulties), kill feed, scoreboard, results with rematch, desktop fallback controls, Quest Touch controls (smooth locomotion, snap/smooth turn, comfort vignette, snap blink, seated mode, left-handed, recenter), stylized PBR arenas with baked lighting, effects, synthesized spatial audio + announcer, quality presets, colour-blind bot palette, settings persistence.

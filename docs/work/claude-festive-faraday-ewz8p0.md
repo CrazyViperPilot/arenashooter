@@ -1,6 +1,6 @@
 # Grafikpaket 8 · Combat Visual Effects
 
-- Branch: `claude/festive-faraday-ewz8p0` · Basis: `002f913`, danach `3bca399` gemergt · Datum: 2026-12-22
+- Branch: `claude/festive-faraday-ewz8p0` · Basis: `002f913`, danach `main` bis `714d5d7` gemergt · Datum: 2026-12-22
 - Status: bereit zur Integration
 
 ## Ziel
@@ -28,7 +28,7 @@ Die Notiz entstand nachträglich: `AGENTS.md` kam erst nach Beginn der Arbeit in
 - Budgets: keine neuen Shaderprogramme oder Zeichenaufrufe, 1,1 MB mehr Texturdaten.
 
 ## Prüfungen
-Siehe [Bericht](../combat-fx/README.md#tests), nach dem Merge von `3bca399` wiederholt.
+Siehe [Bericht](../combat-fx/README.md#tests), nach jedem Merge von `main` wiederholt, zuletzt mit `714d5d7`.
 
 ## Offen
 Quest 3: Helligkeit, nahe Explosionen, beide Hände in Stereo, 72 Hz und 90 Hz mit sieben Bots.

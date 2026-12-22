@@ -51,6 +51,7 @@ All in the settings menu (main menu or pause menu), saved in the browser (`local
 | Reticle | dot, dot + beam, off (dot) |
 | Auto-switch on pickup | never, better, always (better) |
 | Haptics | 0 to 1 (1) |
+| Christmas mode (Graphics tab) | on, off (off): Santa hats for the bots, snowballs from every weapon, Christmas songs (volume: ambience) |
 | Bot colours | standard, colour-blind palette (standard) |
 | Subtitles for announcer lines | on, off (on) |
 | Quality | performance, balanced, quality (balanced) |
@@ -59,7 +60,7 @@ All in the settings menu (main menu or pause menu), saved in the browser (`local
 | Mouse sensitivity, invert Y (desktop) | 0.1 to 5, off (1, off) |
 | Stats panel | on, off (off) |
 
-No head bob, no camera shake in VR, no forced camera motion: death and respawn use fades only. Quality, refresh rate and the colour-blind palette apply at the next match or the next Enter VR.
+No head bob, no camera shake in VR, no forced camera motion: death and respawn use fades only. Quality, refresh rate, the colour-blind palette and the looks of the Christmas mode apply at the next match or the next Enter VR.
 
 ## Run it
 

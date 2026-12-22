@@ -29,6 +29,7 @@ export interface Settings {
   ambienceVolume: number; // default 0.5
   subtitles: boolean; // default true
   botPalette: 'standard' | 'colorblind'; // bot identity colours (config/botNames.ts); default 'standard', applies to the next match
+  christmas: boolean; // Santa hats, snowballs and Christmas music; default false, looks apply to the next match
   haptics: number; // 0..1, default 1
   mouseSensitivity: number; // default 1 (clamped 0.1..5)
   invertY: boolean;
@@ -65,6 +66,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   ambienceVolume: 0.5,
   subtitles: true,
   botPalette: 'standard',
+  christmas: false,
   haptics: 1,
   mouseSensitivity: 1,
   invertY: false,
@@ -109,6 +111,7 @@ export function validateSettings(raw: unknown): Settings {
     ambienceVolume: num(r.ambienceVolume, d.ambienceVolume, 0, 1),
     subtitles: bool(r.subtitles, d.subtitles),
     botPalette: oneOf(r.botPalette, ['standard', 'colorblind'] as const, d.botPalette),
+    christmas: bool(r.christmas, d.christmas),
     haptics: num(r.haptics, d.haptics, 0, 1),
     mouseSensitivity: num(r.mouseSensitivity, d.mouseSensitivity, 0.1, 5),
     invertY: bool(r.invertY, d.invertY),

@@ -242,6 +242,7 @@ src/
     effects/Beams.ts         Rail beams and hitscan tracers (ribbon pool, 32).
     effects/MuzzleFlash.ts   Muzzle flashes (drawn through GlowSprites).
     effects/updateRange.ts   persistentRange(): allocation-free partial attribute uploads.
+    effects/Snow.ts          Christmas mode only: snowball model and the balls drawn along hitscan shots.
     effects/FxDirector.ts    Owns the effect objects plus Pickup/Pad/ProjectileViews; GameEvent → effect spawning (impacts, explosions, beams, flashes).
     viewmodels/weaponModels.ts  Procedural geometry for the 5 weapons (viewmodel, pickup and bot LODs).
     viewmodels/Viewmodel.ts  Player weapon: attachment, switch/recoil/reload animation, on-gun ammo display.
@@ -281,6 +282,7 @@ src/
     AudioEngine.ts           AudioContext, buses, listener, voice pool with priorities.
     GameAudio.ts             GameEvent → positioned SFX; footsteps; local player feedback sounds.
     Announcer.ts             Queue + priorities + cooldowns; clip playback (WebAudioAnnouncerPlayer); speechSynthesis fallback.
+    MusicPlayer.ts, songs.ts Christmas mode only: synthesized songs, scheduled ahead on the ambience bus (started by AppAudio).
     Ambience.ts              Per-theme looping ambience (lobby + 3 arenas).
     synth/dsp.ts             Pure DSP on Float32Array (oscillators, noise, envelopes, biquads, distortion).
     synth/recipes.ts         SfxId union + parametric recipe per sound.
@@ -967,6 +969,7 @@ export interface Settings {
   masterVolume: number; sfxVolume: number; announcerVolume: number; ambienceVolume: number; // 0..1; 0.8/1/1/0.5
   subtitles: boolean;                              // default true (subtitle-only announcer lines: sudden_death, prepare, respawn_ready)
   botPalette: 'standard' | 'colorblind';           // bot identity colours (config/botNames.ts), default 'standard', applies to the next match
+  christmas: boolean;                              // Christmas mode (docs/christmas): Santa hats, snowballs, songs; default false, looks apply to the next match
   haptics: number;                                 // 0..1, default 1
   mouseSensitivity: number;                        // default 1
   invertY: boolean;

@@ -7,8 +7,19 @@ import type { Settings } from '../config/settings';
 import { Announcer, WebAudioAnnouncerPlayer } from '../audio/Announcer';
 import { Ambience } from '../audio/Ambience';
 import { AudioEngine } from '../audio/AudioEngine';
+import { MusicPlayer } from '../audio/MusicPlayer';
+import type { SongId } from '../audio/songs';
 import type { AnnouncerLineId } from '../config/announcer';
 import type { ThemeId } from '../core/types';
+
+/** Christmas mode: the lobby has its own carol, a match starts with the arena's song and then goes through the others. */
+const CHRISTMAS_MUSIC: Record<ThemeId, readonly SongId[]> = {
+  lobby: ['przybiezeli'],
+  foundry: ['jingle-bells', 'deck-the-halls', 'we-wish-you'],
+  reactor: ['deck-the-halls', 'we-wish-you', 'jingle-bells'],
+  spire: ['we-wish-you', 'jingle-bells', 'deck-the-halls'],
+  grey: ['jingle-bells'],
+};
 
 export class AppAudio {
   readonly engine: AudioEngine;
@@ -20,6 +31,7 @@ export class AppAudio {
 
   private unlocking: Promise<void> | null = null;
   private player: WebAudioAnnouncerPlayer | null = null;
+  private music: MusicPlayer | null = null;
 
   /** `muted` (`?mute=1` / autotest): everything runs, but the master volume is forced to 0. */
   constructor(private readonly getSettings: () => Settings, private readonly muted = false, engine: AudioEngine = new AudioEngine()) {
@@ -70,10 +82,26 @@ export class AppAudio {
 
   setVolumes(s: Settings = this.getSettings()): void {
     this.engine.setVolumes(this.muted ? { ...s, masterVolume: 0 } : s);
+    this.syncMusic(s.christmas);
   }
 
   setTheme(theme: ThemeId | null): void {
     this.ambience.setTheme(theme);
+    this.syncMusic(this.getSettings().christmas);
+  }
+
+  /** Christmas songs on the ambience bus (volume, pause ducking) while the mode is on. No-op before the first gesture. */
+  private syncMusic(on: boolean): void {
+    const theme = this.ambience.theme;
+    if (!on || theme === null) {
+      this.music?.stop();
+      return;
+    }
+    const ctx = this.engine.context;
+    const bus = this.engine.busNode('ambience');
+    if (ctx === null || bus === null) return;
+    this.music ??= new MusicPlayer(ctx, bus);
+    this.music.play(CHRISTMAS_MUSIC[theme]);
   }
 
   /** Match pause: duck sfx / ambience and drop queued announcer lines. */
@@ -103,6 +131,7 @@ export class AppAudio {
     this.announcer?.dispose();
     this.announcer = null;
     this.player = null;
+    this.music?.stop();
     this.ambience.dispose();
     this.engine.dispose();
   }

@@ -200,11 +200,12 @@ export class GameSession {
     this.debugDraw = new DebugDraw(gr.scene);
     this.debugDraw.setMap(map);
     this.debugDraw.setNav(assets.nav);
-    this.botViews = new BotViews(gr.scene, this.bus, world);
+    const christmas = deps.getSettings().christmas; // look of the whole match
+    this.botViews = new BotViews(gr.scene, this.bus, world, christmas);
     this.botViews.setPatterns(botPalette === 'colorblind');
     this.viewmodel = new Viewmodel(this.bus);
     this.reticle = new Reticle(gr.scene, gr.camera);
-    this.fx = new FxDirector(gr.scene, gr.camera, this.bus);
+    this.fx = new FxDirector(gr.scene, gr.camera, this.bus, christmas);
     this.fx.setQuality(deps.getSettings().quality); // before the precompile: the pooled light changes the light count
     this.fx.playerMuzzle = (out, frame): boolean => this.viewmodel.getMuzzleWorld(out, frame);
     this.fx.actorMuzzle = (id, out, frame): boolean => this.botViews.getMuzzleWorld(id, out, frame);

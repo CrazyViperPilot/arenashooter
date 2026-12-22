@@ -151,13 +151,13 @@ export class BotViews {
   private patterns = false;
   private readonly death: BotDeathInfo = { actor: 0, pos: new Vector3(), color: 0 };
 
-  constructor(parent: Object3D, bus: EventBus<GameEvent>, world?: Pick<World, 'map' | 'col'>) {
+  constructor(parent: Object3D, bus: EventBus<GameEvent>, world?: Pick<World, 'map' | 'col'>, santa = false) {
     this.parent = parent;
     const cap = MAX_ACTORS;
 
     const lit = armorMaterial();
     const glow = new MeshBasicMaterial({ vertexColors: true });
-    const geos = buildBotParts();
+    const geos = buildBotParts(santa);
     // Same Lambert program on every lit batch. Rigid vertices skip both turns.
     const rigid = new InstancedBufferAttribute(new Float32Array(cap * 8), 4);
     for (let i = 0; i < geos.length; i++) {

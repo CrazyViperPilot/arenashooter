@@ -12,6 +12,7 @@ type Ring = Point[];
 type Paint = number | number[];
 const RECESS = 0x10151c, JOINT = 0x1d242e, IRON = 0x343d49, STEEL = 0x46525f;
 const EDGE = 0x758594, NICKEL = 0x596875;
+const FELT = 0xc4122c, FUR = 0xf4f7ff; // Santa hat
 // Negative entries are paint reflectances, resolved against the instance colour.
 export const BASE_DARKEN = 0.55;
 const PAINT = -BASE_DARKEN, SHADE = -0.27, LIP = -0.92;
@@ -38,7 +39,7 @@ class Shell {
     const a = new Vector3(...points[0]), b = new Vector3(...points[1]), c = new Vector3(...points[2]);
     const n = b.sub(a).cross(c.sub(a)).normalize();
     const rgb = paint < 0 ? new Color(-paint, -paint, -paint) : new Color(paint);
-    const gloss = paint === RECESS || paint === JOINT ? 0 : paint < 0 ? 0.38 : 1;
+    const gloss = paint === RECESS || paint === JOINT || paint === FELT || paint === FUR ? 0 : paint < 0 ? 0.38 : 1;
     // Project pentagonal shields onto their dominant plane. Strips already
     // have a local UV frame along the lower and upper edges.
     const project = points.length === 5 && tile !== PLAIN;
@@ -141,7 +142,26 @@ function torso(): BufferGeometry {
   return s.finish();
 }
 
-function head(): BufferGeometry {
+/** Christmas mode: fur brim around the dome, felt cone that folds over backwards, pompom hanging behind the head. */
+function santaHat(s: Shell): void {
+  const rim = oct(158, 136, 152, -8), fur = oct(180, 147, 160, -6), top = oct(212, 128, 136, -2);
+  s.band(rim, fur, FUR, 0.8);
+  s.band(fur, top, FUR, 1);
+  const base = oct(206, 122, 128), mid = oct(318, 88, 92, 22), fold = oct(392, 48, 58, 78);
+  s.band(base, mid, FELT, 0.7);
+  s.band(mid, fold, FELT, 1);
+  // beyond the fold the rings stand upright: the tip points backwards and down
+  const tip: Ring = oct(0, 20, 20).map(([x, , z]) => [x, 338 - z, 196 - z * 0.3]);
+  s.band(fold, tip, FELT, 1);
+  const lo = hex(284, 26, 26, 208), a = hex(302, 47, 47, 208), b = hex(342, 47, 47, 208), hi = hex(360, 26, 26, 208);
+  s.cap([...lo].reverse(), FUR);
+  s.band(lo, a, FUR, 0.8);
+  s.band(a, b, FUR, 1);
+  s.band(b, hi, FUR, 1);
+  s.cap(hi, FUR);
+}
+
+function head(santa: boolean): BufferGeometry {
   const s = new Shell();
   const chin = oct(-17, 82, 103, -46, 0.55), jaw = oct(61, 117, 131, -14, 0.51);
   const brow = oct(133, 133, 158, -15, 0.50);
@@ -167,6 +187,7 @@ function head(): BufferGeometry {
     s.band(outer, cheek, IRON);
     s.face(outer, PAINT, 1, VENT);
   }
+  if (santa) santaHat(s);
   return s.finish();
 }
 
@@ -251,13 +272,14 @@ function leg(): BufferGeometry {
 
 type BotParts = [torso: BufferGeometry, head: BufferGeometry, visor: BufferGeometry, arm: BufferGeometry, leg: BufferGeometry];
 
-export function buildBotParts(): BotParts {
-  return [torso(), head(), visor(), arm(), leg()];
+/** `santa`: the head wears the Christmas mode's hat (same mesh, no extra draw call). */
+export function buildBotParts(santa = false): BotParts {
+  return [torso(), head(santa), visor(), arm(), leg()];
 }
 
 /** Only at setup / in diagnostics. Counts exactly the buffers submitted for one bot. */
-export function botPartTriangles(): number {
-  const parts = buildBotParts();
+export function botPartTriangles(santa = false): number {
+  const parts = buildBotParts(santa);
   let total = 0;
   parts.forEach((g, i) => {
     total += (g.index?.count ?? g.getAttribute('position').count) / 3 * (i >= 3 ? 2 : 1);

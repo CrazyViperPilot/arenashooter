@@ -28,6 +28,7 @@ import { GlowSprites } from './GlowSprites';
 import { impactMaterialAt, type ImpactMaterial } from './impactMaterial';
 import { MuzzleFlash, type ActorMuzzleSource, type MuzzleSource } from './MuzzleFlash';
 import { ALPHA_CAPACITY, FLIP_CHIP, FLIP_CHIP_HOT, fxRand, hexRgb, Particles } from './Particles';
+import { SNOW_COLOR, SNOWBALL_SPEED, SnowballTracers } from './Snow';
 
 export type FxQuality = 'performance' | 'balanced' | 'quality';
 
@@ -39,6 +40,20 @@ const STYLE_SHOTGUN: BeamStyle = { color: WEAPONS.shotgun.color, width: 0.007, l
 const STYLE_RAIL: BeamStyle = { color: WEAPONS.rail.color, width: 0.012, life: 0.16, speed: 0, streakLen: 0, alpha: 1, core: 1 };
 const STYLE_RAIL_GLOW: BeamStyle = { color: WEAPONS.rail.color, width: 0.05, life: 0.5, speed: 0, streakLen: 0, alpha: 0.75, core: 0.1, fade: 2.4 };
 const STYLE_OTHER: BeamStyle = { color: 0xffffff, width: 0.02, life: 0.3, speed: 160, streakLen: 3, alpha: 0.8 };
+
+/** Christmas mode: faint powder streak behind a hitscan snowball, and the powder a rail shot leaves hanging in the air. */
+const STYLE_SNOW: BeamStyle = { color: SNOW_COLOR, width: 0.025, life: 2, speed: SNOWBALL_SPEED, streakLen: 2.2, alpha: 0.4, core: 0.6 };
+const STYLE_SNOW_RAIL: BeamStyle = { color: SNOW_COLOR, width: 0.04, life: 0.5, speed: 0, streakLen: 0, alpha: 0.45, core: 0.4, fade: 2.4 };
+
+/** Colours and sprites of a rocket explosion: fire, or a burst of powder snow in the Christmas mode. */
+const FIRE_BLAST = {
+  core: [1, 0.9, 0.66], star: 0xffe6bc, tile: T_FIRE, frames: FIRE_FRAMES, tint: [1, 1, 1], billow: 1, lobe: 0.95,
+  spark: 0xffbe6a, chip: 0x4a4038, hotChips: true, ember: [1, 0.45, 0.12], smoke: 0.3, wave: 0xffa860, mark: T_SCORCH, markColor: 0xb8602a, light: [1, 0.62, 0.28],
+} as const;
+const SNOW_BLAST = {
+  core: [0.75, 0.88, 1], star: 0xe6f2ff, tile: T_SMOKE, frames: 0, tint: [0.75, 0.87, 1], billow: 0.55, lobe: 0.45,
+  spark: 0xe6f2ff, chip: 0xf4f9ff, hotChips: false, ember: [0.85, 0.93, 1], smoke: 0.78, wave: 0xbfdcff, mark: T_SMOKE, markColor: 0xa9c4e0, light: [0.7, 0.85, 1],
+} as const;
 
 /** Sparks and ripples on an actor that still has armour. */
 const ARMOR_HIT_COLOR = 0x8fe4ff;
@@ -101,6 +116,8 @@ export class FxDirector {
   readonly discs: FloorDiscs;
   readonly beams: Beams;
   readonly muzzleFlash: MuzzleFlash;
+  /** Christmas mode only: the balls of the hitscan weapons (one more draw call while any fly). */
+  readonly snowballs: SnowballTracers | null;
   readonly projectiles: ProjectileViews;
   readonly pickups: PickupViews;
   readonly jumpPads: JumpPadViews;
@@ -154,15 +171,16 @@ export class FxDirector {
   private readonly projPos = new Vector3();
   private readonly projRgb = { r: 1, g: 1, b: 1 };
 
-  constructor(parent: Object3D, camera: Object3D, bus: EventBus<GameEvent>) {
+  constructor(parent: Object3D, camera: Object3D, bus: EventBus<GameEvent>, private readonly snow = false) {
     this.parent = parent;
     this.camera = camera;
     this.particles = new Particles(parent);
     this.glow = new GlowSprites(parent, this.particles.atlas);
     this.discs = new FloorDiscs(parent);
     this.beams = new Beams(parent, camera);
-    this.muzzleFlash = new MuzzleFlash(camera);
-    this.projectiles = new ProjectileViews(parent, this.particles);
+    this.muzzleFlash = new MuzzleFlash(camera, snow);
+    this.projectiles = new ProjectileViews(parent, this.particles, snow);
+    this.snowballs = snow ? new SnowballTracers(parent) : null;
     this.projectiles.muzzleOf = this.drawnMuzzle;
     this.pickups = new PickupViews(parent, camera, this.particles, bus);
     this.jumpPads = new JumpPadViews(this.particles, bus);
@@ -267,9 +285,9 @@ export class FxDirector {
       // no model (tests, first frame): the event origin is the eye; the held weapon sits ~0.5 m ahead and a little lower
       x = e.origin[0] + e.dir[0] * 0.5; y = e.origin[1] + e.dir[1] * 0.5 - 0.15; z = e.origin[2] + e.dir[2] * 0.5;
     }
-    this.muzzleFlash.spawn(x, y, z, e.dir[0], e.dir[1], e.dir[2], WEAPONS[e.weapon].color, scale, own && drawn, e.weapon, !own && drawn ? e.actor : -1);
+    this.muzzleFlash.spawn(x, y, z, e.dir[0], e.dir[1], e.dir[2], this.snow ? SNOW_COLOR : WEAPONS[e.weapon].color, scale, own && drawn, e.weapon, !own && drawn ? e.actor : -1);
     if (this.lightOn) {
-      hexRgb(WEAPONS[e.weapon].color, this.rgb);
+      hexRgb(this.snow ? SNOW_COLOR : WEAPONS[e.weapon].color, this.rgb);
       const big = e.weapon === 'rocket' || e.weapon === 'shotgun' || e.weapon === 'rail';
       this.pulse(x + e.dir[0] * 0.3, y + e.dir[1] * 0.3, z + e.dir[2] * 0.3, this.rgb.r, this.rgb.g, this.rgb.b,
         (own ? LIGHT_MUZZLE_OWN : LIGHT_MUZZLE_OTHER) * (big ? 1.4 : 1), 0.08);
@@ -295,7 +313,7 @@ export class FxDirector {
         const w = 2.2 * scale;
         this.particles.emitAdditive(
           s.x, s.y, s.z, s.dx * sp + (fxRand() - 0.5) * w, s.dy * sp + (fxRand() - 0.5) * w, s.dz * sp + (fxRand() - 0.5) * w,
-          0.12 + fxRand() * 0.12, thick, thick * 0.4, 1, 0.72, 0.36, 1, 5, 2, false, T_STREAK, 0.02,
+          0.12 + fxRand() * 0.12, thick, thick * 0.4, this.snow ? 0.85 : 1, this.snow ? 0.93 : 0.72, this.snow ? 1 : 0.36, 1, 5, 2, false, T_STREAK, 0.02,
         );
       }
     }
@@ -324,6 +342,11 @@ export class FxDirector {
   }
 
   private tracer(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: WeaponId, actor = -1): void {
+    if (this.snowballs !== null) {
+      this.snowballs.spawn(ax, ay, az, bx, by, bz, w);
+      if (w !== 'shotgun') this.beams.spawn(ax, ay, az, bx, by, bz, w === 'rail' ? STYLE_SNOW_RAIL : STYLE_SNOW, actor);
+      return;
+    }
     const style = w === 'pulse' ? STYLE_PULSE : w === 'shotgun' ? STYLE_SHOTGUN : w === 'rail' ? STYLE_RAIL : STYLE_OTHER;
     this.beams.spawn(ax, ay, az, bx, by, bz, style, actor);
     if (w === 'rail' && this.beams.activeCount < 20) this.beams.spawn(ax, ay, az, bx, by, bz, STYLE_RAIL_GLOW, actor);
@@ -339,7 +362,7 @@ export class FxDirector {
     this.u.set(Math.abs(this.n.y) < 0.9 ? 0 : 1, Math.abs(this.n.y) < 0.9 ? 1 : 0, 0).cross(this.n).normalize();
     this.v.copy(this.n).cross(this.u);
     const count = Math.min(this.amount(MAX_RAIL_SPARKLES), Math.floor(len * 1.2));
-    hexRgb(WEAPONS.rail.color, this.rgb);
+    hexRgb(this.snow ? SNOW_COLOR : WEAPONS.rail.color, this.rgb);
     for (let i = 0; i < count; i++) {
       const t = 0.06 + (0.94 * (i + 0.4 + fxRand() * 0.5)) / count; // free of the muzzle
       const ang = t * len * 2.6;
@@ -416,11 +439,25 @@ export class FxDirector {
     }
   }
 
+  /** Christmas mode: a snowball bursts. Powder, crumbs and a patch of snow that stays on the surface for a moment. */
+  private snowSplat(x: number, y: number, z: number, nx: number, ny: number, nz: number, w: WeaponId, onActor: boolean): void {
+    const shot = w === 'shotgun', big = w === 'rail' || w === 'plasma';
+    const size = shot ? 0.16 : big ? 0.42 : 0.26;
+    this.addImpact(x, y, z, nx, ny, nz, T_GLOW, SNOW_COLOR, size * 0.8, size * 1.5, 0.1, onActor);
+    if (!onActor) this.addImpact(x, y, z, nx, ny, nz, T_SMOKE, SNOW_COLOR, size * 1.3, size * 1.6, shot ? 0.6 : 1.1, false);
+    this.chips(x, y, z, nx, ny, nz, 0xf4f9ff, shot ? 1 : big ? 6 : 3, 2.6, big ? 0.05 : 0.035, 0.45, false);
+    if (!shot || fxRand() < 0.35) this.dust(x, y, z, nx, ny, nz, 0.92, big ? 2 : 1, size * 1.4, 0.4);
+  }
+
   /**
    * Bullet / beam impact, told apart by finish: metal throws hot sparks along the ricochet and keeps a glowing spot, ceramic
    * breaks into pale chips and powder, floor plates spray low and flat with a little dust, energy surfaces ripple and arc.
    */
   private surfaceHit(x: number, y: number, z: number, nx: number, ny: number, nz: number, mat: ImpactMaterial, w: WeaponId): void {
+    if (this.snow) {
+      this.snowSplat(x, y, z, nx, ny, nz, w, false);
+      return;
+    }
     const rail = w === 'rail', shot = w === 'shotgun';
     const size = shot ? 0.13 : rail ? 0.32 : 0.23;
     const hex = WEAPONS[w].color;
@@ -470,15 +507,18 @@ export class FxDirector {
     const victim = this.world?.actors[actor];
     const armored = victim !== undefined && (victim.armor > 0 || (this.armorBefore[actor] ?? 0) > 0);
     const identity = victim?.color ?? 0xff6a48;
+    if (this.snow) this.snowSplat(x, y, z, nx, ny, nz, w, true);
     if (armored) {
       this.addImpact(x, y, z, nx, ny, nz, T_RING, ARMOR_HIT_COLOR, size, size * 3.2, 0.24, true);
       this.addImpact(x, y, z, nx, ny, nz, T_ARC, 0xe0fbff, size * 2, size * 3, 0.18, true);
       this.addImpact(x, y, z, 0, 0, 0, T_GLOW, ARMOR_HIT_COLOR, size * 1.1, size * 1.7, 0.1, true);
       this.sparks(x, y, z, nx, ny, nz, 0xc4f6ff, rail ? 10 : shot ? 2 : 5, 5, 0.24, 0.8, 0.6);
     } else {
-      this.addImpact(x, y, z, 0, 0, 0, T_STAR, 0xffe6c4, size * 1.1, size * 1.9, 0.1, true);
-      this.addImpact(x, y, z, 0, 0, 0, T_GLOW, 0xff7a3c, size * 1.1, size * 1.8, 0.12, true);
-      this.sparks(x, y, z, nx, ny, nz, 0xff9a4a, rail ? 12 : shot ? 2 : 6, 5.5, 0.28, 0.8, 0.5);
+      if (!this.snow) {
+        this.addImpact(x, y, z, 0, 0, 0, T_STAR, 0xffe6c4, size * 1.1, size * 1.9, 0.1, true);
+        this.addImpact(x, y, z, 0, 0, 0, T_GLOW, 0xff7a3c, size * 1.1, size * 1.8, 0.12, true);
+        this.sparks(x, y, z, nx, ny, nz, 0xff9a4a, rail ? 12 : shot ? 2 : 6, 5.5, 0.28, 0.8, 0.5);
+      }
       this.chips(x, y, z, nx, ny, nz, identity, rail ? 5 : shot ? 1 : 2, 3, 0.05, 0.5, true);
     }
   }
@@ -489,7 +529,9 @@ export class FxDirector {
     const x = e.pos[0], y = e.pos[1], z = e.pos[2];
     this.inc.set(0, 0, 0);
     if (e.weapon === 'rocket') this.explosion(x, y, z, nx, ny, nz, e.radius > 0 ? e.radius : WEAPONS.rocket.splashRadius, e.hitActor >= 0 || nl <= 0.25);
-    else if (e.weapon === 'plasma') {
+    else if (this.snow) {
+      if (e.hitActor < 0) this.snowSplat(x, y, z, nx, ny, nz, e.weapon, false);
+    } else if (e.weapon === 'plasma') {
       const mat = e.hitActor >= 0 ? null : impactMaterialAt(this.world?.map ?? null, x, y, z, ny, null);
       this.plasmaBurst(x, y, z, nx, ny, nz, mat);
     } else this.surfaceHit(x, y, z, nx, ny, nz, 'metal', e.weapon);
@@ -530,14 +572,15 @@ export class FxDirector {
    */
   private explosion(x: number, y: number, z: number, nx: number, ny: number, nz: number, radius: number, airborne = false): void {
     const P = this.particles;
+    const X = this.snow ? SNOW_BLAST : FIRE_BLAST;
     const dn = this.density;
     const lift = radius * (ny > 0.6 ? 0.2 : 0.16);
     const px = x + nx * lift, py = y + ny * lift, pz = z + nz * lift;
     // 1 core. Cores, fire and smoke may recycle live particles when a pool is full (trails yield first, see ProjectileViews)
-    P.emitAdditive(px, py, pz, 0, 0, 0, 0.075, radius * 0.3, radius * 0.8, 1, 0.9, 0.66, 1, 0, 0, true, T_GLOW);
-    this.addImpact(px, py, pz, 0, 0, 0, T_STAR, 0xffe6bc, radius * 0.5, radius * 1.0, 0.08, true);
+    P.emitAdditive(px, py, pz, 0, 0, 0, 0.075, radius * 0.3, radius * 0.8, X.core[0], X.core[1], X.core[2], 1, 0, 0, true, T_GLOW);
+    this.addImpact(px, py, pz, 0, 0, 0, T_STAR, X.star, radius * 0.5, radius * 1.0, 0.08, true);
     // 2 fire: one billow in the middle, lobes thrown over the hemisphere of the surface
-    P.emitAdditive(px, py, pz, nx * 0.8, ny * 0.8 + 0.5, nz * 0.8, 0.42, radius * 0.25, radius * 0.95, 1, 1, 1, 1, 0, 1.5, true, T_FIRE, 0, (fxRand() - 0.5) * 2, FIRE_FRAMES);
+    P.emitAdditive(px, py, pz, nx * 0.8, ny * 0.8 + 0.5, nz * 0.8, 0.42, radius * 0.25, radius * 0.95, X.tint[0], X.tint[1], X.tint[2], X.billow, 0, 1.5, true, X.tile, 0, (fxRand() - 0.5) * 2, X.frames);
     const lobes = dn < 1 ? 4 : 6;
     const turn = fxRand() * Math.PI * 2;
     for (let i = 0; i < lobes; i++) {
@@ -547,24 +590,24 @@ export class FxDirector {
       if (into < 0.12) { dx += nx * (0.12 - into); dy += ny * (0.12 - into); dz += nz * (0.12 - into); }
       const sp = radius * (1.2 + fxRand() * 0.8), s = 0.42 + fxRand() * 0.24;
       P.emitAdditive(
-        px, py, pz, dx * sp, dy * sp, dz * sp, 0.3 + fxRand() * 0.18, radius * 0.16, radius * s, 1, 1, 1, 0.95, -2, 4.5, true,
-        T_FIRE, 0, (fxRand() - 0.5) * 4, FIRE_FRAMES, fxRand() * 0.035,
+        px, py, pz, dx * sp, dy * sp, dz * sp, 0.3 + fxRand() * 0.18, radius * 0.16, radius * s, X.tint[0], X.tint[1], X.tint[2], X.lobe, -2, 4.5, true,
+        X.tile, 0, (fxRand() - 0.5) * 4, X.frames, fxRand() * 0.035,
       );
     }
     // 3 directed sparks, glowing fragments, a few slow embers
-    this.sparks(x, y, z, nx, ny, nz, 0xffbe6a, 14, 11, 0.42, 0.75, 0, 0, 0.03);
-    this.chips(x, y, z, nx, ny, nz, 0x4a4038, 6, 7, 0.09, 0.9, true);
+    this.sparks(x, y, z, nx, ny, nz, X.spark, 14, 11, 0.42, 0.75, 0, 0, 0.03);
+    this.chips(x, y, z, nx, ny, nz, X.chip, 6, 7, 0.09, 0.9, X.hotChips);
     const embers = this.amount(6);
     for (let i = 0; i < embers; i++) {
       P.emitAdditive(
         px, py, pz, (nx + (fxRand() - 0.5) * 1.8) * 3, (ny + (fxRand() - 0.3) * 1.2) * 3 + 1, (nz + (fxRand() - 0.5) * 1.8) * 3,
-        0.7 + fxRand() * 0.5, 0.035, 0.01, 1, 0.45, 0.12, 1, 2.5, 1.4, false, T_DOT, 0, 0, 0, 0.05,
+        0.7 + fxRand() * 0.5, 0.035, 0.01, X.ember[0], X.ember[1], X.ember[2], 1, 2.5, 1.4, false, T_DOT, 0, 0, 0, 0.05,
       );
     }
     // 4 smoke: fades in while the fire goes out, thin enough to see through
     const puffs = Math.round(5 * dn);
     for (let i = 0; i < puffs; i++) {
-      const g = 0.3 + fxRand() * 0.12;
+      const g = X.smoke + fxRand() * 0.12;
       P.emitAlpha(
         px + (fxRand() - 0.5) * radius * 0.6, py + (fxRand() - 0.3) * radius * 0.3, pz + (fxRand() - 0.5) * radius * 0.6,
         (fxRand() - 0.5) * 1.2 + nx * 0.8, 0.7 + fxRand() * 0.7 + ny * 0.5, (fxRand() - 0.5) * 1.2 + nz * 0.8,
@@ -590,10 +633,10 @@ export class FxDirector {
     if (near > 0) {
       const r = this.surfaceRadius(gx, gy, gz, gnx, gny, gnz, radius * 0.95);
       const mark = Math.min(r, radius * 0.4) * near;
-      this.addImpact(gx, gy, gz, gnx, gny, gnz, T_WAVE, 0xffa860, r * 0.35, r * 2, 0.24, false, true);
-      this.addImpact(gx, gy, gz, gnx, gny, gnz, T_SCORCH, 0xb8602a, mark * 1.8, mark * 2, 0.95, false, true, true);
+      this.addImpact(gx, gy, gz, gnx, gny, gnz, T_WAVE, X.wave, r * 0.35, r * 2, 0.24, false, true);
+      this.addImpact(gx, gy, gz, gnx, gny, gnz, X.mark, X.markColor, mark * 1.8, mark * 2, 0.95, false, true, !this.snow);
     }
-    this.pulse(px, py + 0.4, pz, 1, 0.62, 0.28, LIGHT_EXPLOSION * nearLightScale(this.camera.getWorldPosition(this.s).distanceTo(this.p.set(px, py, pz))), 0.3);
+    this.pulse(px, py + 0.4, pz, X.light[0], X.light[1], X.light[2], LIGHT_EXPLOSION * nearLightScale(this.camera.getWorldPosition(this.s).distanceTo(this.p.set(px, py, pz))), 0.3);
   }
 
   /** Ion hit: a small turbulent ball collapsing into arcs that crawl over the surface. */
@@ -702,6 +745,7 @@ export class FxDirector {
   update(dt: number): void {
     this.beams.update(dt, this.drawnMuzzle);
     this.muzzleSparks();
+    this.snowballs?.update(dt);
     this.projectiles.update(dt);
     this.pickups.update(dt);
     this.jumpPads.update(dt);
@@ -833,6 +877,7 @@ export class FxDirector {
   clear(): void {
     this.beams.clear();
     this.muzzleFlash.clear();
+    this.snowballs?.clear();
     this.particles.clear();
     this.projectiles.clear();
     this.jumpPads.clear();
@@ -856,6 +901,7 @@ export class FxDirector {
     this.setLightEnabled(false);
     this.light.dispose();
     this.beams.dispose();
+    this.snowballs?.dispose();
     this.projectiles.dispose();
     this.pickups.dispose();
     this.jumpPads.dispose();

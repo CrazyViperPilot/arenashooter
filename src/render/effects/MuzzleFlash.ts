@@ -11,7 +11,7 @@ import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import type { WeaponId } from '../../core/types';
 import { axialFade, composeAxial } from './axial';
 import type { GlowSprites } from './GlowSprites';
-import { T_ARC, T_BURST, T_GLOW, T_JET, T_RING, T_STAR, T_STREAK, T_WAVE } from './FxAtlas';
+import { T_ARC, T_BURST, T_GLOW, T_JET, T_RING, T_SMOKE, T_STAR, T_STREAK, T_WAVE } from './FxAtlas';
 import { fxRand, hexRgb } from './Particles';
 
 export const FLASH_CAPACITY = 8;
@@ -70,7 +70,7 @@ export class MuzzleFlash {
   private glow!: GlowSprites;
   private f!: Flash;
 
-  constructor(private readonly camera: Object3D) {
+  constructor(private readonly camera: Object3D, private readonly snow = false) {
     for (let i = 0; i < FLASH_CAPACITY; i++) {
       this.flashes.push({ x: 0, y: 0, z: 0, frame: new Matrix4(), dx: 0, dy: 0, dz: -1, size: 1, r: 1, g: 1, b: 1, roll: 0, age: 0, weapon: 'pulse', own: false, actor: -1 });
     }
@@ -146,7 +146,8 @@ export class MuzzleFlash {
         }
       }
       this.f = f;
-      switch (f.weapon) {
+      if (this.snow) this.puff(f.age);
+      else switch (f.weapon) {
         case 'pulse': this.pulse(f.age); break;
         case 'shotgun': this.shotgun(f.age); break;
         case 'plasma': this.plasma(f.age); break;
@@ -158,6 +159,16 @@ export class MuzzleFlash {
   }
 
   // ---- recipes: positions and sizes in weapon metres, x right, y up, z forward along the bore ------------------------
+
+  /** Christmas mode, all weapons: a little cloud of powder snow blown out of the barrel. */
+  private puff(age: number): void {
+    const { r, g, b, weapon, roll } = this.f;
+    const t = age / FLASH_LIFE[weapon], k = (1 - t) * (1 - t), o = Math.sqrt(t);
+    const big = weapon === 'rocket' || weapon === 'shotgun' ? 1.4 : 1;
+    this.bill(0, 0, 0.03 + 0.12 * o, (0.16 + 0.16 * o) * big, T_SMOKE, r, g, b, k, roll);
+    this.bill(0, 0, 0.02, 0.18 * big, T_GLOW, r, g, b, k * 0.4);
+    this.disc(0, 0, 0.012, (0.05 + 0.08 * o) * big, T_RING, r, g, b, k * 0.4);
+  }
 
   private pulse(age: number): void {
     const { r, g, b } = this.f;

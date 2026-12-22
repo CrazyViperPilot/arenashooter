@@ -1283,7 +1283,7 @@ Binary heap over node ids (lazy deletion); `Float64Array` g-scores, `Int32Array`
 | `seekItem` | best goal score ≥ 0.35 | path to the item; abort if taken (and not tracking timers) |
 | `engage` | target visible & reaction delay elapsed | strafe / range keeping, aim, fire; may divert to items within 6 m |
 | `chase` | target lost < `memoryTime` ago or heard | path to last known / heard position, then `roam` |
-| `retreat` | health < `retreatHealth` and enemy visible and a health/armor goal exists | path to it while shooting back |
+| `retreat` | health < `retreatHealth` and enemy visible and a health/armor goal exists | path to it while shooting back; kept without line of sight until that enemy is dead or forgotten (`memoryTime`), the bot has recovered or its way is over |
 | `dead` | death | idle until respawn (bots respawn automatically after `BOT_RESPAWN_DELAY`) |
 Target selection: visible enemies scored by `1/distance + recently damaged me + low health`, switch with hysteresis 0.5 s. Bots target the player and each other equally (free-for-all).
 

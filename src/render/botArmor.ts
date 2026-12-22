@@ -305,7 +305,7 @@ export function armorMaterial(): MeshLambertMaterial {
         float edge = 1.0 - clamp(dot(normalize(transformedNormal), normalize(-mvPosition.xyz)), 0.0, 1.0);
         base *= mix(0.82, 1.15, finish.x);
         base += vec3(0.14, 0.18, 0.23) * edge * edge * finish.y;
-        vColor = vec4(base * response.y + vec3(response.x), 1.0);
+        vColor = vec4(base * response.y + vec3(response.x * 0.08), 1.0);
       `);
   };
   return m;

@@ -1,7 +1,13 @@
-// ProjectileViews (ARCHITECTURE §9.1): rockets are one InstancedMesh (1 draw call, vertex-coloured missile with fins);
-// plasma bolts and the rocket flare are glow sprites in the shared GlowSprites mesh (0 extra draw calls). Interpolated
-// between sim ticks. Rockets leave a flame + noisy smoke trail with embers, plasma a sparkling ion trail.
-// `sync` writes instance transforms; `update` emits trail particles; `writeGlow` adds the sprites. No per-frame allocations.
+// ProjectileViews (ARCHITECTURE §9.1, package 8): rockets are one InstancedMesh (1 draw call, vertex-coloured missile with
+// fins); exhaust plumes and plasma orbs are quads in the shared GlowSprites mesh (0 extra draw calls). Interpolated between
+// sim ticks. `sync` writes instance transforms; `update` emits trail particles; `writeGlow` adds the quads. No per-frame
+// allocations.
+//
+// Launch path. The simulation starts a projectile on the aim line, 0.25 m in front of the eye (desktop) or controller, and
+// that must not change. Drawn there, the shooter looked straight into the rocket's tail: its fins filled the view and the
+// stacked exhaust hid the target for ~150 ms. The view therefore starts every projectile at the muzzle of the weapon that
+// fired it and blends the sideways offset out over MERGE_DISTANCE metres of flight. Only the picture moves; hits, splash and
+// timing keep using the simulated position.
 import {
   BufferAttribute,
   Color,
@@ -20,56 +26,96 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MAX_PROJECTILES } from '../config/constants';
 import { WEAPONS } from '../config/weapons';
 import type { World } from '../sim/World';
-import { T_DOT, T_GLOW, T_SMOKE, T_STREAK } from './effects/FxAtlas';
+import { axialFade, composeAxial } from './effects/axial';
+import { FIRE_FRAMES, T_DOT, T_FIRE, T_GLOW, T_JET, T_SMOKE, T_STREAK } from './effects/FxAtlas';
 import type { GlowSprites } from './effects/GlowSprites';
 import { ADDITIVE_CAPACITY, ALPHA_CAPACITY, fxRand, hexRgb, type Particles } from './effects/Particles';
 
-const SMOKE_INTERVAL = 0.03;
+/** Metres of flight between two smoke segments / embers / plasma sparks (distance based: no beads, no frame-rate dependence). */
+const SMOKE_STEP = 0.8;
+const EMBER_STEP = 1.3;
+const PLASMA_STEP = 1.1;
 /**
  * Trails are the lowest-priority particles: they are skipped while a pool is this close to full, leaving room for
- * explosions (6 smoke puffs, ~30 additive each). M2 firefight (8 shooters): alpha peaked at 64 and dropped puffs
+ * explosions (smoke puffs, ~35 additive each). M2 firefight (8 shooters): alpha peaked at 64 and dropped puffs
  * without this.
  */
 const TRAIL_ALPHA_RESERVE = 20;
 const TRAIL_ADDITIVE_RESERVE = 128;
-const PLASMA_TRAIL_INTERVAL = 0.025;
+/** Flight distance over which the visual muzzle offset blends into the simulated path. */
+export const MERGE_DISTANCE = 9;
+/** Offsets beyond this are not a weapon in a hand (teleport, stale pose): ignored. */
+const MAX_OFFSET = 1.2;
 const Z_AXIS = new Vector3(0, 0, 1);
-const X_AXIS = new Vector3(1, 0, 0);
-const ROLL90 = new Quaternion().setFromAxisAngle(X_AXIS, Math.PI / 2);
+const TAIL = 0.215; // nozzle plane behind the projectile centre (metres)
 
-/** Missile: tapered body, red nose cone, 4 dark tail fins, glowing nozzle ring; long axis +Z (points along velocity). */
-function buildRocketGeometry(): BufferGeometry {
-  const col = (g: BufferGeometry, r: number, gr: number, b: number): BufferGeometry => {
-    const n = g.getAttribute('position').count;
-    const a = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { a[i * 3] = r; a[i * 3 + 1] = gr; a[i * 3 + 2] = b; }
+/** Share of the muzzle offset left after `s` metres of flight: 1 at the muzzle, 0 from MERGE_DISTANCE on, smooth at both ends. */
+export function launchBlend(s: number): number {
+  const t = Math.min(1, Math.max(0, s / MERGE_DISTANCE));
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/**
+ * Exhaust strength by view direction; `away` = flight direction . direction from the eye to the rocket. A rocket flying
+ * straight away (away -> 1) shows its nozzle and the whole plume stacked on one spot, usually right over its target: the glow
+ * drops to a small ember there. From the side and the front it is at full strength.
+ */
+export function exhaustView(away: number): number {
+  const t = Math.min(1, Math.max(0, (away - 0.55) / 0.43));
+  return 1 - 0.72 * t * t * (3 - 2 * t);
+}
+
+/**
+ * Hammerhead round: blunt orange warhead, light body with a dark recessed waist, four swept tail fins and a dark nozzle with a
+ * small hot throat. Long axis +Z (points along velocity). Unlit, so the facets carry their own light: brighter on two
+ * opposite sides, which makes the slow roll visible.
+ */
+export function buildRocketGeometry(): BufferGeometry {
+  const col = (g: BufferGeometry, r: number, gr: number, b: number, relief = 0.28): BufferGeometry => {
+    const pos = g.getAttribute('position');
+    const a = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const ang = Math.atan2(pos.getY(i), pos.getX(i));
+      const k = 1 - relief * (0.5 - 0.5 * Math.cos(ang * 2 - 1.1));
+      a[i * 3] = r * k; a[i * 3 + 1] = gr * k; a[i * 3 + 2] = b * k;
+    }
     g.setAttribute('color', new BufferAttribute(a, 3));
     g.deleteAttribute('normal');
     g.deleteAttribute('uv');
     return g;
   };
   const parts: BufferGeometry[] = [];
-  const body = new CylinderGeometry(0.036, 0.05, 0.3, 8, 1, true);
-  body.rotateX(Math.PI / 2); // +Y -> +Z : narrow end forward
-  body.translate(0, 0, -0.02);
-  parts.push(col(body, 0.78, 0.8, 0.84));
-  const nose = new ConeGeometry(0.036, 0.14, 8);
+  const tube = (r0: number, r1: number, z0: number, z1: number, c: readonly [number, number, number], open = true): void => {
+    const g = new CylinderGeometry(r1, r0, z1 - z0, 10, 1, open); // +Y end = r1 = forward
+    g.rotateX(Math.PI / 2);
+    g.translate(0, 0, (z0 + z1) / 2);
+    parts.push(col(g, ...c));
+  };
+  tube(0.042, 0.046, -0.17, -0.05, [0.5, 0.53, 0.6]);
+  tube(0.038, 0.038, -0.05, -0.02, [0.1, 0.11, 0.13]);
+  tube(0.046, 0.046, -0.02, 0.1, [0.62, 0.65, 0.71]);
+  tube(0.047, 0.047, 0.035, 0.06, [1.0, 0.62, 0.12]);
+  tube(0.046, 0.034, 0.1, 0.16, [1.0, 0.24, 0.08]);
+  const nose = new ConeGeometry(0.034, 0.075, 10, 1, true);
   nose.rotateX(Math.PI / 2);
-  nose.translate(0, 0, 0.2);
-  parts.push(col(nose, 1.0, 0.28, 0.1));
-  const band = new CylinderGeometry(0.052, 0.052, 0.035, 8, 1, true);
-  band.rotateX(Math.PI / 2);
-  band.translate(0, 0, 0.06);
-  parts.push(col(band, 1.0, 0.7, 0.15));
-  const nozzle = new CylinderGeometry(0.05, 0.04, 0.05, 8);
-  nozzle.rotateX(Math.PI / 2);
-  nozzle.translate(0, 0, -0.19);
-  parts.push(col(nozzle, 1.0, 0.85, 0.45));
+  nose.translate(0, 0, 0.1975);
+  parts.push(col(nose, 1.0, 0.36, 0.14));
+  tube(0.04, 0.028, -0.215, -0.17, [0.13, 0.13, 0.15]); // bell, flares to the rear
+  const back = new CylinderGeometry(0.0405, 0.0405, 0.002, 10); // dark rear plate ...
+  back.rotateX(Math.PI / 2);
+  back.translate(0, 0, -0.205);
+  parts.push(col(back, 0.09, 0.08, 0.09));
+  const throat = new CylinderGeometry(0.019, 0.019, 0.002, 8); // ... with a small hot throat
+  throat.rotateX(Math.PI / 2);
+  throat.translate(0, 0, -0.2085);
+  parts.push(col(throat, 1.0, 0.72, 0.36, 0));
   for (let i = 0; i < 4; i++) {
-    const fin = new BoxGeometry(0.008, 0.11, 0.11);
-    fin.translate(0, 0.07, -0.12);
+    const fin = new BoxGeometry(0.007, 0.05, 0.085);
+    const p = fin.getAttribute('position');
+    for (let v = 0; v < p.count; v++) if (p.getY(v) > 0 && p.getZ(v) > 0) p.setZ(v, p.getZ(v) - 0.05); // swept leading edge
+    fin.translate(0, 0.064, -0.13);
     fin.rotateZ((i * Math.PI) / 2);
-    parts.push(col(fin, 0.28, 0.3, 0.36));
+    parts.push(col(fin, 0.24, 0.26, 0.32));
   }
   const merged = mergeGeometries(parts, false)!;
   for (const p of parts) p.dispose();
@@ -78,10 +124,15 @@ function buildRocketGeometry(): BufferGeometry {
 
 export class ProjectileViews {
   readonly rockets: InstancedMesh;
+  /**
+   * Muzzle of the weapon an actor holds (set by FxDirector); the launch path starts there. Returns the scale the weapon is
+   * drawn at (desktop viewmodels are smaller and closer than life), 0 when it is not drawn.
+   */
+  muzzleOf: ((actor: number, out: Vector3) => number) | null = null;
   private readonly geos: BufferGeometry[] = [];
   private readonly mats: MeshBasicMaterial[] = [];
   // per pool slot (index into world.projectiles)
-  private readonly kind = new Uint8Array(MAX_PROJECTILES); // 0 none, 1 rocket, 2 plasma
+  private readonly kind = new Uint8Array(MAX_PROJECTILES); // 0 none (or still inside the barrel), 1 rocket, 2 plasma
   private readonly ids = new Int32Array(MAX_PROJECTILES).fill(-1);
   private readonly px = new Float32Array(MAX_PROJECTILES);
   private readonly py = new Float32Array(MAX_PROJECTILES);
@@ -90,7 +141,16 @@ export class ProjectileViews {
   private readonly dy = new Float32Array(MAX_PROJECTILES);
   private readonly dz = new Float32Array(MAX_PROJECTILES);
   private readonly rad = new Float32Array(MAX_PROJECTILES);
-  private readonly timer = new Float32Array(MAX_PROJECTILES);
+  /** launch point on the sim path, muzzle offset across the path, distance of the muzzle along it, metres flown */
+  private readonly start = new Float32Array(MAX_PROJECTILES * 3);
+  private readonly offset = new Float32Array(MAX_PROJECTILES * 3);
+  private readonly muzzleAt = new Float32Array(MAX_PROJECTILES);
+  private readonly scale0 = new Float32Array(MAX_PROJECTILES); // drawn scale at the muzzle, 1 once merged
+  private readonly scale = new Float32Array(MAX_PROJECTILES);
+  private readonly flown = new Float32Array(MAX_PROJECTILES);
+  private readonly trail = new Float32Array(MAX_PROJECTILES); // flown distance up to which smoke / sparks are emitted
+  private readonly ember = new Float32Array(MAX_PROJECTILES);
+  private readonly own = new Uint8Array(MAX_PROJECTILES);
   private rocketCount = 0;
   private plasmaCount = 0;
   private time = 0;
@@ -99,6 +159,7 @@ export class ProjectileViews {
   private readonly p = new Vector3();
   private readonly d = new Vector3();
   private readonly s = new Vector3();
+  private readonly eye = new Vector3();
   private readonly q = new Quaternion();
   private readonly q2 = new Quaternion();
   private readonly cq = new Quaternion();
@@ -125,7 +186,37 @@ export class ProjectileViews {
   get activeRockets(): number { return this.rocketCount; }
   get activePlasma(): number { return this.plasmaCount; }
 
-  sync(world: World, alpha: number): void {
+  /** Drawn position of pool slot `i` (false while empty or inside the barrel). */
+  getVisual(i: number, out: Vector3): boolean {
+    if (this.kind[i] === 0 || this.kind[i] === undefined) return false;
+    out.set(this.px[i]!, this.py[i]!, this.pz[i]!);
+    return true;
+  }
+
+  /** First sight of a projectile: remember where its path starts and how far off that path the firing muzzle sits. */
+  private launch(i: number, owner: number): void {
+    const o = i * 3;
+    this.flown[i] = 0;
+    this.offset[o] = this.offset[o + 1] = this.offset[o + 2] = 0;
+    this.muzzleAt[i] = 0;
+    this.scale0[i] = 1;
+    const drawn = this.muzzleOf === null ? 0 : this.muzzleOf(owner, this.p);
+    if (drawn > 0) {
+      const x = this.p.x - this.start[o]!, y = this.p.y - this.start[o + 1]!, z = this.p.z - this.start[o + 2]!;
+      const along = x * this.dx[i]! + y * this.dy[i]! + z * this.dz[i]!;
+      const lx = x - along * this.dx[i]!, ly = y - along * this.dy[i]!, lz = z - along * this.dz[i]!;
+      if (Math.abs(along) < MAX_OFFSET && lx * lx + ly * ly + lz * lz < MAX_OFFSET * MAX_OFFSET) {
+        this.offset[o] = lx; this.offset[o + 1] = ly; this.offset[o + 2] = lz;
+        this.muzzleAt[i] = Math.max(0, along);
+        this.scale0[i] = Math.min(1, drawn);
+      }
+    }
+    this.trail[i] = this.muzzleAt[i]! + 0.5;
+    this.ember[i] = this.muzzleAt[i]! + 0.8;
+  }
+
+  /** `playerId`: the local player (their own trail is drawn lighter: it lies on the line of sight). */
+  sync(world: World, alpha: number, playerId = -1): void {
     let nr = 0, np = 0;
     const list = world.projectiles;
     for (let i = 0; i < list.length && i < MAX_PROJECTILES; i++) {
@@ -133,25 +224,40 @@ export class ProjectileViews {
       let k = 0;
       if (pr.active) k = pr.weapon === 'rocket' ? 1 : pr.weapon === 'plasma' ? 2 : 0;
       if (k === 0) { this.kind[i] = 0; this.ids[i] = -1; continue; }
-      if (this.ids[i] !== pr.id) { this.ids[i] = pr.id; this.timer[i] = 0; }
-      this.kind[i] = k;
-      const x = pr.prevPos.x + (pr.pos.x - pr.prevPos.x) * alpha;
-      const y = pr.prevPos.y + (pr.pos.y - pr.prevPos.y) * alpha;
-      const z = pr.prevPos.z + (pr.pos.z - pr.prevPos.z) * alpha;
-      this.px[i] = x; this.py[i] = y; this.pz[i] = z;
-      this.rad[i] = pr.radius;
+      const o = i * 3;
       // direction from velocity (fallback: previous direction kept)
       const vl = Math.hypot(pr.vel.x, pr.vel.y, pr.vel.z);
       if (vl > 1e-3) { this.dx[i] = pr.vel.x / vl; this.dy[i] = pr.vel.y / vl; this.dz[i] = pr.vel.z / vl; }
       else if (this.dx[i] === 0 && this.dy[i] === 0 && this.dz[i] === 0) this.dz[i] = 1;
+      const x = pr.prevPos.x + (pr.pos.x - pr.prevPos.x) * alpha;
+      const y = pr.prevPos.y + (pr.pos.y - pr.prevPos.y) * alpha;
+      const z = pr.prevPos.z + (pr.pos.z - pr.prevPos.z) * alpha;
+      if (this.ids[i] !== pr.id) {
+        this.ids[i] = pr.id;
+        this.start[o] = pr.prevPos.x; this.start[o + 1] = pr.prevPos.y; this.start[o + 2] = pr.prevPos.z;
+        this.own[i] = pr.owner === playerId ? 1 : 0;
+        this.launch(i, pr.owner);
+      }
+      const flown = (x - this.start[o]!) * this.dx[i]! + (y - this.start[o + 1]!) * this.dy[i]! + (z - this.start[o + 2]!) * this.dz[i]!;
+      this.flown[i] = flown;
+      // still behind the muzzle plane: hidden by the barrel, and on desktop right in front of the eye
+      if (flown < this.muzzleAt[i]!) { this.kind[i] = 0; continue; }
+      this.kind[i] = k;
+      const w = launchBlend(flown - this.muzzleAt[i]!);
+      this.px[i] = x + this.offset[o]! * w;
+      this.py[i] = y + this.offset[o + 1]! * w;
+      this.pz[i] = z + this.offset[o + 2]! * w;
+      const sc = 1 + (this.scale0[i]! - 1) * w * w;
+      this.scale[i] = sc;
+      this.rad[i] = pr.radius * sc;
       if (k === 1) {
-        this.p.set(x, y, z);
+        this.p.set(this.px[i]!, this.py[i]!, this.pz[i]!);
         this.d.set(this.dx[i]!, this.dy[i]!, this.dz[i]!);
         this.q.setFromUnitVectors(Z_AXIS, this.d);
         // slow roll about the flight axis
         this.q2.setFromAxisAngle(Z_AXIS, this.time * 9 + i);
         this.q.multiply(this.q2);
-        this.s.set(1, 1, 1);
+        this.s.set(sc, sc, sc);
         this.m.compose(this.p, this.q, this.s);
         this.rockets.setMatrixAt(nr, this.m);
         this.rockets.setColorAt(nr, this.colorScratch.setRGB(1, 1, 1));
@@ -165,7 +271,7 @@ export class ProjectileViews {
     if (this.rockets.instanceColor) this.rockets.instanceColor.needsUpdate = true;
   }
 
-  /** Trail particles, driven by the render clock. */
+  /** Trail particles at fixed distances along the path (the render clock only ages them). */
   update(dt: number): void {
     this.time += dt;
     const P = this.particles;
@@ -174,100 +280,102 @@ export class ProjectileViews {
       if (k === 0) continue;
       const x = this.px[i]!, y = this.py[i]!, z = this.pz[i]!;
       const dx = this.dx[i]!, dy = this.dy[i]!, dz = this.dz[i]!;
+      const flown = this.flown[i]!;
       if (k === 1) {
-        // flame: hot additive blob stretched along the exhaust every frame
-        if (P.additiveCount < ADDITIVE_CAPACITY - TRAIL_ADDITIVE_RESERVE) {
-          P.emitAdditive(x - dx * 0.26, y - dy * 0.26, z - dz * 0.26, -dx * 3, -dy * 3, -dz * 3, 0.14, 0.2, 0.05, 1, 0.55, 0.16, 0.85, 0, 2, false, T_GLOW);
-        }
-        this.timer[i]! += dt;
+        // smoke: overlapping segments stretched along the path, a continuous tail instead of a row of puffs
+        const own = this.own[i] === 1;
         let guard = 0;
-        while (this.timer[i]! >= SMOKE_INTERVAL && guard++ < 3) {
-          this.timer[i]! -= SMOKE_INTERVAL;
+        while (flown - 0.55 >= this.trail[i]! && guard++ < 4) {
+          const back = flown - this.trail[i]!;
+          this.trail[i]! += SMOKE_STEP;
           if (P.alphaCount >= ALPHA_CAPACITY - TRAIL_ALPHA_RESERVE) continue;
-          const g = 0.5 + 0.15 * fxRand();
+          const g = 0.4 + 0.12 * fxRand();
           P.emitAlpha(
-            x - dx * 0.4 + (fxRand() - 0.5) * 0.05, y - dy * 0.4 + (fxRand() - 0.5) * 0.05, z - dz * 0.4 + (fxRand() - 0.5) * 0.05,
-            (fxRand() - 0.5) * 0.4, 0.25 + fxRand() * 0.2, (fxRand() - 0.5) * 0.4,
-            0.6, 0.12, 0.5, g, g, g * 1.05, 0.42, 0, 1.4, false, T_SMOKE, 0, (fxRand() - 0.5) * 1.6,
+            x - dx * back, y - dy * back, z - dz * back,
+            -dx * 0.9 + (fxRand() - 0.5) * 0.12, -dy * 0.9 + 0.14 + fxRand() * 0.1, -dz * 0.9 + (fxRand() - 0.5) * 0.12,
+            0.6 + fxRand() * 0.2, own ? 0.08 : 0.14, own ? 0.32 : 0.46, g, g, g * 1.06, own ? 0.22 : 0.62, 0, 0, false, T_SMOKE, 1.05,
           );
-          // a glowing ember now and then
-          if (fxRand() < 0.3 && P.additiveCount < ADDITIVE_CAPACITY - TRAIL_ADDITIVE_RESERVE) {
-            P.emitAdditive(
-              x - dx * 0.3, y - dy * 0.3, z - dz * 0.3, (fxRand() - 0.5) * 1.4, (fxRand() - 0.5) * 1.4 + 0.3, (fxRand() - 0.5) * 1.4,
-              0.35, 0.025, 0.01, 1, 0.65, 0.25, 1, 4, 0.5, false, T_DOT,
-            );
-          }
         }
-        if (this.timer[i]! > SMOKE_INTERVAL) this.timer[i] = 0;
-      } else {
-        // fading ion trail: little hard dots that drift and shrink
-        if (P.additiveCount >= ADDITIVE_CAPACITY - TRAIL_ADDITIVE_RESERVE) continue;
-        this.timer[i]! += dt;
-        if (this.timer[i]! >= PLASMA_TRAIL_INTERVAL) {
-          this.timer[i] = 0;
+        if (guard >= 4) this.trail[i] = flown;
+        while (flown - 0.3 >= this.ember[i]!) {
+          const back = flown - this.ember[i]!;
+          this.ember[i]! += EMBER_STEP * (0.7 + 0.6 * fxRand());
+          if (P.additiveCount >= ADDITIVE_CAPACITY - TRAIL_ADDITIVE_RESERVE) continue;
           P.emitAdditive(
-            x, y, z, (fxRand() - 0.5) * 0.7, (fxRand() - 0.5) * 0.7, (fxRand() - 0.5) * 0.7,
-            0.28, 0.13, 0.015, this.plasmaRgb.r, this.plasmaRgb.g, this.plasmaRgb.b, 0.7, 0, 1.5, false, T_DOT,
+            x - dx * back, y - dy * back, z - dz * back, -dx * 2 + (fxRand() - 0.5) * 1.8, -dy * 2 + (fxRand() - 0.5) * 1.8 + 0.4, -dz * 2 + (fxRand() - 0.5) * 1.8,
+            0.3 + 0.15 * fxRand(), 0.02, 0.008, 1, 0.6, 0.2, 1, 5, 0.6, false, T_STREAK, 0.03,
           );
         }
+      } else {
+        // ion sparks shed by the orb
+        let guard = 0;
+        while (flown - 0.2 >= this.trail[i]! && guard++ < 3) {
+          const back = flown - this.trail[i]!;
+          this.trail[i]! += PLASMA_STEP;
+          if (P.additiveCount >= ADDITIVE_CAPACITY - TRAIL_ADDITIVE_RESERVE) continue;
+          P.emitAdditive(
+            x - dx * back, y - dy * back, z - dz * back, (fxRand() - 0.5) * 0.9, (fxRand() - 0.5) * 0.9, (fxRand() - 0.5) * 0.9,
+            0.24, 0.05, 0.01, this.plasmaRgb.r, this.plasmaRgb.g, this.plasmaRgb.b, 0.85, 0, 1.5, false, T_DOT,
+          );
+        }
+        if (guard >= 3) this.trail[i] = flown;
       }
     }
   }
 
-  /** Writes the projectile sprites (plasma bolts, rocket exhaust flare) into the shared glow mesh. */
+  /** Writes the exhaust plumes and plasma orbs into the shared glow mesh. */
   writeGlow(glow: GlowSprites, camera: Object3D): void {
+    if (this.rocketCount + this.plasmaCount === 0) return;
     const cq = camera.getWorldQuaternion(this.cq);
+    const eye = camera.getWorldPosition(this.eye);
     const t = this.time;
     for (let i = 0; i < MAX_PROJECTILES; i++) {
       const k = this.kind[i]!;
       if (k === 0) continue;
       const x = this.px[i]!, y = this.py[i]!, z = this.pz[i]!;
       const dx = this.dx[i]!, dy = this.dy[i]!, dz = this.dz[i]!;
-      const flick = 0.85 + 0.15 * Math.sin(t * 61 + i * 3.1) + 0.1 * Math.sin(t * 37 + i);
-      this.d.set(dx, dy, dz);
+      const ex = x - eye.x, ey = y - eye.y, ez = z - eye.z;
+      const dist = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1;
+      const away = (ex * dx + ey * dy + ez * dz) / dist;
+      const flick = 0.92 + 0.08 * Math.sin(t * 61 + i * 3.1) + 0.06 * Math.sin(t * 97 + i);
+      const out = this.flown[i]! - this.muzzleAt[i]!; // metres since the muzzle: the plume cannot reach back into the gun
       if (k === 1) {
-        const c = this.rocketRgb;
-        // flare at the nozzle + long flame streak (crossed pair) trailing behind
-        this.p.set(x - dx * 0.26, y - dy * 0.26, z - dz * 0.26);
-        const fs = 0.5 * flick;
-        this.s.set(fs, fs, 1);
-        this.m.compose(this.p, cq, this.s);
-        glow.add(this.m, c.r * 0.85, c.g * 0.6, c.b * 0.35, T_GLOW);
-        const fs2 = 0.18 * flick;
-        this.s.set(fs2, fs2, 1);
-        this.m.compose(this.p, cq, this.s);
-        glow.add(this.m, 1, 0.95, 0.8, T_GLOW);
-        this.q.setFromUnitVectors(X_AXIS, this.d.set(-dx, -dy, -dz));
-        const len = 0.95 * flick;
-        this.p.set(x - dx * (0.3 + len * 0.5), y - dy * (0.3 + len * 0.5), z - dz * (0.3 + len * 0.5));
-        this.s.set(len, 0.2, 1);
-        this.m.compose(this.p, this.q, this.s);
-        glow.add(this.m, 1, 0.55, 0.2, T_STREAK);
-        this.q2.copy(this.q).multiply(ROLL90);
-        this.m.compose(this.p, this.q2, this.s);
-        glow.add(this.m, 1, 0.55, 0.2, T_STREAK);
+        const v = exhaustView(away) * flick;
+        const sc = this.scale[i]!, tail = TAIL * sc;
+        const nx = x - dx * tail, ny = y - dy * tail, nz = z - dz * tail;
+        const len = Math.min(0.85 * flick, 0.12 + out * 0.8) * sc;
+        // outer flame and white-hot inner cone, one eye-facing quad each
+        let f = axialFade(composeAxial(this.m, nx, ny, nz, -dx, -dy, -dz, len, 0.19 * sc, eye));
+        glow.add(this.m, 1.0 * f, 0.5 * f, 0.16 * f, T_JET);
+        f = axialFade(composeAxial(this.m, nx, ny, nz, -dx, -dy, -dz, len * 0.42, 0.085 * sc, eye));
+        glow.add(this.m, 1.0 * f, 0.82 * f, 0.55 * f, T_JET);
+        // nozzle glow; a rocket coming towards the eye gets a wider, still transparent corona as a warning (constant on screen)
+        const front = Math.max(0, -away);
+        const sz = (0.17 + front * (0.34 + 0.04 * Math.min(dist, 25))) * sc;
+        this.p.set(nx, ny, nz);
+        this.m.compose(this.p, cq, this.s.set(sz, sz, 1));
+        glow.add(this.m, (1 + 0.5 * front) * v, (0.58 + 0.2 * front) * v, (0.22 + 0.04 * front) * v, T_GLOW);
       } else {
         const c = this.plasmaRgb;
-        const r = Math.max(0.1, this.rad[i]! * 1.6);
+        const r = Math.max(0.1 * this.scale[i]!, this.rad[i]! * 1.6);
+        const v = 0.5 + 0.5 * exhaustView(away);
         this.p.set(x, y, z);
-        const big = r * 4.2 * flick;
-        this.s.set(big, big, 1);
-        this.m.compose(this.p, cq, this.s);
-        glow.add(this.m, c.r * 0.7, c.g * 0.5, c.b * 0.95, T_GLOW);
-        const core = r * 1.9;
-        this.s.set(core, core, 1);
-        this.m.compose(this.p, cq, this.s);
-        glow.add(this.m, 0.85 + 0.15 * c.r, 0.8 + 0.2 * c.g, 1, T_GLOW);
-        // streak behind the bolt (crossed pair)
-        this.q.setFromUnitVectors(X_AXIS, this.d.set(-dx, -dy, -dz));
-        const len = 0.9;
-        this.p.set(x - dx * len * 0.45, y - dy * len * 0.45, z - dz * len * 0.45);
-        this.s.set(len, r * 1.3, 1);
-        this.m.compose(this.p, this.q, this.s);
-        glow.add(this.m, c.r * 0.9, c.g * 0.6, c.b, T_STREAK);
-        this.q2.copy(this.q).multiply(ROLL90);
-        this.m.compose(this.p, this.q2, this.s);
-        glow.add(this.m, c.r * 0.9, c.g * 0.6, c.b, T_STREAK);
+        // orb: white-violet core, turbulent shell turning around it, narrow halo
+        const core = r * 1.15 * flick;
+        this.m.compose(this.p, cq, this.s.set(core, core, 1));
+        glow.add(this.m, 0.92 * v, 0.8 * v, 1 * v, T_DOT);
+        const shell = r * 2.1;
+        this.q2.setFromAxisAngle(Z_AXIS, t * 14 + i * 1.7);
+        this.q.copy(cq).multiply(this.q2);
+        this.m.compose(this.p, this.q, this.s.set(shell, shell, 1));
+        glow.add(this.m, c.r * v, c.g * 0.75 * v, c.b * v, T_FIRE + 1 + (Math.floor(t * 24 + i) % (FIRE_FRAMES - 1)));
+        const halo = r * 3 * flick;
+        this.m.compose(this.p, cq, this.s.set(halo, halo, 1));
+        glow.add(this.m, c.r * 0.45 * v, c.g * 0.35 * v, c.b * 0.55 * v, T_GLOW);
+        // drawn-out tail
+        const len = Math.min(0.75, 0.1 + out * 0.8);
+        const f = axialFade(composeAxial(this.m, x, y, z, -dx, -dy, -dz, len, r * 1.1, eye)) * 0.9;
+        glow.add(this.m, c.r * f, c.g * 0.6 * f, c.b * f, T_JET);
       }
     }
   }

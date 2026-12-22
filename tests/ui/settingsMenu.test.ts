@@ -127,6 +127,27 @@ describe('settings menu (T5.3)', () => {
     click('s:botPalette:inc');
     expect(out.at(-1)!.botPalette).toBe('standard');
   });
+
+  it('jump button option in controls cycles primary -> offhandTrigger -> dominantGrip -> primary', () => {
+    const { menu, out, click } = rig();
+    menu.setTab('controls');
+    click('s:jumpButton:inc');
+    expect(out.at(-1)!.jumpButton).toBe('offhandTrigger');
+    click('s:jumpButton:inc');
+    expect(out.at(-1)!.jumpButton).toBe('dominantGrip');
+    click('s:jumpButton:inc');
+    expect(out.at(-1)!.jumpButton).toBe('primary');
+    click('s:jumpButton:dec');
+    expect(out.at(-1)!.jumpButton).toBe('dominantGrip');
+  });
+
+  it('move direction option in comfort toggles stick <-> head', () => {
+    const { out, click } = rig();
+    click('s:moveDirection:inc');
+    expect(out.at(-1)!.moveDirection).toBe('head');
+    click('s:moveDirection');
+    expect(out.at(-1)!.moveDirection).toBe('stick');
+  });
 });
 
 describe('lobby map cards', () => {

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { EventBus } from '../../src/core/events';
 import type { GameEvent } from '../../src/sim/events';
 import { FxDirector, grazeFade, nearFlashFade } from '../../src/render/effects/FxDirector';
-import { makeFxAtlas, ATLAS_SIZE, T_FIRE, T_GLOW, T_SMOKE, T_STREAK, FIRE_FRAMES } from '../../src/render/effects/FxAtlas';
+import { makeFxAtlas, ATLAS_SIZE, ATLAS_TILES, T_FIRE, T_GLOW, T_SMOKE, T_STREAK, FIRE_FRAMES } from '../../src/render/effects/FxAtlas';
 import { GlowSprites } from '../../src/render/effects/GlowSprites';
 import { MuzzleFlash, SPRITES_PER_FLASH } from '../../src/render/effects/MuzzleFlash';
 import { ALPHA_CAPACITY, Particles } from '../../src/render/effects/Particles';
@@ -88,15 +88,16 @@ describe('Particles', () => {
 describe('FxAtlas', () => {
   const atlas = makeFxAtlas();
   const data = atlas.image.data as Uint8Array;
+  const TILE = ATLAS_SIZE / ATLAS_TILES;
   const alphaAt = (tile: number, u: number, v: number): number => {
-    const tx = tile % 4, ty = Math.floor(tile / 4);
-    const x = tx * 64 + Math.floor(u * 63), y = ty * 64 + Math.floor(v * 63);
+    const tx = tile % ATLAS_TILES, ty = Math.floor(tile / ATLAS_TILES);
+    const x = tx * TILE + Math.floor(u * (TILE - 1)), y = ty * TILE + Math.floor(v * (TILE - 1));
     return data[(y * ATLAS_SIZE + x) * 4 + 3]!;
   };
   const mean = (tile: number): number => {
     let s = 0;
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) s += alphaAt(tile, x / 63, y / 63);
-    return s / 4096;
+    for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) s += alphaAt(tile, x / (TILE - 1), y / (TILE - 1));
+    return s / (TILE * TILE);
   };
   it('glow peaks in the centre and is empty at the corners', () => {
     expect(alphaAt(T_GLOW, 0.5, 0.5)).toBeGreaterThan(220);

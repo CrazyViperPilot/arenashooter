@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArenaShooter · Paket 8</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #0c0c14; color: #eef0ff; font: 16px system-ui, sans-serif }
+  main { width: min(94%, 1060px); margin: 3vh auto }
+  header, nav, .row { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem }
+  header { justify-content: space-between }
+  h1 { font-size: clamp(24px, 4vw, 40px); margin: 0; letter-spacing: .08em }
+  small, output { font: bold 13px ui-monospace, monospace; color: #69e6ec; letter-spacing: .06em }
+  nav { margin: 1.15rem 0 .8rem }
+  select, button { font: inherit; color: inherit; background: #202030; border: 1px solid #44445b; padding: .62rem .8rem; border-radius: 6px; cursor: pointer }
+  select { flex: 1 1 14rem; min-width: 0 }
+  button:hover, select:hover { background: #38384b }
+  button[aria-pressed=true] { background: #1d4a52; border-color: #69e6ec }
+  :is(button, select, .time input):focus-visible, figure:focus-within { outline: 2px solid #69e6ec; outline-offset: 3px }
+  figure { position: relative; margin: 0; width: 100%; aspect-ratio: 16/9; overflow: hidden; background: #171622 }
+  figure img { position: absolute; left: 0; top: 0; width: 100%; max-width: none }
+  figure div { position: absolute; inset: 0; overflow: hidden }
+  #old { clip-path: inset(0 calc(100% - var(--cut)) 0 0) }
+  figure input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y }
+  i { position: absolute; left: var(--cut); width: 2px; height: 100%; background: #69e6ec; pointer-events: none }
+  figure span { position: absolute; bottom: 10px; padding: 3px 8px; border-radius: 4px; background: #0c0c14cc; font: bold 12px ui-monospace, monospace; pointer-events: none }
+  .time { margin: .9rem 0; flex-wrap: nowrap }
+  .time input { flex: 1; min-width: 0; accent-color: #69e6ec }
+  .time output { min-width: 5.2em; text-align: right }
+  table { margin-top: .9rem; border-collapse: collapse; font-size: .92rem; font-variant-numeric: tabular-nums }
+  td, th { padding: .3rem 1.1rem .3rem 0; text-align: right } th:first-child, td:first-child { text-align: left }
+  th { color: #b6b7cd; font-weight: 500 }
+  p { color: #b6b7cd; line-height: 1.5; font-size: .92rem; max-width: 75ch }
+  @media(max-width: 600px) { select { order: -1; flex-basis: 100% } nav button { flex: 1 } }
+</style>
+<main>
+<header><h1>ARENASHOOTER</h1><small>GRAFIKPAKET 08 · COMBAT FX</small></header>
+<nav id="maps" aria-label="Arena"></nav>
+<nav><button id="prev" aria-label="Vorherige Szene">←</button><select id="scene" aria-label="Szene"></select><button id="next" aria-label="Nächste Szene">→</button></nav>
+<figure style="--cut:50%">
+  <div id="new"><img alt="Nachher"></div>
+  <div id="old"><img alt="Vorher"></div>
+  <i aria-hidden="true"></i>
+  <span id="lold" style="left:10px">VORHER</span><span id="lnew" style="right:10px">NACHHER</span>
+  <input id="split" type="range" min="0" max="100" value="50" aria-label="Anteil des Vorher-Bilds">
+</figure>
+<div class="row time"><button id="play" aria-label="Zeitlupe abspielen">▶</button><input id="time" type="range" min="0" value="0" step="1" aria-label="Zeitpunkt nach dem Auslösen"><output id="ms"></output></div>
+<div class="row"><button data-pos="100">Vorher</button><button data-pos="50">50 / 50</button><button data-pos="0">Nachher</button></div>
+<table id="stats"><thead><tr><th>In diesem Bild</th><th>Vorher</th><th>Nachher</th></tr></thead><tbody></tbody></table>
+<p id="info" aria-live="polite"></p>
+<p>Trennlinie im Bild ziehen oder mit den Pfeiltasten verschieben. Der Regler darunter führt durch die Einzelbilder. Beide Seiten zeigen denselben Simulationsstand, dieselbe Kamera und 75° vertikalen Bildwinkel aus dem Produktionsbuild. Die Bilder stammen aus einem Software-Renderer am Desktop, nicht aus einer Quest 3.</p>
+</main>
+<script src="gallery.js"></script>
+<script>
+const MAPS = { foundry: 'SLAGWORKS', reactor: 'CRYO REACTOR', spire: 'VOID SPIRE' };
+const GROUPS = {
+  'Schuss, erste 250 ms': { 'fire-rocket': 'Hammerhead', 'fire-pulse': 'VX-9 Pulse', 'fire-shotgun': 'Breacher', 'fire-plasma': 'Ion', 'fire-rail': 'Lancer' },
+  'Raketen': { 'blast-near': 'Explosion in 2,4 m', 'blast-floor': 'Explosion beim Gegner', 'incoming': 'Rakete fliegt am Kopf vorbei' },
+  'Treffer auf Flächen': { 'hit-wall-pulse': 'Wand · Pulse', 'hit-wall-shotgun': 'Wand · Breacher', 'hit-wall-rail': 'Wand · Lancer', 'hit-wall-plasma': 'Wand · Ion', 'hit-floor-pulse': 'Boden · Pulse', 'hit-floor-shotgun': 'Boden · Breacher', 'hit-floor-rail': 'Boden · Lancer' },
+  'Treffer auf Gegner': { 'enemy-pulse': 'Rumpf · Pulse', 'enemy-armor': 'Panzerung · Pulse', 'enemy-shotgun': 'Rumpf · Breacher', 'enemy-plasma': 'Rumpf · Ion', 'enemy-rail': 'Panzerung · Lancer', 'enemy-kill': 'Eliminierung' },
+  'Gefecht mit sieben Bots': { 'match-rocket': 'Hammerhead', 'match-plasma': 'Ion', 'match-rail': 'Lancer', 'match-shotgun': 'Breacher', 'match-pulse': 'Pulse' },
+  'Simulierte VR-Hände (nur nachher)': Object.fromEntries(['left', 'right'].flatMap((h) => [['pulse', 'Pulse'], ['shotgun', 'Breacher'], ['plasma', 'Ion'], ['rocket', 'Hammerhead'], ['rail', 'Lancer']].map(([w, n]) => [`hand-${h}-${w}`, `${h === 'left' ? 'Links' : 'Rechts'} · ${n}`]))),
+};
+const $ = (id) => document.getElementById(id);
+const fig = document.querySelector('figure'), data = window.COMBAT_FX;
+let map = 'foundry', timer = 0;
+for (const id in MAPS) {
+  const b = Object.assign(document.createElement('button'), { textContent: MAPS[id], onclick: () => { map = id; load(); } });
+  b.dataset.map = id; $('maps').append(b);
+}
+for (const name in GROUPS) {
+  const g = Object.assign(document.createElement('optgroup'), { label: name });
+  for (const id in GROUPS[name]) g.append(new Option(GROUPS[name][id], id));
+  $('scene').append(g);
+}
+const entry = () => data[map][$('scene').value];
+function load() {
+  const e = entry(), scene = $('scene').value;
+  for (const b of $('maps').children) b.setAttribute('aria-pressed', b.dataset.map === map);
+  for (const [id, side] of [['new', 'after'], ['old', 'before']]) {
+    const img = $(id).firstElementChild;
+    $(id).hidden = !e[side];
+    if (e[side]) img.src = `strips/${map}-${scene}-${side}.webp`;
+  }
+  const pair = !!e.before;
+  document.querySelector('i').hidden = $('lold').hidden = !pair;
+  $('time').max = e.after.length - 1;
+  $('time').value = 0;
+  frame();
+}
+function frame() {
+  const e = entry(), i = +$('time').value;
+  for (const id of ['new', 'old']) $(id).firstElementChild.style.transform = `translateY(${-100 * i / e.after.length}%)`;
+  $('ms').textContent = e.after[i].ms + ' ms';
+  const row = (label, key, unit) => e.after[i][key] == null ? '' : `<tr><td>${label}</td>${['before', 'after'].map((s) => `<td>${e[s]?.[i]?.[key]?.toLocaleString('de') ?? '–'}${unit}</td>`).join('')}</tr>`;
+  $('stats').tBodies[0].innerHTML = row('Verdeckter Anteil des Ziels', 'target', ' %') + row('Weiß ausgebrannte Bildfläche', 'white', ' %') + row('Effektflächen (Overdraw)', 'overdraw', ' Bilder');
+  $('stats').hidden = e.after[i].overdraw == null;
+  $('info').textContent = `${MAPS[map]} · ${$('scene').selectedOptions[0].parentElement.label} · ${$('scene').selectedOptions[0].text}`;
+}
+function cut(v) { $('split').value = v; fig.style.setProperty('--cut', v + '%'); $('lold').style.opacity = v > 8 ? 1 : 0; $('lnew').style.opacity = v < 92 ? 1 : 0; }
+function step(d) { const s = $('scene'); s.selectedIndex = (s.selectedIndex + d + s.length) % s.length; load(); }
+function stop() { clearInterval(timer); timer = 0; $('play').textContent = '▶'; }
+$('play').onclick = () => {
+  if (timer) return stop();
+  $('play').textContent = '❚❚';
+  timer = setInterval(() => { const t = $('time'); t.value = +t.value >= +t.max ? 0 : +t.value + 1; frame(); }, 450);
+};
+$('time').oninput = () => { stop(); frame(); };
+$('scene').onchange = load; $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+$('split').oninput = (e) => cut(e.target.value);
+for (const b of document.querySelectorAll('[data-pos]')) b.onclick = () => cut(b.dataset.pos);
+cut(50); load();
+</script>
+</html>

@@ -344,6 +344,13 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Compare all four layouts against `af9f225`, check 1,360 rendered rays per geometry profile and run the existing 14 launch sweeps. Record [paired captures, test results and budgets](docs/arena-polish/README.md).
 - [ ] Verify both hands and grip fit on physical Quest 3 controllers, stereo comfort, actual GPU memory and sustained 72 Hz Balanced / 90 Hz Performance with seven bots.
 
+## Graphics package 8 — Combat visual effects
+
+- [x] Trace the white rocket flash to the projectile drawn on the sight line and launch rockets and plasma from the visible muzzle. Fix the atlas tile rounding and beams that started beside a recoiling barrel.
+- [x] Give each weapon its own muzzle effect, stage the explosions, separate metal, ceramic, deck, concrete, energy and armour hits, and keep the enemy colour readable while it is hit.
+- [x] Record [paired time sequences, measurements and test results](docs/combat-fx/README.md) for all three arenas.
+- [ ] On Quest 3, check effect brightness, near explosions and both hands in stereo, and sustained 72 Hz Balanced / 90 Hz Performance with seven bots.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

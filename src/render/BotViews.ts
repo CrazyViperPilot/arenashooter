@@ -21,7 +21,7 @@ import type { GameEvent } from '../sim/events';
 import type { World } from '../sim/World';
 import { ARM_REACH, armorMaterial, buildBotParts } from './botArmor';
 import { interpVec3 } from './interp';
-import { buildBotWeapon } from './viewmodels/weaponModels';
+import { buildBotWeapon, WEAPON_MUZZLE } from './viewmodels/weaponModels';
 
 import { BotAnimation, DEATH_TIME, HIT_FLASH_TIME, deathFall } from './BotAnimation';
 import { BotGround } from './BotGround';
@@ -46,6 +46,9 @@ export const PART_ARMS = 4;
 export const PART_LEGS = 8;
 export const BOT_PATTERN_NEUTRAL: readonly number[] = [0, PART_LEGS, PART_ARMS, PART_HEAD, PART_ARMS | PART_LEGS, PART_TORSO, PART_HEAD | PART_LEGS, PART_TORSO | PART_ARMS];
 const NEUTRAL_TINT = 0xdfe6f2;
+/** A bot that was just hit lights up in its own colour (gain, plus a little white) instead of turning into a white silhouette. */
+const HIT_FLASH_GAIN = 1.4;
+const HIT_FLASH_WHITE = 0.1;
 /** Neutral tint for identities that are themselves near-white (a light neutral would make their pattern invisible). */
 const NEUTRAL_TINT_DARK = 0x3c4252;
 /** True for pale, desaturated identity colours (white-ish). */
@@ -63,6 +66,8 @@ const SUPPORT: Record<WeaponId, [number, number]> = {
 };
 const GRIP_X = 0.134, GRIP_Y = -0.081, GRIP_Z = -0.369;
 const WEAPON = new Matrix4().makeTranslation(GRIP_X, GRIP_Y, GRIP_Z);
+/** Barrel tip relative to the held weapon's origin. */
+const MUZZLE = Object.fromEntries(WEAPON_ORDER.map((id) => [id, new Matrix4().makeTranslation(...WEAPON_MUZZLE[id])])) as Record<WeaponId, Matrix4>;
 
 function armPose(x: number, y: number, z: number, side: number): Matrix4 {
   const shoulder = side * 0.251;
@@ -121,6 +126,8 @@ export class BotViews {
   // per-actor animation state (indexed by actor id)
   private readonly seen = new Uint8Array(STATE_CAP); // was drawn alive last sync
   private readonly lastPos = new Float32Array(STATE_CAP * 3);
+  /** World matrix of each drawn weapon's muzzle (last sync). */
+  private readonly muzzles = Array.from({ length: STATE_CAP }, () => new Matrix4());
   private readonly lastColor = new Uint32Array(STATE_CAP);
   private readonly seenNow = new Uint8Array(STATE_CAP);
 
@@ -292,20 +299,21 @@ export class BotViews {
       const wi = this.weaponCounts[a.weapon]++;
       if (a.weapon === 'shotgun') this.pump[wi] = pose.pump;
       wm.setMatrixAt(wi, this.mOut.multiplyMatrices(this.mFrame, WEAPON));
+      if (dyingLeft <= 0) this.muzzles[id]!.multiplyMatrices(this.mOut, MUZZLE[a.weapon]);
 
       const fade = dyingLeft > 0 ? 1 - 0.75 * deathFall(dyingLeft) : 1;
       this.bodyResponse.setXY(n, f, fade);
       this.limbResponse.setXY(n, f, fade);
-      // colours: identity (palette fallback), white hit flash
+      // colours: identity (palette fallback), brightened while the hit flash lasts
       this.lastColor[id] = a.color !== 0 ? a.color : PALETTE[id % PALETTE.length]!;
       this.color.setHex(this.lastColor[id]!);
-      if (f > 0) this.color.lerp(this.white, f);
+      if (f > 0) this.color.multiplyScalar(1 + f * HIT_FLASH_GAIN).lerp(this.white, f * HIT_FLASH_WHITE);
 
       let neutralMask = 0;
       if (this.patterns) {
         neutralMask = BOT_PATTERN_NEUTRAL[botPatternOf(this.lastColor[id]!)] ?? 0;
         this.neutralShown.copy(isNearWhite(this.lastColor[id]!) ? this.neutralDark : this.neutral);
-        if (f > 0) this.neutralShown.lerp(this.white, f);
+        if (f > 0) this.neutralShown.multiplyScalar(1 + f * HIT_FLASH_GAIN).lerp(this.white, f * HIT_FLASH_WHITE);
       }
       const cT = (neutralMask & PART_TORSO) !== 0 ? this.neutralShown : this.color;
       const cH = (neutralMask & PART_HEAD) !== 0 ? this.neutralShown : this.color;
@@ -363,6 +371,15 @@ export class BotViews {
       this.death.color = this.lastColor[id]! !== 0 ? this.lastColor[id]! : color;
       cb(this.death);
     }
+  }
+
+  /** Muzzle of the weapon a live, drawn bot holds (as of the last sync), for flashes, tracers and rocket launches. */
+  getMuzzleWorld(id: number, out: Vector3, frame?: Matrix4): boolean {
+    if (id < 0 || id >= STATE_CAP || this.seen[id] !== 1) return false;
+    const m = this.muzzles[id]!;
+    out.setFromMatrixPosition(m);
+    frame?.copy(m);
+    return true;
   }
 
   update(dt: number): void {

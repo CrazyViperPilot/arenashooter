@@ -9,6 +9,7 @@ import {
   MeshBasicMaterial,
   PlaneGeometry,
   SRGBColorSpace,
+  type Matrix4,
   type Object3D,
   type Vector3,
 } from 'three';
@@ -242,10 +243,15 @@ export class Viewmodel {
     if (m.charge) m.charge.scale.z = Math.max(0.001, clamp(this.fireTime / WEAPONS.rail.cooldown, 0, 1));
   }
 
-  /** Visual muzzle in world space (tracer origin). False when hidden / not attached. */
-  getMuzzleWorld(out: Vector3): boolean {
+  /**
+   * Visual muzzle in world space (tracer origin). False when hidden / not attached. `frame` receives the muzzle's world
+   * matrix (-Z along the bore, scaled like the drawn weapon), so flashes sit on barrels and prongs in either hand.
+   */
+  getMuzzleWorld(out: Vector3, frame?: Matrix4): boolean {
     if (!this.root.visible || this.root.parent === null) return false;
-    this.models[this.shown].muzzle.getWorldPosition(out);
+    const muzzle = this.models[this.shown].muzzle;
+    muzzle.getWorldPosition(out); // updates the matrices of the parent chain
+    frame?.copy(muzzle.matrixWorld);
     return true;
   }
 

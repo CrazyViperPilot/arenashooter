@@ -69,7 +69,7 @@ describe('settings', () => {
 describe('settings persistence (T5.3)', () => {
   /** A non-default value for EVERY key: a new setting without an entry here fails the first test. */
   const ALT: Record<string, unknown> = {
-    dominantHand: 'left', turnMode: 'smooth', snapAngleDeg: 90, snapBlink: false, smoothTurnDegPerSec: 75,
+    dominantHand: 'left', jumpButton: 'offhandTrigger', turnMode: 'smooth', snapAngleDeg: 90, snapBlink: false, smoothTurnDegPerSec: 75,
     moveDirection: 'head', vignette: 'high', seated: true, heightOffset: 0.35, knockback: 'full', reticle: 'dotBeam',
     autoSwitch: 'never', quality: 'quality', refreshRate: 90, masterVolume: 0.3, sfxVolume: 0.4, announcerVolume: 0.5,
     ambienceVolume: 0.1, subtitles: false, botPalette: 'colorblind', haptics: 0.25, mouseSensitivity: 3.5, invertY: true, showStats: true,
@@ -100,11 +100,19 @@ describe('settings persistence (T5.3)', () => {
     const old = { version: 1, dominantHand: 'left', turnMode: 'smooth', quality: 'performance' };
     const s = loadSettings(memStore({ [SETTINGS_KEY]: JSON.stringify(old) }));
     expect(s.dominantHand).toBe('left');
+    expect(s.jumpButton).toBe('primary');
     expect(s.turnMode).toBe('smooth');
     expect(s.quality).toBe('performance');
     expect(s.botPalette).toBe('standard');
     expect(s.subtitles).toBe(true);
     expect(s.snapBlink).toBe(true);
+  });
+
+  it('jumpButton accepts primary, offhandTrigger and dominantGrip; invalid values fall back to primary', () => {
+    expect(validateSettings({ jumpButton: 'primary' }).jumpButton).toBe('primary');
+    expect(validateSettings({ jumpButton: 'offhandTrigger' }).jumpButton).toBe('offhandTrigger');
+    expect(validateSettings({ jumpButton: 'dominantGrip' }).jumpButton).toBe('dominantGrip');
+    expect(validateSettings({ jumpButton: 'stick' }).jumpButton).toBe('primary');
   });
 
   it('moveDirection is stick or head; the former off-hand-controller value falls back to stick', () => {

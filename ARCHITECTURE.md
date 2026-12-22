@@ -950,6 +950,7 @@ Nav link traversal (steering): `walk` → steer to `to`; `drop` → speed ≤ `l
 export interface Settings {
   version: 1;
   dominantHand: Hand;                              // default 'right'
+  jumpButton: 'primary' | 'offhandTrigger' | 'dominantGrip'; // VR only, default 'primary' (A/X); 'dominantGrip' swaps quick-switch to A/X
   turnMode: 'snap' | 'smooth';                     // default 'snap'
   snapAngleDeg: 30 | 45 | 60 | 90;                 // default 45
   snapBlink: boolean;                              // brief edge darkening on snap turns, default true
@@ -1196,9 +1197,9 @@ Render side, `PlayerRig.followActor(actor, alpha, dt)`: `root.position = lerp(pr
 | Look up/down | head | head | mouse y |
 | Next / previous weapon | right stick flick up / down | left stick flick up / down | mouse wheel |
 | Fire | right trigger | left trigger | left mouse |
-| Jump | A | X | Space |
+| Jump | A (or left trigger / right grip via `jumpButton`) | X (or right trigger / left grip) | Space |
 | Weapon wheel (hold, select with stick, release confirms) | B | Y | — (keys 1–5) |
-| Quick-switch to last weapon | right grip | left grip | Q |
+| Quick-switch to last weapon | right grip (A when jump is right grip) | left grip (X when jump is left grip) | Q |
 | Reload | left grip | right grip | R |
 | Scoreboard (hold) | X | A | Tab |
 | Pause menu | Y | B | Esc |
@@ -1374,15 +1375,18 @@ Industrial science fiction with a clear order of emphasis. Actors, effects and p
   - Arms share the weapon's aim frame, independent of body roll, stride and recoil. Breacher forend vertices and the support glove slide together. Five weapon profiles consume actual fire events. Damage controls the directional impulse and the existing 80 ms flash. The body buckles, tips, darkens and sinks during the existing 0.8 s window. Only presentation state changes. Session disposal releases instance buffers, the atlas, the bot weapon material and the contact resources. Shared weapon geometry stays cached.
 - **Weapons** (`render/viewmodels/weaponModels.ts`) use vertex-coloured Lambert metal and the shared unlit trim program. The mesh builder bakes lighter machined edges, radial normals, longitudinal highlights and darker bore interiors into the cached geometry. Sleeve rings have open centres. The display bezel is in the body batch behind the original 128 × 64 ammo panel. The separate moving meshes retain the Pulse magazine drop, Breacher pump stroke and Lancer cooldown fill.
 - **Weapon geometry** in [package 7](docs/arena-polish/README.md) totals 1,368 / 1,304 / 1,484 / 1,496 / 1,332 triangles in slot order. Instanced guns and batched pickups share one simplified geometry per weapon (324 / 336 / 348 / 276 / 300). The LOD uses six-sided cylinders and a lighter steel palette for readability at distance. Only the bot shader reads the forend mask. See §6.6 for attachment and §4.8 for identity colours.
-- **Effects** (`render/effects/*`):
-  - `Particles`: one additive (512) and one alpha (64) `InstancedMesh` of a quad, billboarded in the vertex shader in view space (correct per eye), per-instance attributes uploaded for the active range only (`persistentRange`); CPU struct-of-arrays simulation (velocity, gravity, drag, life). Round sprites are capped at 0.8 of the view distance (`PARTICLE_SCREEN_CAP`). When a pool is full an emit is dropped, or `steal` recycles a live slot (explosion cores and smoke steal; counted in `*Dropped` / `*Stolen`).
-  - `GlowSprites`: one additive `InstancedMesh` for muzzle flashes, impact flashes and shock rings, pickup halos and light shafts, plasma bolts, rocket flares; written once per frame between `begin()` / `end()`. `FloorDiscs`: one additive mesh of floor discs (jump-pad rings, pedestal respawn rings), animated by a time uniform.
-  - Muzzle flash: burst sprite + soft glow + two crossed streaks in the weapon colour, ~60 ms, random roll / scale, drawn through `GlowSprites`; the player's own flash follows the gun (`own` flag).
-  - Tracers and beams (`Beams`, 32-ribbon pool, one additive mesh): pulse and shotgun streaks, rail full-length ribbon with spiral sparkles (the rail glow beam is skipped above 20 live beams), plasma as sprite bolts.
-  - Impacts: sparks + flash (surface-tinted); plasma impact: violet burst; rocket explosion: fireball billboard, sparks, smoke puffs (alpha), ground ring flash; in the `quality` preset also the pooled `PointLight`. Rockets emit smoke puffs and an exhaust sprite. Explosion brightness, ring / glow coverage near the camera and clipping into walls are being capped by the bug-bash task for comfort; check `FxDirector`, `GlowSprites` and `Particles` for the current limits.
+- **Effects** (`render/effects/*`, art passes and measurements in the [package 8 report](docs/combat-fx/README.md)):
+  - `Particles`: one additive (512) and one alpha (64) `InstancedMesh` of a quad with premultiplied blending, billboarded in the vertex shader in view space (correct per eye). CPU struct-of-arrays simulation (velocity, gravity, drag, life, start delay), attributes uploaded for the active range only (`persistentRange`). Fire sprites run through a temperature ramp. Round sprites are capped at 0.8 of the view distance (`PARTICLE_SCREEN_CAP`) and fade out close to the eye. `FxDirector.amount()` thins sparks as the additive pool fills, so a full fight drops nothing.
+  - `FxAtlas`: 512 px procedural atlas, 4 x 4 tiles with mipmaps. The tile index is a varying and must be rounded in the shader (`atlasUv`): interpolation can turn 12 into 11.9999.
+  - `GlowSprites`: one additive `InstancedMesh` for muzzle flashes, impacts, rings, pickup halos and light shafts, plasma orbs and rocket plumes, written once per frame between `begin()` / `end()`. `axial.ts` orients jets around their own axis towards the eye. `FloorDiscs`: one additive mesh of floor discs, animated by a time uniform.
+  - `MuzzleFlash`: one recipe per weapon, anchored every frame to the muzzle that is drawn (viewmodel on desktop or on either controller, `BotViews.getMuzzleWorld` for bots). Jets follow the shot direction, not the kicked barrel.
+  - `ProjectileViews`: the simulation launches projectiles at the eye. The drawn rocket or plasma orb leaves the visible muzzle and merges with the simulated path within 9 m. Render only: position, speed and hits come from the sim. `GameSession.updateViews` therefore calls `fx.sync` after the viewmodel and the bots are posed.
+  - `Beams` (32-ribbon pool, one additive mesh): start points snap to the drawn muzzle on their first frame, a minimum angular width keeps thin cores stable. The rail beam is a white core (0.16 s) inside a green afterglow (0.5 s), the glow is skipped above 20 live beams.
+  - Impacts: `impactMaterialAt()` maps the collider surface and theme slot to metal, ceramic, deck, concrete or energy. Actors answer with a cool ripple while armour is left, otherwise with hot sparks and fragments in their own colour.
+  - Explosions: hot core, expanding fire, directed sparks, fragments, smoke, residual glow. Ring and scorch lie on the traced surface, shrink to the supported area and are left out in mid-air. In the `quality` preset also the pooled `PointLight`.
   - Pickups (`PickupViews`, one `BatchedMesh`): floating, spinning hologram-tinted models with additive halos; health = white / teal cross, mega = large pulsing orb, armor = angular plates, ammo = small boxes in weapon colours, weapons = their pickup model. Taken pickups are invisible instances; the pedestal ring refills as the respawn timer runs. The batch's colour texture is created in the constructor (before the precompile).
   - Jump pads (`JumpPadViews`): emissive disc with animated concentric rings (shader time wraps every 50 s).
-  - Hit feedback: reticle hit marker; damage flash = red vignette pulse; damage direction arcs (`ui/HitIndicators.ts`: ring of 8 arcs at 1.0 m, one draw call).
+  - Hit feedback: reticle hit marker of four open ticks (cyan on armour, larger and red on a kill); a hit bot brightens in its own colour for 80 ms; damage flash = red vignette pulse; damage direction arcs (`ui/HitIndicators.ts`: ring of 8 arcs at 1.0 m, one draw call).
 
 ### 9.2 Arena rules (all maps)
 - Playable footprint ≤ 44 × 44 m, 2–4 vertical levels, every level reachable by ≥ 2 routes, no dead ends deeper than 8 m.

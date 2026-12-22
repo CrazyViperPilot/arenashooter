@@ -2,9 +2,13 @@
 import { validateMatchConfig, DEFAULT_MATCH, type MatchConfig } from './match';
 import type { Hand } from '../core/types';
 
+export type JumpButton = 'primary' | 'offhandTrigger' | 'dominantGrip';
+
 export interface Settings {
   version: 1;
   dominantHand: Hand; // default 'right'
+  // VR only: jump button ('primary' = A/X, 'offhandTrigger' = off-hand index trigger, 'dominantGrip' = dominant grip, swapping quick-switch to A/X).
+  jumpButton: JumpButton; // default 'primary'
   turnMode: 'snap' | 'smooth'; // default 'snap'
   snapAngleDeg: 30 | 45 | 60 | 90; // default 45
   snapBlink: boolean; // brief edge darkening on snap turns, default true
@@ -41,6 +45,7 @@ export interface KeyValueStore {
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   version: 1,
   dominantHand: 'right',
+  jumpButton: 'primary',
   turnMode: 'snap',
   snapAngleDeg: 45,
   snapBlink: true,
@@ -83,6 +88,7 @@ export function validateSettings(raw: unknown): Settings {
   return {
     version: 1,
     dominantHand: oneOf(r.dominantHand, ['left', 'right'] as const, d.dominantHand),
+    jumpButton: oneOf(r.jumpButton, ['primary', 'offhandTrigger', 'dominantGrip'] as const, d.jumpButton),
     turnMode: oneOf(r.turnMode, ['snap', 'smooth'] as const, d.turnMode),
     snapAngleDeg: oneOf(r.snapAngleDeg, [30, 45, 60, 90] as const, d.snapAngleDeg),
     snapBlink: bool(r.snapBlink, d.snapBlink),

@@ -206,7 +206,8 @@ export class GameSession {
     this.reticle = new Reticle(gr.scene, gr.camera);
     this.fx = new FxDirector(gr.scene, gr.camera, this.bus);
     this.fx.setQuality(deps.getSettings().quality); // before the precompile: the pooled light changes the light count
-    this.fx.playerMuzzle = (out): boolean => this.viewmodel.getMuzzleWorld(out);
+    this.fx.playerMuzzle = (out, frame): boolean => this.viewmodel.getMuzzleWorld(out, frame);
+    this.fx.actorMuzzle = (id, out, frame): boolean => this.botViews.getMuzzleWorld(id, out, frame);
     this.reticle.connect(this.bus, 0);
     // Audio: GameAudio must exist BEFORE `world.start()` drains the first events (countdown 3 / spawn).
     const audio = deps.audio;
@@ -588,9 +589,10 @@ export class GameSession {
 
     this.botViews.sync(world, alpha, dt);
     this.viewmodel.sync(world, alpha);
-    this.fx.sync(world, alpha);
     this.botViews.update(dt);
     this.viewmodel.update(dt);
+    // after both weapon views: projectiles, tracers and flashes start at the muzzles as drawn in this very frame
+    this.fx.sync(world, alpha);
     this.fx.update(dt);
     const pk = this.peaks;
     pk.additive = Math.max(pk.additive, this.fx.particles.additiveCount);

@@ -194,7 +194,7 @@ describe('PlayerCommandBuilder VR move direction', () => {
     expect(cmd.moveYaw).toBeCloseTo(1.0);
   });
 
-  it('switching to stick mid-match anchors the body heading to the current gaze', () => {
+  it('switching to stick mid-match anchors the body heading to the current gaze, and switching back follows gaze immediately', () => {
     const { b, cmd, look, settings } = xrSetup('head');
     look(0.8);
     b.writeTo(cmd);
@@ -204,6 +204,21 @@ describe('PlayerCommandBuilder VR move direction', () => {
     look(-0.5);
     b.writeTo(cmd);
     expect(cmd.moveYaw).toBeCloseTo(0.8);
+    settings.moveDirection = 'head';
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBeCloseTo(-0.5);
+  });
+
+  it("'head': keeps the last valid gaze yaw if a frame drops head tracking", () => {
+    const { b, a, cmd, look } = xrSetup('head');
+    look(0.9);
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBeCloseTo(0.9);
+    a.head.valid = false;
+    a.moveBasisYaw = 0;
+    b.accumulate(a);
+    b.writeTo(cmd);
+    expect(cmd.moveYaw).toBeCloseTo(0.9);
   });
 
   it('desktop input ignores the setting', () => {

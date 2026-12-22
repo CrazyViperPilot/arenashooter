@@ -8,11 +8,11 @@ Working rules for every agent, including parallel work, are in [`AGENTS.md`](../
 
 | What | Where | Status |
 |---|---|---|
-| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets, §4 interfaces, §9 art direction and arenas, §11 testing) | §9 covers graphics packages 1–7. §2.7 is the historical M5 measurement; current numbers are in §3 below. The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
-| Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.5 done, T5.R open. Graphics packages 1–7 done on the desktop. "Playtest notes" holds every review's findings. |
+| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets, §4 interfaces, §9 art direction and arenas, §11 testing) | §9 covers graphics packages 1–8. §2.7 is the historical M5 measurement; current numbers are in §3 below. The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
+| Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.5 done, T5.R open. Graphics packages 1–8 done on the desktop. "Playtest notes" holds every review's findings. |
 | Actual APIs and deviations per task | `docs/INTEGRATION_NOTES.md` | Per-task change log of M1–M5 (history). New work is logged in `docs/work/`. |
 | Work in progress and per-branch notes | `docs/work/` | One note per branch, see its README. |
-| Graphics package reports (before / after, measurements, reproduction) | `docs/enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish` | Packages 1–7 in this order. |
+| Graphics package reports (before / after, measurements, reproduction) | `docs/enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish`, `combat-fx` | Packages 1–8 in this order. |
 | This handoff | `docs/HANDOFF.md` | — |
 
 Code layout (details in ARCHITECTURE §3): `src/sim` (deterministic 60 Hz simulation, no DOM/random/time), `src/ai` (nav graph, A*, bot brains), `src/maps` (3 arenas + proto, builders, bake), `src/render` (renderer, level/bot/pickup views, effects, viewmodels), `src/xr`, `src/input`, `src/ui` (canvas-texture panels), `src/audio` (WebAudio engine, synthesized SFX, announcer), `src/app` (App, GameSession, AppAudio), `src/debug` (`window.__game` hook used by smoke/screenshot scripts), `src/config` (weapons, pickups, difficulty, settings, bot names/colours, announcer lines).
@@ -37,12 +37,12 @@ npm run dev                         # https dev server with --host (open on the 
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-22; budgets on `002f913`, the bot fixes after it change no graphics)
+## 3. Current state (verified 2026-12-22 on graphics package 8 merged with `main` at `714d5d7`; budgets measured with `8b7f0e4`, the VR input commit after it changes no graphics)
 
-- Typecheck and build pass; 818 unit tests pass (9 gated skipped).
+- Typecheck and build pass; 848 unit tests pass (9 gated skipped).
 - `npm run smoke` passes (3 bots, 90 s per arena): draw calls 24–26 (peak 27 / 25 / 26 on foundry / reactor / spire), shader programs constant 24, no geometry / texture growth, no console or page errors.
-- `npm run test:lighting` passes (15 loads, 7 Nightmare bots, all presets): 30 / 34 / 30 draw calls, 68,796 / 73,778 / 56,052 triangles in Balanced and Quality (47,988 / 51,076 / 46,152 in Performance), texture payload up to 28.7 MB, no growth on reload.
-- `smoke --firefight --perf` was not rerun for this update; last results are in `docs/arena-polish/README.md`. Long soak and balance sweep: rerun for the bot fixes, see INTEGRATION_NOTES "Two pinned bots".
+- `npm run test:lighting` passes (15 loads, 7 Nightmare bots, all presets): 30 / 34 / 31 draw calls, 68,842 / 73,756 / 56,078 triangles in Balanced and Quality (47,906 / 50,902 / 46,066 in Performance), texture payload up to 29.8 MB, no growth on reload.
+- `npm run smoke -- --firefight --perf` passes with no dropped particles; event counts equal `main` at `8b7f0e4`, so package 8 leaves the simulation alone. Long soak and balance sweep: last run for the bot fixes, see INTEGRATION_NOTES "Two pinned bots".
 - **Remaining budget. Shared by all parallel branches: re-measure after merging `main`, update this table when you change it.**
 
   | Budget | Used | Left |
@@ -52,9 +52,10 @@ npm run dev                         # https dev server with --host (open on the 
   | Static triangles CRYO REACTOR | 59,394 / 36,708 | **606** / 1,292: replace or simplify, do not add |
   | Static triangles VOID SPIRE | 40,838 / 30,938 | 19,162 / 7,062 |
   | Weapon viewmodel triangles (1,500 each) | 1,304–1,496 | 4–196 |
-  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 35 peak, 75,354 peak, 28.7 MB | ample |
+  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 35 peak, 75,488 peak, 29.8 MB | ample |
+  | Particles (512 additive / 64 alpha) | 460 / 54 with 7 Nightmare bots | `FxDirector.amount()` thins sparks above 300 |
 
-  Static, viewmodel and peak match figures come from the package 7 report; only bot steering changed since.
+  Static and viewmodel figures come from the package 7 report, match peaks and particles from `docs/combat-fx/README.md`.
 - Features done: VR lobby/match setup (arena, bots, difficulty, frag/time limit), 5 weapons with weapon wheel and quick-switch, pickups with respawn timers, jump pads, bots (nav graph, patrol/chase/strafe/item goals, 4 difficulties), kill feed, scoreboard, results with rematch, desktop fallback controls, Quest Touch controls (smooth locomotion, snap/smooth turn, comfort vignette, snap blink, seated mode, left-handed, recenter), stylized PBR arenas with baked lighting, effects, synthesized spatial audio + announcer, quality presets, colour-blind bot palette, settings persistence.
 - **Nothing has been tested on a real Quest 3.** All "feel" values (aim offset, haptics, audio levels, vignette, explosion brightness, pulse damage) are numeric guesses.
 

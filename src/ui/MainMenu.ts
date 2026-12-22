@@ -158,6 +158,9 @@ export function cardBlurb(measure: (s: string) => number, mapId: MapId, maxW: nu
 export const CARD_BLURB_PX = 20;
 export const CARD_BLURB_STEP = 24;
 export const CARD_BLURB_LINES = 3;
+/** Arena card from top to bottom: name over the full width, thumbnail with the bot count beside it, blurb. */
+export const CARD_THUMB_Y = 46;
+export const CARD_THUMB = 66;
 
 export interface CardRect extends Widget { mapId: MapId }
 export interface RowRect { key: MenuRowKey; rect: Widget }
@@ -316,25 +319,25 @@ export class MainMenu extends MenuPanel {
     ctx.strokeStyle = selected ? accent : state === 'hover' ? UI_COLORS.border : UI_COLORS.disabled;
     ctx.stroke();
 
-    const thumb = Math.min(96, Math.floor(card.w * 0.36));
-    ctx.drawImage(getMinimapCanvas(map, 160), card.x + 12, card.y + 12, thumb, thumb);
+    ctx.drawImage(getMinimapCanvas(map, 160), card.x + 14, card.y + CARD_THUMB_Y, CARD_THUMB, CARD_THUMB);
     ctx.lineWidth = 2;
     ctx.strokeStyle = selected ? accent : UI_COLORS.disabled;
-    ctx.strokeRect(card.x + 12, card.y + 12, thumb, thumb);
+    ctx.strokeRect(card.x + 14, card.y + CARD_THUMB_Y, CARD_THUMB, CARD_THUMB);
 
-    const tx = card.x + thumb + 26;
-    const tw = card.w - thumb - 38;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = selected ? UI_COLORS.text : UI_COLORS.textDim;
-    ctx.font = font(this.fit(ctx, map.name, tw, 32));
-    ctx.fillText(map.name, tx, card.y + 40);
+    ctx.fillStyle = UI_COLORS.text;
+    ctx.font = font(this.fit(ctx, map.name, card.w - 28, 30));
+    ctx.fillText(map.name, card.x + 14, card.y + 27);
+    const tx = card.x + 14 + CARD_THUMB + 14;
     ctx.fillStyle = selected ? accent : UI_COLORS.textDim;
-    ctx.font = font(24, false);
-    ctx.fillText(`${map.recommendedBots[0]}-${map.recommendedBots[1]} bots`, tx, card.y + 82);
+    ctx.font = font(30);
+    ctx.fillText(`${map.recommendedBots[0]}-${map.recommendedBots[1]}`, tx, card.y + CARD_THUMB_Y + 20);
+    ctx.font = font(22, false);
+    ctx.fillText('bots', tx, card.y + CARD_THUMB_Y + 48);
     ctx.fillStyle = UI_COLORS.textDim;
     ctx.font = font(CARD_BLURB_PX, false);
     const lines = cardBlurb((t) => ctx.measureText(t).width, card.mapId, card.w - 28);
-    for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i]!, card.x + 14, card.y + 12 + thumb + 18 + i * CARD_BLURB_STEP);
+    for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i]!, card.x + 14, card.y + CARD_THUMB_Y + CARD_THUMB + 18 + i * CARD_BLURB_STEP);
   }
 }

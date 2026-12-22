@@ -5,7 +5,7 @@ import { createInputActions } from '../../src/input/InputActions';
 import { UiManager, type UiSpace } from '../../src/ui/UiManager';
 import { CALIBRATE_SECONDS, RESET_CONFIRM_SECONDS, SETTINGS_ROWS, SETTINGS_TABS, settingsLayout, SettingsMenu } from '../../src/ui/SettingsMenu';
 import { stepperHalves } from '../../src/ui/widgets';
-import { blurbLines, cardBlurb, CARD_BLURB_LINES, CARD_BLURB_PX, CARD_BLURB_STEP, mainMenuLayout } from '../../src/ui/MainMenu';
+import { blurbLines, cardBlurb, CARD_BLURB_LINES, CARD_BLURB_PX, CARD_BLURB_STEP, CARD_THUMB, CARD_THUMB_Y, mainMenuLayout } from '../../src/ui/MainMenu';
 
 const ctxStub = new Proxy({}, {
   get: (_t, k) => (k === 'measureText' ? (s: string) => ({ width: s.length * 12 }) : () => undefined),
@@ -168,8 +168,7 @@ describe('lobby map cards', () => {
   it('cards stay clear of the first stepper row and the blurb block fits inside the card', () => {
     const l = mainMenuLayout(false);
     for (const c of l.cards) expect(c.y + c.h).toBeLessThanOrEqual(l.rows[0]!.rect.y - 4);
-    const thumb = Math.min(96, Math.floor(l.cards[0]!.w * 0.36));
-    const bottom = 12 + thumb + 18 + (CARD_BLURB_LINES - 1) * CARD_BLURB_STEP + CARD_BLURB_PX / 2 + 4;
+    const bottom = CARD_THUMB_Y + CARD_THUMB + 18 + (CARD_BLURB_LINES - 1) * CARD_BLURB_STEP + CARD_BLURB_PX / 2 + 4;
     expect(bottom).toBeLessThanOrEqual(l.cards[0]!.h);
   });
 

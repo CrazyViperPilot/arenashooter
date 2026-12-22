@@ -120,6 +120,26 @@ describe('a walk link whose way is barred', () => {
     expect(lostAt((from.x + to.x) / 2, 0.4, 2 * side, false)).toBe(false); // decided on landing
   });
 
+  it('behind a corner the bot goes back to the near end of the link, not on against the obstacle', () => {
+    const s = scene([box([-10, -1, -10], [10, 0, 10], 'floor'), box([-1, 0, 0.6], [1, 3, 4], 'metal')], [6, 0, 6], [-8, 0, -8]);
+    const link = s.nav.links.find((l) => {
+      const f = s.nav.nodes[l.from]!.pos, t = s.nav.nodes[l.to]!.pos;
+      return l.kind === 'walk' && f.x > 1.3 && f.x < 4 && t.x < f.x - 1.5 && Math.abs(f.z + 0.4) < 0.7 && Math.abs(t.z + 0.4) < 0.7;
+    })!;
+    const from = s.nav.nodes[link.from]!.pos, to = s.nav.nodes[link.to]!.pos;
+    const f = new PathFollower();
+    f.set([link.from, link.to], [link.id], 0);
+    const out = createSteerOut();
+    put(s.bot, 1.5, 0, Math.max(from.z, to.z) + 2.3); // less than OFF_PATH_DISTANCE off the line, the box between it and `to`
+    expect(s.bot.pos.z).toBeGreaterThan(1);
+    s.bot.grounded = true;
+    f.steer(s.bot, s.world, s.nav, out);
+    expect(out.lost).toBe(true);
+    const l = Math.hypot(from.x - s.bot.pos.x, from.z - s.bot.pos.z);
+    expect(out.dirX).toBeCloseTo((from.x - s.bot.pos.x) / l, 5);
+    expect(out.dirZ).toBeCloseTo((from.z - s.bot.pos.z) / l, 5);
+  });
+
   it('a bot knocked off the side of a ramp walks round to its foot and still takes its item', () => {
     const s = scene(RAMP, [-8, 0, 0], [8, 3, 0]);
     expect(until(s, 5, () => s.brain.goalPickup === 0 && s.bot.grounded && s.bot.pos.y > 0.6 && s.bot.pos.y < 0.9)).toBeLessThan(5);

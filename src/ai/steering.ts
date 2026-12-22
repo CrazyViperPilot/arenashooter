@@ -375,7 +375,12 @@ export class PathFollower {
         // Standing on another level (fell off a balcony): `to` is right above / below and can never be reached.
         else if (actor.grounded && (p.y < Math.min(from.y, to.y) - ARRIVE_DY || p.y > Math.max(from.y, to.y) + ARRIVE_DY)) out.lost = true;
         // Knocked off the side of a ramp or behind a corner: only the link's own line is known to be clear.
-        else if (actor.grounded && distToSegmentXZ(p, from, to) > ARRIVE_RADIUS && !hullPathClear(world.col, p, to.x, to.y, to.z)) out.lost = true;
+        else if (actor.grounded && distToSegmentXZ(p, from, to) > ARRIVE_RADIUS && !hullPathClear(world.col, p, to.x, to.y, to.z)) {
+          out.lost = true;
+          // The new path can start with this very link: back to its near end, not on against the corner. Not when that
+          // is up on the ramp the bot stands beside: it slides along to the ramp's foot better the way it was going.
+          if (from.y - p.y <= STEP_HEIGHT) setDir(out, from.x - p.x, from.z - p.z, 1);
+        }
       }
     }
   }

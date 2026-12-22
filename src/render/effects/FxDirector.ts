@@ -47,6 +47,11 @@ const BOT_FLASH_SCALE = 1.5;
 /** The desktop viewmodel is small and seen from behind, which hides half of a true-to-scale flash. */
 const OWN_FLASH_MIN_SCALE = 0.75;
 const MAX_RAIL_SPARKLES = 36;
+/** Dims the explosion light for bursts close to the eye, which would bleach light walls next to the player. */
+export function nearLightScale(dist: number): number {
+  return Math.min(1, Math.max(0.2, dist / 12));
+}
+
 /** Light pool: one PointLight, strongest pulse / projectile wins. */
 const LIGHT_DISTANCE = 16;
 const LIGHT_EXPLOSION = 110;
@@ -588,7 +593,7 @@ export class FxDirector {
       this.addImpact(gx, gy, gz, gnx, gny, gnz, T_WAVE, 0xffa860, r * 0.35, r * 2, 0.24, false, true);
       this.addImpact(gx, gy, gz, gnx, gny, gnz, T_SCORCH, 0xb8602a, mark * 1.8, mark * 2, 0.95, false, true, true);
     }
-    this.pulse(px, py + 0.4, pz, 1, 0.62, 0.28, LIGHT_EXPLOSION, 0.3);
+    this.pulse(px, py + 0.4, pz, 1, 0.62, 0.28, LIGHT_EXPLOSION * nearLightScale(this.camera.getWorldPosition(this.s).distanceTo(this.p.set(px, py, pz))), 0.3);
   }
 
   /** Ion hit: a small turbulent ball collapsing into arcs that crawl over the surface. */

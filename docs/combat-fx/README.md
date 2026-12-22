@@ -108,20 +108,23 @@ Die drei Partikelwerte stehen für Slagworks, Cryo Reactor und Void Spire. Der T
 1. **Erster Durchlauf, Void Spire.** Der Gegner war frei, aber Leuchtspuren und Rakete saßen neben dem Lauf, und Ring und Brandspur waren zu klein. Behoben durch die Verankerung an der gezeichneten Mündung und das Aufsetzen der Effekte auf die Fläche.
 2. **Zweiter Durchlauf, alle Arenen.** Die Mündungsblitze waren auf dem Desktop zu schwach, das Feuer zu gleichförmig. Kräftigere Rezepte je Waffe, kürzere Flammen und die korrigierte Atlas-Kachel.
 3. **Dritter Durchlauf, Gegner und Anflug.** Der weiße Trefferblitz überdeckte Farbe und Einschlag, die anfliegende Rakete war kaum zu sehen. Aufleuchten in der Gegnerfarbe, eine sichtbare Panzerungswelle und der rote Schein an der Raketenspitze.
+4. **Vierter Durchlauf, Qualitätsprofile.** Performance und Balanced waren sauber. In Quality bleichte das schon vorhandene Explosionslicht den weißen Tank im Cryo Reactor aus. Es wird jetzt bei Explosionen nahe am Auge gedimmt. Der ausgebrannte Bildanteil im ersten Bild fiel von 0,98–1,41 % auf 0,21–0,29 %.
 
 ## Tests
+
+Alle Prüfungen liefen auf dem endgültigen Code, einschließlich `main` bis `3bca399`.
 
 | Prüfung | Ergebnis |
 | --- | --- |
 | Typprüfung und Produktionsbuild | bestanden |
-| Vitest | 836 bestanden, 9 übersprungen (Referenz: 814 / 9; die 9 sind bestehende Langläufer) |
+| Vitest | 837 bestanden, 9 übersprungen (Referenz: 814 / 9; die 9 sind bestehende Langläufer) |
 | `npm run smoke` | bestanden, keine Konsolenfehler |
 | `npm run smoke -- --firefight --perf` | bestanden, neu und Referenz |
 | `npm run test:lighting` | bestanden, 15 Sitzungen, kein Anstieg der Programme oder Texturen im Wiederholungslauf |
 
 **Spielregeln unverändert.** Die Dateien unter `src/sim`, `src/ai` und `src/config` sind nicht angefasst. Smoke in drei Arenen und das Firefight mit acht Schützen liefern vorher und nachher exakt dieselbe Zahl an Schüssen, Treffern, Schaden, Abschüssen und Pickups.
 
-22 neue Tests in `tests/render/combatFx.test.ts` prüfen unter anderem die Startposition an der gezeichneten Mündung, die Ausrichtung an beiden Händen, die Materialzuordnung in allen Arenen und die Atlas-Rundung. In `tests/render/effects.test.ts` leiten zwei Hilfsfunktionen die Kachelgröße jetzt aus der Atlasgröße ab, die Prüfungen selbst sind gleich streng.
+23 neue Tests in `tests/render/combatFx.test.ts` prüfen unter anderem die Startposition an der gezeichneten Mündung, die Ausrichtung an beiden Händen, die Materialzuordnung in allen Arenen und die Atlas-Rundung. In `tests/render/effects.test.ts` leiten zwei Hilfsfunktionen die Kachelgröße jetzt aus der Atlasgröße ab, die Prüfungen selbst sind gleich streng.
 
 ## Offene Punkte
 

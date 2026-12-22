@@ -2,13 +2,6 @@
 
 Running log of deviations from ARCHITECTURE.md and cross-task notes reported by implementation tasks. This is the history of M1–M5; its content is folded into ARCHITECTURE.md, and where they differ the code wins. New work is logged per branch in [`docs/work/`](work/README.md) so parallel agents do not edit the same file.
 
-## Graphics package 8 (combat effects)
-- `fx.sync` runs after `botViews.update` / `viewmodel.update` in `GameSession.updateViews`: effects anchor to the muzzle as drawn, after recoil. Keep that order.
-- Event handlers run after `world.step()`, so an actor's armour is already reduced. `FxDirector.armorBefore` holds the value of the last rendered frame.
-- `BotViews` keeps the `response` attribute at 0..1; how white that looks is decided in the `botArmor.ts` shader and by `HIT_FLASH_GAIN` / `HIT_FLASH_WHITE`.
-- `__game.poseHand('left' | 'right' | null, aimAt?)` mounts the weapon at VR size on a posed hand for desktop screenshots. It is no substitute for a headset check.
-- `scripts/combat-fx.mjs` also runs in older checkouts and measures how much of a target the effects cover, per effect group with `--diag`.
-
 ## T1.1 Contracts and core
 - `core/time.ts` is exempt from the architecture scan (uses `performance.now`). The architecture test also bans default exports and enums in all of `src`.
 - No `@types/node`: tests that read sources use `import.meta.glob(..., { query: '?raw' })`.

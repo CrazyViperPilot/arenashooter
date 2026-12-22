@@ -15,7 +15,7 @@ import { buildMarkerGeometry } from '../../src/render/Reticle';
 import { axialFade, composeAxial } from '../../src/render/effects/axial';
 import { BEAM_TAPER_DIST, beamWidthScale, MIN_BEAM_ANGLE } from '../../src/render/effects/Beams';
 import { ATLAS_GLSL, ATLAS_SIZE, ATLAS_TILES, makeFxAtlas, T_ARC, T_JET, T_RING, T_SCORCH, T_WAVE } from '../../src/render/effects/FxAtlas';
-import { FxDirector } from '../../src/render/effects/FxDirector';
+import { FxDirector, nearLightScale } from '../../src/render/effects/FxDirector';
 import { GlowSprites } from '../../src/render/effects/GlowSprites';
 import { impactMaterialAt } from '../../src/render/effects/impactMaterial';
 import { FLASH_LIFE, MuzzleFlash } from '../../src/render/effects/MuzzleFlash';
@@ -386,5 +386,11 @@ describe('explosions and hits', () => {
     expect(q.map((s) => s.tile)).toEqual(expect.arrayContaining([T_ARC, T_JET]));
     for (const s of q) expect([...s.pos.toArray(), ...s.x.toArray(), ...s.y.toArray()].every(Number.isFinite)).toBe(true);
     fx.dispose();
+  });
+
+  it('the explosion light of the quality preset is dimmed close to the eye only', () => {
+    expect(nearLightScale(20)).toBe(1);
+    expect(nearLightScale(2.4)).toBeLessThanOrEqual(0.2);
+    expect(nearLightScale(0)).toBeGreaterThan(0);
   });
 });

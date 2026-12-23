@@ -44,3 +44,20 @@ Aufstieg ohne Pad: vier Innentreppen und vier Feuerleitern (0 → 4 → 7,5). Vi
 
 ## Prüfungen
 Siehe `docs/rain-district/README.md`.
+
+---
+
+# Folgeauftrag: bis zu zehn Bots
+
+- Branch: `claude/relaxed-brown-mdtn66` · Basis: `51949e2` · Datum: 2026-12-23
+- Status: in Arbeit
+
+## Ziel
+Der Eigentümer möchte bis zu zehn statt sieben Bots, in allen Arenen. Standard bleibt vier. Empfehlung auf der Menükarte nur für RAIN DISTRICT und GALE TEMPLE anheben. Nicht Teil: Waffenwerte, KI-Verhalten, Items, Kollision. Der Eigentümer hat die Integration in `main` beauftragt.
+
+## Beanspruchte Dateien
+- `src/config/{constants,match,botNames}.ts`, `src/render/BotViews.ts` (Streifenmuster), `src/maps/{foundry,reactor,spire,temple,district,validate}.ts` (nur Spawns und Empfehlung), `src/ui/MainMenu.ts` (eine Zeile: Obergrenze)
+- `scripts/{smoke,lighting-budget}.mjs` (nur Botzahl), zugehörige Tests, betroffene Doku-Zeilen
+
+## Hinweis für `claude/modest-faraday-l1pttw` (SUNKEN ARCHIVE)
+Nach dem Merge braucht `archive` zwei weitere Bot-Farben je Palette (jetzt zehn) und mindestens zwölf Spawns. Typecheck und Tests melden beides.

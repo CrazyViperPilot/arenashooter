@@ -14,7 +14,7 @@ const args = process.argv.slice(2);
 const label = args.find((a) => !a.startsWith('--')) ?? 'current';
 if (!/^[\w-]+$/.test(label)) throw Error('Expected a simple output label');
 const list = (name, fallback) => (args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback).split(',').filter(Boolean);
-const MAPS = list('maps', 'foundry,reactor,spire,temple,district,archive');
+const MAPS = list('maps', 'foundry,reactor,spire,temple,district,archive,caravan');
 const SIZES = list('sizes', '1920x1080').map((s) => s.split('x').map(Number));
 const ONLY = list('shots', '');
 const SETTINGS = JSON.parse(args.find((a) => a.startsWith('--settings='))?.slice(11) ?? '{}');

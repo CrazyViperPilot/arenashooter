@@ -184,11 +184,13 @@ Alle Läufe auf `b0de771`, also nach dem Merge von LAST CARAVAN. Danach kam nur 
 | Prüfung | Ergebnis |
 | --- | --- |
 | `npm run typecheck`, `npm run build` | bestanden |
-| `npm test` | 1.122 bestanden, 17 wie bisher nur auf Abruf, 0 fehlgeschlagen |
+| `npm test` | 1.122 bestanden, 17 wie bisher nur auf Abruf, 0 fehlgeschlagen (nur lokal, siehe unten) |
 | `npm run smoke` (drei Bots, 90 s je Arena) | bestanden, höchstens 29 Draw Calls, 24 Programme durchgehend, kein Wachstum bei Geometrie und Texturen, keine Fehler in der Konsole |
 | `npm run smoke -- --firefight --perf` (zehn Nightmare-Bots) | bestanden, höchstens 32 Draw Calls, 24 Programme, keine verworfenen Partikel |
 | `npm run test:lighting` (35 Ladevorgänge, drei Qualitätsprofile) | bestanden, 32–37 Draw Calls, höchstens 77.452 Dreiecke, 24 Programme (23 in Performance) |
 | Aufnahmen in sieben Arenen, 1280 × 720, 1920 × 1080, 2560 × 1080 und simuliertes XR | 38 Zustände am Desktop und 41 in XR je Arena, höchstens 36 Draw Calls je Auge |
+
+**Nachtrag Veröffentlichung:** Auf dem langsameren CI-Runner scheiterten zwei Zeitgrenzen in `tests/maps/bake.test.ts`, und zwar schon beim Lauf von LAST CARAVAN (`a8ea7a3`): Das Backen von Caravan brauchte 993 ms statt höchstens 800 ms, und der AO-Test überschritt 30 s. Dadurch wurde auch das HUD zunächst nicht veröffentlicht. `71f6542` berechnet Vertices mit gleicher Position und Normale nur noch einmal (Caravan 0,96 statt 1,44 Mio. Strahlen, Farben in allen sieben Arenen bitgleich) und prüft im Test weiterhin jeden Wert gegen dieselben Grenzen, aber mit einer Zusicherung je Material. Grenzwerte und Timeouts sind unverändert.
 
 Neue Tests: `tests/ui/hud.test.ts` (Layout, Zustände, Meldungen, Rang), `tests/render/reticle.test.ts` (Streukegel, Marker, Sicheln), dazu Ergänzungen in `tests/ui` und `tests/config`. Balance-Sweep und Soak sind nicht gelaufen, weil sich an Bots, Bewegung und Balance nichts geändert hat.
 

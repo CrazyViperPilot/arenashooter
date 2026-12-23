@@ -17,6 +17,7 @@ Vollständige visuelle Überarbeitung des Ingame-HUDs: Gesundheit und Rüstung, 
 - `src/config/settings.ts`: `hudScale`, `hudContrast`, `reducedMotion`, `reticleStyle` (additiv, mit Standardwerten)
 - `src/app/GameSession.ts`: Einbindung, Platzierung und Einstellungen der HUD-Panels
 - `src/app/App.ts`: eine Zeile, Ergebnisbildschirm am Monitor näher (1,35 m)
+- `src/maps/builders/bake.ts`, `tests/maps/bake.test.ts`, `src/maps/builders/bakeCache.ts` (neu): nachträglich, weil der Deploy von `main` seit `a8ea7a3` an zwei Zeitgrenzen scheiterte. Doppelte Vertices werden einmal berechnet, Farben bitgleich, Grenzwerte unverändert
 - `src/debug/debugHook.ts` blieb entgegen der Anmeldung unverändert
 
 ## Ergebnis und Hinweise für andere

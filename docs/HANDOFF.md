@@ -39,9 +39,9 @@ npm run dev                         # https dev server with --host (open on the 
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-23 on `main` with LAST CARAVAN and the HUD of package 9, code at `b0de771`)
+## 3. Current state (verified 2026-12-23 on `main` with LAST CARAVAN and the HUD of package 9, code at `71f6542`)
 
-- Typecheck and build pass; 1,122 unit tests pass (17 gated skipped).
+- Typecheck and build pass; 1,123 unit tests pass (17 gated skipped).
 - `npm run smoke` passes (3 bots, 90 s per arena): draw calls peak 26 / 25 / 26 / 26 / 27 / 29 / 27 (on foundry / reactor / spire / temple / district / archive / caravan), shader programs constant 24, no geometry / texture growth, no console or page errors.
 - `npm run test:lighting` passes (35 loads, **10** Nightmare bots, all presets): 32 / 33 / 35 / 32 / 36 / 37 / 37 draw calls, 73,558 / 77,452 / 59,990 / 75,552 / 73,480 / 73,556 / 71,645 triangles in Balanced and Quality (52,754 / 54,762 / 50,090 / 55,868 / 51,670 / 53,563 / 40,408 in Performance), texture payload up to 33.2 MB, no growth on reload.
 - `npm run smoke -- --firefight --perf` (10 Nightmare bots) passes with no dropped particles (peak 403 additive / 57 alpha). Balance sweep passes. Frags per minute on Nightmare with 7 / 10 bots: about 36 / 60 in the three open arenas, 23 / 41 in GALE TEMPLE and RAIN DISTRICT, 29 / 49 in SUNKEN ARCHIVE, 33 / 56 in LAST CARAVAN (long soak).

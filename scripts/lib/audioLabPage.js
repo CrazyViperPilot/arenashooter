@@ -49,23 +49,31 @@ async function renderStepped(ctx, step) {
   return ctx.startRendering();
 }
 
+/** Wiring that GameSession does for the revision under test. Revisions without it get none. */
+async function wiring(world) {
+  const m = await import('/src/audio/acoustics.ts').catch(() => null);
+  return m === null ? {} : { acoustics: new m.Acoustics(world.map, world.col) };
+}
+
 window.lab = {
   /** Every sound of the bank as rendered (peak −1 dBFS) with its mix values, plus memory and render time. */
   async bank() {
     const { RECIPES, SFX_IDS } = await import('/src/audio/synth/recipes.ts');
     const { SfxBank } = await import('/src/audio/synth/sfxBank.ts');
     const bank = new SfxBank();
-    const t0 = performance.now();
-    await bank.renderAll();
-    const ms = performance.now() - t0;
+    const cost = SFX_IDS.map((id) => { const t = performance.now(); bank.renderNow(id); return [id, performance.now() - t]; });
+    const ms = cost.reduce((a, c) => a + c[1], 0), slow = cost.sort((a, b) => b[1] - a[1]).slice(0, 14);
     let samples = 0;
     const sounds = SFX_IDS.map((id) => {
       const e = bank.entry(id), r = RECIPES[id];
       for (const v of e.variants) samples += v.length;
       return { id, sampleRate: e.sampleRate, gain: r.gain ?? 1, priority: r.priority ?? 50, ref: r.ref ?? 2, maxVoices: r.maxVoices ?? 99, loop: r.loop === true, variants: e.variants.map(bytes) };
     });
-    return { ms, megabytes: (samples * 4) / 1048576, sounds };
+    return { ms, slow, megabytes: (samples * 4) / 1048576, sounds };
   },
+
+  /** The loudness plan (revisions that have one). */
+  async mix() { return (await import('/src/audio/mix.ts')).MIX; },
 
   /** A match with real bots; the player is scripted: it hunts the nearest opponent in view and changes the weapon every 6 s. */
   async match({ mapId, seconds, seed, bots, difficulty = 'nightmare', fragLimit = 0, settings = {}, weaponSeconds = 6 }) {
@@ -95,7 +103,7 @@ window.lab = {
       const bus = new EventBus();
       const eye = me.eyePos.clone(), aim = eye.clone().set(0, 0, -1), look = aim.clone(), v = eye.clone();
       const muzzle = (out) => { out.copy(me.eyePos).addScaledVector(look, 0.45); out.y -= 0.18; out.x -= look.z * 0.2; out.z += look.x * 0.2; return true; };
-      const extra = window.lab.gameAudioOptions ? await window.lab.gameAudioOptions(world, map) : {};
+      const extra = await wiring(world);
       const ga = new GameAudio(audio.engine, bus, world, { getOwnMuzzle: muzzle, ...extra });
       const counts = {}, timeline = [];
       bus.onAny((e) => { counts[e.type] = (counts[e.type] ?? 0) + 1; audio.announcer?.onEvent(e, me.id); timeline.push([Math.round(clock * 1000) / 1000, e.type, e.actor ?? e.attacker ?? e.killer ?? e.owner ?? -1]); });
@@ -181,7 +189,7 @@ window.lab = {
       me.pos.set(eye[0], eye[1] - 1.6, eye[2]);
       me.eyePos.set(...eye);
       const bus = new EventBus();
-      const extra = window.lab.gameAudioOptions ? await window.lab.gameAudioOptions(world, map) : {};
+      const extra = await wiring(world);
       const ga = new GameAudio(audio.engine, bus, world, { getOwnMuzzle: (o) => { o.set(eye[0] + 0.2, eye[1] - 0.18, eye[2] - 0.45); return true; }, ...extra });
       bus.onAny((e) => audio.announcer?.onEvent(e, me.id));
       const m = new (audioMatrix())();

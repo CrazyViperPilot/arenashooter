@@ -1,6 +1,7 @@
 // Maps simulation events (ARCHITECTURE §4.11 / docs/INTEGRATION_NOTES) to sounds. Construct it BEFORE `world.start()`
 // drains its first events (countdown 3 / spawn) or those are missed. The player's own weapon sounds are spatialised at
-// the muzzle (controller), the player's footsteps are −12 dB, hit marker / kill confirm / hurt are non-spatial.
+// the muzzle (controller), the player's footsteps are −12 dB, hit marker / kill confirm are non-spatial, damage comes from
+// the side it was dealt from.
 import { Vector3 } from 'three';
 import type { EventBus } from '../core/events';
 import type { PickupKind, SurfaceKind, Vec3T, WeaponId } from '../core/types';
@@ -8,11 +9,15 @@ import type { GameEvent } from '../sim/events';
 import type { Projectile, World } from '../sim/World';
 import type { AudioEngine, PlayOptions, VoiceHandle } from './AudioEngine';
 import type { Bus } from './AudioEngine';
+import { FALLBACK } from './acoustics';
+import type { Acoustics, Material } from './acoustics';
 import type { SfxId } from './synth/recipes';
 
 export interface GameAudioOptions {
   /** World position of the player's weapon muzzle (e.g. `Viewmodel.getMuzzleWorld`). False = unavailable. */
   getOwnMuzzle?: ((out: Vector3) => boolean) | null;
+  /** Materials and cover of the arena. Without it surfaces follow the simulation's coarse kind and nothing is muffled. */
+  acoustics?: Acoustics | null;
 }
 
 const FIRE_SFX: Record<WeaponId, SfxId> = {
@@ -21,6 +26,19 @@ const FIRE_SFX: Record<WeaponId, SfxId> = {
 /** Pitch of the weapon-raise clunk per weapon (heavier guns lower). */
 const RAISE_RATE: Record<WeaponId, number> = { pulse: 1.1, shotgun: 0.85, plasma: 1.0, rocket: 0.75, rail: 0.95 };
 
+const IMPACT: Record<Material, SfxId> = {
+  metal: 'impact_metal', grate: 'impact_metal', stone: 'impact_stone', ceramic: 'impact_ceramic', wood: 'impact_wood', energy: 'impact_energy',
+};
+const STEP: Record<Material, SfxId> = {
+  metal: 'footstep_metal', grate: 'footstep_grate', stone: 'footstep_concrete', ceramic: 'footstep_ceramic', wood: 'footstep_wood', energy: 'footstep_metal',
+};
+const LAND: Record<Material, SfxId> = { metal: 'land', grate: 'land_grate', stone: 'land_stone', ceramic: 'land_stone', wood: 'land_stone', energy: 'land' };
+/** Recording within `pickup_weapon`, `pickup_ammo` and `pickup_armor`. */
+const ITEM_VARIANT: Partial<Record<PickupKind, number>> = { weaponShotgun: 0, weaponPlasma: 1, weaponRocket: 2, weaponRail: 3, ammoPulse: 0, ammoShells: 1, ammoCells: 2, ammoRockets: 3, ammoSlugs: 4, armorLight: 0, armorHeavy: 1 };
+
+/** Steps closer than this are a warning, not a detail: they get a direct voice in a full fight and the HRTF. */
+const CLOSE_STEPS = 13;
+const PRI_CLOSE_STEPS = 58;
 const PRI_OWN = 90;
 const PRI_EXPLOSION = 80;
 const PRI_OWN_EXPLOSION = 85;
@@ -33,6 +51,7 @@ const PRI_OWN_EXPLOSION = 85;
 interface ScratchOptions {
   pos: Vector3 | undefined; followPos: Vector3 | undefined; volume: number | undefined; rate: number | undefined;
   priority: number | undefined; bus: Bus | undefined; delay: number | undefined; ref: number | undefined; noJitter: boolean | undefined;
+  own: boolean | undefined; variant: number | undefined;
 }
 
 interface RocketLoop {
@@ -52,12 +71,17 @@ export class GameAudio {
   private impactWindow = -1;
   private impactCount = 0;
   private pendingHit = 0;
+  private pendingArmor = false;
   private pendingKill = false;
   private ownPosValid = false;
   private readonly so: ScratchOptions = {
     pos: undefined, followPos: undefined, volume: undefined, rate: undefined, priority: undefined, bus: undefined,
-    delay: undefined, ref: undefined, noJitter: undefined,
+    delay: undefined, ref: undefined, noJitter: undefined, own: undefined, variant: undefined,
   };
+  private readonly acoustics: Acoustics | null;
+  /** Sounds of the own weapon that run on after the shot; they end when the player dies. */
+  private pump: VoiceHandle = -1;
+  private charge: VoiceHandle = -1;
 
   constructor(
     private readonly engine: AudioEngine,
@@ -66,6 +90,8 @@ export class GameAudio {
     opts: GameAudioOptions = {},
   ) {
     this.getOwnMuzzle = opts.getOwnMuzzle ?? null;
+    const ac = this.acoustics = opts.acoustics ?? null;
+    if (ac !== null) engine.occlusion = (x, y, z): boolean => ac.occluded(engine.ear, x, y, z);
     const u = this.unsubs;
     u.push(
       bus.on('fire', (e) => this.onFire(e)),
@@ -109,10 +135,11 @@ export class GameAudio {
       this.lastHit = this.engine.now;
     } else if (this.pendingHit > 0) {
       const a = this.pendingHit;
-      this.flat('hit_marker', 'sfx', PRI_OWN, undefined, 0.92 + Math.min(a, 100) / 100 * 0.32, true);
+      this.flat(this.pendingArmor ? 'hit_armor' : 'hit_marker', 'sfx', PRI_OWN, undefined, 0.92 + Math.min(a, 100) / 100 * 0.32, true);
       this.lastHit = this.engine.now;
     }
     this.pendingKill = false;
+    this.pendingArmor = false;
     this.pendingHit = 0;
   }
 
@@ -122,6 +149,7 @@ export class GameAudio {
     this.unsubs.length = 0;
     for (const l of this.loops) this.engine.stop(l.handle, 0.05);
     this.loops.length = 0;
+    if (this.acoustics !== null) this.engine.stopFight();
   }
 
   // -------------------------------------------------------------------------------------------------------------
@@ -144,20 +172,22 @@ export class GameAudio {
   private o(): ScratchOptions {
     const o = this.so;
     o.pos = undefined; o.followPos = undefined; o.volume = undefined; o.rate = undefined; o.priority = undefined;
-    o.bus = undefined; o.delay = undefined; o.ref = undefined; o.noJitter = undefined;
+    o.bus = undefined; o.delay = undefined; o.ref = undefined; o.noJitter = undefined; o.own = undefined; o.variant = undefined;
     return o;
   }
 
   /** Plays a positional sound at `pos` (a scratch vector the engine reads immediately). */
-  private at3(id: SfxId, pos: Vector3, volume?: number, rate?: number, priority?: number): VoiceHandle {
+  private at3(id: SfxId, pos: Vector3, volume?: number, rate?: number, priority?: number, own?: boolean, variant?: number): VoiceHandle {
     const o = this.o();
+    o.own = own; o.variant = variant;
     o.pos = pos; o.volume = volume; o.rate = rate; o.priority = priority;
     return this.engine.play(id, o as PlayOptions);
   }
 
   /** Plays a non-spatial sound on `bus`. */
-  private flat(id: SfxId, bus: Bus, priority?: number, volume?: number, rate?: number, noJitter?: boolean): VoiceHandle {
+  private flat(id: SfxId, bus: Bus, priority?: number, volume?: number, rate?: number, noJitter?: boolean, variant?: number): VoiceHandle {
     const o = this.o();
+    o.variant = variant;
     o.bus = bus; o.priority = priority; o.volume = volume; o.rate = rate; o.noJitter = noJitter;
     return this.engine.play(id, o as PlayOptions);
   }
@@ -173,7 +203,7 @@ export class GameAudio {
       const p = this.world.player();
       o.pos = fallback !== null ? this.at(fallback) : p !== null ? this.tmp.copy(p.eyePos) : this.tmp.set(this.ownPos.x, this.ownPos.y, this.ownPos.z);
     }
-    o.priority = priority; o.delay = delay; o.volume = volume; o.rate = rate; o.noJitter = noJitter;
+    o.priority = priority; o.delay = delay; o.volume = volume; o.rate = rate; o.noJitter = noJitter; o.own = true;
     return this.engine.play(id, o as PlayOptions);
   }
 
@@ -189,8 +219,8 @@ export class GameAudio {
     const sfx = FIRE_SFX[e.weapon];
     if (e.actor === this.playerId()) {
       this.playOwn(sfx, e.origin, PRI_OWN);
-      if (e.weapon === 'shotgun') this.playOwn('shotgun_pump', e.origin, PRI_OWN, 0.42, 0.9);
-      else if (e.weapon === 'rail') this.playOwn('rail_charge', e.origin, 70, 0.18, undefined, undefined, true);
+      if (e.weapon === 'shotgun') this.pump = this.playOwn('shotgun_pump', e.origin, PRI_OWN, 0.42, 0.9);
+      else if (e.weapon === 'rail') this.charge = this.playOwn('rail_charge', e.origin, 70, 0.18, undefined, undefined, true);
     } else {
       this.at3(sfx, this.at(e.origin));
     }
@@ -205,7 +235,11 @@ export class GameAudio {
   private onHitscan(e: Extract<GameEvent, { type: 'hitscan' }>): void {
     if (e.hitActor >= 0) {
       // Flesh hits by others give a soft positional cue; the player's own hits are covered by the hit marker.
-      if (e.actor !== this.playerId() && this.impactBudget()) this.at3('impact_energy', this.at(e.to), 0.45);
+      // The player's own body answers with 'hurt'.
+      const me = this.playerId();
+      if (e.actor === me || e.hitActor === me || !this.impactBudget()) return;
+      const plated = (this.world.actors[e.hitActor]?.armor ?? 0) > 0;
+      this.at3(plated ? 'impact_armor' : 'impact_energy', this.at(e.to), plated ? 0.8 : 0.5);
       return;
     }
     if (e.surface === null || !this.impactBudget()) return;
@@ -216,17 +250,19 @@ export class GameAudio {
       if (Math.random() < 0.5) this.at3('ricochet', p, 0.9, undefined, pri);
       return;
     }
-    this.playSurfaceImpact(e.surface, p, pri, e.weapon === 'shotgun' ? 0.75 : 1);
+    const m = this.material(e.to, e.normal[1] > 0.5, e.surface);
+    this.at3(IMPACT[m], p, e.weapon === 'shotgun' ? 0.75 : 1, m === 'grate' ? 1.12 : undefined, pri);
     if (e.weapon === 'pulse' && Math.random() < 0.1) this.at3('ricochet', p, 0.7, undefined, pri);
   }
 
-  private playSurfaceImpact(s: SurfaceKind, p: Vector3, pri: number, vol: number): void {
-    switch (s) {
-      case 'energy': this.at3('impact_energy', p, vol, undefined, pri); break;
-      case 'concrete': this.at3('impact_metal', p, vol * 0.8, 0.78, pri); break;
-      case 'grate': this.at3('impact_metal', p, vol, 1.12, pri); break;
-      case 'metal': this.at3('impact_metal', p, vol, undefined, pri); break;
-    }
+  private material(at: Vec3T, up: boolean, kind: SurfaceKind): Material {
+    return this.acoustics?.materialAt(at[0], at[1], at[2], up) ?? FALLBACK[kind];
+  }
+
+  /** Ground under an actor. */
+  private ground(id: number, kind: SurfaceKind): Material {
+    const a = this.world.actors[id];
+    return (a !== undefined ? this.acoustics?.materialAt(a.pos.x, a.pos.y, a.pos.z, true) : null) ?? FALLBACK[kind];
   }
 
   private onProjectileFired(e: Extract<GameEvent, { type: 'projectileFired' }>): void {
@@ -269,17 +305,32 @@ export class GameAudio {
     if (e.victim === me) {
       if (t - this.lastHurt >= 0.12) {
         this.lastHurt = t;
-        this.flat('hurt', 'sfx', PRI_OWN, Math.min(1, 0.5 + e.amount / 60));
+        this.hurt(e.armor > 0 ? 'hurt_armor' : 'hurt', e.attacker, Math.min(1, 0.5 + e.amount / 60));
       }
     } else if (e.attacker === me) {
-      if (t - this.lastHit >= 0.035) this.pendingHit = Math.max(this.pendingHit, e.amount);
+      if (t - this.lastHit >= 0.035) {
+        this.pendingHit = Math.max(this.pendingHit, e.amount);
+        this.pendingArmor = e.armor > 0;
+      }
     }
+  }
+
+  /** Damage sounds at arm's length on the side of the attacker: the quickest answer to "from where?". */
+  private hurt(id: SfxId, attacker: number, volume: number): void {
+    const me = this.world.player(), a = this.world.actors[attacker];
+    if (me === null || a === undefined || a.id === me.id) { this.flat(id, 'sfx', PRI_OWN, volume); return; }
+    const p = this.tmp.copy(a.eyePos).sub(me.eyePos);
+    p.y *= 0.5;
+    if (p.lengthSq() < 1e-4) { this.flat(id, 'sfx', PRI_OWN, volume); return; }
+    this.at3(id, p.normalize().add(me.eyePos), volume, undefined, PRI_OWN);
   }
 
   private onKill(e: Extract<GameEvent, { type: 'kill' }>): void {
     const me = this.playerId();
     if (e.victim === me) {
-      this.flat('death_bot', 'sfx', PRI_OWN, 0.6, 0.65);
+      this.engine.stop(this.pump, 0.05);
+      this.engine.stop(this.charge, 0.05);
+      this.flat('death_bot', 'sfx', PRI_OWN, 0.9, 0.7);
       return;
     }
     if (e.killer === me && !e.suicide) this.pendingKill = true;
@@ -289,14 +340,14 @@ export class GameAudio {
   // ---- items ------------------------------------------------------------------------------------------------
 
   private onPickup(e: Extract<GameEvent, { type: 'pickup' }>): void {
-    const [id, rate] = pickupSfx(e.kind);
+    const id = pickupSfx(e.kind), variant = ITEM_VARIANT[e.kind];
     const mine = e.actor === this.playerId();
     if (mine) {
-      this.flat(id, 'sfx', 60, undefined, rate, false);
+      this.flat(id, 'sfx', 60, undefined, undefined, false, variant);
       return;
     }
     const pk = this.world.pickups[e.index];
-    if (pk !== undefined) this.at3(id, this.tmp.copy(pk.pos), 0.8, rate);
+    if (pk !== undefined) this.at3(id, this.tmp.copy(pk.pos), 0.8, undefined, undefined, undefined, variant);
   }
 
   private onPickupRespawn(e: Extract<GameEvent, { type: 'pickupRespawn' }>): void {
@@ -318,25 +369,24 @@ export class GameAudio {
 
   private onJump(e: Extract<GameEvent, { type: 'jump' }>): void {
     const mine = e.actor === this.playerId();
-    this.at3('jump', this.actorPos(e.actor, this.tmp), mine ? 0.5 : 1);
+    this.at3('jump', this.actorPos(e.actor, this.tmp), mine ? 0.5 : 1, undefined, undefined, mine);
   }
 
   private onLand(e: Extract<GameEvent, { type: 'land' }>): void {
     const mine = e.actor === this.playerId();
     const k = Math.min(1, Math.max(0.35, e.speed / 14));
-    this.at3('land', this.actorPos(e.actor, this.tmp), (mine ? 0.5 : 1) * k, 1.15 - 0.3 * k);
+    const m = this.ground(e.actor, this.world.actors[e.actor]?.groundSurface ?? 'metal');
+    this.at3(LAND[m], this.actorPos(e.actor, this.tmp), (mine ? 0.5 : 1) * k, (m === 'ceramic' ? 1.3 : 1.15) - 0.3 * k, undefined, mine);
   }
 
   private onFootstep(e: Extract<GameEvent, { type: 'footstep' }>): void {
     const mine = e.actor === this.playerId();
     const vol = mine ? 0.25 : 1; // −12 dB for the player's own steps
     const pos = this.actorPos(e.actor, this.tmp);
-    switch (e.surface) {
-      case 'grate': this.at3('footstep_grate', pos, vol); break;
-      case 'concrete': this.at3('footstep_concrete', pos, vol); break;
-      case 'energy': this.at3('footstep_metal', pos, vol * 0.8, 1.25); break;
-      case 'metal': this.at3('footstep_metal', pos, vol); break;
-    }
+    const m = this.ground(e.actor, e.surface);
+    const me = this.world.player();
+    const close = !mine && me !== null && me.pos.distanceTo(pos) < CLOSE_STEPS;
+    this.at3(STEP[m], pos, m === 'energy' ? vol * 0.8 : vol, m === 'energy' ? 1.25 : undefined, close ? PRI_CLOSE_STEPS : undefined, mine);
   }
 
   // ---- weapon handling --------------------------------------------------------------------------------------
@@ -381,14 +431,13 @@ export class GameAudio {
   }
 }
 
-function pickupSfx(kind: PickupKind): [SfxId, number] {
+function pickupSfx(kind: PickupKind): SfxId {
   switch (kind) {
-    case 'health': return ['pickup_health', 1];
-    case 'mega': return ['pickup_mega', 1];
-    case 'armorShard': return ['pickup_shard', 1];
-    case 'armorLight': return ['pickup_armor', 1];
-    case 'armorHeavy': return ['pickup_armor', 0.8];
-    case 'weaponShotgun': case 'weaponPlasma': case 'weaponRocket': case 'weaponRail': return ['pickup_weapon', 1];
-    case 'ammoPulse': case 'ammoShells': case 'ammoCells': case 'ammoRockets': case 'ammoSlugs': return ['pickup_ammo', 1];
+    case 'health': return 'pickup_health';
+    case 'mega': return 'pickup_mega';
+    case 'armorShard': return 'pickup_shard';
+    case 'armorLight': case 'armorHeavy': return 'pickup_armor';
+    case 'weaponShotgun': case 'weaponPlasma': case 'weaponRocket': case 'weaponRail': return 'pickup_weapon';
+    case 'ammoPulse': case 'ammoShells': case 'ammoCells': case 'ammoRockets': case 'ammoSlugs': return 'pickup_ammo';
   }
 }

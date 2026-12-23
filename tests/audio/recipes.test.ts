@@ -8,7 +8,8 @@ import { BANK_SAMPLE_RATE, SfxBank, renderVariant } from '../../src/audio/synth/
 // ARCHITECTURE §10.3 list (all ids that must exist) with the variant counts the spec names.
 const SPEC_VARIANTS: Partial<Record<SfxId, number>> = {
   pulse_fire: 3, plasma_fire: 2, explosion: 2, impact_metal: 3, ricochet: 2,
-  footstep_metal: 4, footstep_grate: 4, footstep_concrete: 4,
+  footstep_metal: 4, footstep_grate: 4, footstep_concrete: 4, footstep_ceramic: 4, footstep_wood: 4,
+  shotgun_fire: 2, rocket_fire: 2, rail_fire: 2, pickup_weapon: 4, pickup_ammo: 5, pickup_armor: 2,
 };
 const SPEC_IDS: SfxId[] = [
   'pulse_fire', 'shotgun_fire', 'shotgun_pump', 'plasma_fire', 'plasma_impact', 'rocket_fire', 'rocket_flight', 'explosion',
@@ -17,6 +18,11 @@ const SPEC_IDS: SfxId[] = [
   'jumppad', 'pickup_health', 'pickup_mega', 'pickup_armor', 'pickup_shard', 'pickup_weapon', 'pickup_ammo',
   'item_respawn', 'hit_marker', 'kill_confirm', 'hurt', 'death_bot', 'respawn', 'ui_hover', 'ui_click', 'ui_back',
   'countdown_beep', 'match_start', 'match_end', 'ambience_foundry', 'ambience_reactor', 'ambience_spire', 'ambience_temple', 'ambience_district', 'ambience_archive', 'ambience_caravan', 'ambience_lobby',
+  // package 11: distances, materials, armour and the machines of the first three arenas
+  'explosion_near', 'explosion_far', 'impact_ceramic', 'impact_stone', 'impact_wood', 'impact_armor', 'footstep_ceramic',
+  'footstep_wood', 'land_grate', 'land_stone', 'hit_armor', 'hurt_armor', 'arena_furnace', 'arena_slag', 'arena_fan',
+  'arena_coolant', 'arena_core', 'arena_transformer', 'arena_coil', 'arena_beam', 'arena_press', 'arena_groan',
+  'arena_steam', 'arena_arc', 'arena_relay', 'arena_surge',
 ];
 
 const TARGET = dbToLin(-1);

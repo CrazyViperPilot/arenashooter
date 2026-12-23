@@ -1,8 +1,10 @@
 // Ambience loops per theme with crossfade (ARCHITECTURE §10.1 / §10.3). Each layer plays the mono loop twice (left /
 // right, 5 s apart, panned ±0.7) through a lowpass whose cutoff and a gain wander slowly at random, so the bed never
-// sounds static. Not part of the voice pool; goes straight to the ambience bus.
+// sounds static. Not part of the voice pool; goes straight to the ambience bus. The machines that stand in the first three
+// arenas belong to the theme as well (ArenaSound).
 import type { ThemeId } from '../core/types';
 import type { AudioEngine } from './AudioEngine';
+import { ArenaSound } from './ArenaSound';
 import { RECIPES } from './synth/recipes';
 import type { SfxId } from './synth/recipes';
 
@@ -20,9 +22,9 @@ const THEME_SFX: Record<ThemeId, SfxId> = {
 
 /** Lowpass range per theme (Hz) and gain wander depth. */
 const THEME_MOD: Record<string, { fMin: number; fMax: number; gMin: number }> = {
-  ambience_foundry: { fMin: 900, fMax: 3200, gMin: 0.8 },
-  ambience_reactor: { fMin: 1800, fMax: 6000, gMin: 0.75 },
-  ambience_spire: { fMin: 700, fMax: 3600, gMin: 0.65 },
+  ambience_foundry: { fMin: 700, fMax: 2400, gMin: 0.75 },
+  ambience_reactor: { fMin: 1200, fMax: 4500, gMin: 0.78 },
+  ambience_spire: { fMin: 600, fMax: 2800, gMin: 0.68 },
   ambience_temple: { fMin: 900, fMax: 4200, gMin: 0.7 },
   ambience_district: { fMin: 1100, fMax: 5200, gMin: 0.75 },
   ambience_archive: { fMin: 420, fMax: 2600, gMin: 0.72 },
@@ -46,11 +48,14 @@ interface Layer {
 export class Ambience {
   private current: Layer | null = null;
   private readonly fading: Layer[] = [];
+  readonly arena: ArenaSound;
   private wanted: ThemeId | null = null;
   private wantedFade = 2;
   private startedFor: ThemeId | null = null;
 
-  constructor(private readonly engine: AudioEngine) {}
+  constructor(private readonly engine: AudioEngine) {
+    this.arena = new ArenaSound(engine);
+  }
 
   /** Theme currently requested (null = silence). */
   get theme(): ThemeId | null {
@@ -61,12 +66,14 @@ export class Ambience {
   setTheme(theme: ThemeId | null, fadeSec = 2.0): void {
     this.wanted = theme;
     this.wantedFade = fadeSec;
+    this.arena.setTheme(theme, fadeSec);
     this.sync();
   }
 
   /** Per frame: starts a pending theme once the engine is ready, wanders the modulation, retires old layers. */
   update(dt: number): void {
     this.sync();
+    this.arena.update();
     const ctx = this.engine.context;
     if (ctx === null) return;
     const now = ctx.currentTime;
@@ -86,6 +93,7 @@ export class Ambience {
 
   dispose(): void {
     this.setTheme(null, 0);
+    this.arena.dispose();
     for (const l of this.fading) this.teardown(l);
     this.fading.length = 0;
   }

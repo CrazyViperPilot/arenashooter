@@ -3,27 +3,33 @@
 // the per-recipe `gain` (applied at play time).
 import type { Rng } from '../../core/rng';
 import {
-  addNoise, alloc, applyEnv, adsr, biquad, biquadFn, biquadSweep, bitCrush, crackle, dcBlock, drive,
-  echo, envAD, envExp, expSweep, fadeIn, fadeOut, fm, lowpass1, makeLoop, mixInto, normalize, osc,
-  lfo, mapCurve, pinkNoise, reverb, samples, smoothRandom, whiteNoise,
+  addNoise, alloc, adsr, applyEnv, biquad, biquadFn, biquadSweep, echo, envAD, envExp, expSweep, lfo, lowpass1, mapCurve, mixInto, osc,
+  pinkNoise, reverb, samples, smoothRandom, whiteNoise,
 } from './dsp';
+import * as arena from './arena';
+import * as hit from './impacts';
+import { addShaped, bell, finish, jitter, loopOf, noiseBP, noiseHP, ping, renderWith } from './parts';
+import * as gun from './weapons';
 
 export type SfxId =
   // weapons
   | 'pulse_fire' | 'shotgun_fire' | 'shotgun_pump' | 'plasma_fire' | 'plasma_impact'
-  | 'rocket_fire' | 'rocket_flight' | 'explosion' | 'rail_fire' | 'rail_charge' | 'rail_ready'
+  | 'rocket_fire' | 'rocket_flight' | 'explosion' | 'explosion_near' | 'explosion_far' | 'rail_fire' | 'rail_charge' | 'rail_ready'
   // impacts and weapon handling
-  | 'impact_metal' | 'impact_energy' | 'ricochet' | 'weapon_switch' | 'weapon_raise' | 'dry_fire' | 'reload_start' | 'reload_end'
+  | 'impact_metal' | 'impact_ceramic' | 'impact_stone' | 'impact_wood' | 'impact_energy' | 'impact_armor' | 'ricochet' | 'weapon_switch' | 'weapon_raise' | 'dry_fire' | 'reload_start' | 'reload_end'
   // movement
-  | 'footstep_metal' | 'footstep_grate' | 'footstep_concrete' | 'jump' | 'land' | 'jumppad'
+  | 'footstep_metal' | 'footstep_grate' | 'footstep_concrete' | 'footstep_ceramic' | 'footstep_wood' | 'jump' | 'land' | 'land_grate' | 'land_stone' | 'jumppad'
   // pickups
   | 'pickup_health' | 'pickup_mega' | 'pickup_armor' | 'pickup_shard' | 'pickup_weapon' | 'pickup_ammo' | 'item_respawn'
   // player feedback
-  | 'hit_marker' | 'kill_confirm' | 'hurt' | 'death_bot' | 'respawn'
+  | 'hit_marker' | 'hit_armor' | 'kill_confirm' | 'hurt' | 'hurt_armor' | 'death_bot' | 'respawn'
   // ui and match
   | 'ui_hover' | 'ui_click' | 'ui_back' | 'countdown_beep' | 'match_start' | 'match_end'
   // ambience loops
-  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_district' | 'ambience_archive' | 'ambience_caravan' | 'ambience_lobby';
+  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_district' | 'ambience_archive' | 'ambience_caravan' | 'ambience_lobby'
+  // machines and events of the arenas (src/audio/arenaSounds.ts)
+  | 'arena_furnace' | 'arena_slag' | 'arena_fan' | 'arena_coolant' | 'arena_core' | 'arena_transformer' | 'arena_coil' | 'arena_beam'
+  | 'arena_press' | 'arena_groan' | 'arena_steam' | 'arena_arc' | 'arena_relay' | 'arena_surge';
 
 export interface Recipe {
   /** Rendered length in seconds (exact: `samples(sampleRate, duration)` samples). */
@@ -46,269 +52,7 @@ export interface Recipe {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Helpers
-
-const LEVEL_DB = -1;
-
-/** Fade the end (no click), normalise to −1 dBFS. */
-function finish(buf: Float32Array, sr: number, tailMs = 6): Float32Array {
-  fadeIn(buf, Math.max(1, Math.round(sr * 0.0003)));
-  fadeOut(buf, Math.round(sr * tailMs * 0.001));
-  return normalize(buf, LEVEL_DB);
-}
-
-/** Shaped noise layers. */
-function noiseBP(len: number, rng: Rng, sr: number, f: number, q: number): Float32Array {
-  return biquad(whiteNoise(len, rng), 'bandpass', sr, f, q);
-}
-function noiseHP(len: number, rng: Rng, sr: number, f: number): Float32Array {
-  return biquad(whiteNoise(len, rng), 'highpass', sr, f, 0.707);
-}
-function noiseLP(len: number, rng: Rng, sr: number, f: number): Float32Array {
-  return biquad(whiteNoise(len, rng), 'lowpass', sr, f, 0.707);
-}
-
-const METAL_PARTIALS = [1, 2.76, 5.4, 8.93];
-
-/** Inharmonic metallic ping (bell-like) added at `start`. */
-function ping(out: Float32Array, sr: number, f: number, tau: number, amp: number, start = 0, partials: readonly number[] = METAL_PARTIALS): void {
-  for (let p = 0; p < partials.length; p++) {
-    const fr = f * partials[p]!;
-    if (fr > sr * 0.45) break;
-    osc(out, sr, 'sine', fr, (t) => amp * envExp(t, tau / (1 + p * 0.7)) / (1 + p * 0.6), { start, dur: Math.min(tau * 7, out.length / sr - start) });
-  }
-}
-
-/** Soft bell / pluck note (sine + triangle octave). */
-function bell(out: Float32Array, sr: number, f: number, start: number, tau: number, amp: number): void {
-  osc(out, sr, 'sine', f, (t) => amp * envAD(t, 0.003, tau), { start, dur: tau * 6 });
-  osc(out, sr, 'triangle', f * 2, (t) => amp * 0.3 * envAD(t, 0.002, tau * 0.5), { start, dur: tau * 4 });
-}
-
-function jitter(rng: Rng, v: number, spread: number): number {
-  return 1 + (v - 1) * spread + rng.range(-spread * 0.4, spread * 0.4);
-}
-
-function renderWith(seconds: number, sr: number, fn: (out: Float32Array, n: number) => void): Float32Array {
-  const out = alloc(sr, seconds);
-  fn(out, out.length);
-  return out;
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Weapons
-
-function pulseFire(sr: number, rng: Rng, v: number): Float32Array {
-  const j = jitter(rng, v, 0.06);
-  const out = renderWith(0.24, sr, (o, n) => {
-    addNoise(o, sr, noiseHP(Math.ceil(0.012 * sr) + 2, rng, sr, 2500), (t) => 0.9 * envExp(t, 0.0013), 0, 0.012);
-    const zap = alloc(sr, 0.24);
-    osc(zap, sr, 'saw', (t) => expSweep(t, 3400 * j, 240 * j, 0.075), (t) => 0.85 * envExp(t, 0.032));
-    osc(zap, sr, 'square', (t) => expSweep(t, 1700 * j, 120 * j, 0.06), (t) => 0.35 * envExp(t, 0.02));
-    drive(zap, 2.2);
-    biquad(zap, 'lowpass', sr, 7000, 0.7);
-    mixInto(o, zap, 0.9);
-    osc(o, sr, 'sine', (t) => expSweep(t, 230 * j, 62, 0.06), (t) => 1.15 * envExp(t, 0.04), { dur: 0.2 });
-    addNoise(o, sr, noiseBP(n, rng, sr, 1700 * j, 1.2), (t) => 0.3 * envAD(t, 0.002, 0.07), 0.004);
-    reverb(o, sr, 0.22, 0.12, 0.6);
-  });
-  return finish(out, sr);
-}
-
-function shotgunFire(sr: number, rng: Rng, v: number): Float32Array {
-  void v;
-  const out = renderWith(1.0, sr, (o, n) => {
-    // crack
-    addNoise(o, sr, noiseHP(Math.ceil(0.06 * sr) + 2, rng, sr, 1800), (t) => 1.0 * envExp(t, 0.006), 0, 0.06);
-    // blast: lowpass-swept noise
-    const blast = whiteNoise(n, rng);
-    biquadSweep(blast, 'lowpass', sr, 6500, 650, 0.22, 0.9);
-    addNoise(o, sr, blast, (t) => 2.1 * envAD(t, 0.001, 0.08));
-    addNoise(o, sr, noiseBP(Math.ceil(0.35 * sr) + 2, rng, sr, 900, 0.7), (t) => 1.4 * envAD(t, 0.002, 0.1), 0, 0.35);
-    // body boom
-    const boom = alloc(sr, 1.0);
-    osc(boom, sr, 'sine', (t) => expSweep(t, 150, 38, 0.22), (t) => 0.8 * envAD(t, 0.002, 0.16));
-    osc(boom, sr, 'triangle', (t) => expSweep(t, 300, 70, 0.1), (t) => 0.4 * envExp(t, 0.05));
-    drive(boom, 1.8);
-    mixInto(o, boom, 0.9);
-    reverb(o, sr, 0.8, 0.5, 1.2);
-  });
-  return finish(out, sr, 12);
-}
-
-function shotgunPump(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(0.42, sr, (o, n) => {
-    const clack = (start: number, f: number, amp: number): void => {
-      addNoise(o, sr, noiseBP(Math.ceil(0.08 * sr) + 2, rng, sr, f, 2.5), (t) => amp * envExp(t, 0.012), start, 0.08);
-      addNoise(o, sr, noiseHP(Math.ceil(0.01 * sr) + 2, rng, sr, 3000), (t) => amp * 0.5 * envExp(t, 0.002), start, 0.01);
-      osc(o, sr, 'sine', (t) => expSweep(t, 220, 110, 0.04), (t) => amp * 0.9 * envExp(t, 0.025), { start, dur: 0.1 });
-      ping(o, sr, f * 0.7, 0.03, amp * 0.18, start, [1, 2.76, 5.4]);
-    };
-    clack(0.0, 1500, 0.8); // pump back
-    addNoise(o, sr, noiseBP(Math.ceil(0.2 * sr) + 2, rng, sr, 700, 1.0), (t) => 0.18 * adsr(t, 0.02, 0.04, 0.5, 0.06, 0.1), 0.06, 0.2); // slide scrape
-    clack(0.19, 1050, 1.0); // pump forward (heavier)
-  });
-  return finish(out, sr);
-}
-
-function plasmaFire(sr: number, rng: Rng, v: number): Float32Array {
-  const j = jitter(rng, v, 0.08);
-  const out = renderWith(0.34, sr, (o, n) => {
-    // hum-burst: FM wobble sweeping down
-    fm(o, sr, (t) => expSweep(t, 780 * j, 240 * j, 0.16) * (1 + 0.02 * Math.sin(t * 90)), 1.5, (t) => 3.2 * envExp(t, 0.09), (t) => 0.9 * envAD(t, 0.003, 0.09));
-    osc(o, sr, 'triangle', (t) => expSweep(t, 420 * j, 110 * j, 0.14), (t) => 0.7 * envAD(t, 0.002, 0.07));
-    // fizz
-    const fizz = whiteNoise(n, rng);
-    biquadSweep(fizz, 'bandpass', sr, 1600, 5200, 0.16, 2.2);
-    addNoise(o, sr, fizz, (t) => 0.35 * envAD(t, 0.004, 0.05));
-    addNoise(o, sr, noiseHP(Math.ceil(0.01 * sr) + 2, rng, sr, 4000), (t) => 0.5 * envExp(t, 0.002), 0, 0.01);
-    // low pop
-    osc(o, sr, 'sine', (t) => expSweep(t, 130, 55, 0.05), (t) => 0.8 * envExp(t, 0.04), { dur: 0.15 });
-    reverb(o, sr, 0.3, 0.2, 0.7);
-  });
-  return finish(out, sr);
-}
-
-function plasmaImpact(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(0.34, sr, (o, n) => {
-    const s = whiteNoise(n, rng);
-    biquadSweep(s, 'bandpass', sr, 4200, 700, 0.2, 1.6);
-    addNoise(o, sr, s, (t) => 1.1 * envAD(t, 0.002, 0.06));
-    osc(o, sr, 'sine', (t) => expSweep(t, 900, 180, 0.12), (t) => 0.8 * envExp(t, 0.05), { dur: 0.25 });
-    addNoise(o, sr, crackle(sr, n, rng, 500, (t) => 0.6 * envExp(t, 0.08)), 1);
-    addNoise(o, sr, noiseHP(Math.ceil(0.015 * sr) + 2, rng, sr, 3500), (t) => 0.4 * envExp(t, 0.003), 0, 0.015);
-    reverb(o, sr, 0.25, 0.15, 0.6);
-  });
-  return finish(out, sr);
-}
-
-function rocketFire(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(0.95, sr, (o, n) => {
-    // ignition click + launch thump
-    addNoise(o, sr, noiseHP(Math.ceil(0.03 * sr) + 2, rng, sr, 2000), (t) => 0.8 * envExp(t, 0.004), 0, 0.03);
-    osc(o, sr, 'sine', (t) => expSweep(t, 130, 38, 0.18), (t) => 1.5 * envAD(t, 0.002, 0.13), { dur: 0.5 });
-    osc(o, sr, 'triangle', (t) => expSweep(t, 260, 80, 0.1), (t) => 0.5 * envExp(t, 0.05), { dur: 0.3 });
-    // whoosh: rising bandpassed noise
-    const w = whiteNoise(n, rng);
-    biquadSweep(w, 'bandpass', sr, 260, 2200, 0.55, 0.9);
-    addNoise(o, sr, w, (t) => 1.0 * envAD(t, 0.05, 0.28));
-    // rumble
-    const r = noiseLP(n, rng, sr, 420);
-    addNoise(o, sr, r, (t) => 1.1 * envAD(t, 0.01, 0.2));
-    drive(o, 1.3);
-    reverb(o, sr, 0.6, 0.25, 1.0);
-  });
-  return finish(out, sr, 14);
-}
-
-/** Seamless flight loop (0.6 s). Harmonics sit on integer cycle counts; noise is crossfaded. */
-function rocketFlight(sr: number, rng: Rng): Float32Array {
-  const loopLen = 0.6, xf = 0.12;
-  const total = alloc(sr, loopLen + xf);
-  osc(total, sr, 'saw', 60, 0.7); // 36 cycles per loop
-  osc(total, sr, 'saw', 90, 0.35); // 54 cycles
-  biquad(total, 'lowpass', sr, 520, 0.9);
-  const n = total.length;
-  const noise = noiseBP(n, rng, sr, 1100, 0.6);
-  const flutter = (t: number): number => 0.7 + 0.3 * Math.sin(t * 2 * Math.PI * 25); // 15 cycles per loop
-  addNoise(total, sr, noise, (t) => 0.9 * flutter(t));
-  addNoise(total, sr, noiseLP(n, rng, sr, 300), 0.8);
-  dcBlock(total, sr);
-  return normalize(makeLoop(total, Math.round(xf * sr)), LEVEL_DB);
-}
-
-function explosion(sr: number, rng: Rng, v: number): Float32Array {
-  const j = jitter(rng, v, 0.12);
-  const out = renderWith(1.8, sr, (o, n) => {
-    // crack
-    addNoise(o, sr, noiseHP(Math.ceil(0.12 * sr) + 2, rng, sr, 1400), (t) => 0.9 * envExp(t, 0.012), 0, 0.12);
-    // fireball: noise through a falling lowpass
-    const b = whiteNoise(n, rng);
-    biquadSweep(b, 'lowpass', sr, 7500 * j, 170, 1.1, 0.9);
-    addNoise(o, sr, b, (t) => 2.6 * envAD(t, 0.002, 0.32));
-    addNoise(o, sr, noiseBP(Math.ceil(0.8 * sr) + 2, rng, sr, 700, 0.6), (t) => 1.2 * envAD(t, 0.003, 0.25), 0, 0.8);
-    // sub thump
-    const sub = alloc(sr, 1.8);
-    osc(sub, sr, 'sine', (t) => expSweep(t, 105 * j, 24, 1.0), (t) => 1.1 * envAD(t, 0.004, 0.42));
-    osc(sub, sr, 'triangle', (t) => expSweep(t, 210 * j, 48, 0.4), (t) => 0.5 * envAD(t, 0.002, 0.14));
-    drive(sub, 1.6);
-    mixInto(o, sub, 1.0);
-    // debris crackle
-    const d = crackle(sr, n, rng, 420, (t) => 1.0 * envExp(t, 0.5));
-    biquad(d, 'highpass', sr, 900, 0.7);
-    addNoise(o, sr, d, 0.55, 0.12);
-    reverb(o, sr, 1.3, 0.5, 1.4);
-    drive(o, 1.25);
-  });
-  return finish(out, sr, 40);
-}
-
-function railFire(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(1.0, sr, (o, n) => {
-    // crack
-    addNoise(o, sr, noiseHP(Math.ceil(0.04 * sr) + 2, rng, sr, 2600), (t) => 1.0 * envExp(t, 0.004), 0, 0.04);
-    // zap: fast falling saw
-    const zap = alloc(sr, 1.0);
-    osc(zap, sr, 'saw', (t) => expSweep(t, 7200, 650, 0.05), (t) => 0.9 * envExp(t, 0.03));
-    osc(zap, sr, 'square', (t) => expSweep(t, 3600, 330, 0.07), (t) => 0.4 * envExp(t, 0.035));
-    drive(zap, 2.0);
-    biquad(zap, 'lowpass', sr, 9000, 0.7);
-    mixInto(o, zap, 0.9);
-    // sub thump
-    osc(o, sr, 'sine', (t) => expSweep(t, 120, 42, 0.12), (t) => 1.3 * envAD(t, 0.002, 0.09), { dur: 0.4 });
-    // ring: inharmonic partials with long decay + shimmer
-    ping(o, sr, 1180, 0.32, 0.38, 0.01, [1, 1.51, 2.76, 4.2, 6.1]);
-    echo(o, sr, 0.11, 0.35, 0.3);
-    reverb(o, sr, 0.9, 0.3, 1.1);
-  });
-  return finish(out, sr, 25);
-}
-
-function railCharge(sr: number, rng: Rng): Float32Array {
-  const dur = 1.4;
-  const out = renderWith(dur, sr, (o, n) => {
-    const f = (t: number): number => expSweep(t, 180, 2600, dur);
-    const env = (t: number): number => 0.15 + 0.85 * Math.pow(t / dur, 1.8);
-    osc(o, sr, 'sine', f, (t) => 0.9 * env(t) * (0.85 + 0.15 * Math.sin(t * 46)));
-    osc(o, sr, 'triangle', (t) => f(t) * 2.005, (t) => 0.3 * env(t));
-    const s = noiseBP(n, rng, sr, 5000, 3);
-    addNoise(o, sr, s, (t) => 0.12 * env(t));
-  });
-  return finish(out, sr, 14);
-}
-
-function railReady(sr: number): Float32Array {
-  const out = alloc(sr, 0.26);
-  osc(out, sr, 'sine', 1320, (t) => 0.8 * envAD(t, 0.002, 0.05), { dur: 0.15 });
-  osc(out, sr, 'sine', 1980, (t) => 0.8 * envAD(t, 0.002, 0.08), { start: 0.07, dur: 0.19 });
-  osc(out, sr, 'triangle', 3960, (t) => 0.2 * envExp(t, 0.03), { start: 0.07, dur: 0.12 });
-  return finish(out, sr);
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Impacts and weapon handling
-
-function impactMetal(sr: number, rng: Rng, v: number): Float32Array {
-  const f = (1900 + v * 520) * rng.range(0.94, 1.06);
-  const out = renderWith(0.28, sr, (o, n) => {
-    addNoise(o, sr, noiseHP(Math.ceil(0.015 * sr) + 2, rng, sr, 3000), (t) => 1.0 * envExp(t, 0.0018), 0, 0.015);
-    addNoise(o, sr, noiseBP(Math.ceil(0.08 * sr) + 2, rng, sr, f, 1.5), (t) => 0.6 * envExp(t, 0.012), 0, 0.08);
-    ping(o, sr, f * 0.55, 0.045, 0.35, 0, [1, 2.76, 5.4]);
-    osc(o, sr, 'sine', (t) => expSweep(t, 260, 120, 0.03), (t) => 0.5 * envExp(t, 0.02), { dur: 0.08 });
-  });
-  return finish(out, sr);
-}
-
-function impactEnergy(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(0.3, sr, (o, n) => {
-    addNoise(o, sr, noiseHP(Math.ceil(0.02 * sr) + 2, rng, sr, 3500), (t) => 0.9 * envExp(t, 0.003), 0, 0.02);
-    osc(o, sr, 'sine', (t) => expSweep(t, 1900, 420, 0.1), (t) => 0.8 * envExp(t, 0.035), { dur: 0.2 });
-    addNoise(o, sr, crackle(sr, n, rng, 900, (t) => 0.7 * envExp(t, 0.06)), 1, 0, 0.2);
-    osc(o, sr, 'square', (t) => expSweep(t, 2600, 900, 0.07), (t) => 0.2 * envExp(t, 0.02), { dur: 0.1 });
-    reverb(o, sr, 0.2, 0.1, 0.5);
-  });
-  return finish(out, sr);
-}
+// Weapon handling
 
 function ricochet(sr: number, rng: Rng, v: number): Float32Array {
   const j = jitter(rng, v, 0.15);
@@ -381,40 +125,6 @@ function reloadEnd(sr: number, rng: Rng): Float32Array {
 // ---------------------------------------------------------------------------------------------------------------
 // Movement
 
-function footstepMetal(sr: number, rng: Rng, v: number): Float32Array {
-  const j = 1 + (v - 1.5) * 0.06 + rng.range(-0.03, 0.03);
-  const out = renderWith(0.26, sr, (o, n) => {
-    osc(o, sr, 'sine', (t) => expSweep(t, 150 * j, 70, 0.04), (t) => 1.1 * envAD(t, 0.001, 0.035), { dur: 0.15 });
-    addNoise(o, sr, noiseBP(Math.ceil(0.12 * sr) + 2, rng, sr, 650 * j, 1.8), (t) => 0.8 * envExp(t, 0.02), 0, 0.12);
-    addNoise(o, sr, noiseHP(Math.ceil(0.012 * sr) + 2, rng, sr, 2500), (t) => 0.5 * envExp(t, 0.0025), 0, 0.012);
-    ping(o, sr, 1050 * j, 0.05, 0.28, 0, [1, 2.76, 5.4]);
-  });
-  return finish(out, sr);
-}
-
-function footstepGrate(sr: number, rng: Rng, v: number): Float32Array {
-  const j = 1 + (v - 1.5) * 0.08 + rng.range(-0.04, 0.04);
-  const out = renderWith(0.3, sr, (o, n) => {
-    osc(o, sr, 'sine', (t) => expSweep(t, 130 * j, 65, 0.04), (t) => 0.9 * envAD(t, 0.001, 0.03), { dur: 0.12 });
-    addNoise(o, sr, noiseHP(Math.ceil(0.02 * sr) + 2, rng, sr, 2800), (t) => 0.7 * envExp(t, 0.003), 0, 0.02);
-    // rattle: grate bars ringing
-    ping(o, sr, 1850 * j, 0.06, 0.32, 0, [1, 1.62, 2.76, 3.9]);
-    ping(o, sr, 2650 * j, 0.045, 0.22, 0.012, [1, 2.2]);
-    addNoise(o, sr, noiseBP(Math.ceil(0.12 * sr) + 2, rng, sr, 4200, 2.5), (t) => 0.3 * envExp(t, 0.03), 0.01, 0.12);
-  });
-  return finish(out, sr);
-}
-
-function footstepConcrete(sr: number, rng: Rng, v: number): Float32Array {
-  const j = 1 + (v - 1.5) * 0.06 + rng.range(-0.03, 0.03);
-  const out = renderWith(0.22, sr, (o, n) => {
-    osc(o, sr, 'sine', (t) => expSweep(t, 110 * j, 55, 0.04), (t) => 0.8 * envAD(t, 0.001, 0.03), { dur: 0.12 });
-    addNoise(o, sr, noiseLP(Math.ceil(0.1 * sr) + 2, rng, sr, 1400 * j), (t) => 1.5 * envExp(t, 0.02), 0, 0.1);
-    addNoise(o, sr, noiseBP(Math.ceil(0.03 * sr) + 2, rng, sr, 2600, 1.0), (t) => 0.6 * envExp(t, 0.006), 0, 0.03); // grit
-  });
-  return finish(out, sr);
-}
-
 function jump(sr: number, rng: Rng): Float32Array {
   const out = renderWith(0.28, sr, (o, n) => {
     const s = whiteNoise(n, rng);
@@ -426,112 +136,8 @@ function jump(sr: number, rng: Rng): Float32Array {
   return finish(out, sr);
 }
 
-function land(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(0.34, sr, (o, n) => {
-    osc(o, sr, 'sine', (t) => expSweep(t, 120, 42, 0.12), (t) => 0.9 * envAD(t, 0.002, 0.08), { dur: 0.3 });
-    addNoise(o, sr, noiseLP(Math.ceil(0.2 * sr) + 2, rng, sr, 1500), (t) => 1.4 * envExp(t, 0.04), 0, 0.2);
-    addNoise(o, sr, noiseBP(Math.ceil(0.08 * sr) + 2, rng, sr, 800, 1.5), (t) => 0.9 * envExp(t, 0.015), 0, 0.08);
-    ping(o, sr, 520, 0.04, 0.2, 0, [1, 2.76]);
-  });
-  return finish(out, sr);
-}
-
-function jumppad(sr: number, rng: Rng): Float32Array {
-  const dur = 0.85;
-  const out = renderWith(dur, sr, (o, n) => {
-    // spring boing
-    osc(o, sr, 'sine', (t) => 85 + 20 * Math.sin(t * 38), (t) => 1.1 * envAD(t, 0.002, 0.12), { dur: 0.45 });
-    // upward whoosh
-    const w = whiteNoise(n, rng);
-    biquadSweep(w, 'bandpass', sr, 250, 3600, 0.5, 1.2);
-    addNoise(o, sr, w, (t) => 1.0 * adsr(t, 0.04, 0.2, 0.55, 0.25, 0.45), 0.02);
-    // rising synth sweep + shimmer
-    osc(o, sr, 'saw', (t) => expSweep(t, 180, 1500, 0.5), (t) => 0.3 * adsr(t, 0.03, 0.2, 0.5, 0.2, 0.4), { start: 0.03, dur: 0.7 });
-    osc(o, sr, 'sine', (t) => expSweep(t, 540, 4500, 0.5), (t) => 0.25 * adsr(t, 0.03, 0.15, 0.5, 0.25, 0.4), { start: 0.05, dur: 0.75 });
-    biquad(o, 'lowpass', sr, 9000, 0.7);
-    reverb(o, sr, 0.5, 0.2, 0.9);
-  });
-  return finish(out, sr, 20);
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Pickups
-
-function pickupHealth(sr: number): Float32Array {
-  const out = alloc(sr, 0.55);
-  const notes = [523.25, 659.25, 783.99, 1046.5];
-  for (let i = 0; i < notes.length; i++) bell(out, sr, notes[i]!, i * 0.055, 0.11, 0.8);
-  reverb(out, sr, 0.35, 0.15, 0.7);
-  return finish(out, sr, 14);
-}
-
-function pickupMega(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(1.2, sr, (o, n) => {
-    // power chord pad: detuned saws on A major-ish stack, filtered opening
-    const chord = alloc(sr, 1.2);
-    for (const f of [110, 164.8, 220, 277.2, 329.6]) {
-      osc(chord, sr, 'saw', f * 0.997, 0.25, {});
-      osc(chord, sr, 'saw', f * 1.003, 0.25, {});
-    }
-    biquadSweep(chord, 'lowpass', sr, 400, 5200, 0.55, 0.9);
-    applyEnv(chord, sr, (t) => adsr(t, 0.02, 0.15, 0.6, 0.5, 0.65));
-    mixInto(o, chord, 0.5);
-    // rising arpeggio
-    const notes = [440, 554.4, 659.25, 880, 1108.7];
-    for (let i = 0; i < notes.length; i++) bell(o, sr, notes[i]!, 0.04 + i * 0.07, 0.2, 0.7);
-    addNoise(o, sr, noiseHP(Math.ceil(0.5 * sr) + 2, rng, sr, 5000), (t) => 0.2 * envExp(t, 0.15), 0.3, 0.5);
-    osc(o, sr, 'sine', (t) => expSweep(t, 90, 55, 0.2), (t) => 0.8 * envExp(t, 0.15), { dur: 0.5 });
-    reverb(o, sr, 0.8, 0.3, 1.0);
-  });
-  return finish(out, sr, 40);
-}
-
-function pickupArmor(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(0.6, sr, (o, n) => {
-    ping(o, sr, 880, 0.2, 0.7, 0, [1, 2.76, 5.4, 8.9]);
-    ping(o, sr, 1320, 0.14, 0.45, 0.075, [1, 2.76, 5.4]);
-    osc(o, sr, 'sine', (t) => expSweep(t, 180, 90, 0.08), (t) => 0.9 * envExp(t, 0.06), { dur: 0.2 });
-    addNoise(o, sr, noiseHP(Math.ceil(0.02 * sr) + 2, rng, sr, 3500), (t) => 0.4 * envExp(t, 0.004), 0, 0.02);
-    reverb(o, sr, 0.4, 0.15, 0.7);
-  });
-  return finish(out, sr, 20);
-}
-
-function pickupShard(sr: number): Float32Array {
-  const out = alloc(sr, 0.22);
-  ping(out, sr, 2100, 0.06, 0.8, 0, [1, 2.76, 5.4]);
-  osc(out, sr, 'sine', 3150, (t) => 0.3 * envExp(t, 0.03), { start: 0.04, dur: 0.15 });
-  return finish(out, sr, 10);
-}
-
-function pickupWeapon(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(0.7, sr, (o, n) => {
-    // heavy mechanical clack
-    osc(o, sr, 'sine', (t) => expSweep(t, 200, 70, 0.06), (t) => 1.3 * envAD(t, 0.001, 0.06), { dur: 0.25 });
-    addNoise(o, sr, noiseBP(Math.ceil(0.07 * sr) + 2, rng, sr, 1400, 2.0), (t) => 0.9 * envExp(t, 0.012), 0, 0.07);
-    addNoise(o, sr, noiseHP(Math.ceil(0.012 * sr) + 2, rng, sr, 3000), (t) => 0.7 * envExp(t, 0.003), 0.07, 0.012); // lock click
-    ping(o, sr, 760, 0.05, 0.3, 0.07, [1, 2.76, 5.4]);
-    // power-up rise
-    osc(o, sr, 'saw', (t) => expSweep(t, 220, 880, 0.3), (t) => 0.25 * adsr(t, 0.02, 0.1, 0.5, 0.18, 0.28), { start: 0.12, dur: 0.55 });
-    bell(o, sr, 1174.7, 0.3, 0.15, 0.6);
-    biquad(o, 'lowpass', sr, 8000, 0.7);
-    reverb(o, sr, 0.4, 0.15, 0.8);
-  });
-  return finish(out, sr, 18);
-}
-
-function pickupAmmo(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(0.36, sr, (o, n) => {
-    for (let i = 0; i < 2; i++) {
-      const s = i * 0.085;
-      addNoise(o, sr, noiseHP(Math.ceil(0.01 * sr) + 2, rng, sr, 2500), (t) => 0.8 * envExp(t, 0.002), s, 0.01);
-      addNoise(o, sr, noiseBP(Math.ceil(0.06 * sr) + 2, rng, sr, 1800 + i * 500, 2), (t) => 0.5 * envExp(t, 0.012), s, 0.06);
-      ping(o, sr, 1300 + i * 380, 0.035, 0.5, s, [1, 2.76, 5.4]);
-      osc(o, sr, 'sine', (t) => expSweep(t, 260, 130, 0.03), (t) => 0.6 * envExp(t, 0.02), { start: s, dur: 0.08 });
-    }
-  });
-  return finish(out, sr);
-}
 
 function itemRespawn(sr: number, rng: Rng): Float32Array {
   const out = renderWith(0.6, sr, (o, n) => {
@@ -548,58 +154,6 @@ function itemRespawn(sr: number, rng: Rng): Float32Array {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Player feedback
-
-function hitMarker(sr: number): Float32Array {
-  const out = alloc(sr, 0.09);
-  osc(out, sr, 'sine', 2350, (t) => 0.9 * envAD(t, 0.0008, 0.016), { dur: 0.08 });
-  osc(out, sr, 'square', 3500, (t) => 0.25 * envExp(t, 0.008), { dur: 0.05 });
-  osc(out, sr, 'sine', 1175, (t) => 0.4 * envExp(t, 0.02), { dur: 0.06 });
-  return finish(out, sr, 8);
-}
-
-function killConfirm(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(0.45, sr, (o, n) => {
-    bell(o, sr, 1568, 0, 0.07, 0.9);
-    bell(o, sr, 2349.3, 0.075, 0.13, 0.95);
-    osc(o, sr, 'square', 784, (t) => 0.22 * envExp(t, 0.05), { dur: 0.18 });
-    osc(o, sr, 'sine', (t) => expSweep(t, 140, 60, 0.1), (t) => 0.9 * envExp(t, 0.07), { dur: 0.25 });
-    addNoise(o, sr, noiseHP(Math.ceil(0.02 * sr) + 2, rng, sr, 3500), (t) => 0.4 * envExp(t, 0.004), 0, 0.02);
-    echo(o, sr, 0.06, 0.3, 0.3);
-  });
-  return finish(out, sr, 20);
-}
-
-function hurt(sr: number, rng: Rng, v: number): Float32Array {
-  const j = jitter(rng, v, 0.1);
-  const out = renderWith(0.4, sr, (o, n) => {
-    osc(o, sr, 'sine', (t) => expSweep(t, 190 * j, 60, 0.12), (t) => 0.7 * envAD(t, 0.002, 0.1), { dur: 0.3 });
-    const s = whiteNoise(n, rng);
-    biquadSweep(s, 'bandpass', sr, 2600, 600, 0.25, 1.3);
-    addNoise(o, sr, s, (t) => 1.3 * envAD(t, 0.002, 0.09));
-    addNoise(o, sr, crackle(sr, n, rng, 700, (t) => 0.5 * envExp(t, 0.1)), 1, 0, 0.3);
-    osc(o, sr, 'saw', (t) => 330 * j * (1 - 0.4 * Math.min(1, t * 5)), (t) => 0.25 * envExp(t, 0.06), { dur: 0.3 });
-    drive(o, 1.6);
-    biquad(o, 'lowpass', sr, 5000, 0.7);
-  });
-  return finish(out, sr, 25);
-}
-
-function deathBot(sr: number, rng: Rng): Float32Array {
-  const out = renderWith(0.9, sr, (o, n) => {
-    // electric fizzle + falling servo + pop
-    const s = whiteNoise(n, rng);
-    biquadSweep(s, 'bandpass', sr, 3800, 500, 0.7, 1.4);
-    addNoise(o, sr, s, (t) => 0.9 * envAD(t, 0.005, 0.22));
-    osc(o, sr, 'saw', (t) => expSweep(t, 520, 45, 0.7), (t) => 0.5 * envAD(t, 0.005, 0.25), { dur: 0.8 });
-    osc(o, sr, 'sine', (t) => expSweep(t, 140, 35, 0.3), (t) => 1.3 * envAD(t, 0.002, 0.15), { start: 0.02, dur: 0.5 });
-    addNoise(o, sr, crackle(sr, n, rng, 600, (t) => 0.8 * envExp(t, 0.25)), 1, 0, 0.7);
-    addNoise(o, sr, noiseHP(Math.ceil(0.06 * sr) + 2, rng, sr, 1800), (t) => 0.8 * envExp(t, 0.01), 0, 0.06);
-    drive(o, 1.5);
-    bitCrush(o, 7, 2);
-    reverb(o, sr, 0.5, 0.25, 0.9);
-  });
-  return finish(out, sr, 30);
-}
 
 function respawn(sr: number, rng: Rng): Float32Array {
   const dur = 0.7;
@@ -692,102 +246,7 @@ const AMB_SR = 16000;
 const AMB_LOOP = 8;
 const AMB_XF = 1.2;
 
-function ambienceFrame(sr: number, build: (buf: Float32Array, n: number) => void): Float32Array {
-  const total = alloc(sr, AMB_LOOP + AMB_XF);
-  build(total, total.length);
-  dcBlock(total, sr); // before the crossfade: the filter's start-up transient lands in the faded-out head
-  return normalize(makeLoop(total, Math.round(AMB_XF * sr)), LEVEL_DB);
-}
-
-/** out += noise * gain * curve (curve per sample). */
-function addShaped(out: Float32Array, noise: Float32Array, gain: number, curve: Float32Array): void {
-  const n = Math.min(out.length, noise.length, curve.length);
-  for (let i = 0; i < n; i++) out[i] = out[i]! + noise[i]! * gain * curve[i]!;
-}
-
-function ambienceFoundry(sr: number, rng: Rng): Float32Array {
-  return ambienceFrame(sr, (o, n) => {
-    const drift = smoothRandom(n, sr, 0.35, rng);
-    // deep furnace rumble + body
-    const rumble = pinkNoise(n, rng);
-    biquad(rumble, 'lowpass', sr, 320, 0.8);
-    addShaped(o, rumble, 2.0, mapCurve(drift, 0.8, 0.2));
-    const mids = pinkNoise(n, rng);
-    biquad(mids, 'bandpass', sr, 750, 0.6);
-    addShaped(o, mids, 0.55, mapCurve(drift, 0.6, 0.4, Math.round(n / 2)));
-    // machinery drone (integer cycles per loop) with slow tremolo
-    osc(o, sr, 'saw', 55, lfo(n, sr, 0.5, 0.8, 0.2, 0)); // 440 cycles; tremolo 4 cycles
-    osc(o, sr, 'saw', 82.5, lfo(n, sr, 0.5, 0.45, 0.1, 1.3)); // 660 cycles
-    // piston thumps every 2 s
-    for (let i = 0; i < 5; i++) {
-      const st = i * 2 + 0.3;
-      osc(o, sr, 'sine', (t) => expSweep(t, 70, 32, 0.15), (t) => 0.9 * envAD(t, 0.004, 0.12), { start: st, dur: 0.6 });
-      osc(o, sr, 'sine', (t) => expSweep(t, 120, 55, 0.1), (t) => 0.2 * envExp(t, 0.05), { start: st + 1, dur: 0.3 });
-    }
-    // steam hisses and distant clanks
-    for (const st of [1.2, 3.9, 6.1]) {
-      const hiss = noiseBP(Math.ceil(2.2 * sr) + 2, rng, sr, 2600 + rng.range(-400, 400), 0.6);
-      addNoise(o, sr, hiss, (t) => 0.22 * adsr(t, 0.3, 0.4, 0.5, 0.7, 0.9), st, 2.2);
-    }
-    for (const st of [2.6, 7.0]) ping(o, sr, 520 + rng.range(-40, 40), 0.25, 0.09, st, [1, 2.76, 5.4]);
-    // faint crackle of the slag
-    addNoise(o, sr, crackle(sr, n, rng, 18, () => 0.5), 0.5);
-    biquad(o, 'lowpass', sr, 3500, 0.7);
-  });
-}
-
-function ambienceReactor(sr: number, rng: Rng): Float32Array {
-  return ambienceFrame(sr, (o, n) => {
-    // cold electrical hum: 50 Hz multiples with a slow beat
-    osc(o, sr, 'sine', 100, 0.55);
-    osc(o, sr, 'sine', 100.5, 0.25);
-    osc(o, sr, 'sine', 150, 0.28);
-    osc(o, sr, 'sine', 250, 0.1);
-    osc(o, sr, 'triangle', 50, 0.35);
-    // reactor heartbeat pulse every 2 s
-    for (let i = 0; i < 5; i++) {
-      osc(o, sr, 'sine', (t) => expSweep(t, 62, 40, 0.5), (t) => 0.9 * adsr(t, 0.12, 0.25, 0.3, 0.4, 0.5), { start: i * 2, dur: 1.0 });
-    }
-    // cold air through vents
-    const air = pinkNoise(n, rng);
-    biquad(air, 'bandpass', sr, 2200, 0.5);
-    addShaped(o, air, 1.2, mapCurve(smoothRandom(n, sr, 0.25, rng), 0.5, 0.5));
-    // crystalline sparkles
-    for (const [st, f] of [[1.9, 2637], [4.6, 3136], [6.9, 2093]] as const) {
-      const sp = alloc(sr, 1.6);
-      osc(sp, sr, 'sine', f, (t) => 0.5 * envAD(t, 0.002, 0.18));
-      osc(sp, sr, 'sine', f * 1.5, (t) => 0.2 * envAD(t, 0.002, 0.12));
-      echo(sp, sr, 0.23, 0.45, 0.5);
-      mixInto(o, sp, 0.35, Math.round(st * sr));
-    }
-    biquad(o, 'lowpass', sr, 6500, 0.7);
-  });
-}
-
-function ambienceSpire(sr: number, rng: Rng): Float32Array {
-  return ambienceFrame(sr, (o, n) => {
-    // void wind: pink noise through a slowly wandering band
-    const wind = pinkNoise(n, rng);
-    const cut = smoothRandom(n, sr, 0.18, rng);
-    biquadFn(wind, 'bandpass', sr, (t) => 520 * Math.pow(2, 1.3 * cut[Math.min(n - 1, Math.round(t * sr))]!), 0.8);
-    const gust = smoothRandom(n, sr, 0.3, rng);
-    addShaped(o, wind, 2.4, mapCurve(gust, 0.55, 0.45));
-    // thin high air
-    const hi = noiseHP(n, rng, sr, 3000);
-    lowpass1(hi, sr, 6500);
-    addShaped(o, hi, 0.1, mapCurve(gust, 0.5, 0.5, Math.round(n * 0.3)));
-    // deep void drone: integer cycles per loop
-    osc(o, sr, 'sine', 40, 0.4);
-    osc(o, sr, 'sine', 60, 0.2);
-    osc(o, sr, 'sine', 40.25, 0.15);
-    // ghostly whistle with vibrato (slow amplitude swell)
-    const sw1 = lfo(n, sr, 0.25, 0.5, 0.5);
-    const sw2 = lfo(n, sr, 0.375, 0.5, 0.5, 1);
-    for (let i = 0; i < n; i++) { sw1[i] = 0.035 * sw1[i]! * sw1[i]!; sw2[i] = 0.02 * sw2[i]! * sw2[i]!; }
-    osc(o, sr, 'sine', (t) => 880 * (1 + 0.004 * Math.sin(t * 2 * Math.PI * 5)), sw1);
-    osc(o, sr, 'sine', (t) => 1320 * (1 + 0.004 * Math.sin(t * 2 * Math.PI * 4.5)), sw2);
-  });
-}
+const ambienceFrame = (sr: number, build: (buf: Float32Array, n: number) => void): Float32Array => loopOf(sr, AMB_LOOP, AMB_XF, build);
 
 function ambienceTemple(sr: number, rng: Rng): Float32Array {
   return ambienceFrame(sr, (o, n) => {
@@ -959,58 +418,97 @@ function ambienceLobby(sr: number, rng: Rng): Float32Array {
 // ---------------------------------------------------------------------------------------------------------------
 // Table
 
+type Render = Recipe['render'];
+function bed(render: Render, gain: number): Recipe {
+  return { duration: AMB_LOOP, variants: 1, render, loop: true, sampleRate: AMB_SR, gain };
+}
+/** Placed loop of an arena. Below every other priority: a machine never costs a fighter a voice. */
+function machine(render: Render, gain: number): Recipe {
+  return { duration: arena.MACHINE_S, variants: 1, render, loop: true, sampleRate: arena.ARENA_SR, gain, priority: 8, ref: 3, maxVoices: 2 };
+}
+function event(render: Render, duration: number, gain: number): Recipe {
+  return { duration, variants: 2, render, sampleRate: arena.ARENA_SR, gain, priority: 8, ref: 5, maxVoices: 1 };
+}
+
+/** `priority` decides who gets a voice, `gain` how loud it is. Both follow the tiers in src/audio/mix.ts. */
 export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
-  pulse_fire: { duration: 0.24, variants: 3, render: pulseFire, gain: 0.55, priority: 70, ref: 2.5, maxVoices: 8 },
-  shotgun_fire: { duration: 1.0, variants: 1, render: shotgunFire, gain: 0.95, priority: 75, ref: 4, maxVoices: 4 },
-  shotgun_pump: { duration: 0.42, variants: 1, render: shotgunPump, gain: 0.6, priority: 60, ref: 2, maxVoices: 3 },
-  plasma_fire: { duration: 0.34, variants: 2, render: plasmaFire, gain: 0.6, priority: 70, ref: 2.5, maxVoices: 8 },
-  plasma_impact: { duration: 0.34, variants: 1, render: plasmaImpact, gain: 0.6, priority: 50, ref: 2.5, maxVoices: 6 },
-  rocket_fire: { duration: 0.95, variants: 1, render: rocketFire, gain: 0.9, priority: 75, ref: 4, maxVoices: 4 },
-  rocket_flight: { duration: 0.6, variants: 1, render: rocketFlight, loop: true, gain: 0.4, priority: 65, ref: 3, maxVoices: 4 },
-  explosion: { duration: 1.8, variants: 2, render: explosion, gain: 1.0, priority: 80, ref: 6, maxVoices: 4 },
-  rail_fire: { duration: 1.0, variants: 1, render: railFire, gain: 0.9, priority: 75, ref: 4, maxVoices: 3 },
-  rail_charge: { duration: 1.4, variants: 1, render: railCharge, gain: 0.3, priority: 60, ref: 2, maxVoices: 1 },
-  rail_ready: { duration: 0.26, variants: 1, render: railReady, gain: 0.45, priority: 60, ref: 2, maxVoices: 2 },
-  impact_metal: { duration: 0.28, variants: 3, render: impactMetal, gain: 0.4, priority: 50, ref: 1.5, maxVoices: 6 },
-  impact_energy: { duration: 0.3, variants: 1, render: impactEnergy, gain: 0.4, priority: 50, ref: 1.5, maxVoices: 6 },
-  ricochet: { duration: 0.45, variants: 2, render: ricochet, gain: 0.3, priority: 45, ref: 1.5, maxVoices: 3 },
-  weapon_switch: { duration: 0.17, variants: 1, render: weaponSwitch, gain: 0.45, priority: 60, ref: 1.5, maxVoices: 2 },
-  weapon_raise: { duration: 0.22, variants: 1, render: weaponRaise, gain: 0.55, priority: 60, ref: 1.5, maxVoices: 2 },
-  dry_fire: { duration: 0.13, variants: 1, render: dryFire, gain: 0.45, priority: 60, ref: 1.5, maxVoices: 2 },
-  reload_start: { duration: 0.32, variants: 1, render: reloadStart, gain: 0.45, priority: 55, ref: 1.5, maxVoices: 3 },
-  reload_end: { duration: 0.34, variants: 1, render: reloadEnd, gain: 0.55, priority: 55, ref: 1.5, maxVoices: 3 },
-  footstep_metal: { duration: 0.26, variants: 4, render: footstepMetal, gain: 0.4, priority: 20, ref: 1.5, maxVoices: 6 },
-  footstep_grate: { duration: 0.3, variants: 4, render: footstepGrate, gain: 0.4, priority: 20, ref: 1.5, maxVoices: 6 },
-  footstep_concrete: { duration: 0.22, variants: 4, render: footstepConcrete, gain: 0.34, priority: 20, ref: 1.5, maxVoices: 6 },
-  jump: { duration: 0.28, variants: 1, render: jump, gain: 0.4, priority: 30, ref: 1.5, maxVoices: 3 },
-  land: { duration: 0.34, variants: 1, render: land, gain: 0.45, priority: 30, ref: 1.5, maxVoices: 3 },
-  jumppad: { duration: 0.85, variants: 1, render: jumppad, gain: 0.5, priority: 40, ref: 4, maxVoices: 3 },
-  pickup_health: { duration: 0.55, variants: 1, render: pickupHealth, gain: 0.55, priority: 40, ref: 3, maxVoices: 3 },
-  pickup_mega: { duration: 1.2, variants: 1, render: pickupMega, gain: 0.7, priority: 45, ref: 6, maxVoices: 2 },
-  pickup_armor: { duration: 0.6, variants: 1, render: pickupArmor, gain: 0.6, priority: 40, ref: 3, maxVoices: 3 },
-  pickup_shard: { duration: 0.22, variants: 1, render: pickupShard, gain: 0.45, priority: 40, ref: 2, maxVoices: 3 },
-  pickup_weapon: { duration: 0.7, variants: 1, render: pickupWeapon, gain: 0.65, priority: 45, ref: 4, maxVoices: 3 },
-  pickup_ammo: { duration: 0.36, variants: 1, render: pickupAmmo, gain: 0.5, priority: 40, ref: 3, maxVoices: 3 },
-  item_respawn: { duration: 0.6, variants: 1, render: itemRespawn, gain: 0.4, priority: 30, ref: 4, maxVoices: 3 },
-  hit_marker: { duration: 0.09, variants: 1, render: hitMarker, gain: 0.5, priority: 90, maxVoices: 2 },
-  kill_confirm: { duration: 0.45, variants: 1, render: killConfirm, gain: 0.7, priority: 90, maxVoices: 2 },
-  hurt: { duration: 0.4, variants: 2, render: hurt, gain: 0.5, priority: 90, maxVoices: 2 },
-  death_bot: { duration: 0.9, variants: 1, render: deathBot, gain: 0.5, priority: 60, ref: 3, maxVoices: 4 },
-  respawn: { duration: 0.7, variants: 1, render: respawn, gain: 0.55, priority: 55, ref: 4, maxVoices: 3 },
+  pulse_fire: { duration: 0.2, variants: 3, render: gun.pulseFire, gain: 0.63, priority: 70, ref: 2.5, maxVoices: 8 },
+  shotgun_fire: { duration: 0.82, variants: 2, render: gun.shotgunFire, gain: 0.6, priority: 75, ref: 4, maxVoices: 4 },
+  shotgun_pump: { duration: 0.42, variants: 1, render: gun.shotgunPump, gain: 0.94, priority: 60, ref: 2, maxVoices: 3 },
+  plasma_fire: { duration: 0.3, variants: 2, render: gun.plasmaFire, gain: 0.71, priority: 70, ref: 2.5, maxVoices: 8 },
+  plasma_impact: { duration: 0.32, variants: 1, render: gun.plasmaImpact, gain: 0.48, priority: 50, ref: 2.5, maxVoices: 4 },
+  rocket_fire: { duration: 0.95, variants: 2, render: gun.rocketFire, gain: 0.76, priority: 76, ref: 4, maxVoices: 4 },
+  rocket_flight: { duration: 0.6, variants: 1, render: gun.rocketFlight, loop: true, gain: 0.46, priority: 72, ref: 3, maxVoices: 4 },
+  explosion: { duration: 1.5, variants: 2, render: gun.explosion, gain: 0.73, priority: 80, ref: 6, maxVoices: 4 },
+  explosion_near: { duration: 1.6, variants: 1, render: gun.explosionNear, gain: 0.79, priority: 80, ref: 6, maxVoices: 4 },
+  explosion_far: { duration: 1.7, variants: 1, render: gun.explosionFar, gain: 0.78, priority: 80, ref: 6, maxVoices: 4 },
+  rail_fire: { duration: 0.8, variants: 2, render: gun.railFire, gain: 0.94, priority: 76, ref: 4, maxVoices: 3 },
+  rail_charge: { duration: gun.RAIL_CHARGE_S, variants: 1, render: gun.railCharge, gain: 0.24, priority: 60, ref: 2, maxVoices: 1 },
+  rail_ready: { duration: 0.24, variants: 1, render: gun.railReady, gain: 0.54, priority: 60, ref: 2, maxVoices: 2 },
+  impact_metal: { duration: 0.24, variants: 3, render: hit.impactMetal, gain: 0.32, priority: 40, ref: 1.5, maxVoices: 6 },
+  impact_ceramic: { duration: 0.17, variants: 3, render: hit.impactCeramic, gain: 0.46, priority: 40, ref: 1.5, maxVoices: 6 },
+  impact_stone: { duration: 0.2, variants: 2, render: hit.impactStone, gain: 0.4, priority: 40, ref: 1.5, maxVoices: 6 },
+  impact_wood: { duration: 0.18, variants: 2, render: hit.impactWood, gain: 0.5, priority: 40, ref: 1.5, maxVoices: 6 },
+  impact_energy: { duration: 0.28, variants: 1, render: hit.impactEnergy, gain: 0.39, priority: 45, ref: 1.5, maxVoices: 4 },
+  impact_armor: { duration: 0.2, variants: 2, render: hit.impactArmor, gain: 0.36, priority: 45, ref: 1.5, maxVoices: 4 },
+  ricochet: { duration: 0.45, variants: 2, render: ricochet, gain: 0.14, priority: 35, ref: 1.5, maxVoices: 2 },
+  weapon_switch: { duration: 0.17, variants: 1, render: weaponSwitch, gain: 0.5, priority: 60, ref: 1.5, maxVoices: 2 },
+  weapon_raise: { duration: 0.22, variants: 1, render: weaponRaise, gain: 0.49, priority: 60, ref: 1.5, maxVoices: 2 },
+  dry_fire: { duration: 0.13, variants: 1, render: dryFire, gain: 0.91, priority: 60, ref: 1.5, maxVoices: 2 },
+  reload_start: { duration: 0.32, variants: 1, render: reloadStart, gain: 0.75, priority: 50, ref: 1.5, maxVoices: 3 },
+  reload_end: { duration: 0.34, variants: 1, render: reloadEnd, gain: 0.47, priority: 50, ref: 1.5, maxVoices: 3 },
+  footstep_metal: { duration: 0.24, variants: 4, render: hit.footstepMetal, gain: 0.49, priority: 20, ref: 1.5, maxVoices: 6 },
+  footstep_grate: { duration: 0.28, variants: 4, render: hit.footstepGrate, gain: 0.46, priority: 20, ref: 1.5, maxVoices: 6 },
+  footstep_concrete: { duration: 0.2, variants: 4, render: hit.footstepConcrete, gain: 0.41, priority: 20, ref: 1.5, maxVoices: 6 },
+  footstep_ceramic: { duration: 0.18, variants: 4, render: hit.footstepCeramic, gain: 0.56, priority: 20, ref: 1.5, maxVoices: 6 },
+  footstep_wood: { duration: 0.22, variants: 4, render: hit.footstepWood, gain: 0.42, priority: 20, ref: 1.5, maxVoices: 6 },
+  jump: { duration: 0.28, variants: 1, render: jump, gain: 0.24, priority: 25, ref: 1.5, maxVoices: 3 },
+  land: { duration: 0.34, variants: 1, render: hit.landMetal, gain: 0.44, priority: 35, ref: 1.5, maxVoices: 3 },
+  land_grate: { duration: 0.34, variants: 1, render: hit.landGrate, gain: 0.45, priority: 35, ref: 1.5, maxVoices: 3 },
+  land_stone: { duration: 0.34, variants: 1, render: hit.landStone, gain: 0.43, priority: 35, ref: 1.5, maxVoices: 3 },
+  jumppad: { duration: 0.8, variants: 1, render: hit.jumppad, gain: 0.48, priority: 42, ref: 4, maxVoices: 3 },
+  pickup_health: { duration: 0.46, variants: 1, render: hit.pickupHealth, gain: 0.41, priority: 40, ref: 3, maxVoices: 3 },
+  pickup_mega: { duration: 1.15, variants: 1, render: hit.pickupMega, gain: 0.59, priority: 50, ref: 6, maxVoices: 2 },
+  pickup_armor: { duration: 0.52, variants: 2, render: hit.pickupArmor, gain: 0.57, priority: 40, ref: 3, maxVoices: 3 },
+  pickup_shard: { duration: 0.2, variants: 1, render: hit.pickupShard, gain: 0.36, priority: 30, ref: 2, maxVoices: 3 },
+  pickup_weapon: { duration: 0.6, variants: 4, render: hit.pickupWeapon, gain: 0.5, priority: 45, ref: 4, maxVoices: 3 },
+  pickup_ammo: { duration: 0.28, variants: 5, render: hit.pickupAmmo, gain: 0.42, priority: 30, ref: 3, maxVoices: 3 },
+  item_respawn: { duration: 0.6, variants: 1, render: itemRespawn, gain: 0.29, priority: 30, ref: 4, maxVoices: 3 },
+  hit_marker: { duration: 0.085, variants: 1, render: hit.hitMarker, gain: 0.63, priority: 90, maxVoices: 2 },
+  hit_armor: { duration: 0.11, variants: 1, render: hit.hitArmor, gain: 0.92, priority: 90, maxVoices: 2 },
+  kill_confirm: { duration: 0.46, variants: 1, render: hit.killConfirm, gain: 0.66, priority: 90, maxVoices: 2 },
+  hurt: { duration: 0.32, variants: 2, render: hit.hurt, gain: 0.52, priority: 90, maxVoices: 2 },
+  hurt_armor: { duration: 0.32, variants: 2, render: hit.hurtArmor, gain: 0.55, priority: 90, maxVoices: 2 },
+  death_bot: { duration: 0.78, variants: 2, render: hit.deathBot, gain: 0.37, priority: 62, ref: 3, maxVoices: 3 },
+  respawn: { duration: 0.7, variants: 1, render: respawn, gain: 0.37, priority: 48, ref: 4, maxVoices: 3 },
   ui_hover: { duration: 0.07, variants: 1, render: uiHover, gain: 0.35, priority: 50, maxVoices: 2 },
   ui_click: { duration: 0.12, variants: 1, render: uiClick, gain: 0.5, priority: 50, maxVoices: 2 },
   ui_back: { duration: 0.14, variants: 1, render: uiBack, gain: 0.5, priority: 50, maxVoices: 2 },
   countdown_beep: { duration: 0.26, variants: 1, render: countdownBeep, gain: 0.45, priority: 90, maxVoices: 2 },
   match_start: { duration: 1.0, variants: 1, render: matchStart, gain: 0.7, priority: 90, maxVoices: 1 },
   match_end: { duration: 1.6, variants: 1, render: matchEnd, gain: 0.65, priority: 90, maxVoices: 1 },
-  ambience_foundry: { duration: AMB_LOOP, variants: 1, render: ambienceFoundry, loop: true, sampleRate: AMB_SR, gain: 0.7 },
-  ambience_reactor: { duration: AMB_LOOP, variants: 1, render: ambienceReactor, loop: true, sampleRate: AMB_SR, gain: 0.5 },
-  ambience_spire: { duration: AMB_LOOP, variants: 1, render: ambienceSpire, loop: true, sampleRate: AMB_SR, gain: 0.4 },
-  ambience_temple: { duration: AMB_LOOP, variants: 1, render: ambienceTemple, loop: true, sampleRate: AMB_SR, gain: 0.45 },
-  ambience_district: { duration: AMB_LOOP, variants: 1, render: ambienceDistrict, loop: true, sampleRate: AMB_SR, gain: 0.45 },
-  ambience_archive: { duration: AMB_LOOP, variants: 1, render: ambienceArchive, loop: true, sampleRate: AMB_SR, gain: 0.5 },
-  ambience_caravan: { duration: AMB_LOOP, variants: 1, render: ambienceCaravan, loop: true, sampleRate: AMB_SR, gain: 0.5 },
-  ambience_lobby: { duration: AMB_LOOP, variants: 1, render: ambienceLobby, loop: true, sampleRate: AMB_SR, gain: 0.55 },
+  ambience_foundry: bed(arena.bedFoundry, 0.6),
+  ambience_reactor: bed(arena.bedReactor, 0.5),
+  ambience_spire: bed(arena.bedSpire, 0.5),
+  ambience_temple: bed(ambienceTemple, 0.45),
+  ambience_district: bed(ambienceDistrict, 0.45),
+  ambience_archive: bed(ambienceArchive, 0.5),
+  ambience_caravan: bed(ambienceCaravan, 0.5),
+  ambience_lobby: bed(ambienceLobby, 0.55),
+  arena_furnace: machine(arena.furnace, 0.4),
+  arena_slag: machine(arena.slag, 0.4),
+  arena_fan: machine(arena.fan, 0.37),
+  arena_coolant: machine(arena.coolant, 0.42),
+  arena_core: machine(arena.core, 0.35),
+  arena_transformer: machine(arena.transformer, 0.3),
+  arena_coil: machine(arena.coil, 0.24),
+  arena_beam: machine(arena.beam, 0.37),
+  arena_press: event(arena.press, 2.2, 0.43),
+  arena_groan: event(arena.groan, 2.6, 0.37),
+  arena_steam: event(arena.steam, 1.6, 0.27),
+  arena_arc: event(arena.arc, 0.7, 0.8),
+  arena_relay: event(arena.relay, 0.9, 0.85),
+  arena_surge: event(arena.surge, 2.4, 0.38),
 };
 
 export const SFX_IDS: readonly SfxId[] = Object.keys(RECIPES) as SfxId[];

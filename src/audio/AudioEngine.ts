@@ -1,12 +1,21 @@
-// WebAudio engine (ARCHITECTURE §4.17, §10.1): context + buses + compressor/limiter, a 24-voice spatial pool
-// (10 HRTF + 14 equalpower panners) with priority stealing, 6 flat (non-spatial) voices for UI / announcer / own-body
-// feedback, listener updates, follow targets and volume control from Settings.
+// WebAudio engine (ARCHITECTURE §4.17, §10.1): context + buses + dynamics, a 24-voice spatial pool (10 HRTF + 14 equalpower
+// panners) with priority stealing, 6 flat (non-spatial) voices for UI / announcer / own-body feedback, listener updates,
+// follow targets, distance and occlusion filters, and volume control from Settings.
+//
+//   HRTF voices ───────────────┐
+//   panned voices → crossfeed ─┴► sfx bus ► compressor ► voice-over duck ┐
+//   flat voices ─────────────────► sfx / ui / announcer bus ─────────────┼► master ► limiter ► soft clip ► out
+//   Ambience, ArenaSound ► ambience bus ► fight and voice-over duck ─────┘
+//
+// Only the fight is compressed: a rocket no longer pushes the announcer or the room down with it.
 import type { Matrix4, Object3D, Vector3 } from 'three';
 import type { Settings } from '../config/settings';
 import { RECIPES, SFX_IDS } from './synth/recipes';
 import type { SfxId } from './synth/recipes';
 import { SfxBank } from './synth/sfxBank';
 import type { RenderOptions } from './synth/sfxBank';
+import { OCCLUDED_CUTOFF, OCCLUDED_GAIN, OPEN_HZ, ROLLOFF, SOFT_CLIP_RANGE, airCutoff, attenuation, bearing, directionCutoff, listener, outOfView, softClipCurve } from './spatial';
+import type { Bearing } from './spatial';
 
 export type Bus = 'sfx' | 'ui' | 'announcer' | 'ambience';
 export interface PlayOptions {
@@ -34,6 +43,8 @@ export interface PlayOptions {
   ref?: number;
   /** Skip rate / gain randomisation. */
   noJitter?: boolean;
+  /** Comes from the player: plain panning (HRTF voices stay free for others), no distance filter, no occlusion. */
+  own?: boolean;
 }
 export type VoiceHandle = number; // -1 = not played
 
@@ -41,10 +52,22 @@ export const SPATIAL_VOICES = 24;
 export const HRTF_VOICES = 10;
 export const FLAT_VOICES = 6;
 
-const ROLLOFF = 1.1;
 const MAX_DISTANCE = 60;
 const HARD_CULL_DISTANCE = 90;
 const CULL_GAIN = 0.004; // below this effective linear gain (≈ −48 dB) a sound is not worth a voice
+const CULL_GAIN_MINOR = 0.014; // steps, wall hits and other small sounds (priority < 50): inaudible under any fight
+const HRTF_RANGE = 32; // farther away the direction is served well enough by panning
+const PANNED_GAIN = 1.7; // equalpower panning plays a source 4.6 dB quieter than the HRTF does
+/** Shares of a panned source that reach the other ear. Without it, a shot from the side would be in one ear only. */
+const CROSSFEED = { gain: 0.32, hz: 1600, delay: 0.00028 };
+const DUCK = { sfx: 0.62, ambienceVoice: 0.45, ambienceFight: 0.6 };
+const FIGHT_VOICES = 3;
+/** Same event, other recording by distance (metres). The voice keeps the id of the event, so limits count all of them. */
+const LOD: Partial<Record<SfxId, { near: SfxId; nearTo: number; far: SfxId; farFrom: number }>> = {
+  explosion: { near: 'explosion_near', nearTo: 7, far: 'explosion_far', farFrom: 24 },
+};
+/** Rendered with the bank, but only copied into AudioBuffers for the arena that plays them. */
+const isScenery = (id: SfxId): boolean => id.startsWith('ambience_') || id.startsWith('arena_');
 const STEAL_FADE = 0.006;
 const HANDLE_SLOTS = 64;
 
@@ -63,6 +86,11 @@ interface Voice {
   readonly hrtf: boolean;
   readonly gain: GainNode;
   readonly panner: PannerNode | null;
+  readonly filter: BiquadFilterNode | null;
+  cutoff: number;
+  muffled: boolean;
+  checkAt: number;
+  own: boolean;
   src: AudioBufferSourceNode | null;
   active: boolean;
   gen: number;
@@ -95,6 +123,13 @@ export class AudioEngine {
   private master: GainNode | null = null;
   private comp: DynamicsCompressorNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
+  private sfxDuck: GainNode | null = null;
+  private ambienceDuck: GainNode | null = null;
+  private voiceOver = false;
+  private fighting = false;
+  private calmSince = 0;
+  /** True = something solid stands between the listener and the point. Set by the running match, null outside one. */
+  occlusion: ((x: number, y: number, z: number) => boolean) | null = null;
   private readonly busNodes: Partial<Record<Bus, GainNode>> = {};
   private readonly spatial: Voice[] = [];
   private readonly flat: Voice[] = [];
@@ -110,8 +145,11 @@ export class AudioEngine {
   private visHandler: (() => void) | null = null;
   /** True while an immersive XR session is presenting: `document.hidden` is then meaningless (Quest Browser may report it). */
   private xrActive = false;
-  // listener cache (for distance scoring)
-  private lx = 0; private ly = 0; private lz = 0;
+  private wasRunning = false;
+  private nextResume = 0;
+  /** Last listener pose, for distance scoring and filters. */
+  readonly ear = listener();
+  private readonly b: Bearing = { side: 0, front: 1, up: 0, dist: 0 };
   readonly stats: AudioStats = { active: 0, activeHrtf: 0, activeFlat: 0, played: 0, stolen: 0, dropped: 0, culled: 0 };
   private playAllToken = 0;
   private playAllRunning = false;
@@ -232,31 +270,36 @@ export class AudioEngine {
     const ctx = new Ctor({ latencyHint: 'interactive' });
     this.ctx = ctx;
 
-    // master → compressor → limiter → destination
     const master = ctx.createGain();
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -16;
-    comp.knee.value = 10;
-    comp.ratio.value = 4;
-    comp.attack.value = 0.005;
-    comp.release.value = 0.2;
+    comp.threshold.value = -18;
+    comp.knee.value = 14;
+    comp.ratio.value = 3;
+    comp.attack.value = 0.006; // lets the edge of a shot through
+    comp.release.value = 0.14;
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -2;
+    limiter.threshold.value = -4;
     limiter.knee.value = 0;
     limiter.ratio.value = 20;
     limiter.attack.value = 0.001;
-    limiter.release.value = 0.08;
-    master.connect(comp);
-    comp.connect(limiter);
-    limiter.connect(ctx.destination);
+    limiter.release.value = 0.07;
+    master.connect(limiter);
+    this.connectOutput(ctx, limiter);
     this.master = master;
     this.comp = comp;
     this.limiter = limiter;
+    const sfxDuck = this.sfxDuck = ctx.createGain();
+    const ambienceDuck = this.ambienceDuck = ctx.createGain();
+    comp.connect(sfxDuck);
+    sfxDuck.connect(master);
+    ambienceDuck.connect(master);
+    const into: Record<Bus, AudioNode> = { sfx: comp, ui: master, announcer: master, ambience: ambienceDuck };
     for (const b of ['sfx', 'ui', 'announcer', 'ambience'] as const) {
       const g = ctx.createGain();
-      g.connect(master);
+      g.connect(into[b]);
       this.busNodes[b] = g;
     }
+    const panned = this.createCrossfeed(ctx, this.busNodes.sfx!);
 
     // voices
     for (let i = 0; i < SPATIAL_VOICES; i++) {
@@ -271,14 +314,22 @@ export class AudioEngine {
       panner.maxDistance = MAX_DISTANCE;
       panner.coneInnerAngle = 360;
       panner.coneOuterAngle = 360;
-      gain.connect(panner);
-      panner.connect(this.busNodes.sfx!);
-      this.spatial.push(this.makeVoice(i, true, hrtf, gain, panner));
+      let filter: BiquadFilterNode | null = null;
+      if (typeof ctx.createBiquadFilter === 'function') {
+        filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.Q.value = 0;
+        filter.frequency.value = OPEN_HZ;
+        gain.connect(filter);
+        filter.connect(panner);
+      } else gain.connect(panner);
+      panner.connect(hrtf ? this.busNodes.sfx! : panned);
+      this.spatial.push(this.makeVoice(i, true, hrtf, gain, panner, filter));
     }
     for (let i = 0; i < FLAT_VOICES; i++) {
       const gain = ctx.createGain();
       gain.gain.value = 0;
-      this.flat.push(this.makeVoice(i + SPATIAL_VOICES, false, false, gain, null));
+      this.flat.push(this.makeVoice(i + SPATIAL_VOICES, false, false, gain, null, null));
     }
     this.applyVolumes(true);
     if (this.bankReady) this.prewarmBuffers();
@@ -291,9 +342,49 @@ export class AudioEngine {
     }
   }
 
-  private makeVoice(index: number, spatial: boolean, hrtf: boolean, gain: GainNode, panner: PannerNode | null): Voice {
+  /** Last stage: whatever the limiter's attack lets through is bent instead of cut off at full scale. */
+  private connectOutput(ctx: AudioContext, from: AudioNode): void {
+    if (typeof ctx.createWaveShaper !== 'function') { from.connect(ctx.destination); return; }
+    const down = ctx.createGain();
+    down.gain.value = 1 / SOFT_CLIP_RANGE;
+    const clip = ctx.createWaveShaper();
+    clip.curve = softClipCurve();
+    clip.oversample = '2x';
+    from.connect(down);
+    down.connect(clip);
+    clip.connect(ctx.destination);
+  }
+
+  /** One shared stage for all panned voices: a dull, slightly late share of each side for the other ear. */
+  private createCrossfeed(ctx: AudioContext, out: AudioNode): AudioNode {
+    const input = ctx.createGain();
+    input.gain.value = PANNED_GAIN;
+    input.connect(out);
+    if (typeof ctx.createChannelSplitter !== 'function' || typeof ctx.createBiquadFilter !== 'function') return input;
+    input.channelCount = 2;
+    input.channelCountMode = 'explicit';
+    const split = ctx.createChannelSplitter(2);
+    const merge = ctx.createChannelMerger(2);
+    input.connect(split);
+    for (const from of [0, 1]) {
+      const g = ctx.createGain(), lp = ctx.createBiquadFilter(), d = ctx.createDelay(0.01);
+      g.gain.value = CROSSFEED.gain;
+      lp.type = 'lowpass';
+      lp.frequency.value = CROSSFEED.hz;
+      lp.Q.value = 0;
+      d.delayTime.value = CROSSFEED.delay;
+      split.connect(g, from);
+      g.connect(lp);
+      lp.connect(d);
+      d.connect(merge, 0, 1 - from);
+    }
+    merge.connect(out);
+    return input;
+  }
+
+  private makeVoice(index: number, spatial: boolean, hrtf: boolean, gain: GainNode, panner: PannerNode | null, filter: BiquadFilterNode | null): Voice {
     const v: Voice = {
-      index, spatial, hrtf, gain, panner, src: null, active: false, gen: 0, id: null, priority: 0, startTime: 0,
+      index, spatial, hrtf, gain, panner, filter, cutoff: OPEN_HZ, muffled: false, checkAt: 0, own: false, src: null, active: false, gen: 0, id: null, priority: 0, startTime: 0,
       endTime: 0, loop: false, follow: null, followPos: null, x: 0, y: 0, z: 0, dist: 0, bus: null,
       onEnded: (ev: Event): void => {
         if (v.src !== null && ev.target === v.src) this.freeVoice(v);
@@ -305,7 +396,7 @@ export class AudioEngine {
   private prewarmBuffers(): void {
     const ctx = this.ctx;
     if (ctx === null) return;
-    for (const id of SFX_IDS) this.bank.buffersFor(ctx, id);
+    for (const id of SFX_IDS) if (!isScenery(id)) this.bank.buffersFor(ctx, id);
   }
 
   // -------------------------------------------------------------------------------------------------------------
@@ -336,6 +427,23 @@ export class AudioEngine {
     set(this.busNodes.ambience!.gain, volumeTaper(this.vol.ambience) * BUS_BASE.ambience * (this.paused ? 0.4 : 1));
   }
 
+  /** The announcer speaks: fight and room step back for the line (AppAudio calls this every frame). */
+  setVoiceOver(on: boolean): void {
+    const speaking = on && this.vol.announcer > 0;
+    if (this.voiceOver === speaking) return;
+    this.voiceOver = speaking;
+    this.applyDucks();
+  }
+
+  private applyDucks(): void {
+    const ctx = this.ctx;
+    if (ctx === null || this.sfxDuck === null || this.ambienceDuck === null) return;
+    const t = ctx.currentTime, down = this.voiceOver;
+    this.sfxDuck.gain.setTargetAtTime(down ? DUCK.sfx : 1, t, down ? 0.03 : 0.16);
+    const room = Math.min(down ? DUCK.ambienceVoice : 1, this.fighting ? DUCK.ambienceFight : 1);
+    this.ambienceDuck.gain.setTargetAtTime(room, t, room < 1 ? 0.12 : 0.9);
+  }
+
   // -------------------------------------------------------------------------------------------------------------
   // Listener
 
@@ -350,7 +458,8 @@ export class AudioEngine {
     const fl = Math.hypot(fx, fy, fz) || 1;
     const ul = Math.hypot(ux, uy, uz) || 1;
     fx /= fl; fy /= fl; fz /= fl; ux /= ul; uy /= ul; uz /= ul;
-    this.lx = px; this.ly = py; this.lz = pz;
+    const ear = this.ear;
+    ear.x = px; ear.y = py; ear.z = pz; ear.fx = fx; ear.fy = fy; ear.fz = fz; ear.ux = ux; ear.uy = uy; ear.uz = uz;
     const l = ctx.listener;
     if (l.positionX !== undefined) {
       l.positionX.value = px; l.positionY.value = py; l.positionZ.value = pz;
@@ -369,8 +478,18 @@ export class AudioEngine {
     const ctx = this.ctx;
     if (ctx === null || !this.bankReady || this.suspended) return -1;
     const recipe = RECIPES[id];
-    const buffers = this.bank.buffersFor(ctx, id);
+    let buffers = this.bank.buffersFor(ctx, id);
     if (buffers.length === 0) return -1;
+    const lod = LOD[id];
+    const at = opts.followPos ?? opts.pos;
+    if (lod !== undefined && at !== undefined) {
+      const d = Math.hypot(at.x - this.ear.x, at.y - this.ear.y, at.z - this.ear.z);
+      const other = d < lod.nearTo ? lod.near : d > lod.farFrom ? lod.far : id;
+      if (other !== id) {
+        const b = this.bank.buffersFor(ctx, other);
+        if (b.length > 0) buffers = b;
+      }
+    }
     let vi = opts.variant ?? -1;
     if (vi < 0 || vi >= buffers.length) {
       vi = Math.floor(Math.random() * buffers.length);
@@ -403,14 +522,15 @@ export class AudioEngine {
     else if (opts.pos !== undefined) { x = opts.pos.x; y = opts.pos.y; z = opts.pos.z; }
     let dist = 0;
     if (spatial) {
-      dist = Math.hypot(x - this.lx, y - this.ly, z - this.lz);
+      dist = bearing(this.ear, x, y, z, this.b).dist;
       if (dist > HARD_CULL_DISTANCE) { this.stats.culled++; return -1; }
-      const att = ref / (ref + ROLLOFF * Math.max(0, dist - ref));
-      if (priority < 80 && vol * att < CULL_GAIN) { this.stats.culled++; return -1; }
+      if (priority < 80 && vol * attenuation(ref, dist) < (priority < 50 ? CULL_GAIN_MINOR : CULL_GAIN)) { this.stats.culled++; return -1; }
     }
+    const own = opts.own === true;
     const now = ctx.currentTime;
     const delay = opts.delay !== undefined && opts.delay > 0 ? opts.delay : 0;
-    const voice = this.allocate(spatial, id, priority, dist, maxVoices, now);
+    const wantsHrtf = priority >= 40 && !own && dist < HRTF_RANGE;
+    const voice = this.allocate(spatial, id, priority, dist, maxVoices, now, wantsHrtf);
     if (voice === null) { this.stats.dropped++; return -1; }
 
     // A stolen voice needs a few ms to fade before the new sound takes over its gain node.
@@ -437,6 +557,15 @@ export class AudioEngine {
     voice.followPos = opts.followPos ?? null;
     voice.x = x; voice.y = y; voice.z = z;
     voice.dist = dist;
+    voice.own = own;
+    voice.muffled = false;
+    if (voice.filter !== null) {
+      voice.muffled = this.behindWall(voice);
+      voice.checkAt = now + 0.2;
+      voice.cutoff = this.cutoffFor(voice);
+      voice.filter.frequency.setValueAtTime(voice.cutoff, when);
+      if (voice.muffled) vol *= OCCLUDED_GAIN;
+    }
 
     const g = voice.gain.gain;
     if (loop) {
@@ -456,6 +585,17 @@ export class AudioEngine {
     src.start(when);
     this.stats.played++;
     return voice.gen * HANDLE_SLOTS + (voice.spatial ? voice.index : 32 + voice.index - SPATIAL_VOICES);
+  }
+
+  private behindWall(v: Voice): boolean {
+    return !v.own && this.occlusion !== null && v.dist > 2.5 && this.occlusion(v.x, v.y, v.z);
+  }
+
+  /** Lowpass of a voice from its distance, direction and cover. */
+  private cutoffFor(v: Voice): number {
+    if (v.own) return OPEN_HZ;
+    const b = bearing(this.ear, v.x, v.y, v.z, this.b);
+    return airCutoff(b.dist) * directionCutoff(b, v.hrtf) * (v.muffled ? OCCLUDED_CUTOFF : 1);
   }
 
   /** Handle layout: gen * 64 + slot, slot = spatial index (0..23) or 32 + flat index (0..5). */
@@ -484,6 +624,13 @@ export class AudioEngine {
     for (const v of this.flat) if (v.active && v.id === id) this.killVoice(v, fadeSec);
   }
 
+  /** Ends everything on the fight's side (a match is torn down). Menu sounds and the announcer go on. */
+  stopFight(fadeSec = 0.15): void {
+    for (const v of this.spatial) if (v.active) this.killVoice(v, fadeSec);
+    for (const v of this.flat) if (v.active && v.bus === 'sfx') this.killVoice(v, fadeSec);
+    this.occlusion = null;
+  }
+
   /** Moves a live voice (static positions). */
   setVoicePosition(h: VoiceHandle, p: Vector3): void {
     const v = this.voiceFor(h);
@@ -497,7 +644,8 @@ export class AudioEngine {
     const ctx = this.ctx;
     if (ctx === null) return;
     const now = ctx.currentTime;
-    let active = 0, hrtf = 0, flat = 0;
+    this.keepRunning(ctx);
+    let active = 0, hrtf = 0, flat = 0, loud = 0;
     const sp = this.spatial;
     for (let i = 0; i < sp.length; i++) {
       const v = sp[i]!;
@@ -513,8 +661,21 @@ export class AudioEngine {
         v.x = v.followPos.x; v.y = v.followPos.y; v.z = v.followPos.z;
         this.setPannerPos(v.panner!, v.x, v.y, v.z);
       }
-      if (v.follow !== null || v.followPos !== null) v.dist = Math.hypot(v.x - this.lx, v.y - this.ly, v.z - this.lz);
+      if (v.priority >= 70) loud++;
+      if (v.follow !== null || v.followPos !== null) {
+        v.dist = Math.hypot(v.x - this.ear.x, v.y - this.ear.y, v.z - this.ear.z);
+        if (v.filter !== null && !v.own) {
+          if (v.loop && now >= v.checkAt) { v.checkAt = now + 0.2; v.muffled = this.behindWall(v); }
+          const hz = this.cutoffFor(v);
+          if (Math.abs(hz - v.cutoff) > v.cutoff * 0.06) { v.cutoff = hz; v.filter.frequency.setTargetAtTime(hz, now, 0.04); }
+        }
+      }
     }
+    // the room steps back while several shooters are active and returns a second after the last one
+    if (loud >= FIGHT_VOICES) {
+      this.calmSince = now;
+      if (!this.fighting) { this.fighting = true; this.applyDucks(); }
+    } else if (this.fighting && now - this.calmSince > 1) { this.fighting = false; this.applyDucks(); }
     for (let i = 0; i < this.flat.length; i++) {
       const v = this.flat[i]!;
       if (!v.active) continue;
@@ -525,6 +686,16 @@ export class AudioEngine {
     this.stats.active = active;
     this.stats.activeHrtf = hrtf;
     this.stats.activeFlat = flat;
+  }
+
+  /** A context that stops without our doing (audio device change, headset asleep, phone call) is started again. */
+  private keepRunning(ctx: AudioContext): void {
+    if (ctx.state === 'running') { this.wasRunning = true; return; }
+    if (!this.wasRunning || this.suspended || ctx.state === 'closed') return;
+    const t = typeof performance !== 'undefined' ? performance.now() : 0;
+    if (t < this.nextResume) return;
+    this.nextResume = t + 1000;
+    void this.resume();
   }
 
   // -------------------------------------------------------------------------------------------------------------
@@ -544,7 +715,7 @@ export class AudioEngine {
     return v.priority + prox - age * 3;
   }
 
-  private allocate(spatial: boolean, id: SfxId | null, priority: number, dist: number, maxVoices: number, now: number): Voice | null {
+  private allocate(spatial: boolean, id: SfxId | null, priority: number, dist: number, maxVoices: number, now: number, wantsHrtf: boolean): Voice | null {
     const pool = spatial ? this.spatial : this.flat;
     // 1. per-id cap: replace the oldest voice of the same id (if it is not more important). The cap counts both pools,
     //    but the replaced voice must come from the requested pool: a flat voice has no panner (a spatial sound on it
@@ -567,7 +738,7 @@ export class AudioEngine {
         return oldest;
       }
     }
-    // 2. free voice (spatial: HRTF first for priority ≥ 40, equalpower first for low priority)
+    // 2. free voice (spatial: HRTF first for what matters and is near enough to be placed, panned first for the rest)
     let freeHrtf: Voice | null = null;
     let freeEq: Voice | null = null;
     for (let i = 0; i < pool.length; i++) {
@@ -577,11 +748,11 @@ export class AudioEngine {
     }
     if (freeHrtf !== null || freeEq !== null) {
       if (!spatial) return freeEq ?? freeHrtf;
-      if (priority >= 40) return freeHrtf ?? freeEq;
+      if (wantsHrtf) return freeHrtf ?? freeEq;
       return freeEq ?? freeHrtf;
     }
     // 3. steal the lowest-scoring voice that is not more important than the newcomer
-    const newScore = priority + 9 * Math.max(0, 1 - dist / 30) + 1;
+    const newScore = priority + 9 * Math.max(0, 1 - dist / 30) + (spatial && outOfView(this.b) ? 4 : 1);
     let victim: Voice | null = null;
     let victimScore = Infinity;
     for (let i = 0; i < pool.length; i++) {
@@ -662,9 +833,9 @@ export class AudioEngine {
         if (token !== this.playAllToken) return;
         const r = RECIPES[it.id];
         opts.onEach?.(it.id, it.v);
-        const bus: Bus = it.id.startsWith('ui_') ? 'ui' : it.id.startsWith('ambience_') ? 'ambience' : 'sfx';
+        const bus: Bus = it.id.startsWith('ui_') ? 'ui' : isScenery(it.id) ? 'ambience' : 'sfx';
         const h = this.play(it.id, { variant: it.v, noJitter: true, bus });
-        const len = r.loop === true ? (it.id.startsWith('ambience_') ? 3 : 1.5) : r.duration;
+        const len = r.loop === true ? (isScenery(it.id) ? 3 : 1.5) : r.duration;
         await new Promise<void>((res) => setTimeout(res, (len + gap) * 1000));
         if (r.loop === true) this.stop(h, 0.1);
       }

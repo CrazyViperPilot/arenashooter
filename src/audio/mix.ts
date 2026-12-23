@@ -1,5 +1,5 @@
-// Loudness plan (docs/audio-gamefeel/README.md §6). One figure per sound: the loudness (BS.1770) of its loudest 0.1 s at the
-// reference distance, before bus and user volume. The recipe gains are set from this table and tests/audio/mix.test.ts
+// Loudness plan (docs/audio-gamefeel/README.md §6). One figure per sound: the loudness (BS.1770) of the loudest 0.1 s of
+// its loudest variant at the reference distance, before bus and user volume. The recipe gains are set from this table and tests/audio/mix.test.ts
 // measures the rendered sounds against it, so the order below is what the game plays and not only an intention.
 import type { SfxId } from './synth/recipes';
 

@@ -103,6 +103,50 @@ describe('Announcer queue', () => {
   });
 });
 
+describe('Announcer: only the newest news', () => {
+  it('a higher multi kill cuts the lower one that is being said', () => {
+    const t = setup();
+    t.a.enqueue('double_kill');
+    t.advance(0.5);
+    t.a.enqueue('triple_kill');
+    expect(t.stops()).toBe(1);
+    expect(t.played).toEqual(['double_kill', 'triple_kill']);
+    t.a.enqueue('time_1min'); // anything else waits
+    expect(t.stops()).toBe(1);
+  });
+
+  it('an outdated line leaves the queue: lead, frags, streak', () => {
+    const t = setup();
+    t.a.enqueue('engage');
+    t.a.enqueue('lead_taken'); t.a.enqueue('lead_lost');
+    t.a.enqueue('frags_3'); t.a.enqueue('frags_2');
+    expect(t.a.queued).toEqual(['lead_lost', 'frags_2']);
+  });
+
+  it('the countdown is on time or silent', () => {
+    const t = setup();
+    t.a.enqueue('prepare');
+    t.a.enqueue('three');
+    t.advance(0.8); t.finish(); t.advance(0.1);
+    expect(t.played).toEqual(['prepare']);
+  });
+
+  it('the result clears what is still waiting', () => {
+    const t = setup();
+    t.a.enqueue('engage');
+    t.a.enqueue('streak_10'); t.a.enqueue('lead_taken');
+    t.a.onEvent({ type: 'matchEnd', winner: 1, draw: false }, 1);
+    expect(t.a.queued).toEqual(['victory']);
+  });
+
+  it('every clip has a trim between 0 and 4 dB', () => {
+    for (const id of ANNOUNCER_LINE_IDS) {
+      expect(ANNOUNCER_LINES[id].gainDb, id).toBeGreaterThanOrEqual(0);
+      expect(ANNOUNCER_LINES[id].gainDb, id).toBeLessThanOrEqual(4);
+    }
+  });
+});
+
 describe('event mapping', () => {
   const P = 1;
   const map = (e: GameEvent) => announcerLineFor(e, P);

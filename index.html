@@ -92,11 +92,24 @@
       <button hidden onclick="location.reload()">Reload</button>
     </div>
     <script>
+      // The few texts before the game script runs, in the stored language or that of the browser (src/config/language.ts).
+      const startTexts = {
+        en: ['Loading game…', 'Reload', 'The game script could not load. Check your connection and reload the page.'],
+        de: ['Spiel wird geladen…', 'Neu laden', 'Das Spiel konnte nicht geladen werden. Prüfe deine Verbindung und lade die Seite neu.'],
+        pl: ['Wczytywanie gry…', 'Wczytaj ponownie', 'Nie udało się wczytać gry. Sprawdź połączenie i odśwież stronę.'],
+      };
+      let startLanguage;
+      try { startLanguage = JSON.parse(localStorage.getItem('arenashooter.settings.v1')).language; } catch { /* first start */ }
+      startLanguage = [new URLSearchParams(location.search).get('lang'), startLanguage, ...navigator.languages.map((l) => l.toLowerCase().split('-')[0])]
+        .find((l) => Object.hasOwn(startTexts, l)) ?? 'en';
+      document.documentElement.lang = startLanguage;
+      document.querySelector('#startup p').textContent = startTexts[startLanguage][0];
+      document.querySelector('#startup button').textContent = startTexts[startLanguage][1];
       // Module scripts run before DOMContentLoaded. Keep recovery available even if the bundle failed to load.
       document.addEventListener('DOMContentLoaded', () => {
         const startup = document.getElementById('startup');
         if (startup && !startup.dataset.started) {
-          startup.querySelector('p').textContent = 'The game script could not load. Check your connection and reload the page.';
+          startup.querySelector('p').textContent = startTexts[startLanguage][2];
           startup.querySelector('button').hidden = false;
         }
       });

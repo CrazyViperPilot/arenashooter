@@ -535,6 +535,13 @@ export class GameSession {
     });
   }
 
+  /** The language changed: every panel draws its texts again. */
+  redrawTexts(): void {
+    this.hud.redraw();
+    for (const p of [this.wheel, this.killFeed, this.announcements, this.scoreboard]) p.markDirty();
+    if (this.matchEnded !== null) this.fillResults();
+  }
+
   /** XR reference space reset (recenter): the next head sample's pose change is absorbed by the rig, not the body. */
   onRecenter(): void {
     this.builder.markRecenter();

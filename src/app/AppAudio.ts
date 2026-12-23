@@ -78,6 +78,7 @@ export class AppAudio {
     const bus = this.engine.busNode('announcer');
     if (ctx === null || bus === null || this.announcer !== null) return;
     this.player = new WebAudioAnnouncerPlayer(ctx, bus, {
+      language: this.getSettings().language,
       speechVolume: (): number => {
         const s = this.getSettings();
         return this.muted ? 0 : volumeTaper(s.masterVolume) * volumeTaper(s.announcerVolume);
@@ -85,6 +86,7 @@ export class AppAudio {
     });
     void this.player.preload().catch(() => undefined); // missing clips fall back to speechSynthesis
     this.announcer = new Announcer(this.player, {
+      language: () => this.getSettings().language,
       onSubtitle: (text, id): void => this.onSubtitle?.(text, id),
     });
   }
@@ -92,6 +94,11 @@ export class AppAudio {
   setVolumes(s: Settings = this.getSettings()): void {
     this.engine.setVolumes(this.muted ? { ...s, masterVolume: 0 } : s);
     this.syncMusic(s.christmas);
+  }
+
+  /** The announcer speaks the language of the settings. */
+  syncLanguage(): void {
+    this.player?.setLanguage(this.getSettings().language);
   }
 
   setTheme(theme: ThemeId | null): void {

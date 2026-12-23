@@ -8,13 +8,15 @@
 // Menus are world-space panels (UiManager) in both XR and desktop mode; the DOM overlay only gates the first entry.
 import { PointLight, Vector3, type MeshBasicMaterial, type Object3D } from 'three';
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../config/match';
-import { loadLastMatch, loadSettings, saveLastMatch, saveSettings, type KeyValueStore, type Settings } from '../config/settings';
+import type { Language } from '../config/language';
+import { loadLastMatch, saveLastMatch, saveSettings, type KeyValueStore, type Settings } from '../config/settings';
 import { FpsMeter, FrameClock } from '../core/time';
 import { GAME_TITLE, type Hand } from '../core/types';
 import type { Params } from '../debug/params';
 import { StatsPanel } from '../debug/StatsPanel';
 import { DesktopInput } from '../input/DesktopInput';
 import type { InputActions } from '../input/InputActions';
+import { getLanguage, setLanguage, t } from '../i18n/i18n';
 import { LevelView } from '../render/LevelView';
 import { LOBBY_SPAWN, LobbyView } from '../render/LobbyView';
 import { GameRenderer } from '../render/Renderer';
@@ -40,6 +42,7 @@ import { XRInput } from '../xr/XRInput';
 import { XRSessionManager } from '../xr/XRSession';
 import { AppAudio } from './AppAudio';
 import { ControllerNotice } from './ControllerNotice';
+import { settingsStore, startSettings } from './startSettings';
 import { buildMapAssets, GameSession, RESULTS_DELAY, type MapAssets } from './GameSession';
 
 export type AppState = 'boot' | 'menu' | 'loading' | 'match' | 'results';
@@ -50,14 +53,6 @@ const FADE_OUT = 0.2;
 const FADE_IN = 0.35;
 /** Upper bound for a frame wait: headless / hidden tabs may not run requestAnimationFrame. */
 const FRAME_FALLBACK_MS = 60;
-
-function getStore(): KeyValueStore | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -124,8 +119,10 @@ export class App {
   private time = 0;
 
   constructor(readonly container: HTMLElement, readonly params: Params) {
-    this.store = params.autotest ? null : getStore();
-    this.settings = loadSettings(this.store);
+    this.store = settingsStore(params);
+    this.settings = startSettings(params, this.store);
+    setLanguage(this.settings.language); // before anything draws a text
+    document.documentElement.lang = this.settings.language;
     this.gr = new GameRenderer(container);
     // Env map first (T4.1): every program compiled later must already see it. Performance preset: no env map.
     this.envQuality = this.settings.quality;
@@ -164,6 +161,7 @@ export class App {
         this.overlay.showError('');
         this.overlay.hide();
       },
+      onLanguage: (language): void => this.changeLanguage(language),
     });
     this.lastConfig = this.defaultConfig();
 
@@ -224,7 +222,10 @@ export class App {
     this.ui.reducedMotion = this.lobby.still = this.settings.reducedMotion;
 
     // Menus draw over everything else (lobby, announcements, HUD) and are never hidden by nearby walls.
-    for (const m of [this.mainMenu, this.mainMenu.arenas, this.mainMenu.rules, this.settingsMenu, this.pauseMenu]) this.makeModal(m.mesh);
+    for (const m of [this.mainMenu, this.mainMenu.arenas, this.mainMenu.rules, this.settingsMenu, this.pauseMenu]) {
+      this.makeModal(m.mesh);
+      m.onLanguage = (language): void => this.changeLanguage(language);
+    }
 
     for (let i = 0; i < 2; i++) {
       const ray = this.rig.controllerRay[i]!;
@@ -301,8 +302,32 @@ export class App {
     this.applySettings();
   }
 
+  /** The language switch on the title screen and at the top of every menu. */
+  changeLanguage(language: Language): void {
+    this.changeSettings({ ...this.settings, language }, 'script');
+  }
+
+  /** Texts are translated while they are drawn, so a new language needs a redraw of everything that is up. */
+  private applyLanguage(): void {
+    const { language } = this.settings;
+    if (language === getLanguage()) return;
+    setLanguage(language);
+    document.documentElement.lang = language;
+    this.audio.syncLanguage();
+    this.overlay.relabel();
+    this.mainMenu.redraw();
+    this.settingsMenu.markDirty();
+    this.pauseMenu.markDirty();
+    this.notice.markDirty();
+    const s = this.session;
+    if (s === null) return;
+    s.redrawTexts();
+    if (this.paused) this.pauseMenu.setInfo(this.pauseInfo(s));
+  }
+
   /** Re-applies runtime-changeable settings (vignette level, knockback, dominant hand, stats panel, seated height). */
   applySettings(): void {
+    this.applyLanguage();
     this.session?.applySettings();
     this.ui.reducedMotion = this.lobby.still = this.settings.reducedMotion;
     this.audio.setVolumes(this.settings);
@@ -590,12 +615,13 @@ export class App {
     const st = this.standing, k = this.matchClock, r = st.rival;
     readStanding(s.world.actors, s.world.player()?.id ?? -1, st);
     readClock(s.world, k);
-    const frags = `${st.frags} ${st.frags === 1 ? 'frag' : 'frags'}`;
+    const frags = t('{n} frag|{n} frags', { n: st.frags }), name = r.name;
     return {
       mapId: s.config.mapId, opponents: opponentsText(s.config), limits: limitsText(s.config),
-      place: st.rank === 0 ? '' : `${ordinal(st.rank)} OF ${st.players}`,
-      score: r.id < 0 ? frags : `${frags}, ${st.gap === 0 ? 'level with' : st.gap > 0 ? `${st.gap} ahead of` : `${-st.gap} behind`} ${r.name}`,
-      clockLabel: k.mode === 'overtime' ? 'OVERTIME LEFT' : k.mode === 'elapsed' ? 'TIME PLAYED' : 'TIME LEFT',
+      place: st.rank === 0 ? '' : t('{place} OF {players}', { place: ordinal(st.rank), players: st.players }),
+      score: r.id < 0 ? frags : st.gap === 0 ? t('{frags}, level with {name}', { frags, name })
+        : st.gap > 0 ? t('{frags}, {gap} ahead of {name}', { frags, gap: st.gap, name }) : t('{frags}, {gap} behind {name}', { frags, gap: -st.gap, name }),
+      clockLabel: t(k.mode === 'overtime' ? 'OVERTIME LEFT' : k.mode === 'elapsed' ? 'TIME PLAYED' : 'TIME LEFT'),
       clock: `${Math.floor(k.seconds / 60)}:${String(k.seconds % 60).padStart(2, '0')}`,
     };
   }
@@ -612,6 +638,7 @@ export class App {
     this.makeModal(s.results.mesh);
     s.results.onRematch = (): void => void this.rematch();
     s.results.onMenu = (): void => void this.goMenu();
+    s.results.onLanguage = (language): void => this.changeLanguage(language);
     document.exitPointerLock?.();
     this.ui.clear();
     this.ui.setDesktop(!this.xr.presenting);
@@ -746,7 +773,7 @@ export class App {
         // Desktop: pointer lock could not be taken (no user gesture): tell the player.
         if (!this.paused && !presenting && !this.params.autotest && !this.desktopInput.isLocked && session.matchEnded === null && this.time - this.lockHintAt > 4) {
           this.lockHintAt = this.time;
-          session.announcements.show('CLICK TO CAPTURE MOUSE', 'small', 2.5);
+          session.announcements.show(t('CLICK TO CAPTURE MOUSE'), 'small', 2.5);
         }
       }
       session.updateViews(session.stepper.alpha, dt, this.desktopInput.currentPitch, this.state === 'match' && !this.paused ? actions : null);

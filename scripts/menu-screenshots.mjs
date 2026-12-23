@@ -80,6 +80,19 @@ async function capture({ xr, only, settings, match, legacy, prefix }) {
     click('back');
   } else {
     shot('home');
+    if (!xr && (want('home-hover') || want('home-focus'))) {
+      const at = game.uiPoint('rules'), to = (x, y) => window.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y }));
+      to(at.x, at.y);
+      run(2);
+      shot('home-hover');
+      to(4, 4);
+      run(2);
+      for (const code of ['ArrowDown', 'ArrowDown', 'ArrowDown']) window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+      run(2);
+      shot('home-focus');
+      to(8, 8);
+      run(2);
+    }
     click('arena');
     shot('arena');
     for (const m of ['reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'foundry']) if (want('arena-' + m) || want('lobby-' + m)) {

@@ -19,7 +19,7 @@ import { DESKTOP_FIT } from './UiManager';
 export const LOAD_STEPS = ['clear', 'paths', 'arena', 'fighters', 'shaders'] as const;
 export type LoadStep = (typeof LOAD_STEPS)[number];
 const STEP_TEXT: Readonly<Record<LoadStep, string>> = {
-  clear: 'Clearing the last match', paths: 'Walls and paths for the bots', arena: 'Building and lighting the arena',
+  clear: 'Making room', paths: 'Walls and paths for the bots', arena: 'Building and lighting the arena',
   fighters: 'Fighters, weapons and effects', shaders: 'Materials and textures',
 };
 

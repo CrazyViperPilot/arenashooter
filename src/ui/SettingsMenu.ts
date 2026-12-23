@@ -18,7 +18,7 @@ export type SettingsTab = 'graphics' | 'audio' | 'controls' | 'comfort' | 'gamep
 export const SETTINGS_TABS: readonly SettingsTab[] = ['graphics', 'audio', 'controls', 'comfort', 'gameplay', 'access'];
 const TAB: Readonly<Record<SettingsTab, { label: string; icon: MenuIconId }>> = {
   graphics: { label: 'GRAPHICS', icon: 'graphics' }, audio: { label: 'AUDIO', icon: 'audio' }, controls: { label: 'CONTROLS', icon: 'controls' },
-  comfort: { label: 'VR COMFORT', icon: 'comfort' }, gameplay: { label: 'GAMEPLAY', icon: 'gameplay' }, access: { label: 'ACCESS', icon: 'access' },
+  comfort: { label: 'VR COMFORT', icon: 'comfort' }, gameplay: { label: 'GAMEPLAY', icon: 'gameplay' }, access: { label: 'ACCESSIBILITY', icon: 'access' },
 };
 
 type SettingKey = Exclude<keyof Settings, 'version'>;

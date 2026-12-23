@@ -69,7 +69,7 @@ export class LobbyView {
 
     // Floor plan above the table, turned towards the player.
     [this.plan, this.planCtx] = this.canvas(512, 512);
-    const holoMat = this.own(new MeshBasicMaterial({ map: this.plan, transparent: true, opacity: 0.8, blending: AdditiveBlending, depthWrite: false, toneMapped: false, side: DoubleSide }));
+    const holoMat = this.own(new MeshBasicMaterial({ map: this.plan, transparent: true, opacity: 0.6, blending: AdditiveBlending, depthWrite: false, toneMapped: false, side: DoubleSide }));
     holoMat.forceSinglePass = true;
     const a = (TABLE.az * Math.PI) / 180, root = new Group();
     root.position.set(Math.sin(a) * TABLE.dist, TABLE.holo, -Math.cos(a) * TABLE.dist);

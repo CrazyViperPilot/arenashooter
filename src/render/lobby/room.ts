@@ -120,7 +120,7 @@ export function cladding(w: Part, half: number, from: number, to: number, low = 
   w.face('steelDeep', [-half, y, 0.02], [half, y, 0.02], [half, y + 0.02, 0.26], [-half, y + 0.02, 0.26]);
   w.face('steel', [-half, y + 0.02, 0.26], [half, y + 0.02, 0.26], [half, y + 0.17, 0.3], [-half, y + 0.17, 0.3]);
   w.face('steelPale', [-half, y + 0.17, 0.3], [half, y + 0.17, 0.3], [half, y + 0.17, 0.24], [-half, y + 0.17, 0.24]);
-  w.face('wallPale', [-half, y + 0.12, 0.02], [half, y + 0.12, 0.02], [half, ROOM.height, 0.02], [-half, ROOM.height, 0.02]);
+  w.face('wall', [-half, y + 0.12, 0.02], [half, y + 0.12, 0.02], [half, ROOM.height, 0.02], [-half, ROOM.height, 0.02]);
 }
 
 /** Window wall: sill, lintel and leaning mullions; the stars show through. */
@@ -159,6 +159,8 @@ function ribs(root: Part): void {
 
 /** Radius of the skylight. */
 const EYE = 1.55;
+/** Louvre fins per ceiling lamp. */
+const FINS = 9;
 
 function ceiling(root: Part): void {
   const y = ROOM.height, outer = octagon(ROOM.half, ROOM.cut), eye = octagon(EYE, EYE * 0.55), lip = octagon(EYE + 0.16, (EYE + 0.16) * 0.55);
@@ -178,9 +180,15 @@ function ceiling(root: Part): void {
     }
     const mid = (n: number, m: number, t: number): P2 => at(t, pane[n]!, pane[m]!);
     slab(root, 'black', pane, y - 0.06, false);
-    // Tubes behind diffusers: dim rim, bright core.
-    for (const u of [0.18, 0.5, 0.82]) for (const [f, r, d] of [['lampRim', 0.085, 0.065], ['lampSoft', 0.05, 0.068], ['lamp', 0.022, 0.071]] as const) {
+    // Two tubes behind a louvre: dim rim, bright core, and fins that hide most of the light from the side.
+    for (const u of [0.27, 0.73]) for (const [f, r, d] of [['lampRim', 0.1, 0.065], ['lampSoft', 0.055, 0.068], ['lamp', 0.022, 0.071]] as const) {
       slab(root, f, [mid(0, 3, u - r), mid(1, 2, u - r), mid(1, 2, u + r), mid(0, 3, u + r)], y - d, false);
+    }
+    for (let n = 1; n <= FINS; n++) {
+      const p = mid(0, 1, n / (FINS + 1)), q = mid(3, 2, n / (FINS + 1)), l = Math.hypot(q[0] - p[0], q[1] - p[1]), ox = (-(q[1] - p[1]) / l) * 0.014, oz = ((q[0] - p[0]) / l) * 0.014;
+      slab(root, 'steelDeep', ccw([[p[0] + ox, p[1] + oz], [p[0] - ox, p[1] - oz], [q[0] - ox, q[1] - oz], [q[0] + ox, q[1] + oz]]), y - 0.16, false);
+      root.face('dark', [p[0] + ox, y - 0.16, p[1] + oz], [q[0] + ox, y - 0.16, q[1] + oz], [q[0] + ox, y - 0.07, q[1] + oz], [p[0] + ox, y - 0.07, p[1] + oz]);
+      root.face('dark', [q[0] - ox, y - 0.16, q[1] - oz], [p[0] - ox, y - 0.16, p[1] - oz], [p[0] - ox, y - 0.07, p[1] - oz], [q[0] - ox, y - 0.07, q[1] - oz]);
     }
     // Collar of the skylight.
     const e = eye[i]!, g = eye[j]!;

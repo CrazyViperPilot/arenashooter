@@ -1,402 +1,110 @@
 {
- "note": "Chromium with software rendering. XR rows count both eyes. No Quest 3 measurement.",
- "reference": "655467c",
- "captures": {
-  "before": [
-   {
-    "arena": "foundry",
-    "view": "1280x720",
-    "shots": 38,
-    "drawCalls": 32,
-    "triangles": 74572,
-    "programs": 25,
-    "textures": 26
-   },
-   {
-    "arena": "foundry",
-    "view": "2560x1080",
-    "shots": 38,
-    "drawCalls": 32,
-    "triangles": 74562,
-    "programs": 25,
-    "textures": 26
-   },
-   {
-    "arena": "foundry",
-    "view": "1024x768",
-    "shots": 38,
-    "drawCalls": 32,
-    "triangles": 74562,
-    "programs": 25,
-    "textures": 26
-   },
-   {
-    "arena": "foundry",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 70,
-    "triangles": 150336,
-    "programs": 25,
-    "textures": 27
-   },
-   {
-    "arena": "reactor",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 70,
-    "triangles": 157320,
-    "programs": 25,
-    "textures": 29
-   },
-   {
-    "arena": "spire",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 68,
-    "triangles": 121016,
-    "programs": 25,
-    "textures": 29
-   },
-   {
-    "arena": "temple",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 72,
-    "triangles": 151044,
-    "programs": 25,
-    "textures": 32
-   },
-   {
-    "arena": "district",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 74,
-    "triangles": 150036,
-    "programs": 25,
-    "textures": 34
-   },
-   {
-    "arena": "archive",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 74,
-    "triangles": 150028,
-    "programs": 25,
-    "textures": 35
-   }
+  "note": "Chromium with software rendering. XR rows count both eyes. No Quest 3 measurement.",
+  "reference": "655467c",
+  "checkedCommit": "b0de771",
+  "capturesBefore": [
+    {"arena": "foundry", "view": "1280x720", "shots": 38, "drawCalls": 32, "triangles": 74572, "programs": 25, "textures": 26},
+    {"arena": "foundry", "view": "2560x1080", "shots": 38, "drawCalls": 32, "triangles": 74562, "programs": 25, "textures": 26},
+    {"arena": "foundry", "view": "1024x768", "shots": 38, "drawCalls": 32, "triangles": 74562, "programs": 25, "textures": 26},
+    {"arena": "foundry", "view": "xr", "shots": 41, "drawCalls": 70, "triangles": 150336, "programs": 25, "textures": 27},
+    {"arena": "reactor", "view": "xr", "shots": 41, "drawCalls": 70, "triangles": 157320, "programs": 25, "textures": 29},
+    {"arena": "spire", "view": "xr", "shots": 41, "drawCalls": 68, "triangles": 121016, "programs": 25, "textures": 29},
+    {"arena": "temple", "view": "xr", "shots": 41, "drawCalls": 72, "triangles": 151044, "programs": 25, "textures": 32},
+    {"arena": "district", "view": "xr", "shots": 41, "drawCalls": 74, "triangles": 150036, "programs": 25, "textures": 34},
+    {"arena": "archive", "view": "xr", "shots": 41, "drawCalls": 74, "triangles": 150028, "programs": 25, "textures": 35}
   ],
-  "after": [
-   {
-    "arena": "foundry",
-    "view": "1280x720",
-    "shots": 38,
-    "drawCalls": 34,
-    "triangles": 74578,
-    "programs": 24,
-    "textures": 28
-   },
-   {
-    "arena": "reactor",
-    "view": "1280x720",
-    "shots": 38,
-    "drawCalls": 34,
-    "triangles": 78070,
-    "programs": 24,
-    "textures": 30
-   },
-   {
-    "arena": "spire",
-    "view": "1280x720",
-    "shots": 38,
-    "drawCalls": 34,
-    "triangles": 59928,
-    "programs": 24,
-    "textures": 30
-   },
-   {
-    "arena": "foundry",
-    "view": "1920x1080",
-    "shots": 38,
-    "drawCalls": 34,
-    "triangles": 74578,
-    "programs": 24,
-    "textures": 28
-   },
-   {
-    "arena": "reactor",
-    "view": "1920x1080",
-    "shots": 38,
-    "drawCalls": 34,
-    "triangles": 78070,
-    "programs": 24,
-    "textures": 30
-   },
-   {
-    "arena": "spire",
-    "view": "1920x1080",
-    "shots": 38,
-    "drawCalls": 34,
-    "triangles": 59928,
-    "programs": 24,
-    "textures": 30
-   },
-   {
-    "arena": "foundry",
-    "view": "2560x1080",
-    "shots": 38,
-    "drawCalls": 34,
-    "triangles": 74578,
-    "programs": 24,
-    "textures": 28
-   },
-   {
-    "arena": "reactor",
-    "view": "2560x1080",
-    "shots": 38,
-    "drawCalls": 34,
-    "triangles": 78072,
-    "programs": 24,
-    "textures": 30
-   },
-   {
-    "arena": "spire",
-    "view": "2560x1080",
-    "shots": 38,
-    "drawCalls": 34,
-    "triangles": 59926,
-    "programs": 24,
-    "textures": 30
-   },
-   {
-    "arena": "foundry",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 68,
-    "triangles": 150380,
-    "programs": 24,
-    "textures": 27
-   },
-   {
-    "arena": "reactor",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 68,
-    "triangles": 157328,
-    "programs": 24,
-    "textures": 29
-   },
-   {
-    "arena": "spire",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 68,
-    "triangles": 121056,
-    "programs": 24,
-    "textures": 29
-   },
-   {
-    "arena": "temple",
-    "view": "1280x720",
-    "shots": 38,
-    "drawCalls": 35,
-    "triangles": 74942,
-    "programs": 24,
-    "textures": 33
-   },
-   {
-    "arena": "district",
-    "view": "1280x720",
-    "shots": 38,
-    "drawCalls": 36,
-    "triangles": 74414,
-    "programs": 24,
-    "textures": 35
-   },
-   {
-    "arena": "archive",
-    "view": "1280x720",
-    "shots": 38,
-    "drawCalls": 36,
-    "triangles": 74410,
-    "programs": 24,
-    "textures": 36
-   },
-   {
-    "arena": "temple",
-    "view": "1920x1080",
-    "shots": 38,
-    "drawCalls": 35,
-    "triangles": 74942,
-    "programs": 24,
-    "textures": 33
-   },
-   {
-    "arena": "district",
-    "view": "1920x1080",
-    "shots": 38,
-    "drawCalls": 36,
-    "triangles": 74414,
-    "programs": 24,
-    "textures": 35
-   },
-   {
-    "arena": "archive",
-    "view": "1920x1080",
-    "shots": 38,
-    "drawCalls": 36,
-    "triangles": 74412,
-    "programs": 24,
-    "textures": 36
-   },
-   {
-    "arena": "temple",
-    "view": "2560x1080",
-    "shots": 38,
-    "drawCalls": 35,
-    "triangles": 74942,
-    "programs": 24,
-    "textures": 33
-   },
-   {
-    "arena": "district",
-    "view": "2560x1080",
-    "shots": 38,
-    "drawCalls": 36,
-    "triangles": 74418,
-    "programs": 24,
-    "textures": 35
-   },
-   {
-    "arena": "archive",
-    "view": "2560x1080",
-    "shots": 38,
-    "drawCalls": 36,
-    "triangles": 74414,
-    "programs": 24,
-    "textures": 36
-   },
-   {
-    "arena": "temple",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 70,
-    "triangles": 151044,
-    "programs": 24,
-    "textures": 32
-   },
-   {
-    "arena": "district",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 72,
-    "triangles": 150048,
-    "programs": 24,
-    "textures": 34
-   },
-   {
-    "arena": "archive",
-    "view": "xr",
-    "shots": 41,
-    "drawCalls": 72,
-    "triangles": 150040,
-    "programs": 24,
-    "textures": 35
-   },
-   {
-    "arena": "foundry",
-    "view": "1024x768",
-    "shots": 38,
-    "drawCalls": 34,
-    "triangles": 74578,
-    "programs": 24,
-    "textures": 28
-   }
-  ]
- },
- "canvasUploads": {
-  "before": [
-   {
-    "mode": "desktop",
-    "map": "foundry",
-    "seconds": 60,
-    "events": {
-     "frags": 31,
-     "deaths": 31,
-     "ownKills": 5,
-     "ownDeaths": 4
-    },
-    "uploadsPerSecond": 16.03,
-    "megapixelsPerSecond": 2.38,
-    "peakMegapixelsPerFrame": 0.66,
-    "panels": {
-     "128x64": 4.47,
-     "512x256": 5.22,
-     "1024x256": 6.35
-    }
-   },
-   {
-    "mode": "xr",
-    "map": "foundry",
-    "seconds": 60,
-    "events": {
-     "frags": 31,
-     "deaths": 31,
-     "ownKills": 5,
-     "ownDeaths": 4
-    },
-    "uploadsPerSecond": 16.03,
-    "megapixelsPerSecond": 2.38,
-    "peakMegapixelsPerFrame": 0.66,
-    "panels": {
-     "128x64": 4.47,
-     "512x256": 5.22,
-     "1024x256": 6.35
-    }
-   }
+  "capturesAfter": [
+    {"arena": "foundry", "view": "1280x720", "shots": 38, "drawCalls": 34, "triangles": 74578, "programs": 24, "textures": 28},
+    {"arena": "reactor", "view": "1280x720", "shots": 38, "drawCalls": 34, "triangles": 78070, "programs": 24, "textures": 30},
+    {"arena": "spire", "view": "1280x720", "shots": 38, "drawCalls": 34, "triangles": 59928, "programs": 24, "textures": 30},
+    {"arena": "foundry", "view": "1920x1080", "shots": 38, "drawCalls": 34, "triangles": 74578, "programs": 24, "textures": 28},
+    {"arena": "reactor", "view": "1920x1080", "shots": 38, "drawCalls": 34, "triangles": 78070, "programs": 24, "textures": 30},
+    {"arena": "spire", "view": "1920x1080", "shots": 38, "drawCalls": 34, "triangles": 59928, "programs": 24, "textures": 30},
+    {"arena": "foundry", "view": "2560x1080", "shots": 38, "drawCalls": 34, "triangles": 74578, "programs": 24, "textures": 28},
+    {"arena": "reactor", "view": "2560x1080", "shots": 38, "drawCalls": 34, "triangles": 78072, "programs": 24, "textures": 30},
+    {"arena": "spire", "view": "2560x1080", "shots": 38, "drawCalls": 34, "triangles": 59926, "programs": 24, "textures": 30},
+    {"arena": "foundry", "view": "xr", "shots": 41, "drawCalls": 68, "triangles": 150380, "programs": 24, "textures": 27},
+    {"arena": "reactor", "view": "xr", "shots": 41, "drawCalls": 68, "triangles": 157328, "programs": 24, "textures": 29},
+    {"arena": "spire", "view": "xr", "shots": 41, "drawCalls": 68, "triangles": 121056, "programs": 24, "textures": 29},
+    {"arena": "temple", "view": "1280x720", "shots": 38, "drawCalls": 35, "triangles": 74942, "programs": 24, "textures": 33},
+    {"arena": "district", "view": "1280x720", "shots": 38, "drawCalls": 36, "triangles": 74414, "programs": 24, "textures": 35},
+    {"arena": "archive", "view": "1280x720", "shots": 38, "drawCalls": 36, "triangles": 74410, "programs": 24, "textures": 36},
+    {"arena": "temple", "view": "1920x1080", "shots": 38, "drawCalls": 35, "triangles": 74942, "programs": 24, "textures": 33},
+    {"arena": "district", "view": "1920x1080", "shots": 38, "drawCalls": 36, "triangles": 74414, "programs": 24, "textures": 35},
+    {"arena": "archive", "view": "1920x1080", "shots": 38, "drawCalls": 36, "triangles": 74412, "programs": 24, "textures": 36},
+    {"arena": "temple", "view": "2560x1080", "shots": 38, "drawCalls": 35, "triangles": 74942, "programs": 24, "textures": 33},
+    {"arena": "district", "view": "2560x1080", "shots": 38, "drawCalls": 36, "triangles": 74418, "programs": 24, "textures": 35},
+    {"arena": "archive", "view": "2560x1080", "shots": 38, "drawCalls": 36, "triangles": 74414, "programs": 24, "textures": 36},
+    {"arena": "temple", "view": "xr", "shots": 41, "drawCalls": 70, "triangles": 151044, "programs": 24, "textures": 32},
+    {"arena": "district", "view": "xr", "shots": 41, "drawCalls": 72, "triangles": 150048, "programs": 24, "textures": 34},
+    {"arena": "archive", "view": "xr", "shots": 41, "drawCalls": 72, "triangles": 150040, "programs": 24, "textures": 35},
+    {"arena": "foundry", "view": "1024x768", "shots": 38, "drawCalls": 34, "triangles": 74578, "programs": 24, "textures": 28},
+    {"arena": "caravan", "view": "1280x720", "shots": 38, "drawCalls": 34, "triangles": 71079, "programs": 24, "textures": 32},
+    {"arena": "caravan", "view": "1920x1080", "shots": 38, "drawCalls": 34, "triangles": 71079, "programs": 24, "textures": 32},
+    {"arena": "caravan", "view": "2560x1080", "shots": 38, "drawCalls": 34, "triangles": 71079, "programs": 24, "textures": 32},
+    {"arena": "caravan", "view": "xr", "shots": 41, "drawCalls": 68, "triangles": 143358, "programs": 24, "textures": 31}
   ],
-  "after": [
-   {
-    "mode": "desktop",
-    "map": "foundry",
-    "seconds": 60,
-    "events": {
-     "frags": 31,
-     "deaths": 31,
-     "ownKills": 5,
-     "ownDeaths": 4
-    },
-    "uploadsPerSecond": 19.3,
-    "megapixelsPerSecond": 3.48,
-    "peakMegapixelsPerFrame": 0.96,
-    "panels": {
-     "256x128": 4.75,
-     "960x168": 1.37,
-     "504x468": 5.82,
-     "1140x264": 2.4,
-     "660x258": 2.45,
-     "780x300": 2.52
-    }
-   },
-   {
-    "mode": "xr",
-    "map": "foundry",
-    "seconds": 60,
-    "events": {
-     "frags": 31,
-     "deaths": 31,
-     "ownKills": 5,
-     "ownDeaths": 4
-    },
-    "uploadsPerSecond": 13.03,
-    "megapixelsPerSecond": 2.15,
-    "peakMegapixelsPerFrame": 0.77,
-    "panels": {
-     "256x128": 4.78,
-     "640x320": 3.32,
-     "1140x264": 2.42,
-     "780x300": 2.52
-    }
-   }
+  "uploadsBefore": [
+    {"mode": "desktop", "map": "foundry", "seconds": 60, "events": {"frags": 31, "deaths": 31, "ownKills": 5, "ownDeaths": 4}, "uploadsPerSecond": 16.03, "megapixelsPerSecond": 2.38, "peakMegapixelsPerFrame": 0.66, "panels": {"128x64": 4.47, "512x256": 5.22, "1024x256": 6.35}},
+    {"mode": "xr", "map": "foundry", "seconds": 60, "events": {"frags": 31, "deaths": 31, "ownKills": 5, "ownDeaths": 4}, "uploadsPerSecond": 16.03, "megapixelsPerSecond": 2.38, "peakMegapixelsPerFrame": 0.66, "panels": {"128x64": 4.47, "512x256": 5.22, "1024x256": 6.35}}
+  ],
+  "uploadsAfter": [
+    {"mode": "desktop", "map": "foundry", "seconds": 60, "events": {"frags": 31, "deaths": 31, "ownKills": 5, "ownDeaths": 4}, "uploadsPerSecond": 19.3, "megapixelsPerSecond": 3.48, "peakMegapixelsPerFrame": 0.96, "panels": {"256x128": 4.75, "960x168": 1.37, "504x468": 5.82, "1140x264": 2.4, "660x258": 2.45, "780x300": 2.52}},
+    {"mode": "xr", "map": "foundry", "seconds": 60, "events": {"frags": 31, "deaths": 31, "ownKills": 5, "ownDeaths": 4}, "uploadsPerSecond": 13.03, "megapixelsPerSecond": 2.15, "peakMegapixelsPerFrame": 0.77, "panels": {"256x128": 4.78, "640x320": 3.32, "1140x264": 2.42, "780x300": 2.52}}
+  ],
+  "smoke3Bots90s": [
+    {"arena": "foundry", "frags": 9, "drawCallsPeak": 26, "triangles": 65104, "programs": "24->24"},
+    {"arena": "reactor", "frags": 9, "drawCallsPeak": 25, "triangles": 68834, "programs": "24->24"},
+    {"arena": "spire", "frags": 4, "drawCallsPeak": 26, "triangles": 49934, "programs": "24->24"},
+    {"arena": "temple", "frags": 6, "drawCallsPeak": 26, "triangles": 64680, "programs": "24->24"},
+    {"arena": "district", "frags": 4, "drawCallsPeak": 27, "triangles": 64334, "programs": "24->24"},
+    {"arena": "archive", "frags": 8, "drawCallsPeak": 29, "triangles": 64914, "programs": "24->24"},
+    {"arena": "caravan", "frags": 10, "drawCallsPeak": 27, "triangles": 60985, "programs": "24->24"}
+  ],
+  "firefight10NightmareBots": [
+    {"arena": "foundry", "kills": 68, "drawCallsPeak": 30, "triangles": 69664, "programs": 24, "additive": 347, "alpha": 57, "dropped": 0},
+    {"arena": "reactor", "kills": 65, "drawCallsPeak": 28, "triangles": 73006, "programs": 24, "additive": 349, "alpha": 51, "dropped": 0},
+    {"arena": "spire", "kills": 66, "drawCallsPeak": 29, "triangles": 58808, "programs": 24, "additive": 381, "alpha": 50, "dropped": 0},
+    {"arena": "temple", "kills": 40, "drawCallsPeak": 30, "triangles": 71958, "programs": 24, "additive": 351, "alpha": 38, "dropped": 0},
+    {"arena": "district", "kills": 42, "drawCallsPeak": 31, "triangles": 71736, "programs": 24, "additive": 403, "alpha": 52, "dropped": 0},
+    {"arena": "archive", "kills": 52, "drawCallsPeak": 32, "triangles": 68800, "programs": 24, "additive": 375, "alpha": 52, "dropped": 0},
+    {"arena": "caravan", "kills": 53, "drawCallsPeak": 30, "triangles": 69537, "programs": 24, "additive": 372, "alpha": 50, "dropped": 0}
+  ],
+  "lighting10NightmareBots": [
+    {"mapId": "foundry", "quality": "balanced", "drawCalls": 32, "triangles": 73558, "programs": 24, "textures": 27, "bytes": 26992967},
+    {"mapId": "reactor", "quality": "balanced", "drawCalls": 33, "triangles": 77452, "programs": 24, "textures": 29, "bytes": 29789167},
+    {"mapId": "spire", "quality": "balanced", "drawCalls": 35, "triangles": 59990, "programs": 24, "textures": 29, "bytes": 29789167},
+    {"mapId": "temple", "quality": "balanced", "drawCalls": 32, "triangles": 75552, "programs": 24, "textures": 32, "bytes": 30226135},
+    {"mapId": "district", "quality": "balanced", "drawCalls": 36, "triangles": 73480, "programs": 24, "textures": 34, "bytes": 31711615},
+    {"mapId": "archive", "quality": "balanced", "drawCalls": 37, "triangles": 73556, "programs": 24, "textures": 35, "bytes": 31798995},
+    {"mapId": "caravan", "quality": "balanced", "drawCalls": 37, "triangles": 71645, "programs": 24, "textures": 35, "bytes": 31798995},
+    {"mapId": "foundry", "quality": "performance", "drawCalls": 32, "triangles": 52754, "programs": 23, "textures": 35, "bytes": 31798995},
+    {"mapId": "reactor", "quality": "performance", "drawCalls": 33, "triangles": 54762, "programs": 23, "textures": 35, "bytes": 31798995},
+    {"mapId": "spire", "quality": "performance", "drawCalls": 35, "triangles": 50090, "programs": 23, "textures": 35, "bytes": 31798995},
+    {"mapId": "temple", "quality": "performance", "drawCalls": 32, "triangles": 55868, "programs": 23, "textures": 35, "bytes": 31798995},
+    {"mapId": "district", "quality": "performance", "drawCalls": 36, "triangles": 51670, "programs": 23, "textures": 35, "bytes": 31798995},
+    {"mapId": "archive", "quality": "performance", "drawCalls": 37, "triangles": 53563, "programs": 23, "textures": 35, "bytes": 31798995},
+    {"mapId": "caravan", "quality": "performance", "drawCalls": 37, "triangles": 40408, "programs": 23, "textures": 35, "bytes": 31798995},
+    {"mapId": "foundry", "quality": "quality", "drawCalls": 32, "triangles": 73558, "programs": 24, "textures": 35, "bytes": 31798995},
+    {"mapId": "reactor", "quality": "quality", "drawCalls": 33, "triangles": 77452, "programs": 24, "textures": 36, "bytes": 33197095},
+    {"mapId": "spire", "quality": "quality", "drawCalls": 35, "triangles": 59990, "programs": 24, "textures": 36, "bytes": 33197095},
+    {"mapId": "temple", "quality": "quality", "drawCalls": 32, "triangles": 75552, "programs": 24, "textures": 36, "bytes": 33197095},
+    {"mapId": "district", "quality": "quality", "drawCalls": 36, "triangles": 73478, "programs": 24, "textures": 36, "bytes": 33197095},
+    {"mapId": "archive", "quality": "quality", "drawCalls": 37, "triangles": 73556, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "caravan", "quality": "quality", "drawCalls": 37, "triangles": 71645, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "foundry", "quality": "balanced", "drawCalls": 32, "triangles": 73558, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "reactor", "quality": "balanced", "drawCalls": 33, "triangles": 77452, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "spire", "quality": "balanced", "drawCalls": 35, "triangles": 59990, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "temple", "quality": "balanced", "drawCalls": 32, "triangles": 75552, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "district", "quality": "balanced", "drawCalls": 36, "triangles": 73470, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "archive", "quality": "balanced", "drawCalls": 37, "triangles": 73556, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "caravan", "quality": "balanced", "drawCalls": 37, "triangles": 71645, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "foundry", "quality": "balanced", "drawCalls": 32, "triangles": 73558, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "reactor", "quality": "balanced", "drawCalls": 33, "triangles": 77452, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "spire", "quality": "balanced", "drawCalls": 35, "triangles": 59990, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "temple", "quality": "balanced", "drawCalls": 32, "triangles": 75552, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "district", "quality": "balanced", "drawCalls": 36, "triangles": 73474, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "archive", "quality": "balanced", "drawCalls": 37, "triangles": 73556, "programs": 24, "textures": 37, "bytes": 33197179},
+    {"mapId": "caravan", "quality": "balanced", "drawCalls": 37, "triangles": 71645, "programs": 24, "textures": 37, "bytes": 33197179}
   ]
- }
 }

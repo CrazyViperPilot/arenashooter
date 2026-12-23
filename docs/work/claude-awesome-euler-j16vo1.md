@@ -1,7 +1,7 @@
 # Paket 9: Arena-Shooter-HUD für Desktop und WebXR
 
 - Branch: `claude/awesome-euler-j16vo1` · Basis: `655467c` · Datum: 2026-12-23
-- Status: in Arbeit (Abschlussprüfung läuft)
+- Status: abgeschlossen, auf Auftrag des Eigentümers in `main` integriert
 
 ## Ziel
 Vollständige visuelle Überarbeitung des Ingame-HUDs: Gesundheit und Rüstung, Waffe und Munition, Waffenwahl, Fadenkreuz und Treffer, Schadensrichtung, Matchinformationen, Meldungen, Killfeed, Scoreboard und Ergebnis, jeweils für Desktop und VR in einer gemeinsamen Designsprache. Nicht Teil: Spielregeln, Balance, Eingabelogik, Lobby- und Pausenmenüs (nur neue Einstellungszeilen).
@@ -30,7 +30,11 @@ Bericht mit Bildern und Messwerten: [`docs/hud-redesign`](../hud-redesign/README
 - Die Strichschrift kennt A–Z, 0–9 und die Satzzeichen in `ui/hud/type.ts`. Andere Zeichen (Umlaute in Namen) zeichnet sie in der Systemschrift.
 
 ## Prüfungen
-Vor dem Merge von `main` waren auf `026bc86` alle Prüfungen grün. Die Wiederholung auf dem zusammengeführten Stand `b0de771` läuft noch, ihre Ergebnisse sind hier noch nicht eingetragen.
+Auf `b0de771` nach dem Merge von `origin/main` (`a8ea7a3`, LAST CARAVAN):
+- `npm run typecheck` → ok, `npm test` → 1.122 bestanden, 17 übersprungen, `npm run build` → ok
+- `npm run smoke` → bestanden, Draw Calls höchstens 26 / 25 / 26 / 26 / 27 / 29 / 27, Programme 24
+- `npm run smoke -- --firefight --perf` → bestanden, Draw Calls höchstens 30 / 28 / 29 / 30 / 31 / 32 / 30, keine verworfenen Partikel
+- `npm run test:lighting` → bestanden, 32 / 33 / 35 / 32 / 36 / 37 / 37 Draw Calls, höchstens 77.452 Dreiecke, 33,2 MB Texturen
 
 ## Offen
 - Alles, was nur auf einer Quest 3 prüfbar ist, siehe Bericht.

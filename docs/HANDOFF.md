@@ -39,17 +39,17 @@ npm run dev                         # https dev server with --host (open on the 
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-23 on `main` at `655467c` plus LAST CARAVAN)
+## 3. Current state (verified 2026-12-23 on `main` with LAST CARAVAN and the HUD of package 9, code at `b0de771`)
 
-- Typecheck and build pass; 1,073 unit tests pass (17 gated skipped).
-- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 23–26 (peak 26 / 26 / 26 / 27 / 27 / 28 / 27 on foundry / reactor / spire / temple / district / archive / caravan), shader programs constant 24, no geometry / texture growth, no console or page errors.
-- `npm run test:lighting` passes (35 loads, **10** Nightmare bots, all presets): 31 / 32 / 32 / 31 / 34 / 36 / 36 draw calls, 73,548 / 77,442 / 59,886 / 75,542 / 73,468 / 73,466 / 71,555 triangles in Balanced and Quality (52,744 / 54,752 / 49,986 / 55,858 / 51,662 / 53,473 / 40,318 in Performance), texture payload up to 30.5 MB, no growth on reload.
-- `npm run smoke -- --firefight --perf` (10 Nightmare bots) passes with no dropped particles (peak 402 additive / 56 alpha). Balance sweep passes. Frags per minute on Nightmare with 7 / 10 bots: about 36 / 60 in the three open arenas, 23 / 41 in GALE TEMPLE and RAIN DISTRICT, 29 / 49 in SUNKEN ARCHIVE, 33 / 56 in LAST CARAVAN (long soak).
+- Typecheck and build pass; 1,122 unit tests pass (17 gated skipped).
+- `npm run smoke` passes (3 bots, 90 s per arena): draw calls peak 26 / 25 / 26 / 26 / 27 / 29 / 27 (on foundry / reactor / spire / temple / district / archive / caravan), shader programs constant 24, no geometry / texture growth, no console or page errors.
+- `npm run test:lighting` passes (35 loads, **10** Nightmare bots, all presets): 32 / 33 / 35 / 32 / 36 / 37 / 37 draw calls, 73,558 / 77,452 / 59,990 / 75,552 / 73,480 / 73,556 / 71,645 triangles in Balanced and Quality (52,754 / 54,762 / 50,090 / 55,868 / 51,670 / 53,563 / 40,408 in Performance), texture payload up to 33.2 MB, no growth on reload.
+- `npm run smoke -- --firefight --perf` (10 Nightmare bots) passes with no dropped particles (peak 403 additive / 57 alpha). Balance sweep passes. Frags per minute on Nightmare with 7 / 10 bots: about 36 / 60 in the three open arenas, 23 / 41 in GALE TEMPLE and RAIN DISTRICT, 29 / 49 in SUNKEN ARCHIVE, 33 / 56 in LAST CARAVAN (long soak).
 - **Remaining budget. Shared by all parallel branches: re-measure after merging `main`, update this table when you change it.**
 
   | Budget | Used | Left |
   |---|---|---|
-  | Shader programs (24) | 24 in Balanced and Quality, 23 in Performance | **0**: a new material variant must replace or share an existing program |
+  | Shader programs (24) | 24 in Balanced and Quality, 23 in Performance | **0**: a new material variant must replace or share an existing program. Reticle, hit markers, damage crescents and beams share one: keep their material parameters identical |
   | Static triangles SLAGWORKS (60,000 / 38,000 Performance) | 55,558 / 34,754 | 4,442 / 3,246 |
   | Static triangles CRYO REACTOR | 59,394 / 36,708 | **606** / 1,292: replace or simplify, do not add |
   | Static triangles VOID SPIRE | 40,838 / 30,938 | 19,162 / 7,062 |
@@ -59,7 +59,7 @@ npm run dev                         # https dev server with --host (open on the 
   | Static triangles LAST CARAVAN | 51,235 / 20,084 | 8,765 / 17,916 (3,765 / 14,916 to the commissioned 55,000 / 35,000) |
   | Level textures of all arenas together (16.0 MB, `tests/render/lighting.test.ts`) | 15.99 MB | **0.01 MB**: a new pattern must replace or share one |
   | Weapon viewmodel triangles (1,500 each) | 1,304–1,496 | 4–196 |
-  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 36 peak, 77,442 peak (10 bots), 30.5 MB | ample |
+  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 37 peak, 77,452 peak (10 bots), 33.2 MB | ample |
   | Particles (512 additive / 64 alpha) | 460 / 56 with 7 and 10 Nightmare bots | `FxDirector.amount()` thins sparks above 300 |
 
   Static and viewmodel figures come from the package 7 report, match peaks and particles from `docs/combat-fx/README.md`.

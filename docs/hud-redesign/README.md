@@ -179,7 +179,18 @@ Textur-Uploads der Canvas-Tafeln in einem Match von 60 s mit sieben Bots (`scrip
 
 ## 14. Tests
 
-Vor dem Merge von `main` waren auf `026bc86` alle Prüfungen grün. Die Wiederholung auf dem zusammengeführten Stand `b0de771` läuft noch, ihre Ergebnisse sind hier noch nicht eingetragen.
+Alle Läufe auf `b0de771`, also nach dem Merge von LAST CARAVAN. Danach kam nur noch Dokumentation dazu.
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| `npm run typecheck`, `npm run build` | bestanden |
+| `npm test` | 1.122 bestanden, 17 wie bisher nur auf Abruf, 0 fehlgeschlagen |
+| `npm run smoke` (drei Bots, 90 s je Arena) | bestanden, höchstens 29 Draw Calls, 24 Programme durchgehend, kein Wachstum bei Geometrie und Texturen, keine Fehler in der Konsole |
+| `npm run smoke -- --firefight --perf` (zehn Nightmare-Bots) | bestanden, höchstens 32 Draw Calls, 24 Programme, keine verworfenen Partikel |
+| `npm run test:lighting` (35 Ladevorgänge, drei Qualitätsprofile) | bestanden, 32–37 Draw Calls, höchstens 77.452 Dreiecke, 24 Programme (23 in Performance) |
+| Aufnahmen in sieben Arenen, 1280 × 720, 1920 × 1080, 2560 × 1080 und simuliertes XR | 38 Zustände am Desktop und 41 in XR je Arena, höchstens 36 Draw Calls je Auge |
+
+Neue Tests: `tests/ui/hud.test.ts` (Layout, Zustände, Meldungen, Rang), `tests/render/reticle.test.ts` (Streukegel, Marker, Sicheln), dazu Ergänzungen in `tests/ui` und `tests/config`. Balance-Sweep und Soak sind nicht gelaufen, weil sich an Bots, Bewegung und Balance nichts geändert hat.
 
 ## Offen
 

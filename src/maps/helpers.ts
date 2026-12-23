@@ -77,3 +77,26 @@ export function ring8(cx: number, cz: number, radius: number, make: (x: number, 
   }
   return out;
 }
+
+const TURN: Record<RampDir, RampDir> = { '+x': '+z', '+z': '-x', '-x': '-z', '-z': '+x' };
+
+/** A point after `k` quarter turns (x, z) -> (-z, x): north -> east -> south -> west. */
+export function quarterTurn(p: Vec3T, k: number): Vec3T {
+  let [x, , z] = p;
+  for (let i = 0; i < k; i++) [x, z] = [-z + 0, x];
+  return [x, p[1], z];
+}
+
+/** Copies of `prims` after `k` quarter turns about the vertical axis through the origin. Room faces and skins turn along. */
+export function rotateQuarter(prims: readonly Prim[], k: number): Prim[] {
+  let out = prims.slice();
+  for (let i = 0; i < k; i++) {
+    out = out.map((p) => {
+      const q = mapPrim(p, (v) => quarterTurn(v, 1), (d) => TURN[d], (y) => y - 90);
+      if (q.kind === 'box' && q.skinXZ) q.skinXZ = [q.skinXZ[1], q.skinXZ[0]];
+      if (q.roomFace !== undefined && q.roomFace !== '-y' && q.roomFace !== '+y') q.roomFace = TURN[q.roomFace];
+      return q;
+    });
+  }
+  return out;
+}

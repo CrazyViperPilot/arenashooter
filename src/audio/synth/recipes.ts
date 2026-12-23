@@ -23,7 +23,7 @@ export type SfxId =
   // ui and match
   | 'ui_hover' | 'ui_click' | 'ui_back' | 'countdown_beep' | 'match_start' | 'match_end'
   // ambience loops
-  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_lobby';
+  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_district' | 'ambience_lobby';
 
 export interface Recipe {
   /** Rendered length in seconds (exact: `samples(sampleRate, duration)` samples). */
@@ -820,6 +820,37 @@ function ambienceTemple(sr: number, rng: Rng): Float32Array {
   });
 }
 
+function ambienceDistrict(sr: number, rng: Rng): Float32Array {
+  return ambienceFrame(sr, (o, n) => {
+    // far traffic: a low bed with three slow passes, each louder and brighter in its middle
+    const bed = pinkNoise(n, rng);
+    biquad(bed, 'lowpass', sr, 260, 0.7);
+    addShaped(o, bed, 1.5, lfo(n, sr, 0.25, 0.7, 0.2));
+    for (const [rate, phase, hz] of [[0.125, 0.6, 420], [0.125, 3.4, 620], [0.25, 5.1, 330]] as const) {
+      const pass = pinkNoise(n, rng);
+      biquad(pass, 'bandpass', sr, hz, 0.8);
+      const swell = lfo(n, sr, rate, 0.5, 0.5, phase);
+      for (let i = 0; i < n; i++) swell[i] = swell[i]! ** 4;
+      addShaped(o, pass, 1.5, swell);
+    }
+    // wet air between the houses
+    const air = noiseHP(n, rng, sr, 2600);
+    lowpass1(air, sr, 5200);
+    addShaped(o, air, 0.07, mapCurve(smoothRandom(n, sr, 0.25, rng), 0.7, 0.3));
+    // neon transformers: mains hum with its harmonics, one tube flutters softly
+    osc(o, sr, 'sine', 100, 0.1);
+    osc(o, sr, 'sine', 200, 0.075);
+    osc(o, sr, 'triangle', 400, lfo(n, sr, 0.5, 0.022, 0.012));
+    osc(o, sr, 'sine', 700, lfo(n, sr, 6.25, 0.008, 0.006, 1));
+    // drops from gutters and fire escapes onto sheet metal and puddles, kept clear of the loop seam
+    for (let i = 0; i < 26; i++) {
+      const at = 0.15 + rng.float() * (AMB_LOOP - 0.6), hz = 900 + rng.float() * 2100;
+      ping(o, sr, hz, 0.05 + rng.float() * 0.09, 0.03 + rng.float() * 0.06, at, [1, 1.52]);
+    }
+    biquad(o, 'lowpass', sr, 5600, 0.7);
+  });
+}
+
 function ambienceLobby(sr: number, rng: Rng): Float32Array {
   return ambienceFrame(sr, (o, n) => {
     // calm hall hum: detuned sines with slow tremolo + soft filtered air
@@ -895,6 +926,7 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
   ambience_reactor: { duration: AMB_LOOP, variants: 1, render: ambienceReactor, loop: true, sampleRate: AMB_SR, gain: 0.5 },
   ambience_spire: { duration: AMB_LOOP, variants: 1, render: ambienceSpire, loop: true, sampleRate: AMB_SR, gain: 0.4 },
   ambience_temple: { duration: AMB_LOOP, variants: 1, render: ambienceTemple, loop: true, sampleRate: AMB_SR, gain: 0.45 },
+  ambience_district: { duration: AMB_LOOP, variants: 1, render: ambienceDistrict, loop: true, sampleRate: AMB_SR, gain: 0.45 },
   ambience_lobby: { duration: AMB_LOOP, variants: 1, render: ambienceLobby, loop: true, sampleRate: AMB_SR, gain: 0.55 },
 };
 

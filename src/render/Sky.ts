@@ -19,6 +19,7 @@ uniform float uStars;
 uniform float uGlow;
 uniform vec3 uTint;
 uniform float uPlanet;
+uniform float uCity;
 varying vec3 vDir;
 
 float hash13(vec3 p) {
@@ -74,6 +75,36 @@ vec3 planet(vec3 d, vec3 col) {
   return outCol;
 }
 
+// Far towers in two rows with lit storeys, standing in a sea of clouds that catches the city glow.
+vec3 city(vec3 d, vec3 col) {
+  float a = atan(d.x, d.z) / 6.2831853 + 0.5;
+  if (d.y > -0.22 && d.y < 0.42) {
+    for (int i = 0; i < 2; i++) {
+      float k = float(i);
+      float n = 46.0 + 38.0 * (1.0 - k);
+      float u = a * n + k * 0.37;
+      float c = mod(floor(u), n);
+      vec3 id = vec3(c, 3.7 + k * 9.1, 1.3);
+      float h = hash13(id);
+      float w = 0.34 + 0.16 * hash13(id + 5.3);
+      float top = mix(0.05, 0.2, h * h) + 0.1 * step(0.86, h) + 0.02 * k;
+      float x = abs(fract(u) - 0.5);
+      float mask = smoothstep(w, w - 0.03, x) * smoothstep(top, top - 0.004, d.y + 0.05 * smoothstep(0.24, 0.26, x));
+      vec3 body = mix(uHorizon * 0.62, uTop * 1.4, k * 0.75);
+      vec2 g = vec2(fract(u) * 9.0, d.y * (120.0 - 30.0 * k));
+      float lit = step(0.74, hash13(vec3(floor(g), c + k * 71.0)));
+      vec2 q = abs(fract(g) - 0.5);
+      lit *= smoothstep(0.42, 0.3, q.x) * smoothstep(0.38, 0.24, q.y) * smoothstep(-0.02, 0.04, d.y);
+      vec3 lamp = hash13(vec3(floor(g.y), c, 8.8)) > 0.62 ? vec3(0.5, 0.75, 1.0) : vec3(1.0, 0.72, 0.4);
+      col = mix(col, body + lamp * lit * (0.14 + 0.14 * k), mask);
+    }
+  }
+  float drift = vnoise(vec3(d.xz / max(0.08, 0.3 - d.y) * 2.6, 2.0)) * 0.6 + vnoise(vec3(d.xz / max(0.08, 0.3 - d.y) * 6.5, 7.0)) * 0.4;
+  float sea = smoothstep(0.035, -0.05, d.y - 0.07 * (drift - 0.5));
+  vec3 cloud = mix(uBottom, uHorizon * 1.25, smoothstep(0.25, 0.8, drift)) * (0.65 + 0.35 * smoothstep(-0.9, 0.0, d.y));
+  return mix(col, cloud, sea);
+}
+
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -91,12 +122,13 @@ void main() {
     col += sc * s * smoothstep(-0.1, 0.25, h + 0.1);
   }
   if (uPlanet > 0.5) col = planet(d, col);
+  if (uCity > 0.5) col = city(d, col);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
-export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean }
+export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean }
 
 export class Sky {
   readonly mesh: Mesh;
@@ -115,6 +147,7 @@ export class Sky {
         uStars: { value: 0 },
         uGlow: { value: 0 },
         uPlanet: { value: 0 },
+        uCity: { value: 0 },
         uTint: { value: new Color(0x6a2aa8) },
       },
       side: BackSide,
@@ -141,6 +174,7 @@ export class Sky {
     u.uStars!.value = p.stars === true ? 1 : 0;
     u.uGlow!.value = p.glow ?? 0;
     u.uPlanet!.value = p.planet === true ? 1 : 0;
+    u.uCity!.value = p.city === true ? 1 : 0;
     this.mesh.visible = p.dome === true;
   }
 

@@ -16,7 +16,7 @@ import type { GameEvent } from '../../src/sim/events';
 import { World } from '../../src/sim/World';
 import type { Actor } from '../../src/sim/Actor';
 
-export const ARENAS: readonly MapId[] = ['foundry', 'reactor', 'spire', 'temple'];
+export const ARENAS: readonly MapId[] = ['foundry', 'reactor', 'spire', 'temple', 'district'];
 export const DIFFICULTIES: readonly DifficultyId[] = ['easy', 'medium', 'hard', 'nightmare'];
 
 const STUCK_RADIUS = 0.5;

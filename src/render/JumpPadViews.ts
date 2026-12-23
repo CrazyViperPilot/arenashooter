@@ -27,6 +27,10 @@ const FORGE_PAD = {
 const JADE_PAD = {
   disc: [-1.8, 0.5, -0.45], column: [0.02, 0.5, 0.26], burst: [0.3, 0.95, 0.62], ring: [0.12, 0.8, 0.48], streak: [0.16, 0.78, 0.48], dot: [0.55, 0.95, 0.74],
 } as const;
+/** Acid yellow, darker than the neon signs: the disc shader whitens bright parts, the negative blue keeps the rings yellow. */
+const NEON_PAD = {
+  disc: [0.5, 0.62, -1.3], column: [0.5, 0.6, 0.03], burst: [0.88, 1, 0.3], ring: [0.74, 0.88, 0.1], streak: [0.72, 0.86, 0.12], dot: [0.92, 1, 0.5],
+} as const;
 const COLUMN_HEIGHT = 2.4;
 const ROLL90 = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
 
@@ -37,7 +41,7 @@ export class JumpPadViews {
   private time = 0;
   private world: World | null = null;
 
-  private colors: typeof DEFAULT_PAD | typeof FORGE_PAD | typeof JADE_PAD = DEFAULT_PAD;
+  private colors: typeof DEFAULT_PAD | typeof FORGE_PAD | typeof JADE_PAD | typeof NEON_PAD = DEFAULT_PAD;
 
   private readonly m = new Matrix4();
   private readonly p = new Vector3();
@@ -69,7 +73,7 @@ export class JumpPadViews {
 
   sync(world: World, _alpha: number): void {
     this.world = world;
-    this.colors = world.map.id === 'spire' ? FORGE_PAD : world.map.id === 'temple' ? JADE_PAD : DEFAULT_PAD;
+    this.colors = world.map.id === 'spire' ? FORGE_PAD : world.map.id === 'temple' ? JADE_PAD : world.map.id === 'district' ? NEON_PAD : DEFAULT_PAD;
   }
 
   /** Render-clock update: particle stream + timers. */

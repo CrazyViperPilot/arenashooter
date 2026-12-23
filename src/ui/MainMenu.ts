@@ -147,6 +147,7 @@ const CARD_TAGLINES: Record<MapId, string> = {
   reactor: 'Coolant trench around a glowing core.',
   spire: 'Islands and a spire over the void.',
   temple: 'Wind temple with twelve updrafts.',
+  district: 'Neon streets, rooms and roofs.',
 };
 
 /** Lines of one arena card: the description, shortened at a clause, or the tagline where that would cut a clause. */

@@ -22,7 +22,7 @@ export function setLevelTime(seconds: number): void {
   LEVEL_TIME.value = seconds;
 }
 
-const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4 };
+const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4, neon: 6 };
 
 // One shared GLSL function for all themes (the style is a per-material uniform) so every theme reuses one
 // glow program instead of compiling one variant per arena.
@@ -57,6 +57,14 @@ float levelAnim(vec3 p) {
     float amb = 0.93 + 0.07 * sin(uLvlTime * 1.5 + p.x * 0.2 + p.z * 0.2);
     return mix(amb, pulse, core);
   }
+  if (uLvlKind > 5.5) {
+    // District: the hologram fish is drawn by scan lines that climb through it, two tired tubes dip now and then.
+    if (p.y > 12.6) return 0.8 + 0.2 * sin(p.y * 7.0 - uLvlTime * 1.6);
+    vec2 tube = floor(p.xz / 4.0);
+    float id = fract(sin(dot(tube, vec2(12.99, 78.23))) * 437.58);
+    if (id < 0.9 || p.y < 2.4) return 1.0;
+    return 1.0 - 0.3 * smoothstep(0.9, 1.0, sin(uLvlTime * 0.7 + id * 40.0));
+  }
   if (uLvlKind > 3.5) {
     if (uLvlKind > 4.5) {
       // Warm slot: lamps and blades stay steady, only the water falling into the cistern moves.
@@ -85,6 +93,13 @@ uniform float uLvlTime;
 uniform float uLvlKind;
 vec3 levelSpin(vec3 p) {
   if (uLvlKind < 3.5) return p;
+  if (uLvlKind > 5.5) {
+    // The hologram fish above the crossing swims on the spot, along the diagonal (1, 0, -1): nothing else is that high.
+    if (p.y < 12.6 || dot(p.xz, p.xz) > 64.0) return p;
+    float along = (p.x - p.z) * 0.7071;
+    float sway = sin(uLvlTime * 0.9 + along * 0.55) * (0.1 + 0.022 * (4.5 - along) * (4.5 - along) * 0.5);
+    return p + vec3(0.7071 * sway, 0.12 * sin(uLvlTime * 0.5), 0.7071 * sway);
+  }
   vec2 q;
   if (p.y > 13.05 && p.y < 14.55 && dot(p.xz, p.xz) < 40.0) {
     float a = uLvlTime * 0.42;
@@ -104,7 +119,7 @@ vec3 levelSpin(vec3 p) {
 
 /** Patches a material so its glow is multiplied by `levelAnim(worldPos)`. */
 function applyAnim(m: Material, anim: LevelAnim, warm = false): void {
-  const kind = { value: ANIM_KIND[anim] + (warm && anim === 'wind' ? 1 : 0) };
+  const kind = { value: ANIM_KIND[anim] + (warm && (anim === 'wind' || anim === 'neon') ? 1 : 0) };
   m.customProgramCacheKey = (): string => 'lvl:diffuse';
   m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms): void => {
     shader.uniforms.uLvlTime = LEVEL_TIME;

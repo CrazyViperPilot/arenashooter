@@ -5,13 +5,13 @@ import type { SurfaceKind, ThemeId, Vec3T } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
 
 export type TexturePattern = 'alloy' | 'ashlar' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid';
-/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring. */
-export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind';
+/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring, wet neon. */
+export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon';
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
 export interface Theme {
   id: ThemeId;
-  /** `dome`: draw the sky sphere (false for enclosed halls: saves a full-screen pass). `glow`: strength of the horizon band / nebula. `planet`: distant ringed gas giant. */
-  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean };
+  /** `dome`: draw the sky sphere (false for enclosed halls: saves a full-screen pass). `glow`: strength of the horizon band / nebula. `planet`: distant ringed gas giant. `city`: far towers above a sea of clouds. */
+  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean };
   fog: { color: number; near: number; far: number };
   hemi: { sky: number; ground: number; intensity: number };
   sun: { color: number; intensity: number; dir: Vec3T };
@@ -164,6 +164,33 @@ const temple: Theme = {
   },
 };
 
+/** RAIN DISTRICT: night-blue facades and wet asphalt, acid yellow neon, a few warm windows. Colour comes from the baked lamps. */
+const district: Theme = {
+  id: 'district',
+  sky: { top: 0x070c1e, horizon: 0x2c3f70, bottom: 0x131c38, stars: false, dome: true, glow: 0.3, city: true },
+  fog: { color: 0x24345c, near: 14, far: 96 },
+  hemi: { sky: 0xc6d6ff, ground: 0x8794c8, intensity: 0.62 },
+  sun: { color: 0xb4caff, intensity: 0.9, dir: [-0.46, -1, 0.34] },
+  bake: { base: [0.7, 0.84, 1.16], ao: 0.66, reach: 14, shade: 0.5, spread: 0.16, gain: 1.1 },
+  accent: 0xe6ff2a, secondary: 0xffb46a, padColor: 0xe6ff2a,
+  exposure: 1.05,
+  envIntensity: 0.42,
+  anim: 'neon',
+  surfaces: { ...SURFACES, metal: 'metal', dark: 'metal', grate: 'grate' },
+  materials: {
+    floor: { color: 0x4a5368, roughness: 0.36, metalness: 0.12, pattern: 'tiles' },
+    grate: { color: 0x5b6a86, roughness: 0.48, metalness: 0.45, pattern: 'grate' },
+    wall: { color: 0x56688c, roughness: 0.62, metalness: 0.08, pattern: 'tiles' },
+    metal: { color: 0x7284a0, roughness: 0.42, metalness: 0.5, pattern: 'alloy' },
+    dark: { color: 0x36435e, roughness: 0.56, metalness: 0.4, pattern: 'alloy' },
+    // A pale base: warm windows, cyan, coral and violet neon come from the vertex colours.
+    trim: { color: 0xfff0dc, roughness: 0.5, metalness: 0.0, emissive: 0xfff0dc, emissiveIntensity: 0.8, pattern: 'plain' },
+    accent: { color: 0xe6ff2a, roughness: 0.5, metalness: 0.0, emissive: 0xe6ff2a, emissiveIntensity: 0.95, pattern: 'plain' },
+    hazard: { color: 0x8c8c8c, roughness: 0.6, metalness: 0.0, pattern: 'plain' },
+    pad: { color: 0xe6ff2a, roughness: 0.5, metalness: 0.0, emissive: 0xe6ff2a, emissiveIntensity: 1.0, pattern: 'plain' },
+  },
+};
+
 /** Lobby: dark navy deck under a starfield with cyan rims. */
 const lobby: Theme = {
   id: 'lobby',
@@ -189,4 +216,4 @@ const lobby: Theme = {
   },
 };
 
-export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, lobby };
+export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, lobby };

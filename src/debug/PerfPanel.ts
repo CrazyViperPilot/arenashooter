@@ -7,12 +7,12 @@ export class PerfPanel extends Panel {
   private lines: readonly string[] = [];
 
   constructor() {
-    super({ widthPx: W, heightPx: H, widthM: 0.34, maxHz: 2 });
+    super({ widthPx: W, heightPx: H, widthM: 0.42, maxHz: 2 });
     this.mesh.name = 'debug.perf';
     this.mesh.renderOrder = 101; // above the menus, like them without depth
     this.setDepthTest(false);
     // Low on the left, clear of the reticle and of both hands in their usual place.
-    this.mesh.position.set(-0.26, -0.3, -1);
+    this.mesh.position.set(-0.24, -0.32, -1);
   }
 
   show(lines: readonly string[]): void {

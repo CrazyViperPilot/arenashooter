@@ -16,6 +16,7 @@ import { TIPS, TIPS_DESKTOP, tipFor, TIPS_VR } from '../../src/ui/menu/tips';
 // Files via Vite (no Node typings needed), keys relative to this file.
 const CLIPS = Object.keys(import.meta.glob('../../public/audio/announcer/**/*.ogg')).map((k) => k.replace('../../public/', ''));
 const PAGE = Object.values(import.meta.glob('../../index.html', { query: '?raw', import: 'default', eager: true }))[0] as string;
+const CODE = Object.entries(import.meta.glob('../../src/**/*.ts', { query: '?raw', import: 'default', eager: true })).filter(([k]) => !/i18n\/(de|pl)\.ts$/.test(k)).map(([, v]) => v as string).join('\n');
 const CATALOGS = { de: DE as Readonly<Record<string, string>>, pl: PL as Readonly<Record<string, string>> };
 const KEYS = Object.keys(DE);
 afterEach(() => setLanguage('en'));
@@ -58,6 +59,11 @@ describe('catalogues', () => {
         expect(tip).not.toMatch(/[{}|]/);
       }
     }
+  });
+
+  it('hold nothing the game no longer says', () => {
+    const quoted = (k: string): string[] => [`'${k.replace(/'/g, "\\'")}'`, `"${k}"`, '`' + k + '`'];
+    expect(KEYS.filter((k) => !quoted(k).some((q) => CODE.includes(q)))).toEqual([]);
   });
 });
 

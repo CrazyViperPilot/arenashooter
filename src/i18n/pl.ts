@@ -323,7 +323,7 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
   '{name} LEADS BY {gap}': '{name} PROWADZI O {gap}',
   'LEVEL WITH {name}': 'REMIS Z {name}',
   '{gap} AHEAD OF {name}': '{gap} PRZED {name}',
-  '{gap} BEHIND {name}': '{gap} ZA {name}',
+  '{place} - {gap} BEHIND {name}': '{place} MIEJSCE, {gap} ZA {name}',
 
   // Display during a match
   'SUDDEN DEATH': 'NAGŁA ŚMIERĆ',

@@ -117,7 +117,7 @@ export function standingLine(rows: readonly ScoreRow[], n: number, fragLimit: nu
     const other = me === lead ? rows[1]! : lead, gap = me.frags - other.frags, name = other.name;
     return (gap === 0 ? t('LEVEL WITH {name}', { name }) : t('{gap} AHEAD OF {name}', { gap, name })) + toWin;
   }
-  return `${ordinal(me.rank)} - ${t('{gap} BEHIND {name}', { gap: lead.frags - me.frags, name: lead.name })}${toWin}`;
+  return t('{place} - {gap} BEHIND {name}', { place: ordinal(me.rank), gap: lead.frags - me.frags, name: lead.name }) + toWin;
 }
 
 // Right-aligned columns: label and distance of the right edge from the table's right edge, at the full width of 1140 px.

@@ -322,7 +322,7 @@ export const DE = {
   '{name} LEADS BY {gap}': '{name} FÜHRT MIT {gap}',
   'LEVEL WITH {name}': 'GLEICHAUF MIT {name}',
   '{gap} AHEAD OF {name}': '{gap} VOR {name}',
-  '{gap} BEHIND {name}': '{gap} HINTER {name}',
+  '{place} - {gap} BEHIND {name}': '{place} PLATZ, {gap} HINTER {name}',
 
   // Display during a match
   'SUDDEN DEATH': 'ENTSCHEIDUNG',

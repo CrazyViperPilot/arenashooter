@@ -325,7 +325,7 @@ function liner(p: BoxPrim): Pick<BoxPrim, 'min' | 'max'> {
 }
 
 function addPrim(slots: Map<MatSlot, Acc>, p: Prim): void {
-  if (p.visible === false) return;
+  if (p.visible === false || p.bare) return;
   const acc = slotAcc(slots, p.mat);
   const skirt = p.skirt ? slotAcc(slots, p.skirt) : acc;
   const first = acc.vertexCount;

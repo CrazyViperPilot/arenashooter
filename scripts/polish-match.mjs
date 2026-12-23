@@ -19,7 +19,7 @@ try {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(server.resolvedUrls.local[0] + '?autotest=1');
   await page.waitForFunction(() => window.__game?.ready);
-  for (const mapId of ['foundry','reactor','spire','temple','district']) {
+  for (const mapId of ['foundry','reactor','spire','temple','district','archive']) {
     const { images, ...row } = await page.evaluate(async mapId => {
       const game = window.__game;
       game.holdSim(true);

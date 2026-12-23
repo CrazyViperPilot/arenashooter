@@ -46,7 +46,7 @@ describe('minimap', () => {
   });
 
   it('produces a background fill first and only in-canvas geometry for every arena', () => {
-    for (const id of ['proto', 'foundry', 'reactor', 'spire', 'temple', 'district'] as const) {
+    for (const id of ['proto', 'foundry', 'reactor', 'spire', 'temple', 'district', 'archive'] as const) {
       const map = MAPS[id];
       const size = 128;
       const cmds = buildMinimap(map, size, { spawns: true });
@@ -282,8 +282,15 @@ describe('layouts (VR hit areas)', () => {
     check(mainMenuLayout(false).widgets, 1024, 768);
     const dbg = mainMenuLayout(true);
     check(dbg.widgets, 1024, 768);
-    expect(dbg.cards.map((c) => c.mapId)).toEqual(['proto', 'foundry', 'reactor', 'spire', 'temple', 'district']);
-    expect(mainMenuLayout(false).cards.map((c) => c.mapId)).toEqual(['foundry', 'reactor', 'spire', 'temple', 'district']);
+    const arenas = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive'];
+    expect(mainMenuLayout(false).cards.map((c) => c.mapId)).toEqual(arenas);
+    expect(mainMenuLayout(false).page).toBeNull();
+    // The seventh card of ?debug=1 stands on a second page.
+    expect(dbg.cards.map((c) => c.mapId)).toEqual(arenas);
+    expect(dbg.pages).toBe(2);
+    const second = mainMenuLayout(true, 1);
+    check(second.widgets, 1024, 768);
+    expect(second.cards.map((c) => c.mapId)).toEqual(['proto']);
   });
   it('settings tabs', () => {
     for (const tab of SETTINGS_TABS) {
@@ -430,6 +437,25 @@ describe('UiManager + MainMenu', () => {
     click(r, 'turn:inc', layout);
     expect(settingsOut.at(-1)!.turnMode).toBe('smooth');
     expect(changed.length).toBe(3);
+  });
+
+  it('debug: the page button turns to the greybox and back, a stored greybox match opens on its page', () => {
+    const r = makeRig();
+    const cb = { onStart: () => {}, onSettings: () => {}, onSettingsChanged: () => {} };
+    const menu = new MainMenu(cb, DEFAULT_MATCH, DEFAULT_SETTINGS, { debug: true });
+    r.ui.push(menu);
+    frame(r, false, false);
+    click(r, 'page', mainMenuLayout(true));
+    click(r, 'map:proto', mainMenuLayout(true, 1));
+    expect(menu.getConfig().mapId).toBe('proto');
+    click(r, 'page', mainMenuLayout(true, 1));
+    click(r, 'map:archive', mainMenuLayout(true));
+    expect(menu.getConfig().mapId).toBe('archive');
+    const opened: MatchConfig[] = [], other = makeRig();
+    other.ui.push(new MainMenu({ ...cb, onConfigChanged: (c) => opened.push(c) }, { ...DEFAULT_MATCH, mapId: 'proto' }, DEFAULT_SETTINGS, { debug: true }));
+    frame(other, false, false);
+    click(other, 'map:proto', mainMenuLayout(true, 1));
+    expect(opened.map((c) => c.mapId)).toEqual(['proto']);
   });
 
   it('push / pop: lower screen is hidden, pop restores it and back() is routed', () => {

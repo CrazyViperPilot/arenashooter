@@ -167,21 +167,21 @@ describe('lobby map cards', () => {
   const measure = (t: string): number => t.length * 10.5; // ~ 20 px bold sans
 
   it('cards stay clear of the first stepper row and the blurb block fits inside the card', () => {
-    for (const l of [mainMenuLayout(false), mainMenuLayout(true)]) for (const c of l.cards) {
+    for (const l of [mainMenuLayout(false), mainMenuLayout(true), mainMenuLayout(true, 1)]) for (const c of l.cards) {
       expect(c.y + c.h).toBeLessThanOrEqual(l.rows[0]!.rect.y - 4);
       expect(CARD_BLURB_Y + CARD_BLURB_PX / 2 + 4).toBeLessThanOrEqual(c.h);
       expect(CARD_THUMB + 2 * 8).toBeLessThanOrEqual(c.h);
     }
   });
 
-  it('keeps five and six cards wide enough for arena names of 24 px or more', () => {
-    for (const debug of [false, true]) for (const c of mainMenuLayout(debug).cards) {
+  it('keeps all six cards wide enough for arena names of 24 px or more', () => {
+    for (const page of [0, 1]) for (const c of mainMenuLayout(true, page).cards) {
       expect(MAPS[c.mapId].name.length * 24 * 0.68).toBeLessThanOrEqual(c.w - CARD_TEXT_X - CARD_PAD); // ~ bold sans capitals
     }
   });
 
   it('every arena description is shortened at a clause, fits in the lines and keeps a full stop', () => {
-    for (const c of [...mainMenuLayout(false).cards, ...mainMenuLayout(true).cards]) {
+    for (const c of [...mainMenuLayout(false).cards, ...mainMenuLayout(true, 1).cards]) {
       const lines = cardBlurb(measure, c.mapId, c.w - CARD_TEXT_X - CARD_PAD);
       expect(lines.length).toBeGreaterThan(0);
       expect(lines.length).toBeLessThanOrEqual(CARD_BLURB_LINES);

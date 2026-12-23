@@ -31,6 +31,10 @@ const JADE_PAD = {
 const NEON_PAD = {
   disc: [0.5, 0.62, -1.3], column: [0.5, 0.6, 0.03], burst: [0.88, 1, 0.3], ring: [0.74, 0.88, 0.1], streak: [0.72, 0.86, 0.12], dot: [0.92, 1, 0.5],
 } as const;
+/** Ultramarine: deeper than the default cyan; the negative red keeps the whitened parts of the disc blue. */
+const SEA_PAD = {
+  disc: [-0.8, -0.05, 1.5], column: [0.12, 0.26, 1], burst: [0.55, 0.7, 1], ring: [0.24, 0.42, 1], streak: [0.34, 0.5, 1], dot: [0.72, 0.82, 1],
+} as const;
 const COLUMN_HEIGHT = 2.4;
 const ROLL90 = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
 
@@ -41,7 +45,7 @@ export class JumpPadViews {
   private time = 0;
   private world: World | null = null;
 
-  private colors: typeof DEFAULT_PAD | typeof FORGE_PAD | typeof JADE_PAD | typeof NEON_PAD = DEFAULT_PAD;
+  private colors: typeof DEFAULT_PAD | typeof FORGE_PAD | typeof JADE_PAD | typeof NEON_PAD | typeof SEA_PAD = DEFAULT_PAD;
 
   private readonly m = new Matrix4();
   private readonly p = new Vector3();
@@ -73,7 +77,7 @@ export class JumpPadViews {
 
   sync(world: World, _alpha: number): void {
     this.world = world;
-    this.colors = world.map.id === 'spire' ? FORGE_PAD : world.map.id === 'temple' ? JADE_PAD : world.map.id === 'district' ? NEON_PAD : DEFAULT_PAD;
+    this.colors = world.map.id === 'spire' ? FORGE_PAD : world.map.id === 'temple' ? JADE_PAD : world.map.id === 'district' ? NEON_PAD : world.map.id === 'archive' ? SEA_PAD : DEFAULT_PAD;
   }
 
   /** Render-clock update: particle stream + timers. */

@@ -9,6 +9,7 @@ export interface PrimBase {
   mat: MatSlot;
   collide?: boolean; // default true
   visible?: boolean; // default true; false = invisible clip brush (railings, smoothing)
+  bare?: boolean; // collides, blocks light and carries navigation, but a detail builder draws its surface
   glow?: number; // linear intensity multiplier for trim / accent geometry
   edgeGlow?: boolean; // builder adds emissive 'trim' strips along the top outer edges
   skirt?: MatSlot; // box sides and underside, stair risers and stringers. Collision uses mat.

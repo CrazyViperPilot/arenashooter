@@ -148,6 +148,7 @@ const CARD_TAGLINES: Record<MapId, string> = {
   spire: 'Islands in the void.',
   temple: 'Twelve updrafts.',
   district: 'Neon and wet roofs.',
+  archive: 'Stacks under the sea.',
 };
 
 /** Lines of one arena card: the description, shortened at a clause, or the tagline where that would cut a clause. */
@@ -156,34 +157,47 @@ export function cardBlurb(measure: (s: string) => number, mapId: MapId, maxW: nu
   return lines.at(-1)!.endsWith('...') ? blurbLines(measure, CARD_TAGLINES[mapId], maxW, CARD_BLURB_LINES) : lines;
 }
 
-/** Arena cards stand in two rows of three: thumbnail on the left, beside it name, bot count and one line of text. */
+/**
+ * Arena cards stand in two rows of three: thumbnail on the left, beside it name, bot count and one line of text.
+ * More than six arenas (`?debug=1`) turn over with a button in the title row, so every card keeps its size.
+ */
 export const CARD_COLUMNS = 3;
+export const CARDS_PER_PAGE = CARD_COLUMNS * 2;
 export const CARD_THUMB = 68;
-export const CARD_PAD = 12;
-export const CARD_TEXT_X = CARD_PAD + CARD_THUMB + 12;
+export const CARD_PAD = 8;
+export const CARD_TEXT_X = CARD_PAD + CARD_THUMB + 8;
 export const CARD_BLURB_PX = 20;
 export const CARD_BLURB_Y = 73;
 export const CARD_BLURB_LINES = 1;
 
 export interface CardRect extends Widget { mapId: MapId }
 export interface RowRect { key: MenuRowKey; rect: Widget }
-export interface MainMenuLayout { widgets: Widget[]; cards: CardRect[]; rows: RowRect[]; start: Widget; settings: Widget }
+/** `cards` holds the arenas of the shown page only; `page` is null while one page is enough. */
+export interface MainMenuLayout { widgets: Widget[]; cards: CardRect[]; rows: RowRect[]; start: Widget; settings: Widget; page: Widget | null; pages: number }
 
 export const MAIN_MENU_W = 1024;
 export const MAIN_MENU_H = 768;
 
 const ROW_KEYS: readonly (readonly [MenuRowKey, MenuRowKey])[] = [['bots', 'difficulty'], ['frag', 'time'], ['speed', 'knockback'], ['turn', 'vignette']];
 
+/** Arenas in menu order. The greybox comes last, so the first page is the same with and without `?debug=1`. */
+export function menuMaps(debug: boolean): readonly MapId[] {
+  return debug ? [...MENU_MAPS, 'proto'] : MENU_MAPS;
+}
+
 /** Widget rectangles in canvas px (every hit area ≥ 64 px). Stepper rows register the whole row, then its `:dec` / `:inc` arrows. */
-export function mainMenuLayout(debug: boolean): MainMenuLayout {
-  const maps: readonly MapId[] = debug ? ['proto', ...MENU_MAPS] : MENU_MAPS;
-  const gap = 12, ch = 92;
+export function mainMenuLayout(debug: boolean, page = 0): MainMenuLayout {
+  const all = menuMaps(debug), pages = Math.ceil(all.length / CARDS_PER_PAGE);
+  const maps = all.slice(page * CARDS_PER_PAGE, (page + 1) * CARDS_PER_PAGE);
+  const gap = 6, ch = 96;
   const cw = (MAIN_MENU_W - 48 - gap * (CARD_COLUMNS - 1)) / CARD_COLUMNS;
   const widgets: Widget[] = [];
   const cards: CardRect[] = maps.map((mapId, i) => ({
     id: `map:${mapId}`, mapId, x: 24 + (i % CARD_COLUMNS) * (cw + gap), y: 92 + Math.floor(i / CARD_COLUMNS) * (ch + gap), w: cw, h: ch,
   }));
   widgets.push(...cards);
+  const turn: Widget | null = pages > 1 ? { id: 'page', x: 870, y: 18, w: 130, h: 64 } : null;
+  if (turn !== null) widgets.push(turn);
   const rows: RowRect[] = [];
   const colW = 480;
   for (let r = 0; r < ROW_KEYS.length; r++) {
@@ -198,7 +212,7 @@ export function mainMenuLayout(debug: boolean): MainMenuLayout {
   const start: Widget = { id: 'start', x: 24, y: 676, w: 600, h: 80 };
   const settings: Widget = { id: 'settings', x: 640, y: 676, w: 360, h: 80 };
   widgets.push(start, settings);
-  return { widgets, cards, rows, start, settings };
+  return { widgets, cards, rows, start, settings, page: turn, pages };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -207,7 +221,8 @@ export class MainMenu extends MenuPanel {
   private config: MatchConfig;
   private settings: Settings;
   private readonly debug: boolean;
-  private readonly layout: MainMenuLayout;
+  private layout: MainMenuLayout;
+  private page = 0;
   private readonly makeSeed: () => number;
 
   constructor(
@@ -224,6 +239,18 @@ export class MainMenu extends MenuPanel {
     this.widgets = this.layout.widgets;
     this.config = this.sanitize(config);
     this.settings = settings;
+    this.showPageOf(this.config.mapId);
+  }
+
+  private showPageOf(id: MapId): void {
+    this.turnTo(Math.max(0, Math.floor(menuMaps(this.debug).indexOf(id) / CARDS_PER_PAGE)));
+  }
+
+  private turnTo(page: number): void {
+    this.page = page;
+    this.layout = mainMenuLayout(this.debug, page);
+    this.widgets = this.layout.widgets;
+    this.markDirty();
   }
 
   getConfig(): MatchConfig {
@@ -232,7 +259,7 @@ export class MainMenu extends MenuPanel {
 
   setConfig(c: MatchConfig): void {
     this.config = this.sanitize(c);
-    this.markDirty();
+    this.showPageOf(this.config.mapId);
   }
 
   setSettings(s: Settings): void {
@@ -257,6 +284,10 @@ export class MainMenu extends MenuPanel {
     }
     if (widget === 'start') {
       this.cb.onStart(buildStartConfig(this.config, this.settings, this.makeSeed(), this.debug));
+      return;
+    }
+    if (widget === 'page') {
+      this.turnTo((this.page + 1) % this.layout.pages);
       return;
     }
     if (widget === 'settings') {
@@ -301,9 +332,8 @@ export class MainMenu extends MenuPanel {
   }
 
   protected draw(ctx: CanvasRenderingContext2D): void {
-    this.drawFrame(ctx, GAME_TITLE, 60);
+    this.drawHeader(ctx);
     for (const card of this.layout.cards) this.drawCard(ctx, card);
-    this.drawDescription(ctx);
     for (const { key, rect } of this.layout.rows) {
       const t = this.rowText(key);
       this.drawChoice(ctx, rect, t.label, t.value, this.stateOf(key));
@@ -344,17 +374,19 @@ export class MainMenu extends MenuPanel {
     for (const line of cardBlurb((t) => ctx.measureText(t).width, card.mapId, w)) ctx.fillText(line, x, card.y + CARD_BLURB_Y);
   }
 
-  /** The free place behind the last card tells more about the selected arena. */
-  private drawDescription(ctx: CanvasRenderingContext2D): void {
-    const { cards } = this.layout;
-    const last = cards.at(-1)!;
-    if (cards.length % CARD_COLUMNS === 0) return;
-    const x = last.x + last.w + 24;
+  /** Title on the left, beside it more about the selected arena, and the button that turns the page if there is one. */
+  private drawHeader(ctx: CanvasRenderingContext2D): void {
+    this.drawFrame(ctx, '');
+    const { page, pages } = this.layout;
     ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
+    ctx.fillStyle = UI_COLORS.text;
+    ctx.font = font(this.fit(ctx, GAME_TITLE, 400, 58));
+    ctx.fillText(GAME_TITLE, 28, 48);
+    const x = 40 + ctx.measureText(GAME_TITLE).width + 16, right = page === null ? MAIN_MENU_W - 28 : page.x - 16;
     ctx.fillStyle = UI_COLORS.textDim;
     ctx.font = font(22, false);
-    const lines = blurbLines((t) => ctx.measureText(t).width, MAPS[this.config.mapId].description, MAIN_MENU_W - 32 - x, 3);
-    lines.forEach((line, i) => ctx.fillText(line, x, last.y + last.h / 2 + (i - (lines.length - 1) / 2) * 27));
+    const lines = blurbLines((t) => ctx.measureText(t).width, MAPS[this.config.mapId].description, right - x, 2);
+    lines.forEach((line, i) => ctx.fillText(line, x, 50 + (i - (lines.length - 1) / 2) * 27));
+    if (page !== null) this.drawAction(ctx, page, `${this.page + 1}/${pages}  >`, this.stateOf('page'));
   }
 }

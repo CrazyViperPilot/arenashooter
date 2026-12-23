@@ -148,7 +148,7 @@ export function formatReport(r: MatchReport): string {
   return lines.join('\n');
 }
 
-const ARENAS: readonly MapId[] = ['foundry', 'reactor', 'spire', 'temple', 'district'];
+const ARENAS: readonly MapId[] = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive'];
 
 describe('bot matches (headless)', () => {
   for (const id of ARENAS) {

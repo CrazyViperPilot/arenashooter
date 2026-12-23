@@ -10,6 +10,9 @@ export const TEX_SIZE = 512;
 /** Edge length of the masonry tile (2 m per repeat on every slot). */
 export const ASHLAR_SIZE = 256;
 
+/** Edge length of the boards (2 m per repeat on every slot). */
+export const WOOD_SIZE = 128;
+
 /** Square greyscale canvas with wrapping drawing primitives (so every pattern tiles seamlessly). */
 class Grey {
   readonly d: Float32Array;
@@ -241,6 +244,39 @@ function asphalt(rng: Rng): Grey {
   return g;
 }
 
+/**
+ * Oiled boards, 2 x 2 m on every slot: eight upright boards with grain along them and a few knots. A quarter of the edge length
+ * of the plating tiles; the shelves are broken up by books and mouldings, and the shared texture budget is nearly spent.
+ */
+function wood(rng: Rng): Grey {
+  const n = WOOD_SIZE, w = n / 8;
+  const g = new Grey(n, 0.8);
+  const soft = noise(rng); // 128 px, once across the tile
+  for (let b = 0; b < 8; b++) {
+    const tone = 0.74 + 0.16 * rng.float(), shift = rng.int(n), cut = rng.int(n);
+    const knot = b % 3 === 1 ? rng.int(n) : -1;
+    for (let y = 0; y < n; y++) {
+      for (let i = 0; i < w; i++) {
+        // Growth rings: thin across the board, long along it, pushed aside by the knot.
+        let u = i + 3.2 * (soft.at((i >> 1) + b * 16, (y >> 1) + shift) - 0.5) * 2;
+        let eye = 0;
+        if (knot >= 0) {
+          const dy = Math.min(Math.abs(y - knot), n - Math.abs(y - knot));
+          const d = Math.hypot((i - w / 2) * 1.6, dy * 0.55);
+          u += 9 * Math.exp(-d * 0.35);
+          eye = Math.max(0, 1 - d / 3.2);
+        }
+        const ringed = 0.5 + 0.5 * Math.sin(u * 1.9 + b * 2.3);
+        const v = tone * (0.86 + 0.17 * ringed + 0.16 * (soft.at((i * 3 + shift) | 0, (y >> 2) + b * 9) - 0.5)) * (1 - 0.45 * eye);
+        g.set(b * w + i, y, i === 0 ? 0.4 : i === 1 ? v * 1.1 : i === w - 1 ? v * 0.86 : v);
+      }
+    }
+    for (let i = 0; i < w; i++) g.set(b * w + i, cut, 0.48); // butt joint
+  }
+  g.grain(rng, 0.05);
+  return g;
+}
+
 /** Catwalk grating: square holes between bars, heavier frame members every half tile. Gaps are dark but not black. */
 function grate(rng: Rng): Grey {
   const n = TEX_SIZE;
@@ -369,6 +405,7 @@ export function generatePattern(pattern: TexturePattern | 'noise' | 'glow'): { s
     case 'noise': g = noise(rng); break;
     case 'glow': g = glow(); break;
     case 'plain': g = plain(); break;
+    case 'wood': g = wood(rng); break;
   }
   return { size: g.n, data: g.d };
 }
@@ -443,7 +480,7 @@ export function getWideTexture(pattern: TexturePattern): DataTexture {
   let t = cache.get(key);
   if (!t) {
     t = getTexture(pattern).clone();
-    if (pattern !== 'ashlar') t.repeat.set(0.5, 0.5); // masonry keeps its 2 m bond
+    if (pattern !== 'ashlar' && pattern !== 'wood') t.repeat.set(0.5, 0.5); // masonry and boards keep their 2 m bond
     t.name = `tex:${pattern}:wide`;
     cache.set(key, t);
   }

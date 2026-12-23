@@ -23,7 +23,7 @@ export type SfxId =
   // ui and match
   | 'ui_hover' | 'ui_click' | 'ui_back' | 'countdown_beep' | 'match_start' | 'match_end'
   // ambience loops
-  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_district' | 'ambience_lobby';
+  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_district' | 'ambience_archive' | 'ambience_lobby';
 
 export interface Recipe {
   /** Rendered length in seconds (exact: `samples(sampleRate, duration)` samples). */
@@ -851,6 +851,47 @@ function ambienceDistrict(sr: number, rng: Rng): Float32Array {
   });
 }
 
+function ambienceArchive(sr: number, rng: Rng): Float32Array {
+  return ambienceFrame(sr, (o, n) => {
+    // the weight of the water: a muffled bed that swells like a slow breath, two beating lows underneath
+    const deep = pinkNoise(n, rng);
+    biquad(deep, 'lowpass', sr, 150, 0.8);
+    addShaped(o, deep, 2.3, lfo(n, sr, 0.125, 0.7, 0.3));
+    osc(o, sr, 'sine', 48, lfo(n, sr, 0.25, 0.3, 0.1));
+    osc(o, sr, 'sine', 48.25, 0.12);
+    osc(o, sr, 'sine', 72, lfo(n, sr, 0.125, 0.1, 0.05, 2));
+    // current along the dome
+    const drift = smoothRandom(n, sr, 0.2, rng);
+    const flow = pinkNoise(n, rng);
+    biquadFn(flow, 'bandpass', sr, (t) => 300 * Math.pow(2, 0.8 * drift[Math.min(n - 1, Math.round(t * sr))]!), 1);
+    addShaped(o, flow, 1.0, mapCurve(drift, 0.45, 0.35));
+    // ribs that creak: a rough, slowly bending tone with loose partials, twice per loop
+    for (const [st, hz, len, k] of [[1.3, 92, 1.5, 0.3], [5.1, 71, 1.9, 0.26]] as const) {
+      const creak = alloc(sr, len);
+      const shape = (t: number): number => Math.sin((Math.PI * t) / len) ** 2;
+      const bend = (t: number): number => hz * (1 + 0.18 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 17));
+      osc(creak, sr, 'saw', bend, (t) => 0.32 * shape(t) * (0.55 + 0.45 * Math.sin(t * 2 * Math.PI * 23)));
+      osc(creak, sr, 'sine', (t) => bend(t) * 3.7, (t) => 0.14 * shape(t));
+      biquad(creak, 'bandpass', sr, 420, 1.1);
+      echo(creak, sr, 0.27, 0.4, 0.4);
+      mixInto(o, creak, k * 2.2, Math.round(st * sr));
+    }
+    // a call far outside, more felt than heard
+    const call = alloc(sr, 2.2);
+    osc(call, sr, 'sine', (t) => 155 + 60 * Math.sin((Math.PI * t) / 2.2), (t) => 0.35 * Math.sin((Math.PI * t) / 2.2) ** 2);
+    echo(call, sr, 0.35, 0.45, 0.5);
+    mixInto(o, call, 0.17, Math.round(3.1 * sr));
+    // single drops into the reading room, each with the hall behind it
+    for (const [st, hz] of [[0.6, 1150], [2.5, 1480], [4.4, 980], [6.7, 1310], [7.05, 1720]] as const) {
+      const drop = alloc(sr, 0.7);
+      osc(drop, sr, 'sine', (t) => hz * (1 + 0.5 * Math.min(1, t / 0.05)), (t) => 0.5 * envAD(t, 0.002, 0.05));
+      echo(drop, sr, 0.16, 0.42, 0.55);
+      mixInto(o, drop, 0.2, Math.round(st * sr));
+    }
+    biquad(o, 'lowpass', sr, 3600, 0.7);
+  });
+}
+
 function ambienceLobby(sr: number, rng: Rng): Float32Array {
   return ambienceFrame(sr, (o, n) => {
     // calm hall hum: detuned sines with slow tremolo + soft filtered air
@@ -927,6 +968,7 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
   ambience_spire: { duration: AMB_LOOP, variants: 1, render: ambienceSpire, loop: true, sampleRate: AMB_SR, gain: 0.4 },
   ambience_temple: { duration: AMB_LOOP, variants: 1, render: ambienceTemple, loop: true, sampleRate: AMB_SR, gain: 0.45 },
   ambience_district: { duration: AMB_LOOP, variants: 1, render: ambienceDistrict, loop: true, sampleRate: AMB_SR, gain: 0.45 },
+  ambience_archive: { duration: AMB_LOOP, variants: 1, render: ambienceArchive, loop: true, sampleRate: AMB_SR, gain: 0.5 },
   ambience_lobby: { duration: AMB_LOOP, variants: 1, render: ambienceLobby, loop: true, sampleRate: AMB_SR, gain: 0.55 },
 };
 

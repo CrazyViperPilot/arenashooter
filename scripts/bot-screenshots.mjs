@@ -20,7 +20,7 @@ const shots = [
   })),
   { name: 'palette', count: 7, angle: 12, distance: 6.4, fov: 41, patterns: true },
 ];
-for (const map of ['foundry', 'reactor', 'spire', 'temple', 'district']) {
+for (const map of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive']) {
   shots.push({ name: map, map, count: 5, angle: 24, distance: 4.7, fov: 43 });
   for (const distance of [2, 5, 10, 15, 25]) {
     shots.push({ name: map + '-' + distance, map, count: 3, distance, fov: 75, range: true });

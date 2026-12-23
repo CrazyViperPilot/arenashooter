@@ -20,6 +20,7 @@ const CHRISTMAS_MUSIC: Record<ThemeId, readonly SongId[]> = {
   spire: ['we-wish-you', 'jingle-bells', 'deck-the-halls'],
   temple: ['jingle-bells', 'we-wish-you', 'deck-the-halls'],
   district: ['deck-the-halls', 'jingle-bells', 'we-wish-you'],
+  archive: ['we-wish-you', 'deck-the-halls', 'jingle-bells'],
   grey: ['jingle-bells'],
 };
 

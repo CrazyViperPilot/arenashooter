@@ -19,6 +19,7 @@ async function capture([mapId, christmas]) {
     reactor: { pos: [15, 0.01, -8.8], yaw: Math.PI },
     spire: { pos: [20.5, 0.01, -12.5], yaw: (75 * Math.PI) / 180 },
     temple: { pos: [-14, 0.01, 1.7], yaw: -Math.PI / 2 },
+    district: { pos: [0.6, 0.01, -18], yaw: Math.PI },
   }[mapId];
   game.setGod(true);
   const images = {}, stats = [];
@@ -91,7 +92,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(server.resolvedUrls.local[0] + '?autotest=1');
   await page.waitForFunction(() => window.__game?.ready);
-  for (const mapId of (process.argv[2] ?? 'foundry,reactor,spire,temple').split(',')) {
+  for (const mapId of (process.argv[2] ?? 'foundry,reactor,spire,temple,district').split(',')) {
     for (const christmas of process.argv[3] === 'on' ? [true] : [false, true]) {
       const { images, stats } = await page.evaluate(capture, [mapId, christmas]);
       if (errors.length) throw Error(errors.join('\n'));

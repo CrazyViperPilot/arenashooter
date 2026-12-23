@@ -1,5 +1,5 @@
 // Time-resolved combat effect plates from the production build (graphics package 8).
-//   npm run build && node scripts/combat-fx.mjs <label> [--diag] [--quality=balanced] [--maps=foundry,reactor,spire,temple] [--scenes=regexp]
+//   npm run build && node scripts/combat-fx.mjs <label> [--diag] [--quality=balanced] [--maps=foundry,reactor,spire,temple,district] [--scenes=regexp]
 // Runs unchanged against older checkouts (copy it into the worktree): it only uses window.__game and window.__fx.
 //
 // Every scene is stepped one 60 Hz tick at a time inside ONE browser task, so the desktop RAF cannot advance anything in
@@ -19,7 +19,7 @@ const label = args.find((a) => !a.startsWith('--')) ?? 'current';
 if (!/^[\w-]+$/.test(label)) throw Error('Expected a simple output label');
 const diag = args.includes('--diag');
 const quality = opt('quality', 'balanced');
-const maps = opt('maps', 'foundry,reactor,spire,temple').split(',');
+const maps = opt('maps', 'foundry,reactor,spire,temple,district').split(',');
 const sceneFilter = opt('scenes', '.');
 const port = Number(opt('port', '4215'));
 const dir = 'test-results/combat-fx/' + label;
@@ -38,6 +38,7 @@ async function captureArena([mapId, quality, sceneFilter, diag]) {
     reactor: { pos: [15, 0.01, -8.8], yaw: Math.PI },
     spire: { pos: [20.5, 0.01, -12.5], yaw: (75 * Math.PI) / 180 },
     temple: { pos: [-14, 0.01, 1.7], yaw: -Math.PI / 2 },
+    district: { pos: [0.6, 0.01, -18], yaw: Math.PI },
   }[mapId];
   const initial = (game.renderFrame(), game.getState().programs);
   game.step(7); // countdown and announcements are over
@@ -366,6 +367,7 @@ async function captureMatch([mapId, quality]) {
   if (mapId === 'reactor') game.teleport(17.7, 0.01, -11.8);
   if (mapId === 'spire') game.teleport(20.5, 0.01, -12.5);
   if (mapId === 'temple') game.teleport(-14, 0.01, 1.8);
+  if (mapId === 'district') game.teleport(0.6, 0.01, -14);
   game.setGod(true);
   function faceNearest() {
     const { actors } = game.getState();

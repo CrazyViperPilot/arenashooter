@@ -30,7 +30,7 @@ function classify(map: MapDef, slot: MatSlot, up: boolean): ImpactMaterial {
   if (slot === 'trim' || slot === 'accent' || slot === 'pad') return 'energy';
   const pattern = THEMES[map.theme].materials[slot].pattern;
   if (pattern === 'tiles') return 'ceramic';
-  if (pattern === 'ashlar') return 'concrete';
+  if (pattern === 'ashlar' || pattern === 'asphalt') return 'concrete';
   if (pattern === 'grid') return slot === 'floor' || slot === 'wall' ? 'concrete' : 'metal';
   if (pattern === 'grate' || pattern === 'deck' || (up && (slot === 'floor' || slot === 'hazard'))) return 'deck';
   return 'metal';

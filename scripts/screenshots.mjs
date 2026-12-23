@@ -34,6 +34,11 @@ const CAMERAS = {
     { name: 'gallery', at: [6.4, 4.5, -6.2], look: [-3, 6, 4] },
     { name: 'cistern', at: [19, 0, 10.6], look: [14.5, 4, 17] },
   ],
+  district: [
+    { name: 'street', at: [0.6, 0, -17], look: [0, 3.4, 0] },
+    { name: 'balcony', at: [3.2, 4, -7.6], look: [-3, 4.6, 3] },
+    { name: 'roof', at: [12.4, 7.5, -13], look: [0, 10.4, 0] },
+  ],
 };
 
 const log = (...a) => console.log('[screenshots]', ...a);

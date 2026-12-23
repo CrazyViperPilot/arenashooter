@@ -115,10 +115,20 @@ export class GameRenderer {
       } catch {
         r.compile(this.scene, camera); // no KHR_parallel_shader_compile / async unsupported: blocking compile
       }
+      this.finishPrograms();
       this.initTextures();
     } catch (err) {
       console.warn('precompile failed', err);
     }
+  }
+
+  /**
+   * three reads a program's log and uniforms, and frees its two shader objects, only when the program is first used. Do that
+   * now, behind the loading screen: an effect that never shows up in a match otherwise leaves its shaders behind when the
+   * match goes (64 of them per tour of all arenas, scripts/final-audit/leaks.mjs), and one that shows up late reads them there.
+   */
+  private finishPrograms(): void {
+    for (const p of this.renderer.info.programs ?? []) p.getUniforms();
   }
 
   /**

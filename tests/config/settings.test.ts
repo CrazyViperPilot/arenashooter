@@ -73,6 +73,7 @@ describe('settings persistence (T5.3)', () => {
     moveDirection: 'head', vignette: 'high', seated: true, heightOffset: 0.35, knockback: 'full', reticle: 'dotBeam',
     autoSwitch: 'never', quality: 'quality', refreshRate: 90, masterVolume: 0.3, sfxVolume: 0.4, announcerVolume: 0.5,
     ambienceVolume: 0.1, subtitles: false, botPalette: 'colorblind', haptics: 0.25, mouseSensitivity: 3.5, invertY: true, showStats: true, christmas: true,
+    hudScale: 1.2, hudContrast: 'high', reducedMotion: true, reticleStyle: 'dot',
   };
 
   it('has a test value for every setting, different from the default', () => {
@@ -146,6 +147,15 @@ describe('settings persistence (T5.3)', () => {
     saveLastMatch(c, st);
     expect(loadLastMatch(st)).toEqual(c);
     expect(JSON.parse(st.data[LAST_MATCH_KEY]!)).toEqual(c);
+  });
+
+  it('HUD accessibility settings: defaults, clamping, garbage', () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ hudScale: 1, hudContrast: 'standard', reducedMotion: false, reticleStyle: 'weapon' });
+    const load = (o: object) => loadSettings(memStore({ [SETTINGS_KEY]: JSON.stringify(o) }));
+    expect(load({ hudScale: 9 }).hudScale).toBe(1.3);
+    expect(load({ hudScale: 0 }).hudScale).toBe(0.8);
+    expect(load({ hudContrast: 'neon', reticleStyle: 7, reducedMotion: 'yes' })).toMatchObject({ hudContrast: 'standard', reticleStyle: 'weapon', reducedMotion: false });
+    expect(load({ hudContrast: 'high', reticleStyle: 'dot', reducedMotion: true })).toMatchObject({ hudContrast: 'high', reticleStyle: 'dot', reducedMotion: true });
   });
 
   it('settings and last match use separate keys and do not clobber each other', () => {

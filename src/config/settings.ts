@@ -35,6 +35,11 @@ export interface Settings {
   mouseSensitivity: number; // default 1 (clamped 0.1..5)
   invertY: boolean;
   showStats: boolean;
+  // HUD (docs/hud-redesign)
+  hudScale: number; // 0.8..1.3, default 1; screen panels, wrist HUD, messages, kill feed
+  hudContrast: 'standard' | 'high'; // 'high': nearly opaque plates, stronger outlines; default 'standard'
+  reducedMotion: boolean; // HUD without moving or pulsing parts; default false
+  reticleStyle: 'weapon' | 'dot'; // reticle shape per weapon or a plain dot; default 'weapon'
 }
 
 export const SETTINGS_KEY = 'arenashooter.settings.v1';
@@ -72,6 +77,10 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   mouseSensitivity: 1,
   invertY: false,
   showStats: false,
+  hudScale: 1,
+  hudContrast: 'standard',
+  reducedMotion: false,
+  reticleStyle: 'weapon',
 };
 
 function oneOf<T extends string | number>(v: unknown, list: readonly T[], fallback: T): T {
@@ -117,6 +126,10 @@ export function validateSettings(raw: unknown): Settings {
     mouseSensitivity: num(r.mouseSensitivity, d.mouseSensitivity, 0.1, 5),
     invertY: bool(r.invertY, d.invertY),
     showStats: bool(r.showStats, d.showStats),
+    hudScale: num(r.hudScale, d.hudScale, 0.8, 1.3),
+    hudContrast: oneOf(r.hudContrast, ['standard', 'high'] as const, d.hudContrast),
+    reducedMotion: bool(r.reducedMotion, d.reducedMotion),
+    reticleStyle: oneOf(r.reticleStyle, ['weapon', 'dot'] as const, d.reticleStyle),
   };
 }
 

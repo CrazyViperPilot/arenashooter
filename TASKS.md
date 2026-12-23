@@ -378,6 +378,13 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [ ] Judge the samples by ear; check loudness, direction, haptics and audio cost on Quest 3.
 - [ ] New announcer recordings (text list and requirements in the report). Machines for the other four arenas.
 
+## Package 12 — Final graphics audit and WebXR optimisation
+
+- [x] Audit every arena, weapon and preset with 1,400 fixed-camera captures and a search for coplanar faces. Fix flickering surfaces, item bases inside stairs, road paint above puddles and bot shadows hidden by floor plates.
+- [x] Draw the sky after the solid scene (22–30 % fewer shaded pixels in the five open arenas), free the shader objects of unused programs, apply foveation at once.
+- [x] Developer view for headset tests (`?perf=1`), leak test over 24 switches, position audit with ten Nightmare bots, soak, balance sweep, firefight. Record [measurements, gallery and open list](docs/final-graphics-audit/README.md).
+- [ ] On Quest 3, run the [test plan](docs/final-graphics-audit/QUEST-TEST.md): sustained 72 Hz Balanced and 90 Hz Performance, heat, foveation, flicker.
+
 ## Arena 4 — GALE TEMPLE
 
 - [x] Build the playable temple: four rooms, tall two-level corridors, central hall, twelve commissioned updrafts. Verify symmetry, pad-free access, flights, head clearance, navigation and bot usage with tests.

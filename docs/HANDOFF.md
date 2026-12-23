@@ -12,7 +12,7 @@ Working rules for every agent, including parallel work, are in [`AGENTS.md`](../
 | Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.5 done, T5.R open. Graphics packages 1–10 and package 11 (audio, haptics) done on the desktop. "Playtest notes" holds every review's findings. |
 | Actual APIs and deviations per task | `docs/INTEGRATION_NOTES.md` | Per-task change log of M1–M5 (history). New work is logged in `docs/work/`. |
 | Work in progress and per-branch notes | `docs/work/` | One note per branch, see its README. |
-| Graphics package reports (before / after, measurements, reproduction) | `docs/languages` (English, German, Polish), `enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish`, `combat-fx`, `gale-temple`, `rain-district`, `sunken-archive`, `last-caravan`, `hud-redesign`, `menu-lobby`, `audio-gamefeel` | Packages 1–8 in this order, then arenas 4 to 7, then package 9 (HUD), 10 (menus, lobby, loading screen) and 11 (audio and haptics, with listening samples). |
+| Graphics package reports (before / after, measurements, reproduction) | `docs/languages` (English, German, Polish), `enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish`, `combat-fx`, `gale-temple`, `rain-district`, `sunken-archive`, `last-caravan`, `hud-redesign`, `menu-lobby`, `audio-gamefeel`, `final-graphics-audit` | Packages 1–8 in this order, then arenas 4 to 7, then package 9 (HUD), 10 (menus, lobby, loading screen), 11 (audio and haptics, with listening samples) and 12 (final audit, gallery, headset test plan). |
 | This handoff | `docs/HANDOFF.md` | — |
 
 Code layout (details in ARCHITECTURE §3): `src/sim` (deterministic 60 Hz simulation, no DOM/random/time), `src/ai` (nav graph, A*, bot brains), `src/maps` (7 arenas + proto, builders, bake), `src/render` (renderer, level/bot/pickup views, effects, viewmodels), `src/xr`, `src/input`, `src/ui` (canvas-texture panels), `src/audio` (WebAudio engine, synthesized SFX, announcer), `src/app` (App, GameSession, AppAudio), `src/debug` (`window.__game` hook used by smoke/screenshot scripts), `src/config` (weapons, pickups, difficulty, settings, bot names/colours, announcer lines).
@@ -36,6 +36,10 @@ node scripts/announcer-gains.mjs    # after new announcer clips: level trims per
 node scripts/audio-gains.mjs        # after changing a sound: recipe gains from the loudness plan in src/audio/mix.ts (--write)
 node scripts/audio-lifecycle.mjs    # match starts, pause, suspended context, simulated VR sessions, controller pulses (build first)
 node scripts/arena-previews.mjs     # menu pictures of the arenas → public/previews; run it after an arena changed its looks
+node scripts/final-audit/leaks.mjs         # 24 switches lobby / arenas / presets, fails on any WebGL, listener, audio or DOM leak (1 min, build first)
+node scripts/final-audit/coplanar.mjs      # faces that flicker because they share a plane, per arena and preset (no build needed)
+node scripts/final-audit/capture.mjs <label>  # about 70 fixed views per arena; compare.py ranks the differences of two runs
+node scripts/final-audit/perf.mjs <label>  # GL calls, overdraw, stereo counts; --mode=time compares two builds on an idle machine only
 npm run dev                         # https dev server with --host (open on the Quest via LAN IP)
 ```
 
@@ -44,14 +48,14 @@ npm run dev                         # https dev server with --host (open on the 
 - Long soak (slow, gated, 14 x 1800 s: every arena continuous and chained): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`; `SOAK_BOTS`, default 7, at most 10). The short soak always runs in `npm test`. Last run 2026-12-22, seeds 1-48: 285 of 288 runs clean (273 before the fixes for finished paths, barred walk links and drop links onto jump pads), see §4.1 for the rest (three old arenas). GALE TEMPLE, 2026-12-22: 32 extra runs of 1800 s on Hard and Nightmare, none pinned. RAIN DISTRICT, 2026-12-23: 40 runs on Nightmare (20 seeds between 1 and 69), none pinned. Ten bots, 2026-12-23: 60 runs of 1200 s (seeds 1–12, every arena), none pinned. LAST CARAVAN, 2026-12-23: 40 runs of 1800 s on Nightmare (11 seeds with seven, 9 with ten bots), none pinned. Chained runs of neighbouring seeds share matches (match seed = seed + 100 + match number).
 - Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` deploy. Settings → Pages → Source must be "GitHub Actions": with "Deploy from a branch" a second run (`pages build and deployment`) publishes the raw sources and races the real build. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
-- Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?lang=en|de|pl`, `?autotest=1` (starts in English directly in a match, used by smoke).
+- Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?perf=1` (developer view for headset tests, `docs/final-graphics-audit/QUEST-TEST.md`), `?nav=1`, `?mute=1`, `?lang=en|de|pl`, `?autotest=1` (starts in English directly in a match, used by smoke).
 
 ## 3. Current state (verified 2026-12-23 on `claude/fervent-carson-yvwbxl` at `52701e5` with package 10, based on `main` at `0ea018b`)
 
-- Typecheck and build pass; 1,293 unit tests pass (17 gated skipped, last run with `docs/languages`), with package 11 (audio, `claude/friendly-heisenberg-zgpq48`). Rendering budgets are unchanged by it.
+- Package 12 (final graphics audit, `claude/loving-mayer-c9uk8b`, 2026-12-23, based on `78fc5a3`): typecheck and build pass, 1,318 unit tests pass (17 gated skipped), smoke with firefight and perf, lighting budget, layout comparison, leak test over 24 switches and balance sweep pass. Soak: 25 of 26 runs clean, the one left (district seed 1, 4.52 s) is the same on `main`.
 - Audio with 7 Nightmare bots: median 19–20 and peak 26 of 30 voices, true peak −0.8 dBTP, sound bank 14.1 MB. `node scripts/audio-lifecycle.mjs` passes.
 - `npm run smoke` passes (3 bots, 90 s per arena): draw calls peak 26 / 25 / 26 / 26 / 27 / 29 / 27 (on foundry / reactor / spire / temple / district / archive / caravan), shader programs constant 22, no geometry / texture growth, no console or page errors.
-- `npm run test:lighting` passes (35 loads, **10** Nightmare bots, all presets): 32 / 33 / 35 / 32 / 36 / 37 / 37 draw calls, 73,558 / 77,452 / 59,990 / 75,552 / 73,480 / 73,556 / 71,645 triangles in Balanced and Quality (52,754 / 54,762 / 50,090 / 55,868 / 51,670 / 53,563 / 40,408 in Performance), texture payload up to 33.4 MB, no growth on reload.
+- `npm run test:lighting` passes (35 loads, **10** Nightmare bots, all presets): 32 / 33 / 35 / 32 / 36 / 37 / 37 draw calls, 72,898 / 76,572 / 59,990 / 74,892 / 73,152 / 73,556 / 71,645 triangles in Balanced and Quality (52,094 / 53,882 / 50,090 / 55,232 / 51,344 / 53,577 / 40,410 in Performance), texture payload up to 33.4 MB, no growth on reload.
 - `node scripts/menu-flow.mjs` passes with mouse, keyboard and the simulated XR laser (14 matches each, 38 with `--rounds=9`): textures, geometries, programs, listeners and DOM nodes of the lobby do not change from round to round.
 - `npm run smoke -- --firefight --perf` (10 Nightmare bots) passes with no dropped particles (peak 416 additive / 56 alpha). Balance sweep passes. Frags per minute on Nightmare with 7 / 10 bots: about 36 / 60 in the three open arenas, 23 / 41 in GALE TEMPLE and RAIN DISTRICT, 29 / 49 in SUNKEN ARCHIVE, 33 / 56 in LAST CARAVAN (long soak).
 - **Remaining budget. Shared by all parallel branches: re-measure after merging `main`, update this table when you change it.**
@@ -59,16 +63,16 @@ npm run dev                         # https dev server with --host (open on the 
   | Budget | Used | Left |
   |---|---|---|
   | Shader programs (24) | at most 22 in every preset | 2 (the lobby has no program of its own any more): share an existing program where possible. Reticle, hit markers, damage crescents and beams share one: keep their material parameters identical |
-  | Static triangles SLAGWORKS (60,000 / 38,000 Performance) | 55,558 / 34,754 | 4,442 / 3,246 |
-  | Static triangles CRYO REACTOR | 59,394 / 36,708 | **606** / 1,292: replace or simplify, do not add |
+  | Static triangles SLAGWORKS (60,000 / 38,000 Performance) | 54,898 / 34,094 | 5,102 / 3,906 |
+  | Static triangles CRYO REACTOR | 58,514 / 35,828 | 1,486 / 2,172: replace or simplify, do not add |
   | Static triangles VOID SPIRE | 40,838 / 30,938 | 19,162 / 7,062 |
-  | Static triangles GALE TEMPLE | 54,412 / 34,958 | 5,588 / 3,042 (588 / **42** to the commissioned 55,000 / 35,000) |
-  | Static triangles RAIN DISTRICT | 54,706 / 33,026 | 5,294 / 4,974 (**294** / 1,974 to the commissioned 55,000 / 35,000) |
+  | Static triangles GALE TEMPLE | 53,752 / 34,298 | 6,248 / 3,702 (1,248 / **702** to the commissioned 55,000 / 35,000) |
+  | Static triangles RAIN DISTRICT | 54,374 / 32,702 | 5,626 / 5,298 (**626** / 2,298 to the commissioned 55,000 / 35,000) |
   | Static triangles SUNKEN ARCHIVE | 54,554 / 34,759 | 5,446 / 3,241 (446 / **241** to the commissioned 55,000 / 35,000) |
   | Static triangles LAST CARAVAN | 51,235 / 20,084 | 8,765 / 17,916 (3,765 / 14,916 to the commissioned 55,000 / 35,000) |
   | Level textures of all arenas together (16.0 MB, `tests/render/lighting.test.ts`) | 15.99 MB | **0.01 MB**: a new pattern must replace or share one |
   | Weapon viewmodel triangles (1,500 each) | 1,304–1,496 | 4–196 |
-  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 37 peak, 77,452 peak (10 bots), 33.4 MB | ample |
+  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 37 peak, 76,572 peak (10 bots), 33.4 MB | ample |
   | Particles (512 additive / 64 alpha) | 460 / 56 with 7 and 10 Nightmare bots | `FxDirector.amount()` thins sparks above 300 |
 
   Static and viewmodel figures come from the package 7 report, match peaks and particles from `docs/combat-fx/README.md`.
@@ -105,6 +109,7 @@ All checks green; ARCHITECTURE.md was brought up to the code on 2026-12-20 — r
 
 ### 4.4 Needs the owner with a Quest 3 (cannot be done in the cloud)
 Collected in TASKS.md Playtest notes (M1–M4 "Pending (no headset)"). Short list:
+- Start with `docs/final-graphics-audit/QUEST-TEST.md`: `?perf=1` records every match, limits and next steps are listed there.
 - Enter VR over HTTPS, steady 72 Hz (90 Hz in performance preset) with 7 Nightmare bots on each arena (GALE TEMPLE also: ring flights at 9.9 m/s, brightness, jade against health and rail; RAIN DISTRICT also: dark corners against bright neon, drops from 7.5 m, thin railings and grates at a distance, the two-row arena cards; SUNKEN ARCHIVE also: bots against dark wood, the 1.5 s flight to the balcony, shelf tops without railings, thin brass lines at a distance; LAST CARAVAN also: bots against red rock and the low sun, the corner pads at 9.2 m/s, violet pads against the Mega Health orb, thin ropes at a distance); any hitch on the first XR frame (possible shader compile for the XR render target), first explosion, first pickup.
 - Gun alignment with the controller (`XR_OFFSET[2]`, `GRIP_RAKE` in `src/render/viewmodels/`), reticle on target, haptics per weapon.
 - Floor height standing/seated, seated calibration, recenter with the Meta button, left-handed play and hand switch from the pause menu.
@@ -120,6 +125,9 @@ Collected in TASKS.md Playtest notes (M1–M4 "Pending (no headset)"). Short lis
 Pulse kill share: 8 % on Medium (target ≥ 10 %), 34 % on Nightmare (cap 35 %). Nightmare vs Hard frag share 63–64 % (target ≥ 60 %). Details in INTEGRATION_NOTES "T5.2".
 
 ## 5. Pitfalls learned the hard way
+- Arena parts may end flush in one plane, `separate.ts` keeps them apart in the picture. Contact shadows of the bots clear floor detail up to 32 mm above the collision floor; higher detail hides them.
+- three frees the two shader objects of a program only when it first draws. `precompile()` finishes every program for that reason; compiling elsewhere brings the leak back.
+- The headset refresh rate is its own setting, the Performance preset does not switch to 90 Hz.
 - three r187 keeps every compiled program until `material.dispose()`; any lazily created instance colour/matrix texture (BatchedMesh/InstancedMesh) after the load-time `precompile()` causes a mid-match compile. Smoke catches this (programs start ≠ end).
 - three r187 uses physical light units: hemi/sun intensities are multiplied by π.
 - Autotest/smoke starts directly in a match, not the menu, so menu-only paths (e.g. `syncMenuQuality`) are not exercised there.

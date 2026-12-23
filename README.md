@@ -155,6 +155,7 @@ Append to the URL, for example `/?debug=1&map=spire`. Parsed in `src/debug/param
 | `lang=<en\|de\|pl>` | language at the start |
 | `mute=1` | master volume 0 (audio code still runs) |
 | `stats=1` | performance stats panel |
+| `perf=1` | developer view for headset tests: frame times with percentiles, load per eye, one record per match to save as JSON ([test plan](docs/final-graphics-audit/QUEST-TEST.md)). Same as Settings → Show stats |
 | `nav=1` | draw the bot navigation graph |
 | `god=1` | god mode for the player |
 | `debug=1` | show the proto map in the menu, collider wireframes, key F spawns every effect, key G plays every sound |

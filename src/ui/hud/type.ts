@@ -6,6 +6,8 @@
 // y = right - chamfer, z = right. Rows: 0 = top, 1 = top + chamfer, 2 = middle - chamfer, 3 = middle, 4 = middle + chamfer,
 // 5 = bottom - chamfer, 6 = baseline. '*' closes a stroke, a single point is a dot.
 
+import { EXTRA_SOURCE, LOWER_ROW, LOWER_SOURCE } from './typeLower';
+
 const DIGIT = 0.62;
 const LETTER = 0.64;
 const CHAMFER = 0.15;
@@ -74,18 +76,21 @@ interface Glyph { readonly w: number; readonly strokes: readonly Stroke[] }
 const COLUMN: Readonly<Record<string, readonly [number, number]>> = { a: [0, 0], b: [0, 1], m: [0.5, 0], y: [1, -1], z: [1, 0] };
 const ROW: readonly (readonly [number, number])[] = [[0, 0], [0, 1], [0.5, -1], [0.5, 0], [0.5, 1], [1, -1], [1, 0]];
 
-function parse(w: number, src: string): Glyph {
+function parse(w: number, src: string, rows = ROW): Glyph {
   return {
     w,
     strokes: src.split('|').map((s) => {
       const closed = s.endsWith('*');
-      const pts = (closed ? s.slice(0, -1) : s).split(' ').flatMap((p) => [...COLUMN[p[0]!]!, ...ROW[Number(p[1])]!]);
+      const pts = (closed ? s.slice(0, -1) : s).split(' ').flatMap((p) => [...COLUMN[p[0]!]!, ...rows[Number(p[1])]!]);
       return { pts: new Float32Array(pts), closed };
     }),
   };
 }
 
-const GLYPHS: ReadonlyMap<string, Glyph> = new Map(Object.entries(SOURCE).map(([k, v]) => [k, parse(v[0], v[1])]));
+const GLYPHS: ReadonlyMap<string, Glyph> = new Map([
+  ...Object.entries({ ...SOURCE, ...EXTRA_SOURCE }).map(([k, v]) => [k, parse(v[0], v[1])] as const),
+  ...Object.entries(LOWER_SOURCE).map(([k, v]) => [k, parse(v[0], v[1], LOWER_ROW)] as const), // drawn with `mixed` only
+]);
 
 /** True when the typeface has its own glyph for every character (after upper-casing). */
 export function hasGlyphs(text: string): boolean {
@@ -104,11 +109,13 @@ export interface TypeOptions {
   /** Dark contour as a share of the cap height (0 = none): legibility over any background. */
   outline?: number;
   outlineColor?: string;
+  /** Keep lower-case letters (running text in the menus). The HUD writes capitals. */
+  mixed?: boolean;
 }
 
 /** Advance width of `text` in px at cap height `size` (without trailing tracking). */
-export function textWidth(text: string, size: number, track = DEFAULT_TRACK): number {
-  const t = text.toUpperCase();
+export function textWidth(text: string, size: number, track = DEFAULT_TRACK, mixed = false): number {
+  const t = mixed ? text : text.toUpperCase();
   let w = 0;
   for (const c of t) w += (c === ' ' ? SPACE : (GLYPHS.get(c)?.w ?? LETTER)) + track;
   return t.length === 0 ? 0 : (w - track) * size;
@@ -124,7 +131,9 @@ export function fitText(text: string, size: number, maxWidth: number, track = DE
   return '..';
 }
 
-function tracePath(ctx: CanvasRenderingContext2D, text: string, x0: number, size: number, weight: number, track: number): void {
+type Pen = Pick<CanvasRenderingContext2D, 'beginPath' | 'moveTo' | 'lineTo' | 'closePath'>;
+
+function tracePath(ctx: Pen, text: string, x0: number, size: number, weight: number, track: number): void {
   const w = weight * size;
   const c = CHAMFER * size;
   const h = size - w;
@@ -154,9 +163,9 @@ function tracePath(ctx: CanvasRenderingContext2D, text: string, x0: number, size
 
 /** Draws `text` with its baseline at y. Characters without a glyph fall back to the system font. Returns the width. */
 export function drawText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, o: TypeOptions = {}): number {
-  const t = text.toUpperCase();
+  const mixed = o.mixed ?? false, t = mixed ? text : text.toUpperCase();
   const weight = o.weight ?? DEFAULT_WEIGHT, track = o.track ?? DEFAULT_TRACK, lean = o.lean ?? 0, outline = o.outline ?? 0;
-  const width = textWidth(t, size, track);
+  const width = textWidth(t, size, track, mixed);
   const x0 = o.align === 'right' ? x - width : o.align === 'center' ? x - width / 2 : x;
   ctx.save();
   ctx.transform(1, 0, -lean, 1, x0, y);
@@ -186,4 +195,18 @@ export function drawText(ctx: CanvasRenderingContext2D, text: string, x: number,
   }
   ctx.restore();
   return width;
+}
+
+/** The strokes of `text` as an SVG path (baseline at y = 0, cap height `size`); for the DOM parts of the menus. */
+export function textPath(text: string, size: number, o: Pick<TypeOptions, 'weight' | 'track' | 'lean' | 'mixed'> = {}): { d: string; width: number; stroke: number } {
+  const weight = o.weight ?? DEFAULT_WEIGHT, track = o.track ?? DEFAULT_TRACK, lean = o.lean ?? 0;
+  const t = o.mixed === true ? text : text.toUpperCase();
+  let d = '';
+  const at = (c: string, x: number, y: number): void => { d += `${c}${(x - lean * y).toFixed(1)} ${y.toFixed(1)}`; };
+  const pen = {
+    beginPath: () => undefined, closePath: () => { d += 'Z'; },
+    moveTo: (x: number, y: number) => at('M', x, y), lineTo: (x: number, y: number) => at('L', x, y),
+  };
+  tracePath(pen, t, 0, size, weight, track);
+  return { d, width: textWidth(t, size, track, true), stroke: weight * size };
 }

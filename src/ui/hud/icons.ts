@@ -2,7 +2,7 @@
 // the game's own models (src/render/viewmodels/weaponModels.ts); the barrel points right, towards the victim in the kill feed.
 import type { WeaponId } from '../../core/types';
 
-type Poly = readonly number[]; // x, y pairs
+export type Poly = readonly number[]; // x, y pairs
 
 const WEAPON_SHAPES: Readonly<Record<WeaponId, readonly Poly[]>> = {
   pulse: [
@@ -87,6 +87,12 @@ function paint(ctx: CanvasRenderingContext2D, color: string, outline: number, ru
   }
   ctx.fillStyle = color;
   ctx.fill(rule);
+}
+
+/** Any symbol given as polygons in the 100 x 100 box (menu icons, emblem). */
+export function drawPolys(ctx: CanvasRenderingContext2D, polys: readonly Poly[], x: number, y: number, size: number, color: string, outline = 0): void {
+  fillPolys(ctx, polys, x, y, size / 100);
+  paint(ctx, color, outline, 'evenodd');
 }
 
 /** Symbol with its box at (x, y), `size` px wide and high. */

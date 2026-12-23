@@ -26,4 +26,20 @@ describe('ControllerModels', () => {
     expect(model(1).visible).toBe(true);
     cm.dispose();
   });
+
+  it('the emblem for open menus replaces the accents on both hands and costs no draw call', () => {
+    const grips = [new Object3D(), new Object3D()];
+    const cm = new ControllerModels({ controllerGrip: grips } as unknown as PlayerRig, 'right');
+    const accents = (): BufferGeometry[] => grips.map((g) => (g.children[0]!.children[1] as Mesh).geometry);
+    const plain = accents();
+    cm.setBadge(true);
+    const menu = accents();
+    expect(menu[0]).toBe(menu[1]);
+    expect(menu[0]).not.toBe(plain[0]);
+    expect(menu[0]!.getAttribute('position').count).toBeGreaterThan(plain[0]!.index!.count);
+    expect(grips[0]!.children[0]!.children.length).toBe(2);
+    cm.setBadge(false);
+    expect(accents()).toEqual(plain);
+    cm.dispose();
+  });
 });

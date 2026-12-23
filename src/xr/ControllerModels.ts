@@ -14,6 +14,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Hand } from '../core/types';
 import type { PlayerRig } from './PlayerRig';
+import { wristBadgeGeometry } from './wristBadge';
 
 type Dispatcher = {
   addEventListener(t: string, fn: (e: unknown) => void): void;
@@ -23,10 +24,14 @@ type ConnectedEvent = { data?: { handedness?: string; hand?: unknown } };
 
 /** Wrist HUD tilt (rad) - must equal the HUD's attachToGrip rotation.x + PI/2 (src/ui/Hud.ts). */
 export const HUD_TILT = 0.35;
+const ACCENT = 0x35d0ff;
 
 export class ControllerModels {
   private bodyGeo: BufferGeometry | null = null;
   private accentGeo: BufferGeometry | null = null;
+  private menuGeo: BufferGeometry | null = null; // accents plus the emblem on the dock
+  private readonly accents: Mesh[] = [];
+  private badge = false;
   private bodyMat: MeshLambertMaterial | null = null;
   private accentMat: MeshBasicMaterial | null = null;
   private readonly models: [Group, Group];
@@ -67,6 +72,13 @@ export class ControllerModels {
   setDominantHand(h: Hand): void {
     this.dominant = h;
     this.refresh();
+  }
+
+  /** Emblem on the wrist dock: shown while a menu hides the wrist HUD. Swaps the geometry, so the model stays at two draw calls. */
+  setBadge(on: boolean): void {
+    if (on === this.badge) return;
+    this.badge = on;
+    for (const m of this.accents) m.geometry = on ? this.menuGeo! : this.accentGeo!;
   }
 
   private refresh(): void {
@@ -134,9 +146,12 @@ export class ControllerModels {
       this.bodyGeo = mergeGeometries(body, false);
       this.accentGeo = mergeGeometries(accent, false);
       for (const geo of [...body, ...accent]) geo.dispose();
-      this.geos.push(this.bodyGeo, this.accentGeo);
+      const badge = wristBadgeGeometry(ACCENT).rotateX(hudTilt).translate(0, 0.045, 0.07); // the plane of the wrist HUD
+      this.menuGeo = mergeGeometries([this.accentGeo.toNonIndexed(), badge], false);
+      badge.dispose();
+      this.geos.push(this.bodyGeo, this.accentGeo, this.menuGeo);
       this.bodyMat = new MeshLambertMaterial({ vertexColors: true, color: 0x6a7a96, emissive: 0x1c2433 });
-      this.accentMat = new MeshBasicMaterial({ vertexColors: true, color: 0x35d0ff, toneMapped: false });
+      this.accentMat = new MeshBasicMaterial({ vertexColors: true, color: ACCENT, toneMapped: false });
       this.mats.push(this.bodyMat, this.accentMat);
     }
     const bodyMesh = new Mesh(this.bodyGeo, this.bodyMat!);
@@ -144,6 +159,7 @@ export class ControllerModels {
     bodyMesh.frustumCulled = accentMesh.frustumCulled = false;
     bodyMesh.name = 'controller.body';
     accentMesh.name = 'controller.accent';
+    this.accents.push(accentMesh);
     g.add(bodyMesh, accentMesh);
     g.name = 'controllerModel';
     return g;

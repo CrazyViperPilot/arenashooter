@@ -715,6 +715,7 @@ export class App {
       }
     }
 
+    this.controllerModels.setBadge(this.ui.top !== null);
     if (this.state === 'menu') {
       if (presenting) this.rig.applyFreeTurn(actions.turnDelta);
       this.lobby.update(dt);

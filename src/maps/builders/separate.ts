@@ -24,6 +24,10 @@ interface Flat {
   part: Flat; whole: number;
   /** Extent on the two axes of the plane. */
   a0: number; a1: number; b0: number; b1: number;
+  /** Fills that extent: an upright rectangle, the shape of most faces. */
+  box: boolean;
+  /** Order of its plane within the layer, then place in the sorted list. */
+  rank: number; at: number;
 }
 
 /** Moves faces apart that would flicker. Returns how many it moved. */
@@ -56,7 +60,7 @@ function collect(s: FaceStream, groups: Map<number, Flat[]>): void {
     const l = Math.hypot(sx, sy, sz);
     if (!flat || l < 1e-6) continue;
     const nx = sx / l, ny = sy / l, nz = sz / l, o = idx[i0]! * 3;
-    const f = { s, i0, i1: i, v0, v1, nx, ny, nz, d: nx * pos[o]! + ny * pos[o + 1]! + nz * pos[o + 2]!, lift: 0, area: l / 2, whole: l / 2, a0: Infinity, a1: -Infinity, b0: Infinity, b1: -Infinity } as Flat;
+    const f = { s, i0, i1: i, v0, v1, nx, ny, nz, d: nx * pos[o]! + ny * pos[o + 1]! + nz * pos[o + 2]!, lift: 0, area: l / 2, whole: l / 2, a0: Infinity, a1: -Infinity, b0: Infinity, b1: -Infinity, box: false, rank: 0, at: 0 } as Flat;
     f.part = f;
     const [p, q] = axes(f);
     for (let k = i0; k < i; k++) {
@@ -66,6 +70,8 @@ function collect(s: FaceStream, groups: Map<number, Flat[]>): void {
       if (b < f.b0) f.b0 = b;
       if (b > f.b1) f.b1 = b;
     }
+    const seen = f.area * Math.max(Math.abs(nx), Math.abs(ny), Math.abs(nz)), full = (f.a1 - f.a0) * (f.b1 - f.b0);
+    f.box = Math.abs(full - seen) < 1e-6 * full;
     const key = (Math.round(nx * 200) + 256) * 262144 + (Math.round(ny * 200) + 256) * 512 + Math.round(nz * 200) + 256;
     const list = groups.get(key);
     if (list === undefined) groups.set(key, [f]); else list.push(f);
@@ -93,27 +99,29 @@ function separate(all: Flat[]): number {
 function layer(faces: Flat[]): number {
   // From the back to the front; in one plane the larger surface lies behind.
   let plane = faces[0]!.d, rank = 0;
-  const ranks = new Map<Flat, number>();
   for (const f of faces) {
     if (f.d - plane > SAME) { plane = f.d; rank++; }
-    ranks.set(f, rank);
+    f.rank = rank;
   }
+  const pairs: Flat[] = [];
+  neighbours(faces, (f, o) => { if (Math.abs(f.d - o.d) < STEP + MAX_LIFT && touch(f, o, EDGE)) pairs.push(f, o); });
+  if (pairs.length === 0) return 0;
   // A deck of many pieces has to win or lose as one, or it shows through the other in splinters.
-  let any = false;
-  neighbours(faces, (f, o) => {
-    if (any && (f.s !== o.s || root(f) === root(o))) return;
-    if (touch(f, o, EDGE)) any = true;
-    else if (f.s === o.s && ranks.get(f) === ranks.get(o) && touch(f, o, -EDGE)) {
-      const a = root(f), b = root(o);
-      if (a !== b) { b.part = a; a.whole += b.whole; }
-    }
+  // Only planes with an overlap need that.
+  const busy = new Set<number>();
+  for (const f of pairs) busy.add(f.rank);
+  neighbours(faces.filter((f) => busy.has(f.rank)), (f, o) => {
+    if (f.s !== o.s || f.rank !== o.rank) return;
+    const a = root(f), b = root(o);
+    if (a !== b && touch(f, o, -EDGE) && !touch(f, o, EDGE)) { b.part = a; a.whole += b.whole; }
   });
-  if (!any) return 0;
-  const order = new Map<Flat, number>();
-  for (const f of faces) if (!order.has(root(f))) order.set(root(f), order.size);
-  faces.sort((a, b) => ranks.get(a)! - ranks.get(b)! || root(b).whole - root(a).whole || order.get(root(a))! - order.get(root(b))! || b.area - a.area);
-  const under: Flat[][] = faces.map(() => []);
-  neighbours(faces, (f, o, i) => { if (f.d - o.d < STEP + MAX_LIFT && touch(f, o, EDGE)) under[i]!.push(o); });
+  faces.forEach((f, i) => { f.at = i; });
+  faces.sort((a, b) => a.rank - b.rank || root(b).whole - root(a).whole || root(a).at - root(b).at || b.area - a.area);
+  const under: Flat[][] = faces.map((f, i) => { f.at = i; return []; });
+  for (let i = 0; i < pairs.length; i += 2) {
+    const f = pairs[i]!, o = pairs[i + 1]!;
+    if (f.at > o.at) under[f.at]!.push(o); else under[o.at]!.push(f);
+  }
   let moved = 0;
   for (let from = 0, to = 0; from < faces.length; from = to) {
     // A surface rises as a whole: a step between two of its pieces would be a slit that shows what lies below.
@@ -168,21 +176,33 @@ function neighbours(faces: Flat[], visit: (f: Flat, earlier: Flat, i: number) =>
 /** Common area of two faces, at least `min` wide. A negative `min` also accepts a common edge. */
 function touch(f: Flat, o: Flat, min: number): boolean {
   if (Math.min(f.a1, o.a1) - Math.max(f.a0, o.a0) < min || Math.min(f.b1, o.b1) - Math.max(f.b0, o.b0) < min) return false;
+  if (f.box && o.box) return true;
   const [p, q] = axes(f);
-  for (let i = f.i0; i < f.i1; i += 3) for (let k = o.i0; k < o.i1; k += 3) if (!apart(f.s, i, o.s, k, p, q, min) && !apart(o.s, k, f.s, i, p, q, min)) return true;
+  for (let i = f.i0; i < f.i1; i += 3) {
+    if (min > 0 && beside(f.s, i, o, p, q)) continue;
+    for (let k = o.i0; k < o.i1; k += 3) if (!apart(f.s, i, o.s, k, p, q, min) && !apart(o.s, k, f.s, i, p, q, min)) return true;
+  }
   return false;
+}
+
+/** Triangle `i` lies outside the extent of `o`, so it cannot overlap any of its triangles. */
+function beside(s: FaceStream, i: number, o: Flat, p: number, q: number): boolean {
+  const a = s.idx[i]! * 3, b = s.idx[i + 1]! * 3, c = s.idx[i + 2]! * 3, pos = s.pos;
+  const ap = pos[a + p]!, bp = pos[b + p]!, cp = pos[c + p]!, aq = pos[a + q]!, bq = pos[b + q]!, cq = pos[c + q]!;
+  return (ap < o.a0 && bp < o.a0 && cp < o.a0) || (ap > o.a1 && bp > o.a1 && cp > o.a1) || (aq < o.b0 && bq < o.b0 && cq < o.b0) || (aq > o.b1 && bq > o.b1 && cq > o.b1);
 }
 
 /** One side of triangle `i` keeps triangle `k` out (separating axis). */
 function apart(s: FaceStream, i: number, t: FaceStream, k: number, p: number, q: number, min: number): boolean {
+  const from = s.pos, to = t.pos;
+  const u = t.idx[k]! * 3, v = t.idx[k + 1]! * 3, w = t.idx[k + 2]! * 3;
+  const up = to[u + p]!, uq = to[u + q]!, vp = to[v + p]!, vq = to[v + q]!, wp = to[w + p]!, wq = to[w + q]!;
   for (let e = 0; e < 3; e++) {
     const a = s.idx[i + e]! * 3, b = s.idx[i + (e + 1) % 3]! * 3, c = s.idx[i + (e + 2) % 3]! * 3;
-    const ax = s.pos[a + p]!, ay = s.pos[a + q]!, l = Math.hypot(s.pos[b + p]! - ax, s.pos[b + q]! - ay) || 1;
-    let nx = (s.pos[b + q]! - ay) / l, ny = -(s.pos[b + p]! - ax) / l;
-    if ((s.pos[c + p]! - ax) * nx + (s.pos[c + q]! - ay) * ny < 0) { nx = -nx; ny = -ny; } // towards the triangle's inside
-    let far = -Infinity;
-    for (let m = 0; m < 3; m++) { const v = t.idx[k + m]! * 3; far = Math.max(far, (t.pos[v + p]! - ax) * nx + (t.pos[v + q]! - ay) * ny); }
-    if (far < min) return true;
+    const ax = from[a + p]!, ay = from[a + q]!, dx = from[b + p]! - ax, dy = from[b + q]! - ay, l = Math.sqrt(dx * dx + dy * dy) || 1;
+    let nx = dy / l, ny = -dx / l;
+    if ((from[c + p]! - ax) * nx + (from[c + q]! - ay) * ny < 0) { nx = -nx; ny = -ny; } // towards the triangle's inside
+    if ((up - ax) * nx + (uq - ay) * ny < min && (vp - ax) * nx + (vq - ay) * ny < min && (wp - ax) * nx + (wq - ay) * ny < min) return true;
   }
   return false;
 }

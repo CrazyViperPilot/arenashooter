@@ -201,6 +201,9 @@ describe('arena machines', () => {
     expect(ambience.arena.active).toBe(0);
     ctx.currentTime += 5;
     expect(ctx.running.filter((s) => s.loop).length).toBe(0);
+    ambience.update(0.05);
+    expect(ctx.pans.every((p) => p.outs.length === 0)).toBe(true); // disconnected, not only silent
+    expect(ctx.sources.every((s) => s.onended === null)).toBe(true);
   });
 
   it('arenas without a scene simply have none', () => {

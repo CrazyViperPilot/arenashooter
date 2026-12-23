@@ -11,6 +11,8 @@ import { RECIPES } from './synth/recipes';
 import type { SfxId } from './synth/recipes';
 
 interface Channel { readonly gain: GainNode; readonly filter: BiquadFilterNode; readonly pan: StereoPannerNode; readonly src: AudioBufferSourceNode }
+/** On its way out: disconnected by update() once `at` has passed. No `onended`, so nothing holds on to a hall that is gone. */
+interface Ending { readonly nodes: readonly AudioNode[]; readonly at: number }
 interface Running { readonly machine: Machine; channel: Channel | null; level: number }
 interface Pending { readonly event: HallEvent; at: number }
 
@@ -24,6 +26,7 @@ export class ArenaSound {
   private master: GainNode | null = null;
   private machines: Running[] = [];
   private pending: Pending[] = [];
+  private readonly ending: Ending[] = [];
   private nextRefresh = 0;
   private readonly b: Bearing = { side: 0, front: 1, up: 0, dist: 0 };
   private readonly order: Running[] = [];
@@ -46,8 +49,10 @@ export class ArenaSound {
 
   update(): void {
     const engine = this.engine, ctx = engine.context, scene = this.scene;
-    if (scene === null || ctx === null || !engine.ready) return;
+    if (ctx === null) return;
     const now = ctx.currentTime;
+    for (let i = this.ending.length - 1; i >= 0; i--) if (now >= this.ending[i]!.at) { for (const n of this.ending[i]!.nodes) n.disconnect(); this.ending.splice(i, 1); }
+    if (scene === null || !engine.ready) return;
     if (this.master === null) this.start(ctx, scene, now);
     if (now < this.nextRefresh) return;
     this.nextRefresh = now + REFRESH_S;
@@ -102,8 +107,8 @@ export class ArenaSound {
     filter.connect(gain);
     gain.connect(pan);
     pan.connect(this.master);
-    src.onended = (): void => { src.disconnect(); filter.disconnect(); gain.disconnect(); pan.disconnect(); };
     src.start(now, offset * buffer.duration); // two machines of a kind never run in step
+    if (!loop) this.ending.push({ nodes: [src, filter, gain, pan], at: now + buffer.duration / rate + 0.1 });
     return { gain, filter, pan, src };
   }
 
@@ -124,6 +129,7 @@ export class ArenaSound {
   private close(c: Channel, now: number, fadeSec: number): void {
     c.gain.gain.setTargetAtTime(0, now, Math.max(0.005, fadeSec / 4));
     c.src.stop(now + fadeSec + 0.05);
+    this.ending.push({ nodes: [c.src, c.filter, c.gain, c.pan], at: now + fadeSec + 0.1 });
   }
 
   private clear(fadeSec: number): void {
@@ -133,7 +139,8 @@ export class ArenaSound {
       g.gain.cancelScheduledValues(now);
       g.gain.setValueAtTime(g.gain.value, now);
       g.gain.linearRampToValueAtTime(0, now + Math.max(0.01, fadeSec));
-      for (const m of this.machines) if (m.channel !== null) m.channel.src.stop(now + fadeSec + 0.05);
+      for (const m of this.machines) if (m.channel !== null) this.close(m.channel, now, fadeSec);
+      this.ending.push({ nodes: [g], at: now + fadeSec + 0.1 });
     }
     this.master = null;
     this.machines = [];

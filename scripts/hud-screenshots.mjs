@@ -265,6 +265,13 @@ async function capture({ mapId, xr, only, settings, prefix }) {
     if (n !== 'sky') pose(COMBAT);
     shots[n]();
     if (want(n)) shot(n);
+    if (n === 'dead') { // respawn and let its blink finish: the fade-out waits for a promise, so the page needs real turns
+      game.step(3.2);
+      for (let i = 0; i < 5; i++) {
+        run(12);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
   }
 
   // Extra matches: standings variants, defeat, draw, spectator.

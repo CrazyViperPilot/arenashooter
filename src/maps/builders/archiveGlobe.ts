@@ -228,6 +228,22 @@ export function upperRails(f: Frame): void {
   }
 }
 
+/** Brass edging and pale soffits below the same flight, so that it does not hang over the aisles as a plain dark box. East; turned for the west. */
+export function upperSoffits(f: Frame): void {
+  const { half, x0, x1 } = FLIGHT.upper, n = 4, w = (x1 - x0) / n, d = (Y - 4.5) / n, h = 0.14, e = 0.03;
+  for (let i = 0; i < n; i++) {
+    const b = x1 - w * i, a = b - w, y = 4.5 + d * i - e;
+    f.face('oakLight', [a, y, half - 0.16], [a, y, 0.16 - half], [b, y, 0.16 - half], [b, y, half - 0.16]);
+    for (const s of signs) {
+      const z = s * (half + e), k = s * (half - 0.16);
+      const side: Point[] = [[a, y, z], [b, y, z], [b, y + h, z], [a, y + h, z]], under: Point[] = [[a, y, z], [a, y, k], [b, y, k], [b, y, z]];
+      f.face('brassWork', ...(s > 0 ? side : side.reverse()));
+      f.face('brassWork', ...(s > 0 ? under : under.reverse()));
+    }
+    f.face('brassWork', [a - e, y, -half - e], [a - e, y, half + e], [a - e, y + h, half + e], [a - e, y + h, -half - e]);
+  }
+}
+
 /** Brass sails between the columns of light: thin fans of paint on the deck where a pad lands. */
 export function landingMark(f: Frame, yaw: number): void {
   const g = horizontal(turn(f, (yaw * 180) / Math.PI - 90), 0); // local x along the flight

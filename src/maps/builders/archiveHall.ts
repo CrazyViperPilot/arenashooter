@@ -2,7 +2,7 @@
 // All surfaces lie on the `bare` prims of `archive.ts`; a wall frame has +Z pointing into the room and x running with `t`.
 import { DECK, DOME, F_LAND, GALLERY, GALLERY_Y, POOL, POOL_Y, ROSE, SHELVES, HALF_SHELF, SPRING, STUDY, TAN, WALL, WINDOW } from '../archive';
 import {
-  archHead, around, band, banner, bookcase, deskLamp, type Flat, hash, ledge, level, mark, medallion, paint, pave, polarFrame, post, PROUD, roundHole, sector, sheet, wallLamp,
+  archHead, around, band, banner, bookcase, CLOTH, deskLamp, type Flat, hash, ledge, level, mark, medallion, paint, pave, polarFrame, post, PROUD, roundHole, sector, sheet, wallLamp,
 } from './archiveParts';
 import { type Finish, Frame, horizontal, type Point } from './steelwork';
 import { place, signs } from './templeParts';
@@ -230,9 +230,15 @@ export function study(f: Frame, a: number): void {
   level(g, 'flagDeep', WALL, WALL + 0.4, door0, door1, y);
   level(g, 'oakLight', WALL + 0.4, back, -half, half, y);
   // Carpet in the colour of the collection.
-  const r0 = 22.1, r1 = 24.5, rug = CARPET[id]!;
-  level(g, rug, r0, r1, -1.7, 1.7, y + 0.012);
-  for (const s of signs) level(g, 'vellum', r0 + 0.12, r1 - 0.12, Math.min(s * 1.5, s * 1.58), Math.max(s * 1.5, s * 1.58), y + 0.015, 9);
+  const r0 = 22.1, r1 = 24.5;
+  level(g, 'oakDeep', r0 - 0.03, r1 + 0.03, -1.73, 1.73, y + 0.008, 9);
+  level(g, CLOTH[id]!, r0, r1, -1.7, 1.7, y + 0.012, 9);
+  level(g, RUG[id]!, r0 + 0.27, r1 - 0.27, -1.43, 1.43, y + 0.014);
+  for (const s of signs) {
+    level(g, 'vellum', r0 + 0.2, r1 - 0.2, Math.min(s * 1.46, s * 1.5), Math.max(s * 1.46, s * 1.5), y + 0.015, 9);
+    const r = (r0 + r1) / 2 + s * 0.98;
+    level(g, 'vellum', r - 0.02, r + 0.02, -1.46, 1.46, y + 0.015, 9);
+  }
   mark(horizontal(polarFrame(f, a, (r0 + r1) / 2, 0, 0), y), id, 0, 0, 0.016, 0.72, 'vellum');
   level(g, 'oak', WALL + 0.4, back, -half, half, ceiling, undefined, true);
   // Back wall: tall cases left and right, a painted chart over the desk.
@@ -264,6 +270,8 @@ export function study(f: Frame, a: number): void {
   }
   pendant(place(f, ...at(a, 23.2)), id, ceiling, 0.62);
 }
+const RUG: readonly Finish[] = ['rugOchre', 'rugGreen', 'rugWine', 'rugPlum'];
+/** Land on the painted charts, in contrast to the banner beside them. */
 const CARPET: readonly Finish[] = ['clothWine', 'clothOchre', 'clothPlum', 'enamelBlue'];
 const at = (a: number, r: number): [number, number, number] => [r * Math.cos((a * Math.PI) / 180), 0, -r * Math.sin((a * Math.PI) / 180)];
 

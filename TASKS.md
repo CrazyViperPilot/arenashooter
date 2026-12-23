@@ -365,6 +365,13 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Five visual passes, menu cards in two rows for five and six arenas. Record [captures, measurements and bot usage](docs/rain-district/README.md).
 - [ ] On Quest 3, check frame rate with seven bots, readability in the dark, neon against pickups, comfort of the drops, sign flicker at a distance, and the ambience.
 
+## Arena 6 — SUNKEN ARCHIVE
+
+- [x] Build the playable library: flooded reading room, shelf labyrinth, walkable shelf tops, ring gallery with four studies, crossed bridges, six pads. Verify symmetry, pad-free access, exits, flights, head clearance, navigation and bot usage with tests.
+- [x] Add shelves and books, brass globe, dome open to a deep-sea sky, caustics, whales and reef, ambience and bot palettes within 55,000 / 35,000 static triangles, nine draw calls and the 24 shared programs. Keep geometry and bake of the other arenas bit-identical.
+- [x] Four visual passes, arena cards with a page button for more than six maps. Record [captures, measurements and bot usage](docs/sunken-archive/README.md).
+- [ ] On Quest 3, check frame rate with seven bots, bots against dark wood, comfort of the flight to the balcony (9 m), brass lines at a distance, and the ambience.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

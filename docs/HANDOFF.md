@@ -8,16 +8,16 @@ Working rules for every agent, including parallel work, are in [`AGENTS.md`](../
 
 | What | Where | Status |
 |---|---|---|
-| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets, §4 interfaces, §9 art direction and arenas, §11 testing) | §9 covers graphics packages 1–8, GALE TEMPLE (§9.7) and RAIN DISTRICT (§9.8). §2.7 is the historical M5 measurement; current numbers are in §3 below. The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
+| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets, §4 interfaces, §9 art direction and arenas, §11 testing) | §9 covers graphics packages 1–8, GALE TEMPLE (§9.7), RAIN DISTRICT (§9.8) and SUNKEN ARCHIVE (§9.9). §2.7 is the historical M5 measurement; current numbers are in §3 below. The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
 | Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.5 done, T5.R open. Graphics packages 1–8 done on the desktop. "Playtest notes" holds every review's findings. |
 | Actual APIs and deviations per task | `docs/INTEGRATION_NOTES.md` | Per-task change log of M1–M5 (history). New work is logged in `docs/work/`. |
 | Work in progress and per-branch notes | `docs/work/` | One note per branch, see its README. |
-| Graphics package reports (before / after, measurements, reproduction) | `docs/enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish`, `combat-fx`, `gale-temple`, `rain-district` | Packages 1–8 in this order, then arenas 4 and 5. |
+| Graphics package reports (before / after, measurements, reproduction) | `docs/enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish`, `combat-fx`, `gale-temple`, `rain-district`, `sunken-archive` | Packages 1–8 in this order, then arenas 4 to 6. |
 | This handoff | `docs/HANDOFF.md` | — |
 
-Code layout (details in ARCHITECTURE §3): `src/sim` (deterministic 60 Hz simulation, no DOM/random/time), `src/ai` (nav graph, A*, bot brains), `src/maps` (5 arenas + proto, builders, bake), `src/render` (renderer, level/bot/pickup views, effects, viewmodels), `src/xr`, `src/input`, `src/ui` (canvas-texture panels), `src/audio` (WebAudio engine, synthesized SFX, announcer), `src/app` (App, GameSession, AppAudio), `src/debug` (`window.__game` hook used by smoke/screenshot scripts), `src/config` (weapons, pickups, difficulty, settings, bot names/colours, announcer lines).
+Code layout (details in ARCHITECTURE §3): `src/sim` (deterministic 60 Hz simulation, no DOM/random/time), `src/ai` (nav graph, A*, bot brains), `src/maps` (6 arenas + proto, builders, bake), `src/render` (renderer, level/bot/pickup views, effects, viewmodels), `src/xr`, `src/input`, `src/ui` (canvas-texture panels), `src/audio` (WebAudio engine, synthesized SFX, announcer), `src/app` (App, GameSession, AppAudio), `src/debug` (`window.__game` hook used by smoke/screenshot scripts), `src/config` (weapons, pickups, difficulty, settings, bot names/colours, announcer lines).
 
-Arenas: SLAGWORKS (`foundry`), CRYO REACTOR (`reactor`), VOID SPIRE (`spire`), GALE TEMPLE (`temple`), RAIN DISTRICT (`district`); `proto` is a test map (debug only).
+Arenas: SLAGWORKS (`foundry`), CRYO REACTOR (`reactor`), VOID SPIRE (`spire`), GALE TEMPLE (`temple`), RAIN DISTRICT (`district`), SUNKEN ARCHIVE (`archive`); `proto` is a test map (debug only).
 
 ## 2. How to build, test and deploy
 
@@ -25,14 +25,14 @@ Arenas: SLAGWORKS (`foundry`), CRYO REACTOR (`reactor`), VOID SPIRE (`spire`), G
 npm ci
 npm run typecheck && npm test && npm run build
 npm run smoke                       # headless Chromium, 90 s per arena with bots; asserts draw calls, programs constant (≤ 24), no leaks, no page errors
-npm run smoke -- --firefight --perf # 8 shooters + perf scenario
+npm run smoke -- --firefight --perf # 8 shooters + perf scenario, more than 10 min in the cloud container: run it in the background
 npm run screenshots                 # 14 PNGs → test-results/screenshots/
 npm run dev                         # https dev server with --host (open on the Quest via LAN IP)
 ```
 
 - Playwright/Chromium are pre-installed in the cloud container; scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`. `vite preview` refuses a second instance for the same project — stop your own leftover previews before smoke/screenshots. If port 4173 or 4195 is held by someone else's server, the script talks to that build, so check that the port is free first.
 - Balance sweep (slow, gated): `BALANCE_SWEEP=1 npx vitest run tests/balance/sweep.test.ts --disableConsoleIntercept`.
-- Long soak (slow, gated, 10 x 1800 s: every arena continuous and chained): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22, seeds 1-48: 285 of 288 runs clean (273 before the fixes for finished paths, barred walk links and drop links onto jump pads), see §4.1 for the rest (three old arenas). GALE TEMPLE, 2026-12-22: 32 extra runs of 1800 s on Hard and Nightmare, none pinned. RAIN DISTRICT, 2026-12-23: 40 runs on Nightmare (20 seeds between 1 and 69), none pinned. Chained runs of neighbouring seeds share matches (match seed = seed + 100 + match number).
+- Long soak (slow, gated, 12 x 1800 s: every arena continuous and chained): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22, seeds 1-48: 285 of 288 runs clean (273 before the fixes for finished paths, barred walk links and drop links onto jump pads), see §4.1 for the rest (three old arenas). GALE TEMPLE, 2026-12-22: 32 extra runs of 1800 s on Hard and Nightmare, none pinned. RAIN DISTRICT, 2026-12-23: 40 runs on Nightmare (20 seeds between 1 and 69), none pinned. Chained runs of neighbouring seeds share matches (match seed = seed + 100 + match number).
 - Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` deploy. Settings → Pages → Source must be "GitHub Actions": with "Deploy from a branch" a second run (`pages build and deployment`) publishes the raw sources and races the real build. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
@@ -53,6 +53,7 @@ npm run dev                         # https dev server with --host (open on the 
   | Static triangles VOID SPIRE | 40,838 / 30,938 | 19,162 / 7,062 |
   | Static triangles GALE TEMPLE | 54,412 / 34,958 | 5,588 / 3,042 (588 / **42** to the commissioned 55,000 / 35,000) |
   | Static triangles RAIN DISTRICT | 54,706 / 33,026 | 5,294 / 4,974 (**294** / 1,974 to the commissioned 55,000 / 35,000) |
+  | Static triangles SUNKEN ARCHIVE | 54,458 / 34,631 | 5,542 / 3,369 (542 / **369** to the commissioned 55,000 / 35,000) |
   | Level textures of all arenas together (16.0 MB, `tests/render/lighting.test.ts`) | 15.90 MB | **0.10 MB**: a new pattern must replace or share one |
   | Weapon viewmodel triangles (1,500 each) | 1,304–1,496 | 4–196 |
   | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 35 peak, 75,488 peak, 30.3 MB | ample |
@@ -79,7 +80,8 @@ Remaining (all optional):
 - Explosion / panel / loudness values are guesses until a Quest session (the screenshots were looked at on desktop only).
 - GALE TEMPLE: 23 frags per minute on Nightmare against 37–41 elsewhere (rooms break the view), Easy bots leave two ring pads unused.
 - RAIN DISTRICT: 22 frags per minute on Nightmare, about as many as GALE TEMPLE. Easy bots hardly ever take the heavy armor in the underpass.
-- Bots keep standing beside a weapon that was just taken while no other item nearby scores 0.35 (`seekItem` keeps its goal). GALE TEMPLE and RAIN DISTRICT avoid it with their item layout (ARCHITECTURE §9.7), the AI itself is unchanged.
+- SUNKEN ARCHIVE: @FRAG frags per minute on Nightmare. The two pads out of the reading room and the two in the aisles are used far less than the two to the balconies.
+- Bots keep standing beside a weapon that was just taken while no other item nearby scores 0.35 (`seekItem` keeps its goal). GALE TEMPLE, RAIN DISTRICT and SUNKEN ARCHIVE avoid it with their item layout (ARCHITECTURE §9.7), the AI itself is unchanged.
 
 ### 4.2 T5.5 README — done
 `README.md` exists (controls, comfort, run on Quest, deploy, layout, debug params, credits). Optional left: CI smoke job in `static.yml`.
@@ -89,7 +91,7 @@ All checks green; ARCHITECTURE.md was brought up to the code on 2026-12-20 — r
 
 ### 4.4 Needs the owner with a Quest 3 (cannot be done in the cloud)
 Collected in TASKS.md Playtest notes (M1–M4 "Pending (no headset)"). Short list:
-- Enter VR over HTTPS, steady 72 Hz (90 Hz in performance preset) with 7 Nightmare bots on each arena (GALE TEMPLE also: ring flights at 9.9 m/s, brightness, jade against health and rail; RAIN DISTRICT also: dark corners against bright neon, drops from 7.5 m, thin railings and grates at a distance, the two-row arena cards); any hitch on the first XR frame (possible shader compile for the XR render target), first explosion, first pickup.
+- Enter VR over HTTPS, steady 72 Hz (90 Hz in performance preset) with 7 Nightmare bots on each arena (GALE TEMPLE also: ring flights at 9.9 m/s, brightness, jade against health and rail; RAIN DISTRICT also: dark corners against bright neon, drops from 7.5 m, thin railings and grates at a distance, the two-row arena cards; SUNKEN ARCHIVE also: bots against dark wood, the 1.5 s flight to the balcony, shelf tops without railings, thin brass lines at a distance); any hitch on the first XR frame (possible shader compile for the XR render target), first explosion, first pickup.
 - Gun alignment with the controller (`XR_OFFSET[2]`, `GRIP_RAKE` in `src/render/viewmodels/`), reticle on target, haptics per weapon.
 - Floor height standing/seated, seated calibration, recenter with the Meta button, left-handed play and hand switch from the pause menu.
 - Snap/smooth turn, vignette levels, snap blink, explosion flash comfort.

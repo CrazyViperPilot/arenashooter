@@ -4,7 +4,7 @@ import type { MapDef } from '../MapDef';
 import { GALLERY, GALLERY_Y } from '../archive';
 import { balustrade, dropEdge, pedestal, polarFrame } from './archiveParts';
 import { column, dome, floors, landing, outerWall, sea, stairCases, study } from './archiveHall';
-import { bridges, flotsam, globe, landingMark, pad, readingTable, upperRails } from './archiveGlobe';
+import { bridges, flotsam, globe, landingMark, pad, readingTable, upperRails, upperSoffits } from './archiveGlobe';
 import { footing, shelfRows } from './archiveShelves';
 import { type Face, Frame, type Point } from './steelwork';
 import { place, spin } from './templeParts';
@@ -57,6 +57,7 @@ export function archiveDetails(map: MapDef, emitAll: Face, fine: boolean): void 
     readingTable(g);
     flotsam(g);
     upperRails(g);
+    upperSoffits(g);
     footing(g);
     stairCases(g);
     // The north flight is the east one mirrored at the diagonal: (x, z) -> (-z, -x).

@@ -6,6 +6,7 @@ import type { BufferGeometry } from 'three';
 import type { CollisionWorld } from '../../sim/collision/CollisionWorld';
 import { createTrace } from '../../sim/collision/trace';
 import type { MapDef, MatSlot } from '../MapDef';
+import { BakeCache } from './bakeCache';
 
 export interface BakeOptions {
   /** AO ray length in metres (default 2.1). */
@@ -101,6 +102,11 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
     return _tr.fraction;
   };
 
+  let capacity = 0;
+  for (const [slot, geo] of geos) if (!NO_BAKE.has(slot)) capacity += geo.getAttribute('position').count;
+  const cache = new BakeCache(capacity);
+  const light = cache.light;
+
   for (const [slot, geo] of geos) {
     if (NO_BAKE.has(slot)) continue;
     const pos = geo.getAttribute('position');
@@ -116,79 +122,86 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
     }
     const n = pos.count;
     for (let v = 0; v < n; v++) {
-      const px = pa[v * 3] as number, py = pa[v * 3 + 1] as number, pz = pa[v * 3 + 2] as number;
-      const nx = na[v * 3] as number, ny = na[v * 3 + 1] as number, nz = na[v * 3 + 2] as number;
-      const sx = px + nx * 0.03, sy = py + ny * 0.03, sz = pz + nz * 0.03;
+      let entry = cache.find(pa, na, v);
+      if (entry < 0) {
+        entry = ~entry;
+        const px = pa[v * 3] as number, py = pa[v * 3 + 1] as number, pz = pa[v * 3 + 2] as number;
+        const nx = na[v * 3] as number, ny = na[v * 3 + 1] as number, nz = na[v * 3 + 2] as number;
+        const sx = px + nx * 0.03, sy = py + ny * 0.03, sz = pz + nz * 0.03;
 
-      // Tangent frame around the normal.
-      if (Math.abs(ny) < 0.9) _t.set(0, 1, 0).cross(_bt.set(nx, ny, nz)).normalize();
-      else _t.set(1, 0, 0).cross(_bt.set(nx, ny, nz)).normalize();
-      const bx = ny * _t.z - nz * _t.y, by = nz * _t.x - nx * _t.z, bz = nx * _t.y - ny * _t.x;
-      const tx = _t.x, ty = _t.y, tz = _t.z;
+        // Tangent frame around the normal.
+        if (Math.abs(ny) < 0.9) _t.set(0, 1, 0).cross(_bt.set(nx, ny, nz)).normalize();
+        else _t.set(1, 0, 0).cross(_bt.set(nx, ny, nz)).normalize();
+        const bx = ny * _t.z - nz * _t.y, by = nz * _t.x - nx * _t.z, bz = nx * _t.y - ny * _t.x;
+        const tx = _t.x, ty = _t.y, tz = _t.z;
 
-      let occ = obstruction(hit(sx, sy, sz, nx, ny, nz, aoRange));
-      for (const [u, v] of ring) {
-        const dx = tx * u + bx * v + nx * SIDE_ELEV;
-        const dy = ty * u + by * v + ny * SIDE_ELEV;
-        const dz = tz * u + bz * v + nz * SIDE_ELEV;
-        occ += obstruction(hit(sx, sy, sz, dx, dy, dz, aoRange));
-      }
-      const ao = Math.max(0.3, 1 - aoStrength * occ / (SIDE_RAYS + 1));
-      // A short cone toward the key. The hall roofs are diffuse sources,
-      // while the open spire can cast long directional shadows.
-      let shelter = 0;
-      if (canopyRange > 0 && ny > -0.3 && nx * key.x + ny * key.y + nz * key.z > 0) {
-        const spread = profile?.spread ?? 0.14;
-        for (let k = -1; k <= 1; k++) {
-          const f = hit(sx, sy, sz, key.x + k * spread, key.y, key.z - k * spread, canopyRange);
-          if (f < 1) shelter += (1 - f * f) / 3;
+        let occ = obstruction(hit(sx, sy, sz, nx, ny, nz, aoRange));
+        for (const [u, v] of ring) {
+          const dx = tx * u + bx * v + nx * SIDE_ELEV;
+          const dy = ty * u + by * v + ny * SIDE_ELEV;
+          const dz = tz * u + bz * v + nz * SIDE_ELEV;
+          occ += obstruction(hit(sx, sy, sz, dx, dy, dz, aoRange));
         }
-      } else if (profile?.away !== undefined) shelter = profile.away;
-      // Low frequency, continuous in world space across mesh boundaries.
-      // Carbon deposits collect low in the pit, ceramic stays cleaner.
-      const patina = profile ? Math.sin(px * 0.57 + py * 0.74) * Math.cos(pz * 0.43 - py * 0.28) : 0;
-      const wear = map.theme === 'reactor' ? 0.055 : 0.135;
-      const chimney = map.id === 'foundry' && pz < -16 && py > 9
-        ? 0.12 * (py - 9) * Math.max(0, 1 - Math.abs(px) / 6) : 0;
-      const soot = map.theme === 'foundry' && py < 0 ? 0.08 * Math.max(-2.5, py) : 0;
-      const fill = (1 - canopyStrength * shelter) * (ny < -0.5 ? ceiling : 1) * (1 + wear * patina + soot - chimney);
-      if (ao < aoMin) aoMin = ao;
-      if (ao > aoMax) aoMax = ao;
+        const ao = Math.max(0.3, 1 - aoStrength * occ / (SIDE_RAYS + 1));
+        // A short cone toward the key. The hall roofs are diffuse sources,
+        // while the open spire can cast long directional shadows.
+        let shelter = 0;
+        if (canopyRange > 0 && ny > -0.3 && nx * key.x + ny * key.y + nz * key.z > 0) {
+          const spread = profile?.spread ?? 0.14;
+          for (let k = -1; k <= 1; k++) {
+            const f = hit(sx, sy, sz, key.x + k * spread, key.y, key.z - k * spread, canopyRange);
+            if (f < 1) shelter += (1 - f * f) / 3;
+          }
+        } else if (profile?.away !== undefined) shelter = profile.away;
+        // Low frequency, continuous in world space across mesh boundaries.
+        // Carbon deposits collect low in the pit, ceramic stays cleaner.
+        const patina = profile ? Math.sin(px * 0.57 + py * 0.74) * Math.cos(pz * 0.43 - py * 0.28) : 0;
+        const wear = map.theme === 'reactor' ? 0.055 : 0.135;
+        const chimney = map.id === 'foundry' && pz < -16 && py > 9
+          ? 0.12 * (py - 9) * Math.max(0, 1 - Math.abs(px) / 6) : 0;
+        const soot = map.theme === 'foundry' && py < 0 ? 0.08 * Math.max(-2.5, py) : 0;
+        const fill = (1 - canopyStrength * shelter) * (ny < -0.5 ? ceiling : 1) * (1 + wear * patina + soot - chimney);
+        if (ao < aoMin) aoMin = ao;
+        if (ao > aoMax) aoMax = ao;
 
-      // Warm reflected colour on the refractory jacket, limited to the
-      // vessel and its fittings. No new fixtures or shadow rays.
-      const heat = map.id === 'foundry' && pz < -15 && py > 6 && py < 11
-        ? Math.max(0, 1 - Math.abs(py - 8.5) * 0.4) * Math.max(0, Math.min(1, 6 - Math.abs(px))) : 0;
-      // Reflected spindle colour on nearby armour. Static, with a
-      // stronger return on facets facing inward, fading before the deck.
-      let violet = 0;
-      if (map.id === 'spire' && py < 5) {
-        const d = Math.hypot(px, pz);
-        const inward = Math.max(0, -(nx * px + nz * pz) / Math.max(0.1, d));
-        violet = Math.max(0, 1 - d / 4.7) * (0.28 + inward) * Math.min(1, (5 - py) / 3);
+        // Warm reflected colour on the refractory jacket, limited to the
+        // vessel and its fittings. No new fixtures or shadow rays.
+        const heat = map.id === 'foundry' && pz < -15 && py > 6 && py < 11
+          ? Math.max(0, 1 - Math.abs(py - 8.5) * 0.4) * Math.max(0, Math.min(1, 6 - Math.abs(px))) : 0;
+        // Reflected spindle colour on nearby armour. Static, with a
+        // stronger return on facets facing inward, fading before the deck.
+        let violet = 0;
+        if (map.id === 'spire' && py < 5) {
+          const d = Math.hypot(px, pz);
+          const inward = Math.max(0, -(nx * px + nz * pz) / Math.max(0.1, d));
+          violet = Math.max(0, 1 - d / 4.7) * (0.28 + inward) * Math.min(1, (5 - py) / 3);
+        }
+        let lr = heat * 1.16 + violet * 1.62, lg = heat * 0.18, lb = violet * 1.2;
+        for (let li = 0; li < lights.length; li++) {
+          const L = lights[li]!;
+          const dx = L.x - px, dy = L.y - py, dz = L.z - pz;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < 1e-6 || d2 >= L.range * L.range) continue;
+          const d = Math.sqrt(d2);
+          const ndl = (nx * dx + ny * dy + nz * dz) / d;
+          if (ndl <= 0) continue;
+          const q = 1 - d2 / (L.range * L.range);
+          const w = (0.22 + 0.78 * ndl) * L.i * q * q * lightGain;
+          if (w < 0.01) continue;
+          // Trace to the actual fixture, including thin occluders near it.
+          if (hit(sx, sy, sz, L.x - sx, L.y - sy, L.z - sz, 1) < 1) continue;
+          lr += L.r * w;
+          lg += L.g * w;
+          lb += L.b * w;
+        }
+        const sr = cool ? 1 + (cool[0] - 1) * shelter : 1, sg = cool ? 1 + (cool[1] - 1) * shelter : 1, sb = cool ? 1 + (cool[2] - 1) * shelter : 1;
+        light[entry * 3] = ao * (fill * base[0] * sr + lr);
+        light[entry * 3 + 1] = ao * (fill * base[1] * sg + lg);
+        light[entry * 3 + 2] = ao * (fill * base[2] * sb + lb);
       }
-      let lr = heat * 1.16 + violet * 1.62, lg = heat * 0.18, lb = violet * 1.2;
-      for (let li = 0; li < lights.length; li++) {
-        const L = lights[li]!;
-        const dx = L.x - px, dy = L.y - py, dz = L.z - pz;
-        const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 < 1e-6 || d2 >= L.range * L.range) continue;
-        const d = Math.sqrt(d2);
-        const ndl = (nx * dx + ny * dy + nz * dz) / d;
-        if (ndl <= 0) continue;
-        const q = 1 - d2 / (L.range * L.range);
-        const w = (0.22 + 0.78 * ndl) * L.i * q * q * lightGain;
-        if (w < 0.01) continue;
-        // Trace to the actual fixture, including thin occluders near it.
-        if (hit(sx, sy, sz, L.x - sx, L.y - sy, L.z - sz, 1) < 1) continue;
-        lr += L.r * w;
-        lg += L.g * w;
-        lb += L.b * w;
-      }
-      const sr = cool ? 1 + (cool[0] - 1) * shelter : 1, sg = cool ? 1 + (cool[1] - 1) * shelter : 1, sb = cool ? 1 + (cool[2] - 1) * shelter : 1;
-      const r = compress(ao * (fill * base[0] * sr + lr) * (tint?.[v * 3 + 0] ?? 1), maxValue);
-      const g = compress(ao * (fill * base[1] * sg + lg) * (tint?.[v * 3 + 1] ?? 1), maxValue);
-      const b = compress(ao * (fill * base[2] * sb + lb) * (tint?.[v * 3 + 2] ?? 1), maxValue);
+      const r = compress(light[entry * 3]! * (tint?.[v * 3 + 0] ?? 1), maxValue);
+      const g = compress(light[entry * 3 + 1]! * (tint?.[v * 3 + 1] ?? 1), maxValue);
+      const b = compress(light[entry * 3 + 2]! * (tint?.[v * 3 + 2] ?? 1), maxValue);
       ca[v * 3] = r;
       ca[v * 3 + 1] = g;
       ca[v * 3 + 2] = b;

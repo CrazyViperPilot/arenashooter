@@ -43,15 +43,28 @@ describe('vertex bake', () => {
       expect(stats.aoMax).toBeGreaterThan(0.95); // open surfaces stay bright
       expect(stats.colorMax).toBeLessThanOrEqual(2.5);
       expect(stats.colorMax).toBeGreaterThan(1.05); // local lights lift some vertices above 1
-      for (const g of geos.values()) {
-        for (const v of g.getAttribute('color').array as Float32Array) {
-          expect(Number.isFinite(v)).toBe(true);
-          expect(v).toBeGreaterThanOrEqual(0.3);
-          expect(v).toBeLessThanOrEqual(2.5);
-        }
+      // Every value is checked, with one assertion per slot: 1.9 million values times three `expect` calls took 30 s on CI.
+      for (const [slot, g] of geos) {
+        const outside = (g.getAttribute('color').array as Float32Array).filter((v) => !(Number.isFinite(v) && v >= 0.3 && v <= 2.5));
+        expect([...outside.slice(0, 5)], `${id} ${slot}`).toEqual([]);
       }
     }
   }, 30_000); // CI runners bake 4 arenas in ~8 s
+
+  it('traces coincident vertices once, also across material slots, with identical colours', () => {
+    const map = tinyMap([box([-6, -1, -6], [6, 0, 6], 'floor'), box([-6, 0, -6], [-5, 3, 6], 'floor')], [{ pos: [3, 2, 0], color: 0xff8000, intensity: 1, range: 6 }]);
+    const world = buildSolidWorld(map);
+    const build = (): BufferGeometry => buildMapGeometry(map, { cell: 1, cull: true, world }).get('floor') as BufferGeometry;
+    const single = new Map<MatSlot, BufferGeometry>([['floor', build()]]);
+    const twice = new Map<MatSlot, BufferGeometry>([['floor', build()], ['wall', build()]]);
+    const a = bakeMapColors(map, single, world);
+    const b = bakeMapColors(map, twice, world);
+    expect(b.vertices).toBe(a.vertices * 2);
+    expect(b.rays).toBe(a.rays);
+    const reference = single.get('floor')!.getAttribute('color').array;
+    expect(twice.get('floor')!.getAttribute('color').array).toEqual(reference);
+    expect(twice.get('wall')!.getAttribute('color').array).toEqual(reference);
+  });
 
   it('preserves authored intensity on unlit slots through compaction and baking', () => {
     const map = MAPS.foundry;

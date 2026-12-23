@@ -129,7 +129,7 @@ function frames(f: Frame, stern: boolean): void {
       f.face(m2, ...(s > 0 ? p : p.reverse()));
     };
     ring(0.27, 0, 'graphitePale');
-    ring(0.2, 0.008, hash(i, s, stern ? 1 : 2) > 0.62 ? 'lantern' : 'tar');
+    ring(0.2, 0.008, hash(i, s, stern ? 1 : 2) > 0.62 ? 'lanternDim' : 'tar');
   }
 }
 
@@ -194,6 +194,7 @@ function inside(f: Frame, stern: boolean): void {
     f.box(m, x, BACK_Y - 0.43, (H.r0 + H.r1) / 2, 0.2, 0.16, H.r1 - H.r0, true);
     f.box('lantern', x, BACK_Y - 0.53, (H.r0 + H.r1) / 2, 0.12, 0.05, 1.5, true);
   }
+  turned(f, -11.2, 0, -6.17, 90).box(stern ? 'graphitePale' : 'clay', 0, 0.75, 0.015, 1.1, 1.48, 0.03, false);
   if (stern) {
     // Drive block with violet cells, and coils on the wall.
     const g = turned(f, -12.3, 0, -5.6);
@@ -216,8 +217,6 @@ function inside(f: Frame, stern: boolean): void {
       for (const y of [0.35, 1.1]) g.box('hemp', x, y, 0.035, 1.05, 0.06, 0.02, false);
       f.face(x < 0 ? 'petrol' : 'clay', [-12.3 + x - 0.52, 1.51, -5.62], [-12.3 + x + 0.52, 1.51, -5.62], [-12.3 + x + 0.52, 1.51, -6.73], [-12.3 + x - 0.52, 1.51, -6.73]);
     }
-    const e = turned(f, -11.2, 0, -6.17, 90);
-    e.box('clay', 0, 0.75, 0.015, 1.1, 1.4, 0.03, false);
     crateSkin(f, 'driftwood', 'hemp');
     // Cloth over the way out: a trader sleeps on the deck.
     for (const [i, x] of [-7.6, -6.9].entries()) sheet(f, i ? 'madder' : 'saffron', [[x, 3.66, N + 0.12], [x + 0.62, 3.66, N + 0.12], [x + 0.58, 2.3, N + 0.09], [x + 0.03, 2.42, N + 0.09]]);
@@ -342,7 +341,7 @@ function engine(w: Frame): void {
 /** Cockpit of the bow, thrown onto the western rim: a faceted wedge with a split canopy, the outline against the sun. */
 function cockpit(f: Frame): void {
   // Local frame of the turned half: +x points west (out of the canyon), the cabin leans back and to one side.
-  const g = turned(f, 23, -1.7, 3.4, 14), at = (x: number, y: number, z: number): Point => [x + (y - 9) * 0.22, y + x * 0.12, z];
+  const g = turned(f, 24.7, -1.2, 3.4, 14), at = (x: number, y: number, z: number): Point => [x + (y - 9) * 0.22, y + x * 0.12, z];
   const A = [at(-2.3, 7.2, -2.2), at(-2.3, 7.2, 2.2), at(2.8, 7.0, 2.6), at(2.8, 7.0, -2.6)];
   const B = [at(-2.6, 9.4, -2.5), at(-2.6, 9.4, 2.5), at(2.8, 9.8, 2.9), at(2.8, 9.8, -2.9)];
   const C = [at(-1.3, 12, -1.3), at(-1.3, 12, 1.3), at(2.8, 12.7, 1.7), at(2.8, 12.7, -1.7)];

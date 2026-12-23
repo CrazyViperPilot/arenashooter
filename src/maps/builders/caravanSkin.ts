@@ -215,7 +215,7 @@ export class Skin {
       poly.forEach((a, e) => { const b = poly[(e + 1) % poly.length]!; area += a[0] * b[1] - b[0] * a[1]; });
       if (Math.abs(area) * p.su * p.sv < 1e-4) return;
       const c: UV = [poly.reduce((s, a) => s + a[0], 0) / poly.length, poly.reduce((s, a) => s + a[1], 0) / poly.length];
-      if ((this.cull || n[1] > 0.5) && this.buried(at(c), n) && poly.every((a) => this.buried(at([a[0] + (c[0] - a[0]) * 0.2, a[1] + (c[1] - a[1]) * 0.2]), n))) return;
+      if ((this.cull || n[1] > 0.5) && this.buried(at(c), n) && poly.every((a) => this.buried(at([a[0] + (c[0] - a[0]) * 0.03, a[1] + (c[1] - a[1]) * 0.03]), n))) return;
       const id = hash(i0, j0, p.d * 31 + n[0] * 7);
       const corner = (q: UV): [Point, Point, UV] => {
         const w = at(q);

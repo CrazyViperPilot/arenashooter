@@ -186,7 +186,8 @@ const hull: Prim[] = both([
   }),
   // Upper deck around the ramp well, the ramp and its landing.
   box([H.x0 + H.wall, DECK_Y - 0.3, H.z0 + H.wall], [H.bay, DECK_Y, SOUTH], 'dark', BARE),
-  prism([[H.bay, H.z0 + H.wall], [H.x1 - 0.3, H.z0 + H.wall], [H.x1 - 0.7, -4.4], [H.x1 - 0.1, H.well], [H.bay, H.well]], DECK_Y - 0.3, DECK_Y, 'dark', BARE),
+  prism([[H.bay, H.z0 + H.wall], [H.x1 - 0.3, H.z0 + H.wall], [H.x1 - 0.7, -4.4], [H.bay, -4.4]], DECK_Y - 0.3, DECK_Y, 'dark', BARE),
+  prism([[H.bay, -4.4], [H.x1 - 0.7, -4.4], [H.x1 - 0.1, H.well], [H.bay, H.well]], DECK_Y - 0.3, DECK_Y, 'dark', BARE),
   ...slope('-x', H.foot, H.bay, [H.well, SOUTH], DECK_Y, 3, 'dark'),
 ]);
 /** The bent spine between the two backs, and what it dropped into the break. */
@@ -274,7 +275,7 @@ add('armorHeavy', [0, 0, 0]);
 add('weaponRail', ...pair([-10.4, 0, -13.4]), [-6.2, DECK_Y, -4.6]);
 add('weaponRocket', ...pair([14.4, LEDGE_Y, -17.4]), [6.2, DECK_Y, 4.6]);
 add('weaponPlasma', ...pair([-9.6, 0, -4.4]), ...pair([6.8, LEDGE_Y, -19.4]));
-add('weaponShotgun', ...pair([T.x, 0, T.z]), ...pair([-8.4, BACK_Y, -3.2])); // on the backs only a weapon for close range
+add('weaponShotgun', ...pair([T.x, 0, T.z]), ...pair([-7, BACK_Y, -3.2])); // on the backs only a weapon for close range
 add('armorLight', ...pair([16.6, 0, -10.8]), ...pair([-12.8, DECK_Y, -1]), ...pair([-3.4, 0, -13.6]), ...pair([20, LEDGE_Y, -15.2]));
 add('health', ...pair([7.6, 0, -5]), ...pair([-14.2, 0, -14.6]), ...pair([19.8, LEDGE_Y, 6.6]), ...pair([-3.9, 0, -19.6]));
 for (const t of [2.4, 3.6, 4.8]) add('armorShard', ...pair([t * 0.76, BACK_Y, t * 0.65]));

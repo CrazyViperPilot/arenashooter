@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { box, cylinder, obb, ramp } from '../../src/maps/helpers';
+import { box, cylinder, obb, prism, ramp } from '../../src/maps/helpers';
 import { validateMap } from '../../src/maps/validate';
 import { MAPS } from '../../src/maps/registry';
 import { makeMap } from '../sim/testWorld';
@@ -18,6 +18,12 @@ describe('validateMap', () => {
     expect(validateMap(makeMap()).join('\n')).toMatch(/1 spawns, needs at least 4/);
     const arena = makeMap([], { id: 'foundry', spawns: MAPS.proto.spawns.slice(0, 4) });
     expect(validateMap(arena).join('\n')).toMatch(/4 spawns, needs at least 12/);
+  });
+
+  it('flags a prism with a notch: its collider would be larger or smaller than what is seen', () => {
+    const at = (...outline: [number, number][]): string => validateMap(makeMap([prism(outline, 1, 2, 'wall')])).join('\n');
+    expect(at([-9, -9], [-5, -9], [-5, -5], [-9, -5])).not.toMatch(/not convex/);
+    expect(at([-9, -9], [-5, -9], [-7, -7], [-5, -5], [-9, -5])).toMatch(/prism\) has an outline that is not convex/);
   });
 
   it('flags a spawn inside solid and a spawn without floor', () => {

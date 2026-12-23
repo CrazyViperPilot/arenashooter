@@ -107,7 +107,8 @@ function container(f: Frame, i: number): void {
     e.box('graphite', 0, Y - 0.06, X + 0.02, 2 * Z - 0.28, 0.12, 0.05, false);
     for (const t of signs) e.box('graphitePale', t * (Z - 0.07), Y / 2, X + 0.02, 0.13, Y, 0.06, false);
     if (f.fine && s > 0) for (const x of [-0.42, -0.14, 0.14, 0.42]) e.box('hullPale', x, Y / 2, X + 0.03, 0.035, Y - 0.24, 0.03, false);
-    g.number(String(1204 + i * 377), 0.55, 1.62, Z + 0.062, 0.3, mark);
+    g.box(mark === 'tar' ? 'bone' : 'tar', 0.55, 1.62, Z + 0.06, 1.06, 0.42, 0.012, false);
+    g.number(String(1204 + i * 377), 0.55, 1.62, Z + 0.068, 0.3, mark);
   }
   f.face('graphite', [-X, Y, Z], [X, Y, Z], [X, Y, -Z], [-X, Y, -Z]);
   // A tarpaulin over one end, flat enough to be no step.
@@ -149,10 +150,10 @@ function stall(f: Frame, i: number): void {
     graded(g, s > 0 ? a : b, [[-0.8, 0.2, 0.42], [0.5, 0.26, 0.42], [0.55, 0.965, 0.45], [-0.85, 0.965, 0.45]], [0.7, 0.7, 1.05, 1.05]);
     for (let k = 0; k < n; k++) {
       const x0 = -1.37 + (2.74 * k) / n, x1 = -1.37 + (2.74 * (k + 1)) / n, m = k % 2 ? b : a;
-      sheet(g, m, [[x0, 2.76, 1.02], [x1, 2.76, 1.02], [x1, 3.02, 0], [x0, 3.02, 0]], [0.94, 0.94, 1.1, 1.1]);
-      sheet(g, m, [[x0, 2.6, 1.05], [(x0 + x1) / 2, 2.5, 1.06], [x1, 2.6, 1.05], [x1, 2.76, 1.02], [x0, 2.76, 1.02]], [0.75, 0.7, 0.75, 0.95, 0.95]);
+      sheet(g, m, [[x0, 2.68, 1.02], [x1, 2.68, 1.02], [x1, 2.745, 0], [x0, 2.745, 0]], [0.94, 0.94, 1.1, 1.1]);
+      sheet(g, m, [[x0, 2.54, 1.05], [(x0 + x1) / 2, 2.44, 1.06], [x1, 2.54, 1.05], [x1, 2.68, 1.02], [x0, 2.68, 1.02]], [0.75, 0.7, 0.75, 0.95, 0.95]);
     }
-    for (const t of signs) cord(g, 'driftwoodPale', [t * 1.12, 0, 0.42], [t * 1.3, 2.78, 0.94], 0.035, 4);
+    for (const t of signs) cord(g, 'driftwoodPale', [t * 1.12, 0, 0.42], [t * 1.3, 2.7, 0.94], 0.035, 4);
   }
   // Goods: jars, a crate of fruit, a roll of cloth.
   const top = 0.96;
@@ -160,7 +161,7 @@ function stall(f: Frame, i: number): void {
     f.lathe('y', [x, top, z], f.fine ? 7 : 5, [[0, r * 0.7, m], [h * 0.55, r, m], [h, r * 0.5, 'tar'], [h, 0]]);
   crate(f, 'driftwoodPale', 0.1, top, 0.08, 0.6, 0.16, 0.42);
   f.face(i % 2 ? 'saffron' : 'madder', [-0.16, top + 0.165, 0.26], [0.36, top + 0.165, 0.26], [0.36, top + 0.165, -0.1], [-0.16, top + 0.165, -0.1]);
-  lamp(f, 0.62, 2.62, 0, 0.2);
+  lamp(f, 0.62, 2.54, 0, 0.12);
 }
 /** Hanging lamp: cap, glass, `l` metres of wire above it. */
 function lamp(f: Frame, x: number, y: number, z: number, l = 0.3, k = 1): void {
@@ -207,10 +208,11 @@ function lanternTower(w: Frame): void {
     const g = turned(f, 0, 0, 0, i * 45), a = T.drum * Math.cos(Math.PI / 8) + 0.025, h = (T.y0 + T.y1) / 2 + 0.04;
     if (i % 2 === 0) { g.box('madder', 0, h, a, 1.24, 1.3, 0.03, false); emblem(g, 'market', 0, h, a + 0.02, 0.82, 'lantern'); } else for (const y of [-0.36, 0.06, 0.48]) g.box('lantern', 0, h + y - 0.06, a, 0.9, 0.22, 0.03, false);
     // Canopy on the cone, every eighth its own cloth; the hem hangs over the lamps.
-    const t = Math.tan(Math.PI / 8), r = T.drum * Math.cos(Math.PI / 8) + 0.36, m: Finish = i % 2 ? 'canvas' : 'saffron';
-    sheet(g, m, [[-r * t, T.y1 - 0.02, r], [r * t, T.y1 - 0.02, r], [0.18 * t, T.y2 + 0.24, 0.18], [-0.18 * t, T.y2 + 0.24, 0.18]], [0.86, 0.86, 1.1, 1.1]);
+    const t = Math.tan(Math.PI / 8), r = T.drum * Math.cos(Math.PI / 8) + 0.2, m: Finish = i % 2 ? 'canvas' : 'saffron';
+    sheet(g, m, [[-r * t, T.y1 - 0.02, r], [r * t, T.y1 - 0.02, r], [0.36 * t, T.y2 + 0.06, 0.36], [-0.36 * t, T.y2 + 0.06, 0.36]], [0.86, 0.86, 1.1, 1.1]);
     sheet(g, m, [[-r * t, T.y1 - 0.24, r + 0.02], [0, T.y1 - 0.36, r + 0.03], [r * t, T.y1 - 0.24, r + 0.02], [r * t, T.y1 - 0.02, r], [-r * t, T.y1 - 0.02, r]], [0.7, 0.6, 0.7, 0.9, 0.9]);
   }
+  f.lathe('y', [0, T.y2 + 0.04, 0], 8, [[0, 0.44, 'saffron'], [0.34, 0.05, 'saffron'], [0.34, 0]]);
   cord(f, 'driftwoodDeep', [0, T.y2, 0], [0, 8.6, 0], 0.06, 4);
   sheet(f, 'madder', [[0.04, 8.5, 0], [0.04, 7.8, 0], [1.5, 8.0, 0.2], [1.1, 8.18, 0.12], [1.56, 8.4, 0.2]]);
   // Strings of pennants to the needle rock and to the ledge.
@@ -282,6 +284,18 @@ function litter(f: Frame, market: boolean): void {
   heap(17.3, -12.2, -60, 1);
   heap(16.9, 7.2, 90, 2);
   heap(1.4, -17.5, 0, 3);
+  // Rugs in front of the stalls and on the corner platforms.
+  const rug = (x: number, y: number, z: number, yaw: number, w: number, d: number, a: Finish, b: Finish): void => {
+    const g = turned(f, x, y, z, yaw), flat = (m: Finish, u0: number, u1: number, v: number, h: number): void => g.face(m, [u0, h, v], [u1, h, v], [u1, h, -v], [u0, h, -v]);
+    flat(a, -w / 2, w / 2, d / 2, 0.012);
+    if (!f.fine) return;
+    for (const s of signs) flat(b, s * w * 0.42 - 0.05, s * w * 0.42 + 0.05, d / 2, 0.016);
+    for (const u of [-0.24, 0, 0.24]) g.face(b, [u * w - 0.17, 0.016, 0], [u * w, 0.016, d * 0.32], [u * w + 0.17, 0.016, 0], [u * w, 0.016, -d * 0.32]);
+  };
+  rug(12.4, 0, -7.3, 80, 2.4, 1.2, 'madder', 'canvas');
+  rug(-4.1, 0, -10.6, 8, 2.2, 1.1, 'petrol', 'canvas');
+  rug(19.2, LEDGE_Y, -19.4, 45, 2.6, 1.5, market ? 'madder' : 'petrol', 'saffron');
+  rug(19.1, LEDGE_Y, 19.2, -45, 2.4, 1.4, market ? 'petrol' : 'clay', 'canvas');
   // Sand drifts and hull scrap that lies flat.
   if (f.fine) for (const [x, z, r] of [[-1.3, -7.6, 0.5], [1.2, -14.2, 0.42], [16, -2.6, 0.46], [10.2, -15.8, 0.36], [3.1, -7, 0.4]] as const) {
     const n = 5, p = Array.from({ length: n }, (_, i): Point => { const a = (i * 2 * Math.PI) / n, k = r * (0.6 + 0.6 * hash(i, x * 9, z * 9)); return [x + k * Math.sin(a), 0.02 + 0.05 * hash(i, 5, x), z + k * Math.cos(a)]; });

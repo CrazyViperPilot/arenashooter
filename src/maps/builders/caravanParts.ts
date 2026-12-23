@@ -96,7 +96,7 @@ export function banner(f: Frame, sign: Sign, w: number, y0: number, y1: number, 
   cord(f, 'driftwoodDeep', [-w / 2 - 0.15, y1 + 0.02, d + 0.02], [w / 2 + 0.15, y1 + 0.02, d + 0.02], 0.045, f.fine ? 5 : 3);
 }
 
-/** Wrecked hover engine: bent shroud, rotor blades under a cage, scorched ground. Nothing stands higher than 6 cm in the way. */
+/** Wrecked hover engine: bent shroud, rotor blades under a cage, scorched ground. Flat where a body takes off (2.4 cm), a bent rim around it. */
 export function enginePad(f: Frame, r: number, yaw: number): void {
   const n = f.fine ? 16 : 10, g = turned(f, 0, 0, 0, (yaw * 180) / Math.PI);
   const p = (a: number, k: number, y: number): Point => [k * Math.sin(a), y, k * Math.cos(a)];
@@ -105,18 +105,20 @@ export function enginePad(f: Frame, r: number, yaw: number): void {
   for (let i = 0; i < n; i++) {
     const a = t(i), b = t(i + 1), torn = i === 3 || i === n - 4;
     const m: Finish = torn ? 'rust' : i % 4 === 0 ? 'petrolPale' : 'hullPale';
-    g.face(m, p(a, r + 0.3, 0), p(b, r + 0.3, 0), p(b, r + 0.2, 0.055), p(a, r + 0.2, 0.055));
-    g.face(m, p(a, r + 0.2, 0.055), p(b, r + 0.2, 0.055), p(b, r + 0.02, 0.03), p(a, r + 0.02, 0.03));
+    const rim = torn ? 0.03 : 0.07;
+    g.face(m, p(a, r + 0.4, 0.022), p(b, r + 0.4, 0.022), p(b, r + 0.02, 0.022), p(a, r + 0.02, 0.022));
+    g.face('graphitePale', p(a, r + 0.46, rim), p(b, r + 0.46, rim), p(b, r + 0.4, 0.022), p(a, r + 0.4, 0.022));
+    g.face('graphite', p(a, r + 0.54, 0), p(b, r + 0.54, 0), p(b, r + 0.46, rim), p(a, r + 0.46, rim));
     if (f.fine && i % 2 === 0) g.face('graphitePale', p(a, 0.25, 0.022), p(a, r - 0.04, 0.022), p(a + 0.2, r - 0.04, 0.022), p(a + 0.34, 0.25, 0.022));
   }
   // Direction of the thrust: two chevrons in front of the shroud.
   for (let i = 0; i < 2; i++) for (const s of signs) {
-    const z = r + 0.5 + i * 0.3, q: Point[] = [[0, 0.02, z + 0.16], [0, 0.02, z], [s * 0.34, 0.02, z - 0.22], [s * 0.34, 0.02, z - 0.06]];
+    const z = r + 0.78 + i * 0.3, q: Point[] = [[0, 0.02, z + 0.16], [0, 0.02, z], [s * 0.34, 0.02, z - 0.22], [s * 0.34, 0.02, z - 0.06]];
     g.face('ionGlow', ...(s > 0 ? q.reverse() : q));
   }
   // Two panels of the housing lie beside it.
   if (f.fine) for (const s of signs) {
-    const q: Point[] = [[s * (r + 0.36), 0.02, -0.5], [s * (r + 0.4), 0.02, 0.1], [s * (r + 0.72), 0.02, 0.06], [s * (r + 0.8), 0.02, -0.66]];
+    const q: Point[] = [[s * (r + 0.56), 0.02, -0.5], [s * (r + 0.6), 0.02, 0.1], [s * (r + 0.92), 0.02, 0.06], [s * (r + 1), 0.02, -0.66]];
     g.face('hullSmoke', ...(s > 0 ? q : q.reverse()));
   }
 }

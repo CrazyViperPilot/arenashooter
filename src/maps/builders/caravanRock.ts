@@ -58,11 +58,43 @@ export function canyon(s: Skin): void {
     if (p.kind !== 'prism') continue;
     const centre = [0, 2].map((k) => p.a.reduce((m, v) => m + v[k]!, 0) / p.a.length) as [number, number];
     for (const f of facesOf(p)) {
-      if (isTop(f)) s.surface(f, { ...ROCK_TOP, levels: 0 });
-      else if (!isUnder(f)) s.strata(f, { width: 1.1, depth: 0.09, tint: rockTint, centre });
+      if (isTop(f) || (isUnder(f) && f.pts[0]![1] > 0.5)) s.surface(f, { ...ROCK_TOP, levels: 0 }); // the upper layer is turned: it overhangs a little
+      else if (!isUnder(f)) s.strata(f, { width: 0.85, depth: 0.09, tint: rockTint, centre, seat: f.pts.every((q) => q[1] > 0.5) });
     }
   }
   crown(s);
+  grass(s);
+}
+
+/** Dry tufts at the feet of rocks and ledges, never more than a hand's breadth away from them. */
+function grass(s: Skin): void {
+  if (!s.fine) return;
+  const feet: { a: Point; b: Point }[] = [];
+  for (const p of [...PARTS.rocks, ...PARTS.ledges]) for (const f of facesOf(p)) {
+    if (Math.abs(f.n[1]) > 0.7 || !inside(f)) continue;
+    const low = f.pts.filter((q) => q[1] < 0.01), high = f.pts.filter((q) => q[1] >= 0.01);
+    if (low.length !== 2 || high.length !== 2) continue;
+    // Where the face meets the sand, a little in front of the skin of the rock.
+    const out = unit([f.n[0], 0, f.n[2]]);
+    const [a, b] = low.map((q): Point => {
+      const up = high.reduce((m, h) => (Math.hypot(h[0] - q[0], h[2] - q[2]) < Math.hypot(m[0] - q[0], m[2] - q[2]) ? h : m));
+      return add(mix(q, up, -q[1] / (up[1] - q[1])), out, 0.1);
+    }) as [Point, Point];
+    feet.push({ a, b });
+  }
+  feet.forEach(({ a, b }, i) => {
+    const len = Math.hypot(...add(b, a, -1)), n = Math.floor(len / 1.5 + hash(i, 61));
+    for (let k = 0; k < n; k++) {
+      const c = mix(a, b, (k + 0.2 + 0.6 * hash(i, k, 62)) / n), h = 0.2 + 0.24 * hash(i, k, 63);
+      if (s.buried([c[0], 0, c[2]], [0, 1, 0], 0.3)) continue;
+      for (let j = 0; j < 4; j++) {
+        const t = hash(i, k, 64 + j) * 2 * Math.PI, u: Point = [Math.cos(t) * 0.05, 0, Math.sin(t) * 0.05], tip: Point = [c[0] + Math.sin(t) * h * 0.4, h * (0.7 + 0.3 * hash(j, k, i)), c[2] - Math.cos(t) * h * 0.4];
+        const l = [add([c[0], 0, c[2]], u, -1), add([c[0], 0, c[2]], u), tip], low: Point = [0.62, 0.46, 0.34], high: Point = [1.7, 1.24, 0.6];
+        s.emit('hazard', low, l, [low, low, high]);
+        s.emit('hazard', low, l.slice().reverse(), [high, low, low]);
+      }
+    }
+  });
 }
 
 /** Faces towards the border are never seen. */

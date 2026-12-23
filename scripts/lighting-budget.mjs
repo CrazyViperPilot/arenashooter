@@ -52,14 +52,14 @@ try {
         game.holdSim(true);
         game.setSettings({ quality });
         const t = performance.now();
-        await game.startMatch({ mapId, botCount: 7, seed: 3, difficulty: 'nightmare', spectate: false, dummies: 0 });
+        await game.startMatch({ mapId, botCount: 10, seed: 3, difficulty: 'nightmare', spectate: false, dummies: 0 });
         const loadMs = Math.round(performance.now() - t);
         game.renderFrame();
         const initial = game.getState().programs;
         game.step(5);
         game.renderFrame();
         const { drawCalls, triangles, programs, textures, geometries, actors } = game.getState();
-        if (actors.filter(a => a.kind === 'bot').length !== 7) throw Error('Expected seven bots');
+        if (actors.filter(a => a.kind === 'bot').length !== 10) throw Error('Expected ten bots');
         return { mapId, quality, loadMs, initial, drawCalls, triangles, programs, textures, geometries, bytes: window.textureBytes() };
       }, [quality, map]);
       console.log(JSON.stringify(row));

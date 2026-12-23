@@ -21,7 +21,7 @@ const LEAK_TOLERANCE = 1.1; // geometries / textures after load #2 vs load #1
 // `npm run smoke -- --firefight`: additionally runs the 60 s scripted firefight (M2 review perf soak, ~30 s wall time).
 const FIREFIGHT = process.argv.includes('--firefight');
 const FIREFIGHT_MAX_DRAW_CALLS = 60; // proto with every effect live (TASKS T2.R)
-// `npm run smoke -- --perf`: additionally 7 Nightmare bots per arena for 60 s, a render every 0.5 s of sim time
+// `npm run smoke -- --perf`: additionally 10 Nightmare bots per arena for 60 s, a render every 0.5 s of sim time
 // (TASKS T3.R perf: draw calls <= 80, particle pools not exhausted).
 const PERF = process.argv.includes('--perf');
 
@@ -185,9 +185,9 @@ async function main() {
 
     if (PERF) {
       for (const map of ARENAS) {
-        log(`Perf ${map}: 7 nightmare bots, 60 s...`);
+        log(`Perf ${map}: 10 nightmare bots, 60 s...`);
         const a = await page.evaluate(
-          (m) => window.__game.runSmoke({ map: m, bots: 7, seconds: 60, difficulty: 'nightmare', renderEverySec: 0.5 }),
+          (m) => window.__game.runSmoke({ map: m, bots: 10, seconds: 60, difficulty: 'nightmare', renderEverySec: 0.5 }),
           map,
         );
         log(

@@ -13,7 +13,7 @@ export const INDICATOR_FADE = 0.6;
 export const HEAVY_INTENSITY = 0.7;
 const SLOTS = 4;
 const STEPS = 6; // quads per arc
-const ARCS = 3; // dark contour, crescent, outer blade (heavy only)
+const ARCS = 3; // dark contour below everything, crescent, outer blade (heavy only)
 const VERTS = (STEPS + 1) * 2;
 const ARC = (Math.PI * 2) / INDICATOR_SEGMENTS;
 // Ring radius as tangent of the viewing angle, half width (rad on the ring) and thickness. Desktop stays below the message
@@ -70,10 +70,14 @@ export class HitIndicators {
 
   constructor(camera: Object3D, bus: EventBus<GameEvent>, private ownerId = 0) {
     this.camera = camera;
-    const idx: number[] = [], c = new Color(HUD_COLORS.danger);
+    // The inner rim is nearly white: next to the dark contour it stands out on any ground, orange sand included.
+    const idx: number[] = [], c = new Color(HUD_COLORS.danger), rim = c.clone().lerp(new Color(HUD_COLORS.ink), 0.8);
     for (let a = 0; a < SLOTS * ARCS; a++) {
-      const o = a * VERTS, dark = a % ARCS === 0;
-      for (let v = 0; v < VERTS; v++) this.colors.set(dark ? [0.002, 0.002, 0.004, 0] : [c.r, c.g, c.b, 0], (o + v) * 4);
+      const o = a * VERTS, part = a % ARCS;
+      for (let v = 0; v < VERTS; v++) {
+        const at = part === 1 && v % 2 === 0 ? rim : c; // even vertices lie on the inner side (setArc)
+        this.colors.set(part === 0 ? [0.002, 0.002, 0.004, 0] : [at.r, at.g, at.b, 0], (o + v) * 4);
+      }
       for (let k = 0; k < STEPS; k++) {
         const v = o + k * 2;
         idx.push(v, v + 1, v + 3, v, v + 3, v + 2);
@@ -151,9 +155,10 @@ export class HitIndicators {
       any = true;
       const heavy = this.inten[i]! >= HEAVY_INTENSITY, s = heavy ? HEAVY : LIGHT, r = this.radius;
       const angle = indicatorAngle(this.hx[i]!, this.hz[i]!, headYaw), alpha = Math.min(1, a * OPACITY);
-      this.setArc(o, angle, r, s.half + 0.03, s.thick + 0.014, 0.012);
+      const blade = heavy ? 0.026 : 0; // the contour reaches below the outer blade
+      this.setArc(o, angle, r + blade / 2, s.half + 0.03, s.thick + 0.014 + blade, 0.012);
       this.setArc(o + 1, angle, r, s.half, s.thick, 0.002);
-      this.setAlpha(o, alpha * 0.6);
+      this.setAlpha(o, alpha * 0.7);
       this.setAlpha(o + 1, alpha);
       if (heavy) this.setArc(o + 2, angle, r + s.thick * 0.5 + 0.022, s.half * 0.55, 0.012, 0.006);
       this.setAlpha(o + 2, heavy ? alpha : 0);

@@ -109,6 +109,11 @@ describe('damage direction', () => {
     a.h.update(1 / 60);
     expect(a.visible()).toBe(2); // contour + sliver
     expect((a.h.mesh as Mesh).geometry.getAttribute('color').getW(14)).toBeGreaterThan(0.9); // thin, but not pale
+    // Bright inner rim on a dark contour: readable on orange sand too, where the danger colour alone would drown.
+    const col = (a.h.mesh as Mesh).geometry.getAttribute('color');
+    const luma = (v: number): number => 0.2126 * col.getX(v) + 0.7152 * col.getY(v) + 0.0722 * col.getZ(v);
+    expect(luma(14)).toBeGreaterThan(2 * luma(15));
+    expect(luma(0)).toBeLessThan(0.01);
     const b = setup();
     b.hit(85, 0, 1);
     b.h.update(1 / 60);

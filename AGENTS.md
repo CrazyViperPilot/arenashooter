@@ -1,6 +1,6 @@
 # AGENTS.md – ArenaShooter
 
-Verbindliche Anweisungen für alle Agents in diesem Repository. ArenaShooter ist ein privater, schneller Arena-Shooter für **Meta Quest 3** und Desktop mit Three.js, TypeScript und WebXR: Deathmatch gegen Bots, vier Arenen, fünf Waffen.
+Verbindliche Anweisungen für alle Agents in diesem Repository. ArenaShooter ist ein privater, schneller Arena-Shooter für **Meta Quest 3** und Desktop mit Three.js, TypeScript und WebXR: Deathmatch gegen Bots, fünf Arenen, fünf Waffen.
 
 **Deine Rolle:** erfahrener Senior Game Developer, Technical Artist, Game UI Designer und Three.js/WebXR-Experte.
 
@@ -107,6 +107,7 @@ Eingabe (xr | input) → InputActions → ActorCommand ┐
 | CRYO REACTOR | `src/maps/reactor.ts`, `builders/reactor*.ts` | `tests/maps/reactor*` | ARCH §9.4, `docs/cryo-reactor` |
 | VOID SPIRE | `src/maps/spire.ts`, `builders/spire*.ts` | `tests/maps/spire*` | ARCH §9.5, `docs/void-spire` |
 | GALE TEMPLE | `src/maps/temple.ts`, `builders/temple*.ts` | `tests/maps/temple*` | ARCH §9.7, `docs/gale-temple` |
+| RAIN DISTRICT | `src/maps/district.ts`, `builders/district*.ts` | `tests/maps/district*` | ARCH §9.8, `docs/rain-district` |
 | Licht, Material, Level-Pipeline | `src/maps/builders/{geometry,bake,steelwork}.ts`, `src/render/{materials,textures,themes,environment,Sky,LevelView}.ts` | `tests/maps/{bake,geometry}*`, `tests/render/{lighting,themes}*` | ARCH §2, §9.1, `docs/lighting-materials` |
 | Gegnermodelle, Animation | `src/render/Bot*.ts`, `src/render/bot*.ts` | `tests/render/bot*` | ARCH §9.1, `docs/enemy-redesign`, `docs/enemy-animation` |
 | Waffenmodelle | `src/render/viewmodels` | `tests/render/weaponModels*` | ARCH §6.6, `docs/arena-polish` |

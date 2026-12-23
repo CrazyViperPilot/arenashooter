@@ -358,6 +358,13 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Four visual passes, menu cards for four and five arenas. Record [captures, measurements and bot usage](docs/gale-temple/README.md).
 - [ ] On Quest 3, check frame rate with seven bots, comfort of the ring flights (9.9 m/s), brightness, jade against health pickups and the rail beam, and the ambience.
 
+## Arena 5 — RAIN DISTRICT
+
+- [x] Build the playable block: crossing with underpass, four houses with rooms, roofs, monorail car, marked drops, four pads. Verify symmetry, pad-free access, exits, drops, flights, head clearance, item routes, navigation and bot usage with tests.
+- [x] Add streets, rooms, roofs, neon signs in an invented script, hologram fish, skyline, wet asphalt, ambience and bot palettes within 55,000 / 35,000 static triangles, nine draw calls and the 24 shared programs. Keep geometry and bake of the other arenas bit-identical.
+- [x] Five visual passes, menu cards in two rows for five and six arenas. Record [captures, measurements and bot usage](docs/rain-district/README.md).
+- [ ] On Quest 3, check frame rate with seven bots, readability in the dark, neon against pickups, comfort of the drops, sign flicker at a distance, and the ambience.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

@@ -5,7 +5,7 @@ A fast, single-player VR arena shooter (deathmatch vs. bots) for **Meta Quest 3*
 
 Working rules for agents are in `AGENTS.md`, the current state in `docs/HANDOFF.md`.
 
-**Status: this document reflects the code as of 2026-12-20** (M1–M5 implemented), **with the module layout and §9 updated for graphics packages 1–8 and GALE TEMPLE (2026-12-22)** (file names, signatures and numbers were checked against `src/`). `docs/INTEGRATION_NOTES.md` is the per-task change log: it records, task by task, why and when something deviated from the original design; its content is folded in below, so read it only for history and rationale. Where the two differ, the code wins. Areas the bug-bash task (T5.4) may still change (explosion and glow comfort caps, SFX loudness, audio / visibility handling in XR) are described generically; check the code for exact numbers there. Nothing has been tested on a real Quest 3 yet; all "feel" values (aim offset, haptics, loudness, vignette, explosion brightness) are guesses.
+**Status: this document reflects the code as of 2026-12-20** (M1–M5 implemented), **with the module layout and §9 updated for graphics packages 1–8, GALE TEMPLE (2026-12-22) and RAIN DISTRICT (2026-12-23)** (file names, signatures and numbers were checked against `src/`). `docs/INTEGRATION_NOTES.md` is the per-task change log: it records, task by task, why and when something deviated from the original design; its content is folded in below, so read it only for history and rationale. Where the two differ, the code wins. Areas the bug-bash task (T5.4) may still change (explosion and glow comfort caps, SFX loudness, audio / visibility handling in XR) are described generically; check the code for exact numbers there. Nothing has been tested on a real Quest 3 yet; all "feel" values (aim offset, haptics, loudness, vignette, explosion brightness) are guesses.
 
 Originally this document was the contract for all implementation agents: file names, type names, function signatures and numbers in here are binding, and a contract change goes into this file in the same commit as the code change.
 
@@ -207,6 +207,7 @@ src/
     reactor.ts               Arena "CRYO REACTOR".
     spire.ts                 Arena "VOID SPIRE".
     temple.ts                Arena "GALE TEMPLE".
+    district.ts              Arena "RAIN DISTRICT".
     validate.ts              validateMap(map, col): structural checks used by tests and ?debug.
     builders/colliders.ts    MapDef → Brush[].
     builders/geometry.ts     MapDef → merged BufferGeometry per MatSlot (uv, normals, vertex colours, edge glow).
@@ -216,13 +217,14 @@ src/
     builders/reactor*.ts     CRYO REACTOR visuals: Details (entry), Core, Sectors.
     builders/spire*.ts       VOID SPIRE visuals: Details (entry), Forge, Stations, Parts (shared pieces).
     builders/temple*.ts      GALE TEMPLE visuals: Details (entry), Rooms, Halls, Parts (masonry, signs, wind fittings).
+    builders/district*.ts    RAIN DISTRICT visuals: Details (entry, glow slots), Streets, Rooms, Roofs (monorail, fish, skyline), Parts.
   render/
     Renderer.ts              GameRenderer: WebGLRenderer, scene, camera, quality, stats, precompile.
     themes.ts                Theme table per ThemeId (palette, fog, lights, material specs).
     materials.ts             Shared material library per theme & quality.
     textures.ts              Procedural DataTextures built from greyscale buffers, no canvas needed (panels, grate, hazard, tiles, grid, plain, noise, glow).
     environment.ts           Lights, fog, shared PMREM env map (from three's RoomEnvironment), per theme; exposure.
-    Sky.ts                   Gradient sky dome ShaderMaterial (+ stars, nebula, ringed planet for spire; no dome in the roofed arenas).
+    Sky.ts                   Gradient sky dome ShaderMaterial (+ stars, nebula, ringed planet for spire, city skyline for the district; no dome in the roofed arenas).
     LevelView.ts             Builds / disposes the arena meshes from MapDef + theme.
     LobbyView.ts             Menu environment (small platform + sky).
     BotViews.ts              Instanced robot parts, grip transforms and event routing.
@@ -286,7 +288,7 @@ src/
     GameAudio.ts             GameEvent → positioned SFX; footsteps; local player feedback sounds.
     Announcer.ts             Queue + priorities + cooldowns; clip playback (WebAudioAnnouncerPlayer); speechSynthesis fallback.
     MusicPlayer.ts, songs.ts Christmas mode only: synthesized songs, scheduled ahead on the ambience bus (started by AppAudio).
-    Ambience.ts              Per-theme looping ambience (lobby + 4 arenas).
+    Ambience.ts              Per-theme looping ambience (lobby + 5 arenas).
     synth/dsp.ts             Pure DSP on Float32Array (oscillators, noise, envelopes, biquads, distortion).
     synth/recipes.ts         SfxId union + parametric recipe per sound.
     synth/sfxBank.ts         Renders all recipes into AudioBuffers at load.
@@ -337,8 +339,8 @@ app, debug                     →  anything
 ```ts
 export type Vec3T = readonly [number, number, number];
 export type ActorId = number;                       // index into World.actors; -1 = none / world
-export type MapId = 'proto' | 'foundry' | 'reactor' | 'spire' | 'temple';
-export type ThemeId = 'grey' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'lobby';
+export type MapId = 'proto' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district';
+export type ThemeId = 'grey' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'lobby';
 export type WeaponId = 'pulse' | 'shotgun' | 'plasma' | 'rocket' | 'rail';
 export const WEAPON_ORDER: readonly WeaponId[] = ['pulse', 'shotgun', 'plasma', 'rocket', 'rail']; // slots 1..5
 export type DifficultyId = 'easy' | 'medium' | 'hard' | 'nightmare';
@@ -819,7 +821,7 @@ export interface PickupSpot { kind: PickupKind; pos: Vec3T }           // floor 
 export interface JumpPadDef { pos: Vec3T; radius: number; target: Vec3T; apex: number } // apex: metres above max(pos.y, target.y)
 export interface BakeLight { pos: Vec3T; color: number; intensity: number; range: number } // baked into vertex colours
 export interface NavHints {
-  spacing?: number;                                                    // default 2.0 (auto-grows above ~420 nodes); the four arenas pin explicit values (the auto-spacing result), so generation does one build. Re-derive or delete if a map's geometry changes
+  spacing?: number;                                                    // default 2.0 (auto-grows above ~420 nodes); the arenas pin explicit values (the auto-spacing result), so generation does one build. Re-derive or delete if a map's geometry changes
   links?: { from: Vec3T; to: Vec3T; kind: 'walk' | 'jump' | 'drop' }[];
   exclude?: { min: Vec3T; max: Vec3T }[];
 }
@@ -995,11 +997,11 @@ export function saveLastMatch(c: MatchConfig, store: KeyValueStore | null): void
 
 ### 4.16 Theme — `render/themes.ts`
 ```ts
-export type TexturePattern = 'alloy' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid';
+export type TexturePattern = 'alloy' | 'ashlar' | 'asphalt' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid';
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
 export interface Theme {
   id: ThemeId;
-  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean }; // dome false = no sky pass (roofed arenas)
+  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean }; // dome false = no sky pass (roofed arenas)
   fog: { color: number; near: number; far: number };
   hemi: { sky: number; ground: number; intensity: number };
   sun: { color: number; intensity: number; dir: Vec3T };
@@ -1377,11 +1379,11 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultyProfile>>;
 
 ### 9.1 Look
 Industrial science fiction with a clear order of emphasis. Actors, effects and pickups lead, then traversal cues and hazards, working lights and finally decorative strips. See the [lighting report and comparison plates](docs/lighting-materials/README.md) for the three art passes and current measurements. §2.7 retains the historical M5 baseline.
-- **Procedural textures** in `render/textures.ts` use seeded, wrapping 512² albedo data with sRGB decoding. The patterns cover painted panels, rolled alloy, non-slip deck, ceramic tiles, dressed masonry (`ashlar`, 256², 2 m bond on every slot), grating and hazard stripes. Normal XYZ and roughness modulation A share a linear RGBA8 texture and one lookup on selected Standard surfaces. Three supplies the derivative tangent frame. Wide albedo clones share a Source and sample every 4 m. The relief and albedo transforms match. The existing grid, plain, noise and glow textures and FX atlas remain available.
+- **Procedural textures** in `render/textures.ts` use seeded, wrapping 512² albedo data with sRGB decoding. The patterns cover painted panels, rolled alloy, non-slip deck, ceramic tiles, dressed masonry (`ashlar`, 256², 2 m bond on every slot), wet asphalt (`asphalt`: dark areas are smooth instead of dull, relief at 128²), grating and hazard stripes. Normal XYZ and roughness modulation A share a linear RGBA8 texture and one lookup on selected Standard surfaces. Three supplies the derivative tangent frame. Wide albedo clones share a Source and sample every 4 m. The relief and albedo transforms match. The existing grid, plain, noise and glow textures and FX atlas remain available.
 - **Geometry builder** in `maps/builders/geometry.ts` emits one indexed mesh per occupied slot. Face culling and compaction preserve the authored linear glow multipliers. Planar UVs are projected in world coordinates. Cylinders close on a whole number of repeats after the wide transform. Cell size is 1 m or 2 m in Performance. A prim can coarsen its own light grid by a factor (`Prim.cell`), meant for large quiet faces such as high ceilings. The builder adds trim around marked box edges and a pedestal with a brighter trim ring under each pickup.
 - **Bake** in `maps/builders/bake.ts` uses one normal ray and eight fixed oblique rays with continuous distance weights. Three more rays towards the theme key attenuate ambient fill under cover. Local lights use linear tints, a smooth radial falloff and visibility rays to their actual positions. The vertex multiplier combines AO, sheltered fill, world-space variation and local energy with a soft shoulder below 2.5. A 0.30 minimum preserves dark surfaces. A theme's bake profile can add `cool` (tint of full shade), `away` (shade of faces turned from the sun) and `ceiling` (brightness of ceilings, default 0.72). Only the daylit GALE TEMPLE sets them. Only visible solids occlude. The original dynamic bot contacts remain separate.
-- **Sky** (`render/Sky.ts`): inside-out sphere dome (24×12 segments) with a gradient ShaderMaterial (`depthWrite: false`, rendered first); `stars` adds hashed stars, `glow` a horizon band / nebula, `planet` the ringed planet of the spire. Not drawn (`dome: false`) in the roofed arenas.
-- **Materials per slot** use the theme and preset cache in `render/materials.ts`. Floors, grates, walls, metal, dark support steel and hazard stripes use the preset's lit path. The `trim`, `accent` and `pad` slots share the existing unlit glow program with weapon glow. Only the first two animate with the shared `LEVEL_TIME` clock. The `wind` style of GALE TEMPLE also turns the rotor and four wall fans in the vertex stage of the same program. The freed program slot covers packed relief. The single RoomEnvironment PMREM, fixed ACES exposure, hemisphere, sun and linear fog use the values in `render/themes.ts`.
+- **Sky** (`render/Sky.ts`): inside-out sphere dome (24×12 segments) with a gradient ShaderMaterial (`depthWrite: false`, rendered first); `stars` adds hashed stars, `glow` a horizon band / nebula, `planet` the ringed planet of the spire, `city` two rows of lit towers in a sea of clouds (RAIN DISTRICT). Not drawn (`dome: false`) in the roofed arenas.
+- **Materials per slot** use the theme and preset cache in `render/materials.ts`. Floors, grates, walls, metal, dark support steel and hazard stripes use the preset's lit path. The `trim`, `accent` and `pad` slots share the existing unlit glow program with weapon glow. Only the first two animate with the shared `LEVEL_TIME` clock. The `wind` style of GALE TEMPLE also turns the rotor and four wall fans in the vertex stage of the same program, the `neon` style of RAIN DISTRICT lets the hologram fish swim and two blade signs dip slowly. The freed program slot covers packed relief. The single RoomEnvironment PMREM, fixed ACES exposure, hemisphere, sun and linear fog use the values in `render/themes.ts`.
 - **Bots** (`render/BotViews.ts`) use five shared `InstancedMesh` batches for torso, helmet, optical slit, arms and articulated legs. The last two use two instances per actor. Five weapon batches and one contact batch bring the total to **11 calls per eye**. The body costs 898 triangles, up to 1,138 with a weapon. Each visible foot contact adds two triangles. See [animation captures and measurements](docs/enemy-animation/README.md) and the [armour redesign](docs/enemy-redesign/README.md).
   - `botArmor.ts` and `botSurface.ts` build indexed flat faces, occlusion gradients, bevels and a 512 × 256 mipmapped single-channel atlas. The Lambert patch uses three normalized `finish` bytes for paint, grazing highlight and rigid segment. The visor stays unlit. Flash and darkening share an instance pair repeated twice on the limbs. Two extra per-leg quaternions rotate shin and boot positions and normals about their authored pivots before the thigh instance matrix. Rigid vertices skip both rotations.
   - `BotAnimation.ts` measures interpolated displacement, smooths local velocity components and plants staggered world-space targets. A bounded hip and `BotLegIK.ts` solve the forward-bending chain. Flight suspends the stride. Landing speed drives compression. `BotGround.ts` builds a session-local CollisionWorld grid from the visible colliders, substituting individual treads for stair wedges. The sole and its shadow share a vertical trace. `BotShadows.ts` clips soft, depth-tested, alpha-blended quads to the receiver and fades them by height and death time.
@@ -1398,7 +1400,7 @@ Industrial science fiction with a clear order of emphasis. Actors, effects and p
   - Impacts: `impactMaterialAt()` maps the collider surface and theme slot to metal, ceramic, deck, concrete or energy. Actors answer with a cool ripple while armour is left, otherwise with hot sparks and fragments in their own colour.
   - Explosions: hot core, expanding fire, directed sparks, fragments, smoke, residual glow. Ring and scorch lie on the traced surface, shrink to the supported area and are left out in mid-air. In the `quality` preset also the pooled `PointLight`.
   - Pickups (`PickupViews`, one `BatchedMesh`): floating, spinning hologram-tinted models with additive halos; health = white / teal cross, mega = large pulsing orb, armor = angular plates, ammo = small boxes in weapon colours, weapons = their pickup model. Taken pickups are invisible instances; the pedestal ring refills as the respawn timer runs. The batch's colour texture is created in the constructor (before the precompile).
-  - Jump pads (`JumpPadViews`): emissive disc with animated concentric rings (shader time wraps every 50 s). Idle streams never cost more than six full pads (`STREAM_PADS`); more pads thin each stream. Colours per arena: cyan, gold in VOID SPIRE, jade in GALE TEMPLE.
+  - Jump pads (`JumpPadViews`): emissive disc with animated concentric rings (shader time wraps every 50 s). Idle streams never cost more than six full pads (`STREAM_PADS`); more pads thin each stream. Colours per arena: cyan, gold in VOID SPIRE, jade in GALE TEMPLE, acid yellow in RAIN DISTRICT.
   - Hit feedback: reticle hit marker of four open ticks (cyan on armour, larger and red on a kill); a hit bot brightens in its own colour for 80 ms; damage flash = red vignette pulse; damage direction arcs (`ui/HitIndicators.ts`: ring of 8 arcs at 1.0 m, one draw call).
 
 ### 9.2 Arena rules (all maps)
@@ -1407,7 +1409,7 @@ Industrial science fiction with a clear order of emphasis. Actors, effects and p
 - Invisible clip brushes (`visible: false`, 1.1 m high) on catwalk edges where falling is not intended; visual railings are thin `collide: false` trim bars.
 - 8–10 spawns spread over levels, facing into the arena, ≥ 6 m from power items (mega, heavy armor), not within 8 m line of sight of another spawn.
 - Item philosophy: power items (mega, heavy armor, rocket, rail) in exposed, high-value spots, ≥ 25 m path apart, forming a circuit; +25 health in pairs near spawn clusters and route junctions; armor shards in trails of 3–5 along the risky route to a power item; ammo next to its weapon plus one extra elsewhere; shotgun and plasma in tighter areas, rail on a long sightline.
-- 2–4 jump pads per arena with flat landing zones ≥ 3 × 3 m. The arenas built so far carry up to six. GALE TEMPLE has twelve by commission of the owner: its updrafts are the main transport. It stays at or below 10 m/s over the ground, keeps the discs beside the walking routes, and `JumpPadViews` caps the idle particles of any arena at the level of six pads.
+- 2–4 jump pads per arena with flat landing zones ≥ 3 × 3 m. The arenas built so far carry up to six. GALE TEMPLE has twelve by commission of the owner: its updrafts are the main transport. It stays at or below 10 m/s over the ground, keeps the discs beside the walking routes, and `JumpPadViews` caps the idle particles of any arena at the level of six pads. RAIN DISTRICT has four and adds marked edges as the fast way down.
 - Prefer 180° rotational symmetry (`rotate180()` helper) for fairness; deliberate asymmetry only for item variety.
 - `maps/validate.ts` checks (`validateMap(map, col?) → string[]`, unit-tested for every map): spawns and dummy spots free and grounded (≤ 0.2 m), pickups grounded (≤ 1.0 m), pads and targets grounded and each pad simulated with a real `World` (lands within 1.0 m horizontally / 0.5 m vertically within 4 s), all prims inside `bounds`, `killY < bounds.min.y`, ≥ 8 spawns (proto ≥ 4). Nav connectivity (§8.1) is checked per map in `tests/ai/navgraph.test.ts`.
 
@@ -1501,6 +1503,28 @@ An old wind temple rebuilt as a turbine station. North is −Z. The only daylit 
 - `temple.ts` holds everything that collides. `templeRooms.ts`, `templeHalls.ts` and `templeParts.ts` add decoration through `templeDetails.ts`. The rotor (y 13.05–14.55) and the four fans turn by position in the shader, so nothing else that glows may enter those volumes (tested).
 - Eight static draws. Balanced and Quality use 54,412 triangles, Performance 34,958. The commissioned targets are 55,000 and 35,000. `MapDef.minimapTop` leaves the roofs out of the menu thumbnail. See the [report](docs/gale-temple/README.md) for captures, flights, bot usage and open points.
 
+### 9.8 Arena 5 — RAIN DISTRICT (`district`, theme `district`)
+
+A city block above the clouds at night, just after the rain. North is −Z. Night-blue fronts, wet dark asphalt, acid yellow neon as the lead colour, a few warm windows against it.
+
+```
+[NW arcade]  =N=  [NE noodles]     streets 9 m wide, houses 12 x 12 m, alleys 5 m wide all around
+     |       cross     |           0 street · 4 rooms, balconies, four bridges · 7.5 roofs, two bridges
+ W --+----underpass----+-- E       −3.2 underpass east-west with Heavy Armor
+     |       ing       |           7.5 parked monorail car above the crossing with Mega Health,
+[SW workshop] =S= [SE laundry]     gangways to the NE and SW roofs
+```
+
+- Bounds ±22 m in X/Z and −4 to +18 m in Y, `killY` −12, 180° symmetric collision. One house with its share of street and alley is authored for the north-east and turned in quarter turns (`rotateQuarter`). What differs between the two pairs of houses is turned by 180°. There are 351 collision brushes, 10 spawns, 55 pickups, 4 pads, 64 bake lights and 400 generated nodes (`spacing` 3.3). Recommended bot count 4–7.
+- Every house has stairs from the street into the room and a fire escape alley → room → roof, all at 32° or less. Every area is reachable without a pad or a drop. Two pads lift from the street onto the car, two from the alley to a roof.
+- **Marked edges**: gaps in the railings with acid yellow chevrons. The height is always harmless, because there is no fall damage. Bots use 170 drop links, 14 of them fixed in `nav.links` where the node grid misses an edge. Street props stay out of the landing zones: a market stall there pinned bots. Bots also cut corners by up to 0.6 m (`ARRIVE_RADIUS`), so gaps, doors beside stairs and props next to a lane need that much room (tested).
+- Facades 8.6 m high and invisible clips up to 18 m close the block. Nobody can fall into the clouds.
+- Mega Health and Heavy Armor are only 10.7 m apart through the air but at least 25 m of running, in both directions and over every shortcut (tested).
+- `district.ts` holds everything that collides. `districtStreets.ts`, `districtRooms.ts`, `districtRoofs.ts` and `districtParts.ts` add decoration through `districtDetails.ts`. The fish (above y 12.6, within 8 m of the axis) swims in the vertex stage of the glow program, so nothing else that glows may enter that volume (tested).
+- **Two glow slots**: vertex colours stay within 0.3–2.5 on every slot. Lamps and tubes use `trim`, dark windows, screens and still water the dimmer `pad` slot. `splitGlow` sorts them. Lamps, signs and windows above 0.62 perceived brightness stay out of the body height of anybody nearby (tested).
+- Wet ground comes from the `asphalt` relief, vertex colours and baked lamps. Puddles show painted streaks in the colours of the nearest signs. There is no reflection pass and no rain.
+- Nine static draws. Balanced and Quality use 54,706 triangles, Performance 33,026. The commissioned targets are 55,000 and 35,000. `districtDetails.ts` builds its own pedestals without hidden faces instead of `addPedestal`. See the [report](docs/rain-district/README.md) for captures, bot usage and open points.
+
 ---
 
 ## 10. Audio
@@ -1525,7 +1549,7 @@ ambience loops (stereo, slow random gain/filter modulation)                ─�
 - `sfxBank.ts`: renders all recipes into float buffers at boot (≈ 0.8 s, pure DSP, time-sliced in 5 ms slices behind the boot screen, no AudioContext needed); the engine turns them into `AudioBuffer`s once the context exists.
 
 ### 10.3 Sound list (`SfxId`)
-`pulse_fire`(3), `shotgun_fire`, `shotgun_pump`, `plasma_fire`(2), `plasma_impact`, `rocket_fire`, `rocket_flight` (loop, ≤ 4 voices), `explosion`(2), `rail_fire`, `rail_charge` (rising whine during cooldown, own weapon only), `rail_ready`, `impact_metal`(3), `impact_energy`, `ricochet`(2), `weapon_switch`, `weapon_raise`, `dry_fire`, `reload_start`, `reload_end`, `footstep_metal`(4), `footstep_grate`(4), `footstep_concrete`(4), `jump`, `land`, `jumppad`, `pickup_health`, `pickup_mega`, `pickup_armor`, `pickup_shard`, `pickup_weapon`, `pickup_ammo`, `item_respawn`, `hit_marker`, `kill_confirm`, `hurt`, `death_bot`, `respawn`, `ui_hover`, `ui_click`, `ui_back`, `countdown_beep`, `match_start`, `match_end`, `ambience_foundry`, `ambience_reactor`, `ambience_spire`, `ambience_temple`, `ambience_lobby` (8–12 s seamless loops, crossfaded at the loop point). Design notes: weapons layer a transient click + body (filtered noise / oscillator sweep) + tail; explosions = low sine thump + noise burst with lowpass sweep + reverb tail; pickups are bright arpeggios (health rising major, armor metallic ping, mega a chord); UI sounds are short sine blips.
+`pulse_fire`(3), `shotgun_fire`, `shotgun_pump`, `plasma_fire`(2), `plasma_impact`, `rocket_fire`, `rocket_flight` (loop, ≤ 4 voices), `explosion`(2), `rail_fire`, `rail_charge` (rising whine during cooldown, own weapon only), `rail_ready`, `impact_metal`(3), `impact_energy`, `ricochet`(2), `weapon_switch`, `weapon_raise`, `dry_fire`, `reload_start`, `reload_end`, `footstep_metal`(4), `footstep_grate`(4), `footstep_concrete`(4), `jump`, `land`, `jumppad`, `pickup_health`, `pickup_mega`, `pickup_armor`, `pickup_shard`, `pickup_weapon`, `pickup_ammo`, `item_respawn`, `hit_marker`, `kill_confirm`, `hurt`, `death_bot`, `respawn`, `ui_hover`, `ui_click`, `ui_back`, `countdown_beep`, `match_start`, `match_end`, `ambience_foundry`, `ambience_reactor`, `ambience_spire`, `ambience_temple`, `ambience_district`, `ambience_temple`, `ambience_lobby` (8–12 s seamless loops, crossfaded at the loop point). Design notes: weapons layer a transient click + body (filtered noise / oscillator sweep) + tail; explosions = low sine thump + noise burst with lowpass sweep + reverb tail; pickups are bright arpeggios (health rising major, armor metallic ping, mega a chord); UI sounds are short sine blips.
 
 ### 10.4 Announcer
 - Lines (`config/announcer.ts`, `AnnouncerLineId` → text): `three` "Three", `two` "Two", `one` "One", `engage` "Engage!", `first_blood` "First blood", `double_kill` "Double kill", `triple_kill` "Triple kill", `quad_kill` "Quad kill", `massacre` "Massacre", `streak_5` "Killing streak", `streak_10` "Relentless", `streak_15` "Untouchable", `lead_taken` "You have the lead", `lead_tied` "Tied for the lead", `lead_lost` "Lead lost", `frags_3` "Three frags left", `frags_2` "Two frags left", `frags_1` "One frag left", `time_5min` "Five minutes remaining", `time_1min` "One minute remaining", `time_10s` "Ten seconds", `sudden_death` "Sudden death", `victory` "Victory", `defeat` "Defeat", `draw` "Draw", `prepare` "Combat imminent", `respawn_ready` "Ready to respawn".

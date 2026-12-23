@@ -178,7 +178,7 @@ export function drops(g: Frame, k: number): void {
   dropEdge(place(g, 7, ROOF_Y, -16.5, 2), 2.8); // roof -> alley
   dropEdge(place(g, 16.5, ROOF_Y, -13.9, 1), 2.4); // roof -> fire escape
   dropEdge(place(g, 7, room, -16.5, 2), 2.8, false); // window -> alley
-  dropEdge(place(g, 0, room, -11.6, 2), 2.8); // bridge -> street
+  dropEdge(place(g, 0, room, -11.6, 2), 4.4); // bridge -> street
   dropEdge(place(g, 3.25, room, -4.7, 0), 2.3); // balcony -> crossing
   if (!dock) return;
   dropEdge(place(g, 0, ROOF_Y, -13.4, 0), 2.8); // roof bridge -> street

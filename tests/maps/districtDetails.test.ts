@@ -30,8 +30,8 @@ function parts(fine: boolean): Part[] {
 const fine = parts(true);
 const all = [...fine, ...parts(false)];
 
-it('stays below the static budget with a reserve: 59,000 / 37,500 triangles, at most ten finite batches', () => {
-  for (const [cell, max] of [[1, 59_000], [2, 37_500]] as const) {
+it('stays below the static budget with a reserve: 55,000 / 35,000 triangles, at most ten finite batches', () => {
+  for (const [cell, max] of [[1, 55_000], [2, 35_000]] as const) {
     const geos = buildMapGeometry(district, { cell, cull: true });
     expect(geos.size).toBeLessThanOrEqual(10);
     expect(countTriangles(geos)).toBeLessThanOrEqual(max);

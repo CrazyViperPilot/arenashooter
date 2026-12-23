@@ -80,8 +80,8 @@ const house: Prim[] = [
   wallW(-5.3, -STREET - T), wallW(-8.3, -5.3, HEAD), wallW(-9, -8.3), wallW(-11.6, -9, HEAD), wallW(-BACK + T, -11.6),
   // North: open window above the alley (marked drop).
   wallN(STREET, 5.6), wallN(5.6, 8.4, HEAD), wallN(8.4, BACK),
-  // East: door to the fire escape.
-  wallE(-BACK + T, -15), wallE(-15, -12.4, HEAD), wallE(-12.4, -STREET - T),
+  // East: door to the fire escape. It reaches 0.6 m past the foot of the upper flight: whoever comes down cuts that corner.
+  wallE(-BACK + T, -15), wallE(-15, -12, HEAD), wallE(-12, -STREET - T),
   // Roof around the skylight.
   box([STREET, CEIL, SKYLIGHT.z1], [BACK, ROOF_Y, -STREET], 'floor', { skirt: 'wall', cell: 1.3 }),
   box([STREET, CEIL, -BACK], [BACK, ROOF_Y, SKYLIGHT.z0], 'floor', { skirt: 'wall', cell: 1.3 }),
@@ -91,7 +91,7 @@ const house: Prim[] = [
   // Bridge over the north street at room level. The gap in the outer railing is a marked drop.
   box([-STREET, ROOM_Y - 0.3, -11.6], [STREET, ROOM_Y, -9], 'grate', { skirt: 'dark', cell: 1.3 }),
   ...rail('x', -9, -1, ROOM_Y, [-STREET, 2]),
-  ...rail('x', -11.6, 1, ROOM_Y, [-STREET, -1.4], [1.4, STREET]),
+  ...rail('x', -11.6, 1, ROOM_Y, [-STREET, -2.2], [2.2, STREET]), // wide enough for bots that aim at nodes 1.8 m off the middle
   // Balcony along the west front, open towards the crossing.
   box([2, ROOM_Y - 0.3, -9], [STREET, ROOM_Y, -4.7], 'grate', { skirt: 'dark', cell: 1.3 }),
   ...rail('z', 2, 1, ROOM_Y, [-9, -4.7]),
@@ -149,7 +149,7 @@ const propsAll: Prim[] = [
 ];
 /** Van in the north street, market stalls at the corner of the crossing and in the west street (turned by 180 degrees for the others). */
 const streetProps: Prim[] = [
-  box([2, 0, -16.6], [4.1, 2.3, -12], 'metal', { skinXZ: [0.12, 0.12] }),
+  box([2.3, 0, -16.6], [4.4, 2.3, -12], 'metal', { skinXZ: [0.12, 0.12] }), // at the kerb: bots walk past it at x 1.7
   box([3.35, 0, -8.3], [4.4, 1.05, -6.1], 'hazard'), // under the balcony, so that nobody drops through its cloth
   box([-15.2, 0, -4.4], [-12, 1.05, -3.4], 'hazard'),
 ];
@@ -231,7 +231,9 @@ add('weaponRail', at(1, 14.6, ROOF_Y, -14.6), at(3, 14.6, ROOF_Y, -14.6), [-14.6
 add('weaponRocket', at(1, 9.4, ROOM_Y, -9.6), at(3, 9.4, ROOM_Y, -9.6), [15, ROOF_Y, -11.6]);
 add('weaponShotgun', [0, 0, 3.4], [0, 0, -3.4], ...pair(9.4, ROOM_Y, -7.2));
 add('weaponPlasma', ...pair(13, 0, -0.6), ...pair(15.4, 0, -18.2));
-add('armorLight', ...pair(12.2, ROOM_Y, -9.6), at(1, 13.8, ROOM_Y, -13), at(3, 13.8, ROOM_Y, -13), at(1, 10.4, ROOF_Y, -6.4), at(3, 10.4, ROOF_Y, -6.4));
+// Bots wait beside a weapon that was just taken unless another good item is close (ARCHITECTURE §9.7): the first pair serves
+// the plasma guns in the alleys, the others the weapons in the rooms and on the roofs.
+add('armorLight', ...pair(17.7, 0, -13), ...pair(12.2, ROOM_Y, -9.6), at(1, 13.8, ROOM_Y, -13), at(3, 13.8, ROOM_Y, -13), at(1, 10.4, ROOF_Y, -6.4), at(3, 10.4, ROOF_Y, -6.4));
 add('health', ...[0, 1, 2, 3].map((k) => at(k, 5.9, ROOM_Y, -13.4)), ...pair(-1.8, 0, -14.6), ...pair(19, 0, 6.6));
 for (const x of [6, 7.6, 9.2]) add('armorShard', ...pair(x, DEEP_Y + ((x - M.mouth) * -DEEP_Y) / (M.end - M.mouth), 0));
 for (const z of [-2.4, -3.6]) add('armorShard', ...pair(5.95, ROOF_Y, z));

@@ -46,6 +46,19 @@ function splitGlow(emit: Face): Face {
   };
 }
 
+/** Same shape as `addPedestal` (geometry.ts), visible faces only: 54 instead of 124 triangles for each of the many items. */
+function pedestal(f: Frame): void {
+  const n = 12, ring = (r: number, y: number): Point[] => Array.from({ length: n }, (_, i) => {
+    const a = (-i * 2 * Math.PI) / n; // this way round the discs face up
+    return [r * Math.cos(a), y, r * Math.sin(a)] as Point;
+  });
+  const low = ring(0.45, 0), rim = ring(0.45, 0.08);
+  for (let i = 0; i < n; i++) f.face('zinc', low[(i + 1) % n]!, rim[(i + 1) % n]!, rim[i]!, low[i]!);
+  f.face('zinc', ...rim);
+  f.face('tubeWhite', ...ring(0.41, 0.082));
+  f.face('pitch', ...ring(0.33, 0.088));
+}
+
 export function districtDetails(map: MapDef, emitAll: Face, fine: boolean): void {
   const emit = splitGlow(emitAll);
   const world = new Frame(emit, [0, 0, 0], 0, fine);
@@ -74,6 +87,7 @@ export function districtDetails(map: MapDef, emitAll: Face, fine: boolean): void
   fish(world);
   neighbours(world);
   railings(world, map);
+  for (const { pos } of map.pickups) pedestal(place(world, ...pos));
   for (const p of map.jumpPads) {
     const [x, y, z] = p.pos, [tx, ty, tz] = p.target;
     pad(place(world, x, y, z), place(world, tx, ty, tz), p.radius, Math.atan2(tx - x, tz - z), 1.4);

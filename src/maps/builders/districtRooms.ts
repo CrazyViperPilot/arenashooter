@@ -35,14 +35,14 @@ function shell(w: Walls, low: Finish, line: Finish, trim: Finish): void {
   run(w.south, -13.7, -11.6); run(w.south, -9, -5.0);
   run(w.west, 11.6, 16.1); run(w.west, 8.3, 9);
   run(w.north, 8.4, 16.1);
-  run(w.east, -12.4, -11.1); run(w.east, -16.1, -15);
+  run(w.east, -12, -11.1); run(w.east, -16.1, -15);
   const frame = (f: Frame, a: number, b: number, y0: number): void => {
     for (const x of [a, b]) jamb(f, trim, x, y0, 2.68, 0.14, 0.06);
     block(f, trim, (a + b) / 2, 2.6, 2.74, b - a + 0.14, 0.06);
   };
   frame(w.south, -8.2, -5.5, 1); frame(w.south, -11.6, -9, 0);
   frame(w.west, 5.3, 8.3, 0); frame(w.west, 9, 11.6, 0);
-  frame(w.north, 5.6, 8.4, 0); frame(w.east, -15, -12.4, 0);
+  frame(w.north, 5.6, 8.4, 0); frame(w.east, -15, -12, 0);
   // Curb of the stairwell: hazard line on the floor.
   for (const [x, y, a, b] of [[WELL.x0 - 0.32, 7.8, 0.12, 6.4], [(WELL.x0 + WELL.x1) / 2, 11.35, 2.3, 0.12]] as const) w.floor.panel('roadPaint', x, y, 0.01, a, b);
 }

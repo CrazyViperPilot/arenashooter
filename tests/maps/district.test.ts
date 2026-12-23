@@ -188,6 +188,29 @@ describe('RAIN DISTRICT drops and pads', () => {
     actor.padLockUntil = actor.padCooldownUntil = -1;
   };
 
+  /** Heads straight for a point the way a bot does and reports whether it got there; `below` = it only has to get down. */
+  const walkTo = (from: readonly [number, number, number], to: readonly [number, number, number], below: boolean): boolean => {
+    put(...from);
+    for (let i = 0; i < 2.5 / SIM_DT; i++) {
+      const x = to[0] - actor.pos.x, z = to[2] - actor.pos.z, l = Math.hypot(x, z);
+      if (below ? actor.grounded && actor.pos.y < to[1] + 0.3 : l < 0.6) return true;
+      if (actor.grounded) { actor.vel.x = (x / l) * 3; actor.vel.z = (z / l) * 3; }
+      world.step();
+    }
+    return false;
+  };
+
+  it('lets bots cut the corners where they got caught: foot of the fire escape, sides of the bridge gap', () => {
+    for (const k of [0, 1, 2, 3]) {
+      for (const [x, z] of [[17.1, -12.65], [16.94, -12.65], [16.82, -12.68], [17.4, -12.45]] as const) {
+        expect(walkTo(quarterTurn([x, ROOM_Y + 0.4, z], k), quarterTurn([13.8, ROOM_Y, -13], k), false), `house ${k}, door from ${x}, ${z}`).toBe(true);
+      }
+      for (const from of [-1.7, -1.5, 0, 1.5, 1.7]) for (const to of [-1.8, 1.8]) {
+        expect(walkTo(quarterTurn([from, ROOM_Y + 0.02, -10.6], k), quarterTurn([to, 0, -14.6], k), true), `bridge ${k} from ${from} to ${to}`).toBe(true);
+      }
+    }
+  });
+
   it.each(DROPS)('%s: walking over the marked edge lands on the right level without damage', (_, ks, start, dir, floors) => {
     for (const k of ks) for (const side of [-0.7, 0, 0.7]) {
       const [x, y, z] = quarterTurn([start[0] + side * Math.abs(dir[1]), start[1], start[2] + side * Math.abs(dir[0])], k);

@@ -118,7 +118,7 @@ export function alleys(g: Frame, k: number): void {
   mural(e, k, 10.4, 1.62);
   aircon(e, 13.4, 3);
   shutter(e, 14.8, 0, 2, 2.2);
-  opening(e, 12.4, 15, ROOM_Y, 6.6, true, 'neonDim');
+  opening(e, 12, 15, ROOM_Y, 6.6, true, 'neonDim');
   // North: the open window above, crates of light below it, a row of small panes.
   opening(n, -8.4, -5.6, ROOM_Y, 6.6, true, 'neonDim');
   pane(n, 'paneCool', -13.4, 5.6, 2.2, 1.2, 2);
@@ -215,10 +215,10 @@ function manhole(top: Frame, x: number, y: number): void {
   if (top.fine) for (const d of [-0.18, 0, 0.18]) top.panel('pitch', x, y + d, 0.013, 0.5, 0.06);
 }
 
-/** Delivery van: body panels over the collision box x 2..4.1, z -16.6..-12, nose to the south. */
+/** Delivery van: body panels over the collision box x 2.3..4.4, z -16.6..-12, nose to the south. */
 export function van(g: Frame, k: number): void {
   const m: Finish = k ? 'clothTeal' : 'clothCream';
-  const l = place(g, 2.12, 0, 0, 3), r = place(g, 3.98, 0, 0, 1); // local x = z and -z
+  const l = place(g, 2.42, 0, 0, 3), r = place(g, 4.28, 0, 0, 1); // local x = z and -z
   for (const [f, s] of [[l, 1], [r, -1]] as const) {
     f.panel(m, s * -14.75, 1.28, 0.05, 3.3, 1.7, 0.1);
     f.panel(m, s * -12.62, 0.95, 0.05, 0.85, 1.02, 0.06);
@@ -230,7 +230,7 @@ export function van(g: Frame, k: number): void {
     mark(f, k, s * -14.9, 1.35, 0.056, 0.62, 'rubber');
     f.panel('roadPaint', s * -14.75, 0.62, 0.056, 3.1, 0.1);
   }
-  const front = place(g, 3.05, 0, -12.12, 0), back = place(g, 3.05, 0, -16.48, 2);
+  const front = place(g, 3.35, 0, -12.12, 0), back = place(g, 3.35, 0, -16.48, 2);
   front.panel('paneDark', 0, 1.72, 0.04, 1.6, 0.78, 0.12);
   front.panel(m, 0, 0.92, 0.04, 1.8, 0.7, 0.08);
   front.box('frame', 0, 0.45, 0.04, 1.84, 0.2, 0.08, false);
@@ -240,7 +240,7 @@ export function van(g: Frame, k: number): void {
     back.panel(m, s * 0.44, 1.35, 0.04, 0.84, 1.55, 0.06);
   }
   back.panel('chrome', 0, 1.2, 0.05, 0.06, 0.5);
-  const roof = horizontal(place(g, 3.05, 0, -14.3), 2.3);
+  const roof = horizontal(place(g, 3.35, 0, -14.3), 2.3);
   roof.panel(m, 0, 0, 0.012, 1.84, 4.2, 0.12);
   if (g.fine) for (const x of [-0.55, 0.55]) roof.box('frame', x, -0.4, 0.06, 0.06, 2.9, 0.08, false);
 }

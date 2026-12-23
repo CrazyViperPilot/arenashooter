@@ -474,7 +474,8 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
     if (map.id === 'reactor') reactorDetails(detailWriter(slots), cellSize < 2);
     if (map.id === 'temple') templeDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'district') districtDetails(map, detailWriter(slots), cellSize < 2);
-    for (const spot of map.pickups) addPedestal(slots, spot);
+    // The district brings its own pedestals: the same three discs without their hidden faces.
+    if (map.id !== 'district') for (const spot of map.pickups) addPedestal(slots, spot);
   } finally {
     cellSize = MAX_CELL;
     solidWorld = null;

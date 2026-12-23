@@ -6,6 +6,7 @@
 import { foundryDetails } from './foundryDetails';
 import { spireDetails } from './spireDetails';
 import { templeDetails } from './templeDetails';
+import { districtDetails } from './districtDetails';
 import { reactorDetails } from './reactorDetails';
 import type { Face } from './steelwork';
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
@@ -472,6 +473,7 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
     if (map.id === 'spire') spireDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'reactor') reactorDetails(detailWriter(slots), cellSize < 2);
     if (map.id === 'temple') templeDetails(map, detailWriter(slots), cellSize < 2);
+    if (map.id === 'district') districtDetails(map, detailWriter(slots), cellSize < 2);
     for (const spot of map.pickups) addPedestal(slots, spot);
   } finally {
     cellSize = MAX_CELL;

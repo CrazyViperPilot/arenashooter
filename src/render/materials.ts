@@ -60,10 +60,10 @@ float levelAnim(vec3 p) {
   if (uLvlKind > 5.5) {
     // District: the hologram fish is drawn by scan lines that climb through it, two tired tubes dip now and then.
     if (p.y > 12.6) return 0.8 + 0.2 * sin(p.y * 7.0 - uLvlTime * 1.6);
-    vec2 tube = floor(p.xz / 4.0);
-    float id = fract(sin(dot(tube, vec2(12.99, 78.23))) * 437.58);
-    if (id < 0.9 || p.y < 2.4) return 1.0;
-    return 1.0 - 0.3 * smoothstep(0.9, 1.0, sin(uLvlTime * 0.7 + id * 40.0));
+    // They are the blade signs of the south and the north-west house front (districtStreets.ts); the dip is slow and shallow.
+    vec2 d = p.xz * sign(p.z) - vec2(3.8, 12.35);
+    if (dot(d, d) > 0.6 || p.y < 4.7 || p.y > 7.3) return 1.0;
+    return 1.0 - 0.3 * smoothstep(0.9, 1.0, sin(uLvlTime * 0.7 + p.z));
   }
   if (uLvlKind > 3.5) {
     if (uLvlKind > 4.5) {

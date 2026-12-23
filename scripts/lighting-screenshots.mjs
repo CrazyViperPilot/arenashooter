@@ -111,6 +111,34 @@ const shots = {
     fight: [[20.5,1.6,11.3],[15,1,14.9], [[14,0,10.5],[15.9,0,11.6],[13.2,0,14.6],[15.6,0,14.9],[16.65,0,15.2],[17.55,0,16.3],[18.8,0,17.1]],true],
     contrast: [[-4.7,7.6,3.8],[0,7.2,0], [[-1.15,6,1.6],[2.98,6,0.72]],true,true],
   },
+  district: {
+    fight: [[1.6,1.6,14.5],[-0.6,2.6,0], [[-3.2,0,5],[-1.4,0,1.5],[0.4,0,7.5],[1.6,0,2.4],[3.2,0,6.2],[-2.4,0,9],[2.6,0,-4]],true],
+    crossing: [[-3.2,1.6,13],[1.6,3.4,-2],[],true],
+    streetEast: [[19.8,1.6,2.6],[2,3.2,-0.6],[],true],
+    streetNorth: [[-3.4,1.6,-19.6],[0.6,3.4,-3],[],true],
+    streetUp: [[-3.6,1.6,7.6],[1.4,8.6,-1.4],[],true],
+    fish: [[9.6,9.1,-9.6],[0,13.2,0],[],true],
+    alley: [[19.6,1.6,-20.4],[18.4,3.4,0],[],true],
+    alleyNorth: [[18.6,1.6,-19.4],[2,2.6,-18.6],[],true],
+    noodles: [[15.2,5.6,-5.6],[7,5,-14],[],true],
+    laundry: [[5.6,5.6,15.2],[14,5,7],[],true],
+    workshop: [[-15.2,5.6,5.6],[-7,5,14],[],true],
+    arcade: [[-5.6,5.6,-15.2],[-14,5,-7],[],true],
+    noodlesBack: [[5.4,5.6,-15.6],[14,5,-7],[],true],
+    window: [[6.8,5.6,-6.4],[2,1.6,4],[],true],
+    balcony: [[3,5.6,-8.4],[-1.6,5.4,3],[],true],
+    bridge: [[-7,5.6,-10.3],[8,5,-10.4],[],true],
+    roofEast: [[15.4,9.1,-15.4],[2,8,1],[],true],
+    roofWest: [[-15.4,9.1,-5.4],[2,8.6,-3],[],true],
+    roofBridge: [[6,9.1,-14.7],[-9,8.6,-13.6],[],true],
+    car: [[-6.4,9.1,0.8],[5,8.2,-0.4],[],true],
+    underpass: [[-2.2,-1.6,2.6],[6.4,-1.8,-0.6],[],true],
+    ramp: [[12.6,1.6,0.6],[2,-1.8,0],[],true],
+    skyline: [[14.6,9.1,-14.6],[40,11,-30],[],true],
+    apexCar: [[-1.75,11.3,0.6],[6,7.5,-4],[],true],
+    apexRoof: [[12.4,12.3,-16.4],[4,7,-4],[],true],
+    overview: [[20,21,21],[0,1.5,0],[],true],
+  },
   temple: {
     // Rooms from the ring entrance and from the gallery: turbine NE, cistern SE, archive SW, bells NW.
     turbine: [[10.2,1.6,-18.9],[17.2,3.9,-14],[],true],
@@ -230,7 +258,7 @@ try {
         items.sync({ pickups, time: 2 },1);
         glow.begin();
         discs.begin(2);
-        if (level.map.id === 'spire' || level.map.id === 'temple') {
+        if (level.map.id === 'spire' || level.map.id === 'temple' || level.map.id === 'district') {
           const pads = new JumpPadViews(particles,new EventBus());
           pads.sync({ map: level.map, pads: createPadStates(level.map) },1);
           pads.update(2);

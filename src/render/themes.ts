@@ -4,7 +4,7 @@
 import type { SurfaceKind, ThemeId, Vec3T } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
 
-export type TexturePattern = 'alloy' | 'ashlar' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid';
+export type TexturePattern = 'alloy' | 'ashlar' | 'asphalt' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid';
 /** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring, wet neon. */
 export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon';
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
@@ -171,16 +171,16 @@ const district: Theme = {
   fog: { color: 0x24345c, near: 14, far: 96 },
   hemi: { sky: 0xc6d6ff, ground: 0x8794c8, intensity: 0.62 },
   sun: { color: 0xb4caff, intensity: 0.9, dir: [-0.46, -1, 0.34] },
-  bake: { base: [0.7, 0.84, 1.16], ao: 0.66, reach: 14, shade: 0.5, spread: 0.16, gain: 1.1 },
+  bake: { base: [0.42, 0.46, 0.6], ao: 0.7, reach: 14, shade: 0.45, spread: 0.16, gain: 2.1 },
   accent: 0xe6ff2a, secondary: 0xffb46a, padColor: 0xe6ff2a,
   exposure: 1.05,
   envIntensity: 0.42,
   anim: 'neon',
   surfaces: { ...SURFACES, metal: 'metal', dark: 'metal', grate: 'grate' },
   materials: {
-    floor: { color: 0x4a5368, roughness: 0.36, metalness: 0.12, pattern: 'tiles' },
+    floor: { color: 0x4a5368, roughness: 0.5, metalness: 0.1, pattern: 'asphalt' },
     grate: { color: 0x5b6a86, roughness: 0.48, metalness: 0.45, pattern: 'grate' },
-    wall: { color: 0x56688c, roughness: 0.62, metalness: 0.08, pattern: 'tiles' },
+    wall: { color: 0x54617f, roughness: 0.62, metalness: 0.08, pattern: 'tiles' },
     metal: { color: 0x7284a0, roughness: 0.42, metalness: 0.5, pattern: 'alloy' },
     dark: { color: 0x36435e, roughness: 0.56, metalness: 0.4, pattern: 'alloy' },
     // A pale base: warm windows, cyan, coral and violet neon come from the vertex colours.

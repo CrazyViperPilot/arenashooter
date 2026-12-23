@@ -68,9 +68,9 @@ const wallE = (a: number, b: number, y0 = ROOM_Y, y1 = CEIL): Prim => box([BACK 
 
 const house: Prim[] = [
   // Ground floor: closed shops around the stairwell. Its top is the floor of the room.
-  box([STREET, 0, -BACK], [WELL.x0, ROOM_Y, -STREET], 'dark', { skirt: 'wall' }),
-  box([WELL.x0, 0, -BACK], [BACK, ROOM_Y, WELL.z0], 'dark', { skirt: 'wall' }),
-  box([WELL.x1, 0, WELL.z0], [BACK, ROOM_Y, -STREET], 'dark', { skirt: 'wall' }),
+  box([STREET, 0, -BACK], [WELL.x0, ROOM_Y, -STREET], 'dark', { skirt: 'wall', cell: 1.3 }),
+  box([WELL.x0, 0, -BACK], [BACK, ROOM_Y, WELL.z0], 'dark', { skirt: 'wall', cell: 1.3 }),
+  box([WELL.x1, 0, WELL.z0], [BACK, ROOM_Y, -STREET], 'dark', { skirt: 'wall', cell: 1.3 }),
   stairs([WELL.x0, 0, WELL.z0], [WELL.x1, ROOM_Y, WELL.z1], '-z', 18, 'dark', { skirt: 'metal', cell: 2.6 }),
   ...rail('z', WELL.x0, -1, ROOM_Y, [WELL.z0, -STREET - T]),
   // South front: shooting window, bridge door, wall over the street door.
@@ -83,10 +83,10 @@ const house: Prim[] = [
   // East: door to the fire escape.
   wallE(-BACK + T, -15), wallE(-15, -12.4, HEAD), wallE(-12.4, -STREET - T),
   // Roof around the skylight.
-  box([STREET, CEIL, SKYLIGHT.z1], [BACK, ROOF_Y, -STREET], 'floor', { skirt: 'wall' }),
-  box([STREET, CEIL, -BACK], [BACK, ROOF_Y, SKYLIGHT.z0], 'floor', { skirt: 'wall' }),
-  box([STREET, CEIL, SKYLIGHT.z0], [SKYLIGHT.x0, ROOF_Y, SKYLIGHT.z1], 'floor', { skirt: 'wall' }),
-  box([SKYLIGHT.x1, CEIL, SKYLIGHT.z0], [BACK, ROOF_Y, SKYLIGHT.z1], 'floor', { skirt: 'wall' }),
+  box([STREET, CEIL, SKYLIGHT.z1], [BACK, ROOF_Y, -STREET], 'floor', { skirt: 'wall', cell: 1.3 }),
+  box([STREET, CEIL, -BACK], [BACK, ROOF_Y, SKYLIGHT.z0], 'floor', { skirt: 'wall', cell: 1.3 }),
+  box([STREET, CEIL, SKYLIGHT.z0], [SKYLIGHT.x0, ROOF_Y, SKYLIGHT.z1], 'floor', { skirt: 'wall', cell: 1.3 }),
+  box([SKYLIGHT.x1, CEIL, SKYLIGHT.z0], [BACK, ROOF_Y, SKYLIGHT.z1], 'floor', { skirt: 'wall', cell: 1.3 }),
 
   // Bridge over the north street at room level. The gap in the outer railing is a marked drop.
   box([-STREET, ROOM_Y - 0.3, -11.6], [STREET, ROOM_Y, -9], 'grate', { skirt: 'dark', cell: 1.3 }),
@@ -122,7 +122,7 @@ function roofRails(gang: boolean): Prim[] {
   return [
     // West front: marked drop onto the balcony (z -8..-5.5), roof bridge of the north street (z -16..-13.4).
     ...rail('z', STREET, 1, ROOF_Y, [-5.5, -STREET], gang ? [-13.4, -8] : [-BACK, -8], ...(gang ? [[-BACK, -16] as const] : [])),
-    // South front: gangway or marked drop to the street (x 4.7..7.3), marked drop onto the bridge (x 9..11.6).
+    // South front: gangway or marked drop to the street (x 4.7..7.3), marked drop onto the bridge (x 9..11.6), mouth of the roof bridge.
     ...rail('x', -STREET, -1, ROOF_Y, [7.3, 9], gang ? [11.6, BACK] : [11.6, 13.4], ...(gang ? [] : [[16, BACK] as const])),
     // North: marked drop into the alley (x 5.6..8.4). East: fire escape, marked drop onto its landing.
     ...rail('x', -BACK, 1, ROOF_Y, [STREET, 5.6], [8.4, BACK]),
@@ -147,10 +147,10 @@ const propsAll: Prim[] = [
   box([9.6, 0, -18.9], [11, 2.8, -BACK], 'dark'), // transformer: breaks the long view through the alley
   box([14.2, 0, -IN], [16.2, 1.2, -20.4], 'metal'), // bins
 ];
-/** Van in the north street, market stalls at the crossing and in the west street (turned by 180 degrees for the others). */
+/** Van in the north street, market stalls at the corner of the crossing and in the west street (turned by 180 degrees for the others). */
 const streetProps: Prim[] = [
-  box([2, 0, -16.6], [4.1, 2.3, -12], 'metal'),
-  box([-4.4, 0, -4.3], [-2.2, 1.05, -3.3], 'hazard'),
+  box([2, 0, -16.6], [4.1, 2.3, -12], 'metal', { skinXZ: [0.12, 0.12] }),
+  box([3.35, 0, -8.3], [4.4, 1.05, -6.1], 'hazard'), // under the balcony, so that nobody drops through its cloth
   box([-15.2, 0, -4.4], [-12, 1.05, -3.4], 'hazard'),
 ];
 
@@ -158,8 +158,8 @@ const streetProps: Prim[] = [
 export const TUNNEL = { half: 1.6, mouth: 5, end: 10.3, hallX: 3, hallZ: 3.5 } as const;
 const M = TUNNEL;
 const ground: Prim[] = [
-  box([-OUT, -0.4, -OUT], [OUT, 0, -M.half], 'floor', { roomFace: '+y' }),
-  box([-OUT, -0.4, M.half], [OUT, 0, OUT], 'floor', { roomFace: '+y' }),
+  box([-OUT, -0.4, -OUT], [OUT, 0, -M.half], 'floor', { roomFace: '+y', cell: 1.25 }),
+  box([-OUT, -0.4, M.half], [OUT, 0, OUT], 'floor', { roomFace: '+y', cell: 1.25 }),
   box([-M.mouth, -0.4, -M.half], [M.mouth, 0, M.half], 'floor', { roomFace: '+y' }),
 ];
 const eastHalf: Prim[] = [
@@ -186,7 +186,7 @@ const eastHalf: Prim[] = [
   ...rail('z', CAR.x, -1, ROOF_Y, [-STREET, -CAR.z]),
 ];
 const monorail: Prim[] = [
-  box([-CAR.x, CAR.belly, -CAR.z], [CAR.x, ROOF_Y, CAR.z], 'metal', { skinXZ: [0, 0.08] }),
+  box([-CAR.x, CAR.belly, -CAR.z], [CAR.x, ROOF_Y, CAR.z], 'metal', { skinXZ: [0, 0.08], cell: 1.5 }),
   box([-OUT, 10.8, -0.45], [OUT, 11.6, 0.45], 'dark', { cell: 2 }),
 ];
 const roofBridge: Prim[] = [
@@ -244,11 +244,38 @@ add('ammoSlugs', at(1, 12.2, ROOF_Y, -12.6), at(3, 12.2, ROOF_Y, -12.6), [2.4, D
 // --- jump pads ----------------------------------------------------------------------------------------------------------
 const spin = (d: JumpPadDef, ks: readonly number[]): JumpPadDef[] => ks.map((k) => ({ ...d, pos: quarterTurn(d.pos, k), target: quarterTurn(d.target, k) }));
 const jumpPads: JumpPadDef[] = [
-  ...spin({ pos: [-1.3, 0, -6.9], radius: 1.1, target: [-1.75, ROOF_Y, 0], apex: 2.2 }, [0, 2]), // street -> monorail car
-  ...spin({ pos: [12.9, 0, -19.7], radius: 1.1, target: [12, ROOF_Y, -14.2], apex: 3.2 }, [0, 2]), // alley -> roof
+  ...spin({ pos: [-1.3, 0, -6.9], radius: 1.1, target: [-1.75, ROOF_Y, 0], apex: 1.1 }, [0, 2]), // street -> monorail car, low: heads stay below the track
+  ...spin({ pos: [12.9, 0, -19.7], radius: 1.1, target: [12, ROOF_Y, -14.2], apex: 3.8 }, [0, 2]), // alley -> roof
 ];
 
-const lights: BakeLight[] = [];
+const WARM = 0xffb066, CYAN = 0x4fc8ff, ACID = 0xdcff3a, CORAL = 0xff6a50, VIOLET = 0xb878ff, COOL = 0xbcd8ff, SODIUM = 0xffc27a;
+/** Street by street: 0 north cyan, 1 east coral, 2 south white, 3 west violet; the same order for the rooms. */
+const STREET_TONE = [CYAN, CORAL, COOL, VIOLET], ROOM_TONE = [WARM, 0xb8ecff, 0xffe2b0, VIOLET];
+const lights: BakeLight[] = [0, 1, 2, 3].flatMap((k): BakeLight[] => [
+  { pos: at(k, 3.2, 3.2, -7.1), color: WARM, intensity: 1.5, range: 6.5 }, // shop windows
+  { pos: at(k, 6.8, 2.6, -3.2), color: WARM, intensity: 1.3, range: 6 },
+  { pos: at(k, 0, 6.2, -12.5), color: k % 2 ? CORAL : WARM, intensity: 1.5, range: 9 }, // lantern string
+  { pos: at(k, 0, 6.4, -20.2), color: ACID, intensity: 1.8, range: 9 }, // street sign over the mouth
+  { pos: at(k, 3.4, 6, -14.6), color: STREET_TONE[k]!, intensity: 1.3, range: 6 },
+  { pos: at(k, 20.4, 2.9, -16.2), color: SODIUM, intensity: 0.85, range: 8.5 }, // alley lamps
+  { pos: at(k, 7, 3, -17.6), color: STREET_TONE[(k + 1) % 4]!, intensity: 1.3, range: 7 },
+  { pos: at(k, 17.8, 3.2, -8), color: WARM, intensity: 1, range: 6 },
+  { pos: at(k, 14.9, 2.8, -5.4), color: ACID, intensity: 1.2, range: 4.4 }, // stairs
+  { pos: at(k, 9.2, 6.7, -7), color: ROOM_TONE[k]!, intensity: [1.7, 1.5, 1.8, 1.2][k]!, range: 8 }, // rooms
+  { pos: at(k, 13.4, 6.7, -13.4), color: [CORAL, CYAN, WARM, CORAL][k]!, intensity: 1.7, range: 7 },
+  { pos: at(k, 6, 6.6, -12), color: ROOM_TONE[k]!, intensity: [1, 0.9, 1.1, 0.7][k]!, range: 6 },
+  { pos: at(k, 12.6, 11.6, -12.2), color: k % 2 ? STREET_TONE[k]! : CYAN, intensity: 1.3, range: 9 }, // roofs
+  { pos: at(k, 20.6, 10.8, 12.6), color: k % 2 ? ACID : STREET_TONE[(k + 1) % 4]!, intensity: 1.6, range: 10 }, // billboards
+]).concat([
+  { pos: [1.6, -0.7, 0], color: COOL, intensity: 1, range: 6 },
+  { pos: [-1.6, -0.7, 0], color: COOL, intensity: 1, range: 6 },
+  { pos: [4.4, -0.8, 0], color: ACID, intensity: 0.7, range: 5.5 },
+  { pos: [-4.4, -0.8, 0], color: ACID, intensity: 0.7, range: 5.5 },
+  { pos: [2.6, 4.4, 0], color: COOL, intensity: 1.2, range: 7 }, // lights under the car
+  { pos: [-2.6, 4.4, 0], color: COOL, intensity: 1.2, range: 7 },
+  { pos: [0, 12.8, 2], color: CYAN, intensity: 1.6, range: 9 }, // fish
+  { pos: [0, 12.8, -2], color: CYAN, intensity: 1.6, range: 9 },
+]);
 
 // --- navigation: tops that nobody can stand on --------------------------------------------------------------------------
 const topsOf = (p: Prim): { min: Vec3T; max: Vec3T } => {
@@ -268,6 +295,17 @@ const flights = [0, 1, 2, 3].flatMap((k) => ([
   return [{ from, to, kind: 'walk' as const }, { from: to, to: from, kind: 'walk' as const }];
 }));
 
+/**
+ * Marked edges that the grid of nodes misses, as fixed one-way links: roof -> alley, window -> alley, balcony -> crossing in
+ * every house, roof -> street where no gangway docks. The other edges find their links by themselves.
+ */
+const falls = ([
+  [[0, 1, 2, 3], [7, ROOF_Y, -15.9], [7, 0, -18.4]],
+  [[0, 1, 2, 3], [7, ROOM_Y, -15.7], [7, 0, -18.2]],
+  [[0, 1, 2, 3], [3.2, ROOM_Y, -5.3], [3.2, 0, -3.2]],
+  [[1, 3], [6, ROOF_Y, -5.1], [6, 0, -3]],
+] as const).flatMap(([ks, a, b]) => ks.map((k) => ({ from: quarterTurn(a, k), to: quarterTurn(b, k), kind: 'drop' as const })));
+
 export const district: MapDef = {
   id: 'district',
   name: 'RAIN DISTRICT',
@@ -283,7 +321,7 @@ export const district: MapDef = {
   lights,
   nav: {
     spacing: 3.3,
-    links: flights,
+    links: [...flights, ...falls],
     exclude: [...props.map(topsOf), { min: [-OUT, FACADE_TOP - 0.2, -OUT], max: [OUT, SKY, OUT] }],
   },
   recommendedBots: [4, 7],

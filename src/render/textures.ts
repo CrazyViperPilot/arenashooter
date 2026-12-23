@@ -208,6 +208,39 @@ function ashlar(rng: Rng): Grey {
   return g;
 }
 
+/**
+ * Asphalt just after the rain, 4 x 4 m on the wide floor slot: fine aggregate, soft dark areas that hold water, one mended
+ * trench, a few sealed cracks. `getReliefTexture` reads dark as smooth here, so the damp areas shine and the grit does not.
+ */
+function asphalt(rng: Rng): Grey {
+  const n = TEX_SIZE;
+  const g = new Grey(n, 0.74);
+  const soft = noise(rng);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const w = soft.at(x >> 2, y >> 2);
+      const damp = Math.max(0, Math.min(1, (w - 0.47) / 0.1));
+      const grit = (rng.float() - 0.5) * 0.3 + (rng.float() < 0.035 ? 0.2 : 0);
+      g.set(x, y, 0.8 - 0.24 * damp + grit * (1 - 0.75 * damp) + 0.1 * (soft.at((x >> 1) + 37, (y >> 1) + 11) - 0.5));
+    }
+  }
+  // Trench: rolled smoother and darker, with a bitumen seam on both sides.
+  for (let y = 0; y < n; y++) {
+    const x = 338 + Math.round(3 * Math.sin((y * 2 * Math.PI) / n));
+    for (let i = 0; i < 74; i++) g.mul(x + i, y, 1, 1, i < 4 || i > 69 ? 0.66 : 0.88);
+  }
+  // Sealed cracks: random walks that close over the tile border.
+  for (const [x0, y0, len] of [[40, 90, 190], [210, 300, 230], [120, 420, 120]] as const) {
+    let x = x0, y = y0;
+    for (let i = 0; i < len; i++) {
+      g.mul(Math.round(x), Math.round(y), 4, 4, 0.8);
+      x += 0.9;
+      y += (rng.float() - 0.5) * 2.6;
+    }
+  }
+  return g;
+}
+
 /** Catwalk grating: square holes between bars, heavier frame members every half tile. Gaps are dark but not black. */
 function grate(rng: Rng): Grey {
   const n = TEX_SIZE;
@@ -329,6 +362,7 @@ export function generatePattern(pattern: TexturePattern | 'noise' | 'glow'): { s
   switch (pattern) {
     case 'panels': case 'tiles': case 'alloy': case 'deck': g = plating(rng, pattern); break;
     case 'ashlar': g = ashlar(rng); break;
+    case 'asphalt': g = asphalt(rng); break;
     case 'grate': g = grate(rng); break;
     case 'hazard': g = hazard(rng); break;
     case 'grid': g = grid(); break;
@@ -418,8 +452,9 @@ export function getWideTexture(pattern: TexturePattern): DataTexture {
 
 /** Packed tangent-space XYZ and roughness modulation. The clipped luminance
  * ramp isolates recesses from the much finer albedo grain. Wrap both axes
- * before differentiating. DataTexture row order follows increasing UV.y. */
-export function generateRelief(data: Float32Array, size: number): Uint8Array {
+ * before differentiating. DataTexture row order follows increasing UV.y.
+ * `wet`: dark areas hold water and are the smooth ones; elsewhere they are recesses with dull dirt. */
+export function generateRelief(data: Float32Array, size: number, wet = false): Uint8Array {
   const px = new Uint8Array(size * size * 4);
   const height = (i: number): number => Math.max(0, Math.min(0.42, data[i] - 0.34));
   for (let y = 0; y < size; y++) {
@@ -433,7 +468,7 @@ export function generateRelief(data: Float32Array, size: number): Uint8Array {
       px[i * 4] = Math.round(127.5 + dx * inv);
       px[i * 4 + 1] = Math.round(127.5 + dy * inv);
       px[i * 4 + 2] = Math.round(127.5 + inv);
-      px[i * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0.15, 0.5 + (0.83 - data[i]) * 1.45)));
+      px[i * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0.15, wet ? 0.36 + (data[i] - 0.5) * 1.6 : 0.5 + (0.83 - data[i]) * 1.45)));
     }
   }
   return px;
@@ -450,7 +485,7 @@ export function getReliefTexture(pattern: TexturePattern, wide: boolean): DataTe
     const step = pattern === 'ashlar' ? 2 : 1;
     const width = full / step;
     const pixels = Float32Array.from({ length: width * width }, (_, i) => data![(Math.floor(i / width) * full + (i % width)) * step * 4]! / 255);
-    t = new DataTexture(generateRelief(pixels, width), width, width);
+    t = new DataTexture(generateRelief(pixels, width, pattern === 'asphalt'), width, width);
     t.name = key;
     t.wrapS = t.wrapT = RepeatWrapping;
     t.repeat.copy(color.repeat);

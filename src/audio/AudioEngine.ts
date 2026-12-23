@@ -183,17 +183,20 @@ export class AudioEngine {
 
   /**
    * Renders the SFX bank (pure DSP, no AudioContext, so it can run at boot behind the loading screen, before any user
-   * gesture). Time-sliced; safe to call repeatedly.
+   * gesture). Time-sliced; safe to call repeatedly. Menu and fight sounds come first and play as soon as they exist; the
+   * beds and machines of the arenas, half of the work, follow. Resolves when everything is there.
    */
   prepare(opts: RenderOptions = {}): Promise<void> {
-    if (this.bankReady) return Promise.resolve();
-    if (this.preparing === null) {
-      this.preparing = this.bank.renderAll(opts).then(() => {
-        this.bankReady = true;
-        if (this.ctx !== null) this.prewarmBuffers();
-      });
-    }
+    this.preparing ??= this.render(opts);
     return this.preparing;
+  }
+
+  private async render(opts: RenderOptions): Promise<void> {
+    const ids = opts.ids ?? SFX_IDS;
+    await this.bank.renderAll({ ...opts, ids: ids.filter((id) => !isScenery(id)) });
+    this.bankReady = true;
+    if (this.ctx !== null) this.prewarmBuffers();
+    await this.bank.renderAll({ ...opts, ids: ids.filter(isScenery) });
   }
 
   /**
@@ -423,7 +426,7 @@ export class AudioEngine {
       else p.setTargetAtTime(v, t, 0.04);
     };
     set(this.master.gain, volumeTaper(this.vol.master));
-    const duck = this.paused ? 0.2 : 1;
+    const duck = this.paused ? 0 : 1; // a rocket in flight would drone on behind the menu
     set(this.busNodes.sfx!.gain, volumeTaper(this.vol.sfx) * BUS_BASE.sfx * duck);
     set(this.busNodes.ui!.gain, volumeTaper(this.vol.sfx) * BUS_BASE.ui);
     set(this.busNodes.announcer!.gain, volumeTaper(this.vol.announcer) * BUS_BASE.announcer);

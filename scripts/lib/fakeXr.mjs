@@ -191,6 +191,8 @@ export function installFakeXr({ eyeWidth, eyeHeight }) {
       session.inputSources = on ? sources : [];
       session.dispatchEvent(Object.assign(new Event('inputsourceschange'), { added: on ? sources : [], removed: on ? [] : sources }));
     },
+    /** The running session or null (visibility changes, ending it). */
+    get session() { return session; },
     gamepad: (hand) => sources[hand === 'left' ? 0 : 1].gamepad,
     pump(time) {
       const s = session;

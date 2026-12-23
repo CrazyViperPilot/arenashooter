@@ -130,6 +130,21 @@ describe('AudioEngine: ducks and lifecycle', () => {
   });
 });
 
+describe('AudioEngine: preparation', () => {
+  it('fight sounds are ready before the beds and machines are rendered', async () => {
+    engine = new AudioEngine();
+    let early = false;
+    const yields = async (): Promise<void> => { if (engine.bank.has('pulse_fire') && engine.ready && !engine.bank.has('arena_fan')) early = true; };
+    let clock = 0;
+    const done = engine.prepare({ ids: ['arena_slag', 'arena_fan', 'pulse_fire', 'ui_click'], budgetMs: 1, now: () => (clock += 5), yielder: yields });
+    void engine.init();
+    ctx = FakeContext.last;
+    await done;
+    expect(early).toBe(true);
+    expect(engine.bank.has('arena_fan')).toBe(true);
+  });
+});
+
 describe('arena machines', () => {
   const scene = ARENA_SCENES.foundry!;
   const ids = [...new Set([...scene.machines, ...scene.events].map((m) => m.id)), 'ambience_foundry' as const];

@@ -124,7 +124,7 @@ describe('proto and registry', () => {
       expect(MAPS[id].id).toBe(id);
       expect(MAPS[id].spawns.length).toBeGreaterThanOrEqual(4);
     }
-    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive'] as const) {
+    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'] as const) {
       expect(MAPS[id].prims).not.toBe(MAPS.proto.prims);
       expect(MAPS[id].theme).toBe(id);
     }
@@ -140,7 +140,7 @@ describe('proto and registry', () => {
       if (p.kind === 'cylinder') {
         expect(p.base[0] - p.radius).toBeGreaterThanOrEqual(min[0]);
         expect(p.base[1] + p.height).toBeLessThanOrEqual(max[1]);
-      } else if (p.kind !== 'obb') {
+      } else if (p.kind !== 'obb' && p.kind !== 'prism') {
         for (let i = 0; i < 3; i++) {
           expect(p.min[i]).toBeGreaterThanOrEqual(min[i]);
           expect(p.max[i]).toBeLessThanOrEqual(max[i]);

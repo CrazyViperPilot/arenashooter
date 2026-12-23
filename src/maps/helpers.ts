@@ -1,6 +1,6 @@
 // Map authoring helpers (ARCHITECTURE §3 maps/helpers.ts). Pure data builders, no three.js.
 import type { Vec3T } from '../core/types';
-import type { BoxPrim, CylinderPrim, MatSlot, ObbPrim, PrimBase, Prim, RampDir, RampPrim, StairsPrim } from './MapDef';
+import type { BoxPrim, CylinderPrim, MatSlot, ObbPrim, PrimBase, Prim, PrismPrim, RampDir, RampPrim, StairsPrim } from './MapDef';
 
 /** Optional prim flags (everything in PrimBase except `mat`). */
 export type PrimOpts = Partial<Omit<PrimBase, 'mat'>>;
@@ -23,6 +23,23 @@ export function cylinder(base: Vec3T, radius: number, height: number, mat: MatSl
 
 export function obb(center: Vec3T, half: Vec3T, yawDeg: number, mat: MatSlot, opts: PrimOpts = {}): ObbPrim {
   return { kind: 'obb', center, half, yawDeg, mat, ...opts };
+}
+
+/** Upright convex solid: outline in x / z at `y0`, scaled by `taper` about `centre` and shifted by `lean` at `y1`. */
+export function prism(outline: readonly (readonly [number, number])[], y0: number, y1: number, mat: MatSlot, opts: PrimOpts & { taper?: number; lean?: readonly [number, number]; centre?: readonly [number, number] } = {}): PrismPrim {
+  const { taper = 1, lean = [0, 0], centre, ...rest } = opts;
+  const [cx, cz] = centre ?? [0, 1].map((k) => outline.reduce((s, p) => s + p[k]!, 0) / outline.length) as [number, number];
+  return {
+    kind: 'prism', mat, ...rest,
+    a: outline.map(([x, z]): Vec3T => [x, y0, z]),
+    b: outline.map(([x, z]): Vec3T => [cx + (x - cx) * taper + lean[0], y1, cz + (z - cz) * taper + lean[1]]),
+  };
+}
+
+/** Convex section in the plane across `axis` (z / y for x, x / y for z), drawn out from `from` to `to`. */
+export function extrude(axis: 'x' | 'z', section: readonly (readonly [number, number])[], from: number, to: number, mat: MatSlot, opts: PrimOpts = {}): PrismPrim {
+  const at = (h: number): Vec3T[] => section.map(([u, y]) => (axis === 'x' ? [h, y, u] : [u, y, h]));
+  return { kind: 'prism', mat, ...opts, a: at(from), b: at(to) };
 }
 
 /** Solid slab: footprint centred on (cx, cz), top surface at `topY`, extending `thickness` downwards. */
@@ -49,6 +66,8 @@ function mapPrim(p: Prim, pt: (v: Vec3T) => Vec3T, dir: (d: RampDir) => RampDir,
       return { ...p, base: pt(p.base) };
     case 'obb':
       return { ...p, center: pt(p.center), yawDeg: yaw(p.yawDeg) };
+    case 'prism':
+      return { ...p, a: p.a.map(pt), b: p.b.map(pt) };
   }
 }
 

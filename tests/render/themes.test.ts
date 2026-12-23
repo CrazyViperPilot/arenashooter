@@ -103,7 +103,7 @@ describe('themes', () => {
   });
 
   it('no near-black structure: lit-surface albedos stay above a floor', () => {
-    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'lobby'] as const) {
+    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'lobby'] as const) {
       for (const slot of ['floor', 'grate', 'wall', 'metal', 'dark', 'hazard'] as const) {
         expect(luminance(THEMES[id].materials[slot].color)).toBeGreaterThan(0.025);
       }
@@ -112,17 +112,17 @@ describe('themes', () => {
 
   it('arena palettes are distinct (accent hue and fog colour)', () => {
     const hue = (hex: number): number => new Color(hex).getHSL({ h: 0, s: 0, l: 0 }).h;
-    const accents = (['foundry', 'reactor', 'spire', 'temple', 'district', 'archive'] as const).map((id) => hue(THEMES[id].accent));
+    const accents = (['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'] as const).map((id) => hue(THEMES[id].accent));
     for (let i = 0; i < accents.length; i++) {
       for (let j = i + 1; j < accents.length; j++) {
         const d = Math.abs((accents[i] as number) - (accents[j] as number));
         expect(Math.min(d, 1 - d)).toBeGreaterThan(0.08);
       }
     }
-    expect(new Set(['foundry', 'reactor', 'spire', 'temple', 'district', 'archive'].map((id) => THEMES[id as 'foundry'].fog.color)).size).toBe(6);
+    expect(new Set(['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'].map((id) => THEMES[id as 'foundry'].fog.color)).size).toBe(7);
   });
 
-  it('sky dome only where the sky is visible; spire and lobby have stars, the temple a day sky, the district a city, the archive the sea', () => {
+  it('sky dome only where the sky is visible; spire and lobby have stars, the temple a day sky, the district a city, the archive the sea, the caravan a low sun', () => {
     expect(THEMES.foundry.sky.dome).toBe(false);
     expect(THEMES.reactor.sky.dome).toBe(false);
     expect(THEMES.spire.sky.dome).toBe(true);
@@ -133,6 +133,8 @@ describe('themes', () => {
     expect(THEMES.district.sky.city).toBe(true);
     expect(THEMES.archive.sky.dome).toBe(true);
     expect(THEMES.archive.sky.sea).toBe(true);
+    expect(THEMES.caravan.sky.dome).toBe(true);
+    expect(THEMES.caravan.sky.dusk).toBeDefined();
     expect(THEMES.lobby.sky.stars).toBe(true);
   });
 
@@ -143,5 +145,6 @@ describe('themes', () => {
     expect(THEMES.temple.anim).toBe('wind');
     expect(THEMES.district.anim).toBe('neon');
     expect(THEMES.archive.anim).toBe('sea');
+    expect(THEMES.caravan.anim).toBe('ion');
   });
 });

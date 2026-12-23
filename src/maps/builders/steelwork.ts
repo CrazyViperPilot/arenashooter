@@ -6,7 +6,8 @@ import type { MatSlot } from '../MapDef';
 export type Point = [number, number, number];
 type XY = [number, number];
 export type Finish = keyof typeof palette;
-export type Face = (slot: MatSlot, tint: Point, polygon: Point[], vertexTints?: Point[]) => void;
+/** `uv` (metres / 2, like the box projection) replaces the projected texture coordinates. */
+export type Face = (slot: MatSlot, tint: Point, polygon: Point[], vertexTints?: Point[], uv?: XY[]) => void;
 
 // Linear multipliers on package 3's existing steel, plate and lamp slots.
 const palette = {
@@ -118,6 +119,35 @@ const palette = {
   tide: ['pad', [0.36, 0.5, 1.15]],
   abyss: ['pad', [0.3, 0.34, 0.62]],
   shoal: ['pad', [0.62, 0.95, 1.75]],
+  // Last caravan: red rock and sand (floor, wall), burnt white plating, graphite, weathered planks, cloth and paint on the neutral
+  // hazard slot, amber lamps on trim. Violet ion light stands on accent and is used for engines only.
+  rust: ['metal', [0.62, 0.3, 0.2]],
+  hullWhite: ['metal', [1, 1, 1]],
+  hullPale: ['metal', [1.22, 1.2, 1.14]],
+  hullSmoke: ['metal', [0.42, 0.4, 0.4]],
+  graphite: ['dark', [1, 1, 1]],
+  graphiteDeep: ['dark', [0.5, 0.5, 0.52]],
+  graphitePale: ['dark', [1.9, 1.85, 1.8]],
+  petrol: ['hazard', [0.3, 1, 1.2]],
+  petrolPale: ['hazard', [0.7, 1.6, 1.8]],
+  driftwood: ['grate', [1, 1, 1]],
+  driftwoodDeep: ['grate', [0.52, 0.48, 0.46]],
+  driftwoodPale: ['grate', [1.5, 1.44, 1.34]],
+  hemp: ['hazard', [1.3, 1, 0.64]],
+  canvas: ['hazard', [1.9, 1.6, 1.2]],
+  canvasDeep: ['hazard', [1.35, 1, 0.66]],
+  saffron: ['hazard', [2.6, 1.25, 0.25]],
+  madder: ['hazard', [2, 0.36, 0.26]],
+  tar: ['hazard', [0.3, 0.28, 0.28]],
+  bone: ['hazard', [2.6, 2.4, 2]],
+  clay: ['hazard', [1.6, 0.75, 0.45]],
+  lantern: ['trim', [1.9, 1.35, 0.8]],
+  lanternDim: ['trim', [0.8, 0.45, 0.3]],
+  sail: ['trim', [0.5, 0.45, 0.43]],
+  sailEdge: ['trim', [0.44, 0.43, 0.43]],
+  ionGlow: ['accent', [1, 1, 1]],
+  ionDim: ['accent', [0.4, 0.38, 0.45]],
+  ionHot: ['accent', [1.9, 1.8, 1.5]],
   // Spire inlays. The accent material also carries the cool edge paint.
   nickel: ['metal', [2.85, 2.8, 2.45]],
   slate: ['metal', [0.42, 0.53, 0.72]],
@@ -156,6 +186,9 @@ const palette = {
   signal: ['accent', [0.31, 1.14, 1.56]],
   ink: ['accent', [0.83, 0.62, 0.44]],
 } satisfies Record<string, [MatSlot, Point]>;
+
+/** Slot and tint of a finish, for faces with a colour of their own at every corner. */
+export const finishOf = (m: Finish): readonly [MatSlot, Point] => palette[m];
 
 export class Frame {
   constructor(

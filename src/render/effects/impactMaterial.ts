@@ -23,6 +23,13 @@ function touches(p: Prim, x: number, y: number, z: number): boolean {
       const dx = x - p.center[0], dz = z - p.center[2];
       return Math.abs(y - p.center[1]) <= p.half[1] + EPS && Math.abs(c * dx - s * dz) <= p.half[0] + EPS && Math.abs(s * dx + c * dz) <= p.half[2] + EPS;
     }
+    case 'prism': { // the box around it is close enough for a choice of dust
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const o of [p.a, p.b]) for (const v of o) {
+        x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); y0 = Math.min(y0, v[1]); y1 = Math.max(y1, v[1]); z0 = Math.min(z0, v[2]); z1 = Math.max(z1, v[2]);
+      }
+      return x >= x0 - EPS && x <= x1 + EPS && y >= y0 - EPS && y <= y1 + EPS && z >= z0 - EPS && z <= z1 + EPS;
+    }
   }
 }
 

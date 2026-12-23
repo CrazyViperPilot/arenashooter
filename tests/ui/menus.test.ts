@@ -47,7 +47,7 @@ describe('minimap', () => {
   });
 
   it('produces a background fill first and only in-canvas geometry for every arena', () => {
-    for (const id of ['proto', 'foundry', 'reactor', 'spire', 'temple', 'district', 'archive'] as const) {
+    for (const id of ['proto', 'foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'] as const) {
       const map = MAPS[id];
       const size = 128;
       const cmds = buildMinimap(map, size, { spawns: true });
@@ -288,14 +288,16 @@ describe('layouts (VR hit areas)', () => {
     const dbg = mainMenuLayout(true);
     check(dbg.widgets, 1024, 768);
     const arenas = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive'];
-    expect(mainMenuLayout(false).cards.map((c) => c.mapId)).toEqual(arenas);
-    expect(mainMenuLayout(false).page).toBeNull();
-    // The seventh card of ?debug=1 stands on a second page.
-    expect(dbg.cards.map((c) => c.mapId)).toEqual(arenas);
-    expect(dbg.pages).toBe(2);
-    const second = mainMenuLayout(true, 1);
-    check(second.widgets, 1024, 768);
-    expect(second.cards.map((c) => c.mapId)).toEqual(['proto']);
+    // The seventh arena stands on a second page, the greybox of ?debug=1 behind it.
+    for (const [debug, more] of [[false, ['caravan']], [true, ['caravan', 'proto']]] as const) {
+      const first = mainMenuLayout(debug), second = mainMenuLayout(debug, 1);
+      expect(first.cards.map((c) => c.mapId)).toEqual(arenas);
+      expect(first.pages).toBe(2);
+      expect(first.page!.h).toBeGreaterThanOrEqual(64);
+      check(second.widgets, 1024, 768);
+      expect(second.cards.map((c) => c.mapId)).toEqual(more);
+      expect(second.page).toEqual(first.page); // the button stays under the pointer
+    }
   });
   it('settings tabs', () => {
     for (const tab of SETTINGS_TABS) {

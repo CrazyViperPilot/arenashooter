@@ -23,7 +23,7 @@ export type SfxId =
   // ui and match
   | 'ui_hover' | 'ui_click' | 'ui_back' | 'countdown_beep' | 'match_start' | 'match_end'
   // ambience loops
-  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_district' | 'ambience_archive' | 'ambience_lobby';
+  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_district' | 'ambience_archive' | 'ambience_caravan' | 'ambience_lobby';
 
 export interface Recipe {
   /** Rendered length in seconds (exact: `samples(sampleRate, duration)` samples). */
@@ -892,6 +892,46 @@ function ambienceArchive(sr: number, rng: Rng): Float32Array {
   });
 }
 
+function ambienceCaravan(sr: number, rng: Rng): Float32Array {
+  return ambienceFrame(sr, (o, n) => {
+    // dry evening wind in the canyon: a broad bed, and gusts that sweep up and down over the rock
+    const bed = pinkNoise(n, rng);
+    biquad(bed, 'lowpass', sr, 320, 0.7);
+    addShaped(o, bed, 1.3, lfo(n, sr, 0.25, 0.6, 0.25, 0.7));
+    const gust = smoothRandom(n, sr, 0.24, rng);
+    const wind = pinkNoise(n, rng);
+    biquadFn(wind, 'bandpass', sr, (t) => 520 * Math.pow(2, 1.1 * gust[Math.min(n - 1, Math.round(t * sr))]!), 1.5);
+    addShaped(o, wind, 2.1, mapCurve(gust, 0.45, 0.45));
+    // sand hissing along the hull, only on the gusts
+    const sand = noiseHP(n, rng, sr, 3000);
+    const hiss = mapCurve(gust, 0.35, 0.45);
+    for (let i = 0; i < n; i++) hiss[i] = hiss[i]! * hiss[i]!;
+    addShaped(o, sand, 0.09, hiss);
+    // the main engine still idles far below: two lows that beat with its light
+    osc(o, sr, 'sine', 55, lfo(n, sr, 0.5, 0.16, 0.1));
+    osc(o, sr, 'sine', 55.5, 0.09);
+    // hot metal that cools: short dry ticks in small groups, some of them ring through the hull
+    for (const at of [0.7, 1.9, 3.6, 4.5, 6.2, 7.1]) {
+      const knocks = 2 + rng.int(4);
+      for (let k = 0; k < knocks; k++) {
+        const hz = 1300 + rng.float() * 1900;
+        ping(o, sr, hz, 0.02 + rng.float() * 0.03, 0.08 + rng.float() * 0.09, at + k * (0.05 + rng.float() * 0.09), [1, 2.76]);
+      }
+    }
+    // one long groan of the broken spine
+    const groan = alloc(sr, 1.6);
+    const swell = (t: number): number => Math.sin((Math.PI * t) / 1.6) ** 2;
+    osc(groan, sr, 'saw', (t) => 118 * (1 - 0.16 * t + 0.03 * Math.sin(t * 21)), (t) => 0.4 * swell(t) * (0.6 + 0.4 * Math.sin(t * 2 * Math.PI * 17)));
+    biquad(groan, 'bandpass', sr, 620, 1.6);
+    echo(groan, sr, 0.23, 0.4, 0.45);
+    mixInto(o, groan, 0.5, Math.round(5 * sr));
+    // bells of a caravan far away, uneven like the step of animals
+    for (const [at, hz, k] of [[0.9, 784, 0.05], [1.32, 659, 0.035], [2.1, 784, 0.04], [2.47, 988, 0.025], [3.95, 659, 0.045], [4.3, 784, 0.03], [6.55, 988, 0.03], [6.9, 659, 0.028]] as const) {
+      ping(o, sr, hz, 0.55, k, at, [1, 2.74, 5.4]);
+    }
+    biquad(o, 'lowpass', sr, 5000, 0.7);
+  });
+}
 function ambienceLobby(sr: number, rng: Rng): Float32Array {
   return ambienceFrame(sr, (o, n) => {
     // calm hall hum: detuned sines with slow tremolo + soft filtered air
@@ -969,6 +1009,7 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
   ambience_temple: { duration: AMB_LOOP, variants: 1, render: ambienceTemple, loop: true, sampleRate: AMB_SR, gain: 0.45 },
   ambience_district: { duration: AMB_LOOP, variants: 1, render: ambienceDistrict, loop: true, sampleRate: AMB_SR, gain: 0.45 },
   ambience_archive: { duration: AMB_LOOP, variants: 1, render: ambienceArchive, loop: true, sampleRate: AMB_SR, gain: 0.5 },
+  ambience_caravan: { duration: AMB_LOOP, variants: 1, render: ambienceCaravan, loop: true, sampleRate: AMB_SR, gain: 0.5 },
   ambience_lobby: { duration: AMB_LOOP, variants: 1, render: ambienceLobby, loop: true, sampleRate: AMB_SR, gain: 0.55 },
 };
 

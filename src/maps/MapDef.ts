@@ -28,7 +28,12 @@ export interface CylinderPrim extends PrimBase {
   skinInset?: number; // metres reserved for cladding in rendering and light bake only
 } // render sides default 16
 export interface ObbPrim extends PrimBase { kind: 'obb'; center: Vec3T; half: Vec3T; yawDeg: number }
-export type Prim = BoxPrim | RampPrim | StairsPrim | CylinderPrim | ObbPrim;
+/**
+ * Convex solid between two flat outlines with the same number of corners: `a[i]` and `b[i]` are joined by straight edges, every side
+ * face must be flat. Rocks (outlines at two heights) and sloping hull plates (outlines at two ends). Helpers: `prism`, `extrude`.
+ */
+export interface PrismPrim extends PrimBase { kind: 'prism'; a: readonly Vec3T[]; b: readonly Vec3T[] }
+export type Prim = BoxPrim | RampPrim | StairsPrim | CylinderPrim | ObbPrim | PrismPrim;
 
 export interface SpawnDef { pos: Vec3T; yawDeg: number }
 export interface PickupSpot { kind: PickupKind; pos: Vec3T } // floor point; item floats at +PICKUP_FLOAT_HEIGHT

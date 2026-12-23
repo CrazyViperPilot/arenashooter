@@ -46,6 +46,7 @@ export function rotPt(p: Vec3T, k: number): Vec3T {
 function rot90(p: Prim): Prim {
   if (p.kind === 'cylinder') return { ...p, base: rotPt(p.base, 1) };
   if (p.kind === 'obb') return { ...p, center: rotPt(p.center, 1), yawDeg: p.yawDeg - 90 };
+  if (p.kind === 'prism') throw new Error('unexpected prism');
   const a = rotPt(p.min, 1);
   const b = rotPt(p.max, 1);
   const min: Vec3T = [Math.min(a[0], b[0]), a[1], Math.min(a[2], b[2])];
@@ -371,7 +372,7 @@ export const temple: MapDef = {
     exclude: [
       ...obstacles.map((p) => {
         if (p.kind === 'cylinder') return topsBelow([p.base[0] - p.radius, 0, p.base[2] - p.radius], [p.base[0] + p.radius, p.base[1] + p.height, p.base[2] + p.radius]);
-        if (p.kind === 'obb') throw new Error('unexpected obb');
+        if (p.kind === 'obb' || p.kind === 'prism') throw new Error('unexpected ' + p.kind);
         return topsBelow(p.min, p.max);
       }),
       { min: [-OUT, 9.4, -OUT], max: [OUT, 17, OUT] },

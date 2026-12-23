@@ -44,6 +44,11 @@ const CAMERAS = {
     { name: 'gallery', at: [18.4, 4.5, 8.2], look: [17, 6, -6] },
     { name: 'bridge', at: [0.6, 9, -15.6], look: [0, 9.6, 0] },
   ],
+  caravan: [
+    { name: 'market', at: [15.6, 0, -13.6], look: [6, 3, -6] },
+    { name: 'ledge', at: [-19, 4.5, 8], look: [6, 4, -4] },
+    { name: 'back', at: [-2, 8, 0.9], look: [14, 9.4, 0] },
+  ],
 };
 
 const log = (...a) => console.log('[screenshots]', ...a);

@@ -40,6 +40,8 @@ function rot90(p: Prim): Prim {
       return { ...p, base: pt(p.base) };
     case 'obb':
       return { ...p, center: pt(p.center), yawDeg: p.yawDeg - 90 };
+    case 'prism':
+      return { ...p, a: p.a.map(pt), b: p.b.map(pt) };
   }
 }
 

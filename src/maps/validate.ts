@@ -44,6 +44,10 @@ function primExtent(p: Prim): { min: [number, number, number]; max: [number, num
         max: [p.center[0] + ex, p.center[1] + p.half[1], p.center[2] + ez],
       };
     }
+    case 'prism': {
+      const all = [...p.a, ...p.b], on = (k: 0 | 1 | 2): number[] => all.map((v) => v[k]);
+      return { min: [Math.min(...on(0)), Math.min(...on(1)), Math.min(...on(2))], max: [Math.max(...on(0)), Math.max(...on(1)), Math.max(...on(2))] };
+    }
   }
 }
 
@@ -68,6 +72,20 @@ function checkSpot(col: CollisionWorld, p: Vec3T, label: string, maxDown: number
   else if (d === Infinity) out.push(`${label} at (${p.join(', ')}) has no floor within ${maxDown} m`);
 }
 
+/** The collider is the convex body between the planes of the sides: a notch in an outline would be seen, but not stood on. */
+function convex(outline: readonly Vec3T[]): boolean {
+  const n = outline.length, sum = [0, 0, 0], turns: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    const a = outline[i]!, b = outline[(i + 1) % n]!, c = outline[(i + 2) % n]!;
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, v = [c[0] - b[0], c[1] - b[1], c[2] - b[2]] as const;
+    const t = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    turns.push(t);
+    for (let k = 0; k < 3; k++) sum[k]! += t[k]!;
+  }
+  const l = Math.hypot(sum[0]!, sum[1]!, sum[2]!) || 1;
+  return turns.every((t) => (t[0]! * sum[0]! + t[1]! * sum[1]! + t[2]! * sum[2]!) / l > -1e-3);
+}
+
 /** `col` defaults to a fresh world built from `map`. */
 export function validateMap(map: MapDef, col: CollisionWorld = new CollisionWorld(buildColliders(map))): string[] {
   const out: string[] = [];
@@ -77,6 +95,7 @@ export function validateMap(map: MapDef, col: CollisionWorld = new CollisionWorl
 
   map.prims.forEach((p, i) => {
     const e = primExtent(p);
+    if (p.kind === 'prism' && !(convex(p.a) && convex(p.b))) out.push(`prim ${i} (prism) has an outline that is not convex`);
     for (let k = 0; k < 3; k++) {
       if (!(e.min[k]! < e.max[k]!)) out.push(`prim ${i} (${p.kind}) has empty extent on axis ${'xyz'[k]}`);
       if (e.min[k]! < b.min[k]! - BOUNDS_EPS || e.max[k]! > b.max[k]! + BOUNDS_EPS) {

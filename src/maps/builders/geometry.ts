@@ -7,14 +7,15 @@ import { foundryDetails } from './foundryDetails';
 import { spireDetails } from './spireDetails';
 import { templeDetails } from './templeDetails';
 import { archiveDetails } from './archiveDetails';
+import { caravanDetails } from './caravanDetails';
 import { districtDetails } from './districtDetails';
 import { reactorDetails } from './reactorDetails';
 import type { Face } from './steelwork';
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import type { Vec3T } from '../../core/types';
-import { brushFromBox, brushFromCylinder, brushFromObb, brushFromRamp, type Brush } from '../../sim/collision/Brush';
+import { brushFromBox, brushFromCylinder, brushFromObb, brushFromPrism, brushFromRamp, type Brush } from '../../sim/collision/Brush';
 import { CollisionWorld } from '../../sim/collision/CollisionWorld';
-import type { BoxPrim, CylinderPrim, MapDef, MatSlot, ObbPrim, PickupSpot, Prim, RampPrim, StairsPrim } from '../MapDef';
+import type { BoxPrim, CylinderPrim, MapDef, MatSlot, ObbPrim, PickupSpot, Prim, PrismPrim, RampPrim, StairsPrim } from '../MapDef';
 
 /** Maximum face cell size in metres (vertex lighting resolution). */
 export const MAX_CELL = 2;
@@ -305,6 +306,18 @@ function addObb(acc: Acc, trim: Acc, p: ObbPrim, uvScale: number): void {
   if (p.edgeGlow) addEdgeGlow(trim, min, max, uvScale, xf);
 }
 
+/** Both outlines and the side faces of a prism, as fans of flat polygons. */
+function addPrism(acc: Acc, p: PrismPrim, uvScale: number): void {
+  const all = [...p.a, ...p.b], mid = [0, 1, 2].map((k) => all.reduce((s, v) => s + v[k]!, 0) / all.length) as V3;
+  const face = (pts: readonly Vec3T[]): void => {
+    const c = [0, 1, 2].map((k) => pts.reduce((s, v) => s + v[k]!, 0) / pts.length) as V3;
+    for (let i = 2; i < pts.length; i++) addPoly(acc, [[...pts[0]!], [...pts[i - 1]!], [...pts[i]!]], sub(c, mid), uvScale);
+  };
+  face(p.a);
+  face(p.b);
+  p.a.forEach((v, i) => face([v, p.a[(i + 1) % p.a.length]!, p.b[(i + 1) % p.a.length]!, p.b[i]!]));
+}
+
 export function slotAcc(slots: Map<MatSlot, Acc>, slot: MatSlot): Acc {
   let a = slots.get(slot);
   if (!a) {
@@ -344,6 +357,7 @@ function addPrim(slots: Map<MatSlot, Acc>, p: Prim): void {
     case 'stairs': addStairs(skirt, p, uvScale, acc); break;
     case 'cylinder': addCylinder(acc, p, uvScale); break;
     case 'obb': addObb(acc, slotAcc(slots, 'trim'), p, uvScale); break;
+    case 'prism': addPrism(acc, p, uvScale); break;
   }
   cellSize = grid;
   if (p.glow !== undefined) {
@@ -434,6 +448,7 @@ export function buildSolidWorld(map: MapDef): CollisionWorld {
         break;
       }
       case 'obb': brushes.push(brushFromObb(p.center, p.half, p.yawDeg, 'metal')); break;
+      case 'prism': brushes.push(brushFromPrism(p.a, p.b, 'metal')); break;
     }
   }
   return new CollisionWorld(brushes, 4);
@@ -442,7 +457,7 @@ export function buildSolidWorld(map: MapDef): CollisionWorld {
 // Fabricated details are already tessellated by part. Keep their face
 // boundaries sharp and their cost independent of the light grid.
 function detailWriter(slots: Map<MatSlot, Acc>): Face {
-  return (slot, tint, points, vertexTints) => {
+  return (slot, tint, points, vertexTints, uv) => {
     const acc = slotAcc(slots, slot);
     const base = acc.vertexCount;
     const a = sub(points[1], points[0]), b = sub(points[2], points[0]);
@@ -451,6 +466,7 @@ function detailWriter(slots: Map<MatSlot, Acc>): Face {
     if (length < 1e-9) return;
     n[0] /= length; n[1] /= length; n[2] /= length;
     for (let i = 0; i < points.length; i++) acc.tint[pushVertex(acc, points[i], n, 2, true)] = vertexTints?.[i] ?? tint;
+    if (uv) for (let i = 0; i < points.length; i++) { acc.uv[(base + i) * 2] = uv[i][0]; acc.uv[(base + i) * 2 + 1] = uv[i][1]; }
     for (let i=2; i<points.length; i++) acc.idx.push(base,base+i-1,base+i);
   };
 }
@@ -476,8 +492,9 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
     if (map.id === 'temple') templeDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'district') districtDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'archive') archiveDetails(map, detailWriter(slots), cellSize < 2);
-    // District and archive bring their own pedestals: the same three discs without their hidden faces.
-    if (map.id !== 'district' && map.id !== 'archive') for (const spot of map.pickups) addPedestal(slots, spot);
+    if (map.id === 'caravan') caravanDetails(map, detailWriter(slots), cellSize < 2, solidWorld ?? buildSolidWorld(map), solidWorld !== null);
+    // District, archive and caravan bring their own pedestals: the same three discs without their hidden faces.
+    if (map.id !== 'district' && map.id !== 'archive' && map.id !== 'caravan') for (const spot of map.pickups) addPedestal(slots, spot);
   } finally {
     cellSize = MAX_CELL;
     solidWorld = null;

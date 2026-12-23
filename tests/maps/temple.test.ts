@@ -44,7 +44,7 @@ describe('GALE TEMPLE', () => {
     const r = (v: number): number => Math.round(v * 1000) / 1000 + 0;
     const key = (p: Prim, flip: 1 | -1): string => {
       if (p.kind === 'cylinder') return ['c', r(flip * p.base[0]), r(p.base[1]), r(flip * p.base[2]), p.radius, p.height].join();
-      if (p.kind === 'obb') throw new Error('unexpected obb');
+      if (p.kind === 'obb' || p.kind === 'prism') throw new Error('unexpected ' + p.kind);
       const x = [r(flip * p.min[0]), r(flip * p.max[0])].sort((a, b) => a - b), z = [r(flip * p.min[2]), r(flip * p.max[2])].sort((a, b) => a - b);
       const up = p.kind === 'box' ? '' : flip === 1 ? p.up : (p.up[0] === '+' ? '-' : '+') + p.up[1];
       return [p.kind, up, x, r(p.min[1]), r(p.max[1]), z].join();

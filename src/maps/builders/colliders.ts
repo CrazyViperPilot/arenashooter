@@ -1,7 +1,7 @@
 // MapDef primitives → collision brushes (ARCHITECTURE §4.7). Pure data transform, runs once per map load.
 import type { SurfaceKind } from '../../core/types';
 import {
-  brushFromBox, brushFromCylinder, brushFromObb, brushFromRamp,
+  brushFromBox, brushFromCylinder, brushFromObb, brushFromPrism, brushFromRamp,
   type Brush,
 } from '../../sim/collision/Brush';
 import type { MapDef, MatSlot } from '../MapDef';
@@ -36,6 +36,9 @@ export function buildColliders(map: MapDef): Brush[] {
         break;
       case 'obb':
         out.push(brushFromObb(prim.center, prim.half, prim.yawDeg, surface));
+        break;
+      case 'prism':
+        out.push(brushFromPrism(prim.a, prim.b, surface));
         break;
     }
   }

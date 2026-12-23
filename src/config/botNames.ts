@@ -31,7 +31,7 @@ export const BOT_ROSTER: readonly BotIdentity[] = [
 ];
 
 export type BotPaletteId = 'standard' | 'colorblind';
-export type BotPaletteTheme = 'default' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive';
+export type BotPaletteTheme = 'default' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan';
 /** One colour per roster entry. */
 type Ten = readonly [number, number, number, number, number, number, number, number, number, number];
 
@@ -51,6 +51,8 @@ export const BOT_PALETTES: Readonly<Record<BotPaletteId, Readonly<Record<BotPale
     district: [0xff3fa8, 0xb06cff, 0x24dcb8, 0xf4f8ff, 0x3f8cff, 0x74dcff, 0x54e068, 0xff2a58, 0xff99aa, 0xff20ff],
     // ultramarine sea, warm lamps, dark wood: greens, violets and pinks, all bright, no blues, ambers or browns
     archive: [0xff3fa8, 0xb455ff, 0x24dcb8, 0xf4f8ff, 0xb8f02e, 0xc8ffe0, 0x2cc84a, 0xff2a55, 0xd0b0ff, 0xff20ff],
+    // red rock, orange dusk, violet engines: cyans, blues, greens and pinks, no reds, oranges, ambers or violets
+    caravan: [0xff3fc0, 0x1fd8a8, 0x74dcff, 0xf4f8ff, 0xffa8dc, 0x2f8cff, 0x54e040, 0xff2a78, 0xa0ffe0, 0xdcff5a],
   },
   colorblind: {
     default: [0xe69f00, 0x56b4e9, 0x00c896, 0xf0e442, 0xcc79a7, 0x3a86ff, 0xf4f4ff, 0xd55e00, 0xff335c, 0xa3ff8c],
@@ -60,6 +62,7 @@ export const BOT_PALETTES: Readonly<Record<BotPaletteId, Readonly<Record<BotPale
     temple: [0x1f8fe0, 0x2a3fd0, 0x9ad8ff, 0xf4f4ff, 0xd060b0, 0x5a1fa0, 0xc8f060, 0xd81e50, 0x3a10ff, 0x9bcc9b],
     district: [0x56b4e9, 0x3a6bff, 0x00c896, 0xf4f4ff, 0xe089c0, 0xa89cff, 0xb8ffd8, 0xd8286e, 0x60ff40, 0xff2040],
     archive: [0xc8f060, 0x9a50ff, 0x00c896, 0xf4f4ff, 0xe089c0, 0xb8ffd8, 0x2a9a48, 0xd8286e, 0x60ff40, 0xff2040],
+    caravan: [0x56b4e9, 0x00c896, 0xf4f4ff, 0xe089c0, 0xb8ffd8, 0x1f6fd0, 0xd8f060, 0xd8286e, 0x60ff40, 0x1c8a6a],
   },
 };
 
@@ -76,7 +79,7 @@ function rebuildPatterns(): void {
 /** Selects the identity colours for the next bots: palette (settings) and map theme id (`MapDef.theme`, unknown = default). */
 export function setBotPalette(palette: BotPaletteId, themeId: string): void {
   activePalette = palette;
-  activeTheme = themeId === 'foundry' || themeId === 'reactor' || themeId === 'spire' || themeId === 'temple' || themeId === 'district' || themeId === 'archive' ? themeId : 'default';
+  activeTheme = themeId === 'foundry' || themeId === 'reactor' || themeId === 'spire' || themeId === 'temple' || themeId === 'district' || themeId === 'archive' || themeId === 'caravan' ? themeId : 'default';
   rebuildPatterns();
 }
 

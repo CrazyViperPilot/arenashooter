@@ -22,7 +22,7 @@ export function setLevelTime(seconds: number): void {
   LEVEL_TIME.value = seconds;
 }
 
-const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4, neon: 6, sea: 8 };
+const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4, neon: 6, sea: 8, ion: 12 };
 
 // One shared GLSL function for all themes (the style is a per-material uniform) so every theme reuses one
 // glow program instead of compiling one variant per arena.
@@ -30,6 +30,14 @@ const ANIM_GLSL = `
 uniform float uLvlKind;
 float levelAnim(vec3 p) {
   if (uLvlKind < 0.5) return 1.0;
+  if (uLvlKind > 11.5) {
+    // Caravan: the torn main engine in the eastern wall breathes, its plasma crawls outwards. All other lamps are steady.
+    vec2 e = p.yz - vec2(12.3, 3.2);
+    if (uLvlKind > 12.5 || p.x < 17.0 || dot(e, e) > 16.0) return 1.0;
+    float beat = 0.5 + 0.5 * sin(uLvlTime * 1.1);
+    float r = length(e), arm = sin(4.0 * atan(e.y, e.x) + r * 2.6 - uLvlTime * 0.8);
+    return 0.62 + 0.5 * beat * beat + 0.2 * arm * smoothstep(0.4, 1.4, r);
+  }
   if (uLvlKind > 7.5) {
     if (uLvlKind > 9.5) {
       // Archive, dim slot: lines of light wander over the flooded reading room and the reef; panes and whales stay calm.
@@ -111,6 +119,14 @@ uniform float uLvlTime;
 uniform float uLvlKind;
 vec3 levelSpin(vec3 p) {
   if (uLvlKind < 3.5) return p;
+  if (uLvlKind > 11.5) {
+    // The wind wheel on the water tower of the caravan turns slowly; it alone lives in this drum above the tank.
+    vec2 c = p.xy - vec2(-10.8, 9.3);
+    if (uLvlKind < 12.5 || abs(p.z - 9.7) > 0.9 || dot(c, c) > 3.0) return p;
+    float a = uLvlTime * 0.55;
+    p.xy = vec2(-10.8 + c.x * cos(a) - c.y * sin(a), 9.3 + c.x * sin(a) + c.y * cos(a));
+    return p;
+  }
   if (uLvlKind > 7.5) {
     // Two whales circle the dome of the archive, beating slowly; nothing else of the dim slot is that far out and that high.
     if (uLvlKind < 9.5 || p.y < 6.5 || dot(p.xz, p.xz) < 900.0) return p;
@@ -144,7 +160,7 @@ vec3 levelSpin(vec3 p) {
 
 /** Patches a material so its glow is multiplied by `levelAnim(worldPos)`. */
 function applyAnim(m: Material, anim: LevelAnim, warm = false, still = false): void {
-  const kind = { value: ANIM_KIND[anim] + (warm && (anim === 'wind' || anim === 'neon' || anim === 'sea') ? 1 : 0) + (still ? 2 : 0) };
+  const kind = { value: ANIM_KIND[anim] + (warm && (anim === 'wind' || anim === 'neon' || anim === 'sea' || anim === 'ion') ? 1 : 0) + (still ? 2 : 0) };
   m.customProgramCacheKey = (): string => 'lvl:diffuse';
   m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms): void => {
     shader.uniforms.uLvlTime = LEVEL_TIME;

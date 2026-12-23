@@ -5,7 +5,7 @@ A fast, single-player VR arena shooter (deathmatch vs. bots) for **Meta Quest 3*
 
 Working rules for agents are in `AGENTS.md`, the current state in `docs/HANDOFF.md`.
 
-**Status: this document reflects the code as of 2026-12-20** (M1–M5 implemented), **with the module layout and §9 updated for graphics packages 1–8, GALE TEMPLE (2026-12-22), RAIN DISTRICT and SUNKEN ARCHIVE (2026-12-23)** (file names, signatures and numbers were checked against `src/`). `docs/INTEGRATION_NOTES.md` is the per-task change log: it records, task by task, why and when something deviated from the original design; its content is folded in below, so read it only for history and rationale. Where the two differ, the code wins. Areas the bug-bash task (T5.4) may still change (explosion and glow comfort caps, SFX loudness, audio / visibility handling in XR) are described generically; check the code for exact numbers there. Nothing has been tested on a real Quest 3 yet; all "feel" values (aim offset, haptics, loudness, vignette, explosion brightness) are guesses.
+**Status: this document reflects the code as of 2026-12-20** (M1–M5 implemented), **with the module layout and §9 updated for graphics packages 1–8, GALE TEMPLE (2026-12-22), RAIN DISTRICT, SUNKEN ARCHIVE and LAST CARAVAN (2026-12-23)** (file names, signatures and numbers were checked against `src/`). `docs/INTEGRATION_NOTES.md` is the per-task change log: it records, task by task, why and when something deviated from the original design; its content is folded in below, so read it only for history and rationale. Where the two differ, the code wins. Areas the bug-bash task (T5.4) may still change (explosion and glow comfort caps, SFX loudness, audio / visibility handling in XR) are described generically; check the code for exact numbers there. Nothing has been tested on a real Quest 3 yet; all "feel" values (aim offset, haptics, loudness, vignette, explosion brightness) are guesses.
 
 Originally this document was the contract for all implementation agents: file names, type names, function signatures and numbers in here are binding, and a contract change goes into this file in the same commit as the code change.
 
@@ -209,6 +209,7 @@ src/
     temple.ts                Arena "GALE TEMPLE".
     district.ts              Arena "RAIN DISTRICT".
     archive.ts               Arena "SUNKEN ARCHIVE".
+    caravan.ts               Arena "LAST CARAVAN".
     validate.ts              validateMap(map, col): structural checks used by tests and ?debug.
     builders/colliders.ts    MapDef → Brush[].
     builders/geometry.ts     MapDef → merged BufferGeometry per MatSlot (uv, normals, vertex colours, edge glow).
@@ -220,13 +221,14 @@ src/
     builders/temple*.ts      GALE TEMPLE visuals: Details (entry), Rooms, Halls, Parts (masonry, signs, wind fittings).
     builders/district*.ts    RAIN DISTRICT visuals: Details (entry, glow slots), Streets, Rooms, Roofs (monorail, fish, skyline), Parts.
     builders/archive*.ts     SUNKEN ARCHIVE visuals: Details (entry, railings, pedestals), Hall (floors, walls, studies, dome, sea), Shelves, Globe (with bridges and tables), Parts.
+    builders/caravan*.ts     LAST CARAVAN visuals: Details (entry), Rock (canyon, cliffs, grass), Wreck (hulls, spine, engine, cockpit), Post (market, towers, bridges, pads), Skin (rock strata, shadow-aligned grid), Parts.
   render/
     Renderer.ts              GameRenderer: WebGLRenderer, scene, camera, quality, stats, precompile.
     themes.ts                Theme table per ThemeId (palette, fog, lights, material specs).
     materials.ts             Shared material library per theme & quality.
     textures.ts              Procedural DataTextures built from greyscale buffers, no canvas needed (panels, grate, hazard, tiles, grid, plain, noise, glow).
     environment.ts           Lights, fog, shared PMREM env map (from three's RoomEnvironment), per theme; exposure.
-    Sky.ts                   Gradient sky dome ShaderMaterial (+ stars, nebula, ringed planet for spire, city skyline for the district, light shafts and surface for the archive; no dome in the roofed arenas).
+    Sky.ts                   Gradient sky dome ShaderMaterial (+ stars, nebula, ringed planet for spire, city skyline for the district, light shafts and surface for the archive, low sun and mesas for the caravan; no dome in the roofed arenas).
     LevelView.ts             Builds / disposes the arena meshes from MapDef + theme.
     LobbyView.ts             Menu environment (small platform + sky).
     BotViews.ts              Instanced robot parts, grip transforms and event routing.
@@ -344,8 +346,8 @@ app, debug                     →  anything
 ```ts
 export type Vec3T = readonly [number, number, number];
 export type ActorId = number;                       // index into World.actors; -1 = none / world
-export type MapId = 'proto' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive';
-export type ThemeId = 'grey' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'lobby';
+export type MapId = 'proto' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan';
+export type ThemeId = 'grey' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'lobby';
 export type WeaponId = 'pulse' | 'shotgun' | 'plasma' | 'rocket' | 'rail';
 export const WEAPON_ORDER: readonly WeaponId[] = ['pulse', 'shotgun', 'plasma', 'rocket', 'rail']; // slots 1..5
 export type DifficultyId = 'easy' | 'medium' | 'hard' | 'nightmare';
@@ -811,7 +813,7 @@ export interface PrimBase {
   mat: MatSlot;
   collide?: boolean;        // default true
   visible?: boolean;        // default true; false = invisible clip brush (railings, smoothing)
-  bare?: boolean;           // collides, casts baked shade and carries bots, but geometry.ts draws nothing: a detail builder draws the surface (SUNKEN ARCHIVE)
+  bare?: boolean;           // collides, casts baked shade and carries bots, but geometry.ts draws nothing: a detail builder draws the surface (SUNKEN ARCHIVE, LAST CARAVAN)
   glow?: number;           // linear multiplier on merged trim / accent vertices
   edgeGlow?: boolean;       // builder adds emissive 'trim' strips along the top outer edges
   uvScale?: number;         // texture metres per repeat, default 2
@@ -821,7 +823,8 @@ export interface RampPrim extends PrimBase { kind: 'ramp'; min: Vec3T; max: Vec3
 export interface StairsPrim extends PrimBase { kind: 'stairs'; min: Vec3T; max: Vec3T; up: RampDir; steps: number } // visual steps, ramp collider
 export interface CylinderPrim extends PrimBase { kind: 'cylinder'; base: Vec3T; radius: number; height: number; sides?: number } // render sides default 16
 export interface ObbPrim extends PrimBase { kind: 'obb'; center: Vec3T; half: Vec3T; yawDeg: number }
-export type Prim = BoxPrim | RampPrim | StairsPrim | CylinderPrim | ObbPrim;
+export interface PrismPrim extends PrimBase { kind: 'prism'; a: readonly Vec3T[]; b: readonly Vec3T[] } // convex body between two parallel outlines with the same corner count (tapered rocks, hull plates); a notched outline is refused by validateMap
+export type Prim = BoxPrim | RampPrim | StairsPrim | CylinderPrim | ObbPrim | PrismPrim;
 
 export interface SpawnDef { pos: Vec3T; yawDeg: number }
 export interface PickupSpot { kind: PickupKind; pos: Vec3T }           // floor point; item floats at +PICKUP_FLOAT_HEIGHT
@@ -1395,8 +1398,8 @@ Industrial science fiction with a clear order of emphasis. Actors, effects and p
 - **Procedural textures** in `render/textures.ts` use seeded, wrapping 512² albedo data with sRGB decoding. The patterns cover painted panels, rolled alloy, non-slip deck, ceramic tiles, dressed masonry (`ashlar`, 256², 2 m bond on every slot), wet asphalt (`asphalt`: dark areas are smooth instead of dull, relief at 128²), oak boards (`wood`, 128², no relief) with the same pixels repeated finer across book spines (`books`), grating and hazard stripes. Normal XYZ and roughness modulation A share a linear RGBA8 texture and one lookup on selected Standard surfaces. Three supplies the derivative tangent frame. Wide albedo clones share a Source and sample every 4 m. The relief and albedo transforms match. The existing grid, plain, noise and glow textures and FX atlas remain available.
 - **Geometry builder** in `maps/builders/geometry.ts` emits one indexed mesh per occupied slot. Face culling and compaction preserve the authored linear glow multipliers. Planar UVs are projected in world coordinates. Cylinders close on a whole number of repeats after the wide transform. Cell size is 1 m or 2 m in Performance. A prim can coarsen its own light grid by a factor (`Prim.cell`), meant for large quiet faces such as high ceilings. The builder adds trim around marked box edges and a pedestal with a brighter trim ring under each pickup.
 - **Bake** in `maps/builders/bake.ts` uses one normal ray and eight fixed oblique rays with continuous distance weights. Three more rays towards the theme key attenuate ambient fill under cover. Local lights use linear tints, a smooth radial falloff and visibility rays to their actual positions. The vertex multiplier combines AO, sheltered fill, world-space variation and local energy with a soft shoulder below 2.5. A 0.30 minimum preserves dark surfaces. A theme's bake profile can add `cool` (tint of full shade), `away` (shade of faces turned from the sun) and `ceiling` (brightness of ceilings, default 0.72). Only the daylit GALE TEMPLE sets them. Only visible solids occlude. The original dynamic bot contacts remain separate.
-- **Sky** (`render/Sky.ts`): inside-out sphere dome (24×12 segments) with a gradient ShaderMaterial (`depthWrite: false`, rendered first); `stars` adds hashed stars, `glow` a horizon band / nebula, `planet` the ringed planet of the spire, `city` two rows of lit towers in a sea of clouds (RAIN DISTRICT), `sea` light shafts, a caustic surface overhead and darkness below (SUNKEN ARCHIVE, moves with `LEVEL_TIME`). Not drawn (`dome: false`) in the roofed arenas.
-- **Materials per slot** use the theme and preset cache in `render/materials.ts`. Floors, grates, walls, metal, dark support steel and hazard stripes use the preset's lit path. The `trim`, `accent` and `pad` slots share the existing unlit glow program with weapon glow. Only the first two animate with the shared `LEVEL_TIME` clock. The `wind` style of GALE TEMPLE also turns the rotor and four wall fans in the vertex stage of the same program, the `neon` style of RAIN DISTRICT lets the hologram fish swim and two blade signs dip slowly, the `sea` style of SUNKEN ARCHIVE pulses the globe, paints the caustics on the water and moves two whales. The freed program slot covers packed relief. The single RoomEnvironment PMREM, fixed ACES exposure, hemisphere, sun and linear fog use the values in `render/themes.ts`.
+- **Sky** (`render/Sky.ts`): inside-out sphere dome (24×12 segments) with a gradient ShaderMaterial (`depthWrite: false`, rendered first); `stars` adds hashed stars, `glow` a horizon band / nebula, `planet` the ringed planet of the spire, `city` two rows of lit towers in a sea of clouds (RAIN DISTRICT), `sea` light shafts, a caustic surface overhead and darkness below (SUNKEN ARCHIVE, moves with `LEVEL_TIME`), `dusk` a low sun in the direction of the theme's key light, layered clouds and rows of mesas (LAST CARAVAN). Not drawn (`dome: false`) in the roofed arenas.
+- **Materials per slot** use the theme and preset cache in `render/materials.ts`. Floors, grates, walls, metal, dark support steel and hazard stripes use the preset's lit path. The `trim`, `accent` and `pad` slots share the existing unlit glow program with weapon glow. Only the first two animate with the shared `LEVEL_TIME` clock. The `wind` style of GALE TEMPLE also turns the rotor and four wall fans in the vertex stage of the same program, the `neon` style of RAIN DISTRICT lets the hologram fish swim and two blade signs dip slowly, the `sea` style of SUNKEN ARCHIVE pulses the globe, paints the caustics on the water and moves two whales, the `ion` style of LAST CARAVAN pulses the core of the engine and turns the wind wheel. The freed program slot covers packed relief. The single RoomEnvironment PMREM, fixed ACES exposure, hemisphere, sun and linear fog use the values in `render/themes.ts`.
 - **Bots** (`render/BotViews.ts`) use five shared `InstancedMesh` batches for torso, helmet, optical slit, arms and articulated legs. The last two use two instances per actor. Five weapon batches and one contact batch bring the total to **11 calls per eye**. The body costs 898 triangles, up to 1,138 with a weapon. Each visible foot contact adds two triangles. See [animation captures and measurements](docs/enemy-animation/README.md) and the [armour redesign](docs/enemy-redesign/README.md).
   - `botArmor.ts` and `botSurface.ts` build indexed flat faces, occlusion gradients, bevels and a 512 × 256 mipmapped single-channel atlas. The Lambert patch uses three normalized `finish` bytes for paint, grazing highlight and rigid segment. The visor stays unlit. Flash and darkening share an instance pair repeated twice on the limbs. Two extra per-leg quaternions rotate shin and boot positions and normals about their authored pivots before the thigh instance matrix. Rigid vertices skip both rotations.
   - `BotAnimation.ts` measures interpolated displacement, smooths local velocity components and plants staggered world-space targets. A bounded hip and `BotLegIK.ts` solve the forward-bending chain. Flight suspends the stride. Landing speed drives compression. `BotGround.ts` builds a session-local CollisionWorld grid from the visible colliders, substituting individual treads for stair wedges. The sole and its shadow share a vertical trace. `BotShadows.ts` clips soft, depth-tested, alpha-blended quads to the receiver and fades them by height and death time.
@@ -1413,7 +1416,7 @@ Industrial science fiction with a clear order of emphasis. Actors, effects and p
   - Impacts: `impactMaterialAt()` maps the collider surface and theme slot to metal, ceramic, deck, concrete or energy. Actors answer with a cool ripple while armour is left, otherwise with hot sparks and fragments in their own colour.
   - Explosions: hot core, expanding fire, directed sparks, fragments, smoke, residual glow. Ring and scorch lie on the traced surface, shrink to the supported area and are left out in mid-air. In the `quality` preset also the pooled `PointLight`.
   - Pickups (`PickupViews`, one `BatchedMesh`): floating, spinning hologram-tinted models with additive halos; health = white / teal cross, mega = large pulsing orb, armor = angular plates, ammo = small boxes in weapon colours, weapons = their pickup model. Taken pickups are invisible instances; the pedestal ring refills as the respawn timer runs. The batch's colour texture is created in the constructor (before the precompile).
-  - Jump pads (`JumpPadViews`): emissive disc with animated concentric rings (shader time wraps every 50 s). Idle streams never cost more than six full pads (`STREAM_PADS`); more pads thin each stream. Colours per arena: cyan, gold in VOID SPIRE, jade in GALE TEMPLE, acid yellow in RAIN DISTRICT, ultramarine in SUNKEN ARCHIVE.
+  - Jump pads (`JumpPadViews`): emissive disc with animated concentric rings (shader time wraps every 50 s). Idle streams never cost more than six full pads (`STREAM_PADS`); more pads thin each stream. Colours per arena: cyan, gold in VOID SPIRE, jade in GALE TEMPLE, acid yellow in RAIN DISTRICT, ultramarine in SUNKEN ARCHIVE, violet in LAST CARAVAN.
   - Hit feedback: reticle hit marker of four open ticks (double and blue on armour, bracketed and orange on a kill); a hit bot brightens in its own colour for 80 ms; damage flash = weak red vignette pulse; damage direction crescents (`ui/HitIndicators.ts`, one draw call, §6.7).
 
 ### 9.2 Arena rules (all maps)
@@ -1422,9 +1425,9 @@ Industrial science fiction with a clear order of emphasis. Actors, effects and p
 - Invisible clip brushes (`visible: false`, 1.1 m high) on catwalk edges where falling is not intended; visual railings are thin `collide: false` trim bars.
 - At least 12 spawns (one per actor of a full match and one to spare, in pairs turned by 180°) spread over levels, facing into the arena, ≥ 6 m from power items (mega, heavy armor), not within 8 m line of sight of another spawn.
 - Item philosophy: power items (mega, heavy armor, rocket, rail) in exposed, high-value spots, ≥ 25 m path apart, forming a circuit; +25 health in pairs near spawn clusters and route junctions; armor shards in trails of 3–5 along the risky route to a power item; ammo next to its weapon plus one extra elsewhere; shotgun and plasma in tighter areas, rail on a long sightline.
-- 2–4 jump pads per arena with flat landing zones ≥ 3 × 3 m. The arenas built so far carry up to six. GALE TEMPLE has twelve by commission of the owner: its updrafts are the main transport. It stays at or below 10 m/s over the ground, keeps the discs beside the walking routes, and `JumpPadViews` caps the idle particles of any arena at the level of six pads. RAIN DISTRICT has four and adds marked edges as the fast way down. SUNKEN ARCHIVE has six, two for each level that a pad serves.
+- 2–4 jump pads per arena with flat landing zones ≥ 3 × 3 m. The arenas built so far carry up to six. GALE TEMPLE has twelve by commission of the owner: its updrafts are the main transport. It stays at or below 10 m/s over the ground, keeps the discs beside the walking routes, and `JumpPadViews` caps the idle particles of any arena at the level of six pads. RAIN DISTRICT has four and adds marked edges as the fast way down. SUNKEN ARCHIVE has six, two for each level that a pad serves. LAST CARAVAN has six by commission.
 - Prefer 180° rotational symmetry (`rotate180()` helper) for fairness; deliberate asymmetry only for item variety.
-- `maps/validate.ts` checks (`validateMap(map, col?) → string[]`, unit-tested for every map): spawns and dummy spots free and grounded (≤ 0.2 m), pickups grounded (≤ 1.0 m), pads and targets grounded and each pad simulated with a real `World` (lands within 1.0 m horizontally / 0.5 m vertically within 4 s), all prims inside `bounds`, `killY < bounds.min.y`, ≥ 12 spawns (proto ≥ 4). Nav connectivity (§8.1) is checked per map in `tests/ai/navgraph.test.ts`.
+- `maps/validate.ts` checks (`validateMap(map, col?) → string[]`, unit-tested for every map): spawns and dummy spots free and grounded (≤ 0.2 m), pickups grounded (≤ 1.0 m), pads and targets grounded and each pad simulated with a real `World` (lands within 1.0 m horizontally / 0.5 m vertically within 4 s), all prims inside `bounds`, `killY < bounds.min.y`, ≥ 12 spawns (proto ≥ 4), outlines of prisms convex. Nav connectivity (§8.1) is checked per map in `tests/ai/navgraph.test.ts`.
 
 The arena sections below keep the original concept (layout sketch, palette idea). **As built** lines give the real numbers; the item lists were replaced by the T5.2 rule "every arena has at least three of each weapon pickup, 4–8 m from every spawn", with the central power-item set listed first in each `pickups` array (the map tests use the first of each kind for the "power items ≥ 6 m from spawns / rail ≥ 25 m from heavy armor" rules).
 
@@ -1562,6 +1565,30 @@ A round library under a dome in the deep sea. North is −Z. Dark oak, brass and
 - The water is an opaque dark face with painted caustics on the `pad` slot, 1.4 cm above the floor of the reading room, without any effect on movement. The dome is open between opaque ribs to the sky shader. There is no transparent glass.
 - The whales are moved by position in the vertex stage of the glow program: above y 6.5 and beyond 30 m from the axis on the `pad` slot. Nothing else that glows may enter that volume (tested).
 - Nine static draws. Balanced and Quality use 54,554 triangles, Performance 34,759. The commissioned targets are 55,000 and 35,000. See the [report](docs/sunken-archive/README.md) for captures, bot usage and open points.
+
+### 9.10 Arena 7 — LAST CARAVAN (`caravan`, theme `caravan`)
+
+A freighter broken in two in a desert canyon, with a trading post in its wreck. North is −Z, the sun stands low in the west-south-west. Dark red rock, burnt white and graphite plating, an orange evening sky. Violet ion light is kept for engines and pads. The most open arena of the game.
+
+```
+ N ledge ===== bridge ========== [NE]     ledges 4.5 m high all around, four clefts with rope bridges
+ | NW strip |cleft|  MARKET  /ramp/ |     canyon floor 0 m: two open grounds, two strips, the break
+ W==[ BOW hull ]--.                 |     hull halves: hold 0 m, deck 4 m, back 8 m
+ |              [mega]              |     spine at 8 m between the two backs
+ |                '--[ STERN hull ]==E
+ | WATER TOWER       |cleft| SE strip|
+[SW] ========= bridge ======= S ledge
+```
+
+- Bounds ±22 m, 180° symmetric collision, authored for one half and turned (`twice`, `pair`). There are 322 collision brushes, 12 spawns, 56 pickups, 6 pads, 38 bake lights and 374 generated nodes at `spacing` 2.6. Recommended bot count 5–10.
+- Every level is reachable without a pad: ramps from the canyon floor to the ledges, a ramp in each hold up to its deck, rope bridges between ledge and deck, one ramp over each nose to the backs. Every hold and every deck has at least three exits (tested).
+- **Pads** stand beside the walking routes: two lift from the open grounds to the backs (9.6 m apex), two from the strips to the ledges, two from the corner platforms to the backs at 9.2 m/s. Head room of 2.12 m is clear of decoration, centred and off centre (tested).
+- **Rock**: the collider is a `bare` prism with six to eight sides, the visible skin (`Skin.strata`) folds the same face into beds, at most 10 cm in front of it. A test shoots more than 5,000 rays from all nodes and accepts no surface further than 10 cm from its collider. Above 7.65 m at the rim the cliffs are free relief.
+- **Long shadows** come from the bake. `Skin.surface` splits floors and tops with an adaptive grid along the azimuth of the sun, so the shadow edges run along cell edges. `SUN` in `caravan.ts` must equal `THEMES.caravan.sun.dir` (tested), because maps may not import from `render`.
+- `strata` and `surface` replace the projected texture coordinates through the optional `uv` argument of `Face`: rock and sand use even patches of the existing `asphalt` pattern, no new texture was added.
+- **Moving parts** are selected by position in the vertex stage of the glow program: the core of the engine on the `accent` slot (x > 17, around y 12.3 / z 3.2) and the wind wheel on the `trim` slot (within 1.73 m of x −10.8 / y 9.3, |z − 9.7| < 0.9). Nothing else that glows may enter these volumes (the wheel is tested).
+- The accent is `0xb25cff` instead of the suggested `0x9a5cff`: closer to blue it falls below the hue distance to SUNKEN ARCHIVE that `tests/render/themes.test.ts` asks for.
+- Eight static draws. Balanced and Quality use 51,235 triangles, Performance 20,084. The commissioned targets are 55,000 and 35,000. See the [report](docs/last-caravan/README.md) for captures, bot usage and open points.
 
 ---
 

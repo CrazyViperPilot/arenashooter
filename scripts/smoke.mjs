@@ -13,7 +13,7 @@ const READY_TIMEOUT_MS = 20_000;
 
 // SmokeStats limits (ARCHITECTURE §11.2, M1-M3).
 const MAX_DRAW_CALLS = 120; // proto scripted run (every effect live, no bots)
-const ARENAS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive'];
+const ARENAS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'];
 const ARENA_MAX_DRAW_CALLS = 80; // arena with 3 bots + effects (TASKS T3.R budget)
 const ARENA_MAX_TRIANGLES = 250_000;
 const ARENA_MAX_PROGRAMS = 24; // ARCHITECTURE §2.3 target (hard limit 32); balanced preset measures 21-23 (T5.1)

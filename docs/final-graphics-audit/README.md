@@ -212,7 +212,7 @@ Alle Läufe auf dem Endstand, sofern nicht anders vermerkt.
 | Prüfung | Ergebnis |
 |---|---|
 | `npm run typecheck` · `npm run build` | bestanden |
-| `npm test` | 1.318 bestanden, 17 übersprungen (die langen, abgeschalteten Tests). Ausgangsstand: 1.293 und 17 |
+| `npm test` | 1.319 bestanden, 17 übersprungen (die langen, abgeschalteten Tests). Ausgangsstand: 1.293 und 17 |
 | `lighting-benchmark.mjs ../arena-reference --check-layout` | bestanden: Kollision, Navigation und Sichtlinien aller Arenen gleich, in Balanced und Performance |
 | `npm run test:lighting` | bestanden, 35 Ladevorgänge |
 | `npm run smoke -- --firefight --perf` | bestanden, keine Fehler in der Konsole |
@@ -221,11 +221,13 @@ Alle Läufe auf dem Endstand, sofern nicht anders vermerkt.
 | `diagnostics.mjs` | bestanden |
 | `menu-flow.mjs --device=mouse` | bestanden |
 
-25 neue Tests: Flächentrennung, Schrägen, Himmel, Bot-Schatten, Foveation, Diagnose. Kein Test wurde gelockert, übersprungen oder gelöscht.
+26 neue Tests: Licht-Bake, Flächentrennung, Schrägen, Himmel, Bot-Schatten, Foveation, Diagnose. Kein Test wurde gelockert, übersprungen oder gelöscht.
 
 Während paralleler Langzeitläufe lief `tests/render/lighting.test.ts` einmal in sein Zeitlimit von 15 s. Allein und in der ganzen Suite besteht er.
 
 **Erste Veröffentlichung gescheitert:** Der Testlauf auf GitHub nach der Integration (`5490a7f`) brach mit drei Zeitüberschreitungen ab: Bake von LAST CARAVAN 847 statt 800 ms, `drops buried faces` über 5 s, `lighting.test.ts` über 15 s. Der Rechner dort war in diesem Lauf bei allen Tests rund 1,9-mal so langsam wie im Lauf davor, auch bei unbeteiligten. Bake und Lichttest hätten dort auch im Ausgangsstand kaum bestanden. Am zweiten Fall hatte die Trennung einen Anteil: Sie verdoppelte lokal dessen Laufzeit. Sie ist jetzt rund dreimal so schnell. Die Geometrie ist bis auf 69 Eckpunkte in CRYO REACTOR und SUNKEN ARCHIVE (höchstens 3 mm) dieselbe, die Zahl der Überlappungen auch.
+
+Der zweite Lauf (`c55cc63`) scheiterte auf einem ähnlich langsamen Rechner nur noch am Lichttest (17,4 s). Er backt das Licht jeder Arena viermal. Das Bake sortiert Hindernisse und Lampen jetzt je Raumblock vor (`bakeRays.ts`) und braucht ein Drittel weniger Zeit. Die Farben sind in allen Arenen bitgleich, der Test braucht hier 8,3 statt 11,3 s. Die Grenzen sind unverändert.
 
 ## 12 · Offene Punkte
 
@@ -236,7 +238,7 @@ Nach Wichtigkeit:
 3. **Festhängen in RAIN DISTRICT** (Seed 1, 4,52 s) und die übrigen seltenen Fälle in HANDOFF §4.1. Das sind Änderungen an der KI, hier nicht beauftragt.
 4. **CRYO REACTOR hat die kleinste Reserve** an statischen Dreiecken: 1.486 in Balanced. Die Leveltexturen aller Arenen stehen bei 15,99 von 16,0 MB.
 5. **21 kleine Überlappungen** (zusammen 0,2 m²) in CRYO REACTOR und SUNKEN ARCHIVE, bis auf zwei nur aus mehr als 25 m sichtbar.
-6. **`tests/render/lighting.test.ts` braucht 10,6 s bei 15 s Grenze**, auch im Ausgangsstand. Auf einer stark belasteten Maschine läuft er in das Zeitlimit. Dasselbe gilt für das Bake-Limit von 800 ms bei LAST CARAVAN. Trifft das den Rechner von GitHub, wird nicht veröffentlicht, bis ein neuer Lauf besteht.
+6. **`tests/render/lighting.test.ts` braucht 8,3 s bei 15 s Grenze** (Ausgangsstand 10,6 s). Auf einer stark belasteten Maschine läuft er in das Zeitlimit. Dasselbe gilt für das Bake-Limit von 800 ms bei LAST CARAVAN. Trifft das den Rechner von GitHub, wird nicht veröffentlicht, bis ein neuer Lauf besteht.
 7. **`GAME_VERSION`** steht noch auf `0.3.0-m3` (HANDOFF §4.3).
 
 ## Reproduzieren

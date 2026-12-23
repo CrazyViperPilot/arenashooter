@@ -34,9 +34,9 @@ Bericht mit Messwerten, Galerie und Testplan: `docs/final-graphics-audit/`.
 
 ## Prüfungen
 Ausgangslage auf `78fc5a3`: Typecheck, 1.293 Tests, Build, Smoke mit Firefight und Perf, Lichtbudget → bestanden.
-Endstand: Typecheck, 1.318 Tests, Build, Layoutvergleich, Lichtbudget, Smoke mit Firefight und Perf, Lecktest, Diagnose, Menüdurchlauf → bestanden. Soak 25 von 26, der eine Fehlschlag ist auf `78fc5a3` identisch.
+Endstand: Typecheck, 1.319 Tests, Build, Layoutvergleich, Lichtbudget, Smoke mit Firefight und Perf, Lecktest, Diagnose, Menüdurchlauf → bestanden. Soak 25 von 26, der eine Fehlschlag ist auf `78fc5a3` identisch.
 
-Nach der Integration scheiterte der Testlauf auf GitHub an drei Zeitgrenzen (langsamer Rechner, dazu die Kosten der Trennung). `separate.ts` ist seitdem rund dreimal so schnell, Einzelheiten im Bericht §11.
+Nach der Integration scheiterte der Testlauf auf GitHub an drei Zeitgrenzen (langsamer Rechner, dazu die Kosten der Trennung). `separate.ts` ist seitdem rund dreimal so schnell, Einzelheiten im Bericht §11. Auch das Licht-Bake ist schneller (`bakeRays.ts`, `bake.ts`), bei bitgleichen Farben.
 
 ## Offen
 Priorisierte Liste im Bericht §12. An erster Stelle steht der Test auf einer echten Quest 3.

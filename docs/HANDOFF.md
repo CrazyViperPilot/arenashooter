@@ -52,7 +52,7 @@ npm run dev                         # https dev server with --host (open on the 
 
 ## 3. Current state (verified 2026-12-23 on `claude/fervent-carson-yvwbxl` at `52701e5` with package 10, based on `main` at `0ea018b`)
 
-- Package 12 (final graphics audit, `claude/loving-mayer-c9uk8b`, 2026-12-23, based on `78fc5a3`): typecheck and build pass, 1,318 unit tests pass (17 gated skipped), smoke with firefight and perf, lighting budget, layout comparison, leak test over 24 switches and balance sweep pass. Soak: 25 of 26 runs clean, the one left (district seed 1, 4.52 s) is the same on `main`.
+- Package 12 (final graphics audit, `claude/loving-mayer-c9uk8b`, 2026-12-23, based on `78fc5a3`): typecheck and build pass, 1,319 unit tests pass (17 gated skipped), smoke with firefight and perf, lighting budget, layout comparison, leak test over 24 switches and balance sweep pass. Soak: 25 of 26 runs clean, the one left (district seed 1, 4.52 s) is the same on `main`.
 - Audio with 7 Nightmare bots: median 19–20 and peak 26 of 30 voices, true peak −0.8 dBTP, sound bank 14.1 MB. `node scripts/audio-lifecycle.mjs` passes.
 - `npm run smoke` passes (3 bots, 90 s per arena): draw calls peak 26 / 25 / 26 / 26 / 27 / 29 / 27 (on foundry / reactor / spire / temple / district / archive / caravan), shader programs constant 22, no geometry / texture growth, no console or page errors.
 - `npm run test:lighting` passes (35 loads, **10** Nightmare bots, all presets): 32 / 33 / 35 / 32 / 36 / 37 / 37 draw calls, 72,898 / 76,572 / 59,990 / 74,892 / 73,152 / 73,556 / 71,645 triangles in Balanced and Quality (52,094 / 53,882 / 50,090 / 55,232 / 51,344 / 53,577 / 40,410 in Performance), texture payload up to 33.4 MB, no growth on reload.

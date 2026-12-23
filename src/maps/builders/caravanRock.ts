@@ -1,5 +1,5 @@
 // Canyon of the LAST CARAVAN: sand with long shadows, ledges, walls, free-standing rocks, and the crown of the cliffs out of reach.
-import { OUT, PARTS, WALL_E, WALL_N } from '../caravan';
+import { ENGINE, OUT, PARTS, WALL_E, WALL_N } from '../caravan';
 import { add, clamp, cross, facesOf, hash, mix, mul, noise, scale, smooth, unit, type PrimFace, type Skin, type SurfaceStyle } from './caravanSkin';
 import type { Point } from './steelwork';
 
@@ -15,8 +15,12 @@ export function rockTint(p: Point, bed: number, out: number): Point {
   const hard = BEDS[(bed >> 1) % BEDS.length]!;
   const base = bed % 2 ? mix(SOFT, scale(hard, 0.9), smooth(0.35, 0.8, out)) : scale(hard, 0.72 + 0.34 * out);
   // The damp patch of the texture is darker than the dry one.
-  const dust = p[1] < 1 ? smooth(0.9, 0, p[1]) * 0.6 : 0;
-  return scale(mix(scale(base, stain), scale(SAND, 0.8), dust), 1.42);
+  const dust = smooth(1.5, 0, p[1]) * 0.7;
+  const tint = scale(mix(scale(base, stain), scale(SAND, 0.8), dust), 1.42);
+  if (p[0] < 20 || p[1] < 7) return tint;
+  // Ash and scorched rock around the engine, in ragged rays; the pale shroud stands out against it.
+  const y = p[1] - ENGINE.y, z = p[2] - ENGINE.z, ray = 2.2 * noise(Math.atan2(y, z) * 2.4 + 9, 4, 7);
+  return mix(tint, [0.34, 0.5, 0.8], 0.88 * smooth(ENGINE.r + 3 + ray, ENGINE.r + 0.6 + ray, Math.hypot(y, z)));
 }
 const topTint = (p: Point, cell: number): Point => {
   const n = noise(p[0] * 0.45, 3, p[2] * 0.45), fine = noise(p[0] * 1.3, 8, p[2] * 1.3);

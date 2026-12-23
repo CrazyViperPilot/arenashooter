@@ -305,11 +305,11 @@ function spineParts(f: Frame): void {
 
 /** The torn main engine: bell with split petals, turbine vanes, pulsing core. It hangs over the ledge and looks west. */
 function engine(w: Frame): void {
-  const { x, y, z, r } = ENGINE, n = w.fine ? 24 : 12, X = x + 0.35;
-  // Profile along x, from the lip inwards; the mouth faces -x.
-  w.lathe('x', [X, y, z], n, [[2.6, r - 0.25, 'hullSmoke'], [0.9, r - 0.15, 'hullWhite'], [0.2, r, 'graphitePale'], [0, r - 0.12, 'graphite'], [0.25, r - 0.45, 'rust'], [1.1, r - 1.15, 'graphiteDeep'], [1.5, r - 1.3]]);
+  const { x, y, z, r } = ENGINE, n = w.fine ? 24 : 12, X = x + 0.35, D = 0.9;
+  // Profile along x, from the throat over the lip and back outside; the mouth faces -x. The rock starts behind the throat.
+  w.lathe('x', [X, y, z], n, [[D, r - 1.3, 'graphite'], [0.62, r - 1.1, 'graphitePale'], [0.16, r - 0.4, 'graphite'], [0, r - 0.12, 'graphitePale'], [0.2, r, 'hullWhite'], [0.9, r - 0.15, 'hullSmoke'], [2.6, r - 0.25]]);
   // Core: hot centre, violet plasma, dark ring.
-  const g = new Frame((m, t, p, v, uv) => w.emit(m, t, p.map(([a, b, c]) => w.at(X + 1.5 - c, y + b, z + a)), v, uv), [0, 0, 0], 0, w.fine);
+  const g = new Frame((m, t, p, v, uv) => w.emit(m, t, p.map(([a, b, c]) => w.at(X + D - c, y + b, z + a)), v, uv), [0, 0, 0], 0, w.fine);
   const N = w.fine ? 24 : 12;
   for (let i = 0; i < N; i++) {
     const a = (i * 2 * Math.PI) / N, b = ((i + 1) * 2 * Math.PI) / N, p = (k: number, t: number, c = 0): Point => [k * Math.cos(t), k * Math.sin(t), c];
@@ -330,9 +330,21 @@ function engine(w: Frame): void {
     if (i === 4 || i === 6) continue;
     const a = ((i + 0.08) * 2 * Math.PI) / count, b = ((i + 0.9) * 2 * Math.PI) / count, open = 0.25 + 0.75 * hash(i, 31), l = 0.7 + 0.8 * hash(i, 37);
     const p = (t: number, k: number, c: number): Point => [k * Math.cos(t), k * Math.sin(t), c];
-    const m: Finish = i % 3 === 0 ? 'hullSmoke' : 'hullWhite', c0 = 1.5;
+    const m: Finish = i % 3 === 0 ? 'hullSmoke' : 'hullWhite', c0 = D;
     sheet(g, m, [p(a, r + 0.02, c0 - 0.2), p(b, r + 0.02, c0 - 0.2), p(b, r + open * 0.5, c0 + l * 0.55), p(a, r + open * 0.4, c0 + l * 0.6)]);
     sheet(g, m, [p(a, r + open * 0.4, c0 + l * 0.6), p(b, r + open * 0.5, c0 + l * 0.55), p(b - 0.12, r + open, c0 + l), p(a + 0.2, r + open * 0.8, c0 + l * 0.9)], [0.7, 0.7, 0.4, 0.4]);
+  }
+  // The crater: slabs of the cliff, pushed up and outwards by the impact.
+  const slabs = w.fine ? 15 : 8;
+  for (let i = 0; i < slabs; i++) {
+    const a = ((i + 0.5 * hash(i, 41)) * 2 * Math.PI) / slabs, wide = 0.2 + 0.14 * hash(i, 42), out = 1.7 + 1.2 * hash(i, 43), up = 0.5 + 0.7 * hash(i, 44);
+    if (y + (r + out) * Math.sin(a) < 7.6) continue; // above the heads on the ledge
+    const p = (t: number, k: number, c: number): Point => [k * Math.cos(t), k * Math.sin(t), c], back = -1.5;
+    const A = p(a - wide * 0.8, r - 0.05, up), B = p(a + wide * 0.7, r - 0.05, up * 0.8), C = p(a + wide * 0.5, r + out, back), E = p(a - wide * 0.6, r + out * 0.9, back);
+    const lit: Point = [1.1, 1.9, 2.3], dark: Point = [0.5, 0.7, 0.9];
+    g.emit('wall', dark, [E, C, B, A], [dark, dark, lit, lit]);
+    for (const [q, s] of [[E, A], [B, C]] as const) g.emit('wall', dark, [q, s, [s[0], s[1], back], [q[0], q[1], back]], [lit, dark, dark, dark]);
+    g.emit('wall', dark, [A, B, [B[0], B[1], back], [A[0], A[1], back]], [lit, lit, dark, dark]);
   }
   // Struts into the rock, feed lines.
   for (const [a, k] of [[0.9, 1], [2.2, 1.1], [4, 0.9], [5.4, 1]] as const) cord(g, 'graphitePale', [(r - 0.1) * Math.cos(a), (r - 0.1) * Math.sin(a), 0.6], [(r + 1.7 * k) * Math.cos(a), (r + 1.7 * k) * Math.sin(a), -0.9], 0.16, w.fine ? 6 : 4);

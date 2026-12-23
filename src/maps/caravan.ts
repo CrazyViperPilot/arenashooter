@@ -299,13 +299,14 @@ const ION = 0xa65cff, AMBER = 0xffa552;
 const lights: BakeLight[] = [
   ...jumpPads.map(({ pos: [x, y, z] }): BakeLight => ({ pos: [x, y + 0.7, z], color: ION, intensity: 1.5, range: 4.2 })),
   { pos: [ENGINE.x - 2.4, ENGINE.y, ENGINE.z], color: ION, intensity: 3, range: 11 }, // the core on the rock around it
+  ...[0.1, 1.3, 2.5, 3.6, 4.7, 5.7].map((a): BakeLight => ({ pos: [ENGINE.x + 0.2, ENGINE.y + Math.sin(a) * (ENGINE.r + 1.6), ENGINE.z + Math.cos(a) * (ENGINE.r + 1.6)], color: ION, intensity: 3.4, range: 5.5 })),
   { pos: [17, 7.6, 3.2], color: ION, intensity: 1.1, range: 6 },
   // Bow: amber lamps in the hold and on the deck. Stern: violet coils below, amber above.
-  ...[-12.6, -10, -5.25].map((x): BakeLight => ({ pos: [x, 3.2, -4.5], color: AMBER, intensity: 1.7, range: 5.5 })),
+  ...[-12.6, -10, -5.25].map((x): BakeLight => ({ pos: [x, 3.2, -4.5], color: AMBER, intensity: 2.2, range: 6.5 })),
   ...[10, 5.25].map((x): BakeLight => ({ pos: [x, 2, 5.6], color: ION, intensity: 1.5, range: 4.6 })),
   { pos: [12.3, 1.2, 4.9], color: ION, intensity: 1.4, range: 4.2 },
-  { pos: [7.6, 3.2, 4.4], color: AMBER, intensity: 1.4, range: 5.5 },
-  ...[-10.9, -5.5, 10.9, 5.5].map((x): BakeLight => ({ pos: [x, 7, x < 0 ? -3.2 : 3.2], color: AMBER, intensity: 1.6, range: 5.5 })),
+  { pos: [7.6, 3.2, 4.4], color: AMBER, intensity: 2, range: 6.5 },
+  ...[-10.9, -5.5, 10.9, 5.5].map((x): BakeLight => ({ pos: [x, 7, x < 0 ? -3.2 : 3.2], color: AMBER, intensity: 2.6, range: 7 })),
   // Market, water tower, stalls, lamp posts.
   ...pair([T.x, 3.3, T.z]).map((pos): BakeLight => ({ pos, color: AMBER, intensity: 1.7, range: 6 })),
   ...STALLS.flatMap(([x, z]) => pair([x, 2.2, z])).map((pos): BakeLight => ({ pos, color: AMBER, intensity: 1.2, range: 3.8 })),

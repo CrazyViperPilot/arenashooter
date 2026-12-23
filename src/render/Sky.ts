@@ -1,6 +1,7 @@
-// Sky dome (ARCHITECTURE §9.1): one inside-out sphere, gradient + hash-based stars + a soft nebula band, drawn first with
-// no depth write. The vertex shader ignores camera translation and pushes the sphere to the far plane, so the dome follows
-// the head without any per-frame work and works for both XR eye cameras.
+// Sky dome (ARCHITECTURE §9.1): one inside-out sphere, gradient + hash-based stars + a soft nebula band. The vertex shader ignores
+// camera translation and pushes the sphere to the far plane, so the dome follows the head without any per-frame work and works for
+// both XR eye cameras. It is drawn after every solid surface: its shader is the most expensive of the scene, and the depth test
+// then rejects all of it that lies behind walls. Nothing opaque without depth may be drawn before it (SKY_ORDER).
 import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
 import type { Vec3T } from '../core/types';
 import { LEVEL_TIME } from './materials';
@@ -204,6 +205,9 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** Behind all solid meshes (0..100), before the laser dot (1000), the one opaque mesh that ignores depth. Transparent ones come later anyway. */
+export const SKY_ORDER = 900;
+
 export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T }
 
 export class Sky {
@@ -231,12 +235,11 @@ export class Sky {
       },
       side: BackSide,
       depthWrite: false,
-      depthTest: false,
       fog: false,
     });
     this.mesh = new Mesh(this.geometry, this.material);
     this.mesh.name = 'sky';
-    this.mesh.renderOrder = -1000;
+    this.mesh.renderOrder = SKY_ORDER;
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
     this.mesh.visible = false;

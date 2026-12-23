@@ -2,18 +2,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PlaneGeometry, Vector3 } from 'three';
 import { DEFAULT_SETTINGS, defaultSettings, type Settings } from '../../src/config/settings';
 import { createInputActions } from '../../src/input/InputActions';
-import { MAPS } from '../../src/maps/registry';
 import { UiManager, type UiSpace } from '../../src/ui/UiManager';
 import { CALIBRATE_SECONDS, RESET_CONFIRM_SECONDS, SETTINGS_ROWS, SETTINGS_TABS, settingsLayout, SettingsMenu } from '../../src/ui/SettingsMenu';
-import { stepperHalves } from '../../src/ui/widgets';
-import { blurbLines, cardBlurb, CARD_BLURB_LINES, CARD_BLURB_PX, CARD_BLURB_Y, CARD_PAD, CARD_TEXT_X, CARD_THUMB, mainMenuLayout } from '../../src/ui/MainMenu';
+import { MENU } from '../../src/ui/menu/kit';
+import { documentStub } from './canvasStub';
 
-const ctxStub = new Proxy({}, {
-  get: (_t, k) => (k === 'measureText' ? (s: string) => ({ width: s.length * 12 }) : () => undefined),
-  set: () => true,
-});
 beforeAll(() => {
-  vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => ctxStub }) });
+  vi.stubGlobal('document', documentStub);
 });
 afterAll(() => {
   vi.unstubAllGlobals();
@@ -37,7 +32,7 @@ function rig() {
   const click = (id: string): void => {
     // `reset` / tab buttons are fixed rects; slots come from the layout of the current tab.
     const l = settingsLayout(menu.currentTab);
-    const w = [...l.tabs, ...l.slots.flatMap((s) => [s.rect, stepperHalves(s.rect).left, stepperHalves(s.rect).right]), l.back, l.reset].find((x) => x.id === id)!;
+    const w = [...l.tabs, ...l.slots.flatMap((s) => [s.control, ...s.cells.map((c) => c.widget)]), l.back, l.reset].find((x) => x.id === id)!;
     const panel = menu.panel;
     const g = panel.mesh.geometry as PlaneGeometry;
     const px = w.x + w.w / 2, py = w.y + w.h / 2;
@@ -53,23 +48,24 @@ function rig() {
 }
 
 describe('settings menu (T5.3)', () => {
-  it('every tab fits: reset button inside the panel, <= 10 rows, 4 tabs', () => {
-    expect(SETTINGS_TABS).toHaveLength(4);
+  it('every tab fits: reset button inside the panel, <= 8 rows, 6 tabs', () => {
+    expect(SETTINGS_TABS).toHaveLength(6);
     for (const tab of SETTINGS_TABS) {
       const l = settingsLayout(tab);
-      expect(l.slots.length).toBeLessThanOrEqual(10);
-      expect(l.reset.x + l.reset.w).toBeLessThanOrEqual(1024);
-      expect(l.reset.y + l.reset.h).toBeLessThanOrEqual(768);
+      expect(l.slots.length).toBeLessThanOrEqual(8);
+      expect(l.reset.x + l.reset.w).toBeLessThanOrEqual(MENU.w);
+      expect(l.reset.y + l.reset.h).toBeLessThanOrEqual(MENU.h);
       expect(l.reset.x).toBeGreaterThanOrEqual(l.back.x + l.back.w); // no overlap with BACK
       expect(l.reset.w).toBeGreaterThanOrEqual(64);
     }
-    expect(SETTINGS_ROWS.graphics.some((r) => r.kind === 'choice' && r.key === 'botPalette')).toBe(true);
+    expect(SETTINGS_ROWS.access.some((r) => r.kind === 'choice' && r.key === 'botPalette')).toBe(true);
   });
 
   it('reset to defaults needs a second click inside the window and restores every field', () => {
     const { menu, out, frame, click } = rig();
-    click('s:seated');
-    click('s:vignette:inc');
+    click('tab:comfort');
+    click('s:seated:true');
+    click('s:vignette:high');
     expect(out.at(-1)!.seated).toBe(true);
     const n = out.length;
     click('reset');
@@ -85,18 +81,20 @@ describe('settings menu (T5.3)', () => {
 
   it('turning seated mode off returns to the real height', () => {
     const { out, click } = rig();
-    click('s:seated');
+    click('tab:comfort');
+    click('s:seated:true');
     expect(out.at(-1)!.seated).toBe(true);
     click('s:heightOffset'); // slider press: any value
     const withOffset = { ...out.at(-1)! };
     expect(withOffset.seated).toBe(true);
-    click('s:seated');
+    click('s:seated:false');
     expect(out.at(-1)!.seated).toBe(false);
     expect(out.at(-1)!.heightOffset).toBe(0);
   });
 
   it('calibration averages the head height over the countdown and is cancelled by a tab change', () => {
     const { menu, out, frame, click, a } = rig();
+    menu.setTab('comfort');
     menu.setHeadHeight(1.2);
     click('a:calibrate');
     expect(menu.calibrating).toBe(true);
@@ -119,36 +117,48 @@ describe('settings menu (T5.3)', () => {
     expect(out).toHaveLength(n);
   });
 
-  it('bot colour option cycles standard <-> colorblind', () => {
-    const { menu, out, click } = rig();
-    menu.setTab('graphics');
-    click('s:botPalette:inc');
-    expect(out.at(-1)!.botPalette).toBe('colorblind');
-    click('s:botPalette:inc');
-    expect(out.at(-1)!.botPalette).toBe('standard');
+  it('every choice of every group can be selected directly', () => {
+    for (const tab of SETTINGS_TABS) {
+      for (const slot of settingsLayout(tab).slots) {
+        if (slot.row.kind !== 'choice' && slot.row.kind !== 'toggle') continue;
+        const { menu, out, click } = rig();
+        menu.setTab(tab);
+        const key = slot.row.key;
+        // the current value last, so every click changes something
+        const now = menu.getSettings()[key], cells = [...slot.cells].sort((a, b) => Number(a.value === now) - Number(b.value === now));
+        for (const c of cells) {
+          click(c.widget.id);
+          expect(out.at(-1)![key], c.widget.id).toBe(c.value);
+        }
+      }
+    }
   });
 
-  it('jump button option in controls cycles primary -> offhandTrigger -> dominantGrip -> primary', () => {
-    const { menu, out, click } = rig();
-    menu.setTab('controls');
-    click('s:jumpButton:inc');
-    expect(out.at(-1)!.jumpButton).toBe('offhandTrigger');
-    click('s:jumpButton:inc');
-    expect(out.at(-1)!.jumpButton).toBe('dominantGrip');
-    click('s:jumpButton:inc');
-    expect(out.at(-1)!.jumpButton).toBe('primary');
-    click('s:jumpButton:dec');
-    expect(out.at(-1)!.jumpButton).toBe('dominantGrip');
+  it('jump button names follow the weapon hand', () => {
+    const row = SETTINGS_ROWS.controls.find((r) => r.kind === 'choice' && r.key === 'jumpButton')!;
+    const text = (hand: Settings['dominantHand']): string[] => (row.kind === 'choice' ? row.options.map((o) => row.format!(o.value, { ...DEFAULT_SETTINGS, dominantHand: hand })) : []);
+    expect(text('right')).toEqual(['A button', 'Left trigger', 'Right grip']);
+    expect(text('left')).toEqual(['X button', 'Right trigger', 'Left grip']);
   });
 
-  it('move direction option in comfort cycles stick -> head -> headFixed -> stick', () => {
-    const { out, click } = rig();
-    click('s:moveDirection:inc');
-    expect(out.at(-1)!.moveDirection).toBe('head');
-    click('s:moveDirection:inc');
-    expect(out.at(-1)!.moveDirection).toBe('headFixed');
-    click('s:moveDirection:inc');
-    expect(out.at(-1)!.moveDirection).toBe('stick');
+  it('a stored reticle beam shows as on, and stays until something else is chosen', () => {
+    const { menu, out, click } = rig();
+    menu.setSettings({ ...DEFAULT_SETTINGS, reticle: 'dotBeam' });
+    menu.setTab('gameplay');
+    click('s:reticle:dot');
+    expect(out).toHaveLength(0);
+    click('s:reticle:off');
+    expect(out.at(-1)!.reticle).toBe('off');
+  });
+
+  it('arrow keys move a slider by one step and stop at its ends', () => {
+    const { menu, out } = rig();
+    menu.setTab('audio');
+    expect(menu.onAdjust('s:masterVolume', -1)).toBe(true);
+    expect(out.at(-1)!.masterVolume).toBeCloseTo(DEFAULT_SETTINGS.masterVolume - 0.05);
+    for (let i = 0; i < 40; i++) menu.onAdjust('s:masterVolume', 1);
+    expect(out.at(-1)!.masterVolume).toBe(1);
+    expect(menu.onAdjust('tab:audio', 1)).toBe(false);
   });
 });
 
@@ -160,42 +170,5 @@ describe('turn speed row', () => {
     expect(on({ turnMode: 'snap', moveDirection: 'headFixed' })).toBe(false);
     expect(on({ turnMode: 'smooth', moveDirection: 'stick' })).toBe(true);
     expect(on({ turnMode: 'snap', moveDirection: 'head' })).toBe(true);
-  });
-});
-
-describe('lobby map cards', () => {
-  const measure = (t: string): number => t.length * 10.5; // ~ 20 px bold sans
-
-  it('cards stay clear of the first stepper row and the blurb block fits inside the card', () => {
-    for (const l of [mainMenuLayout(false), mainMenuLayout(true), mainMenuLayout(true, 1)]) for (const c of l.cards) {
-      expect(c.y + c.h).toBeLessThanOrEqual(l.rows[0]!.rect.y - 4);
-      expect(CARD_BLURB_Y + CARD_BLURB_PX / 2 + 4).toBeLessThanOrEqual(c.h);
-      expect(CARD_THUMB + 2 * 8).toBeLessThanOrEqual(c.h);
-    }
-  });
-
-  it('keeps all six cards wide enough for arena names of 24 px or more', () => {
-    for (const page of [0, 1]) for (const c of mainMenuLayout(true, page).cards) {
-      expect(MAPS[c.mapId].name.length * 24 * 0.68).toBeLessThanOrEqual(c.w - CARD_TEXT_X - CARD_PAD); // ~ bold sans capitals
-    }
-  });
-
-  it('every arena description is shortened at a clause, fits in the lines and keeps a full stop', () => {
-    for (const c of [...mainMenuLayout(false).cards, ...mainMenuLayout(true, 1).cards]) {
-      const lines = cardBlurb(measure, c.mapId, c.w - CARD_TEXT_X - CARD_PAD);
-      expect(lines.length).toBeGreaterThan(0);
-      expect(lines.length).toBeLessThanOrEqual(CARD_BLURB_LINES);
-      for (const ln of lines) expect(measure(ln)).toBeLessThanOrEqual(c.w - CARD_TEXT_X - CARD_PAD);
-      expect(lines.at(-1)!.endsWith('.')).toBe(true);
-      expect(lines.join(' ').endsWith('...')).toBe(false);
-    }
-  });
-
-  it('blurbLines: short text untouched, unbreakable overflow gets an ellipsis', () => {
-    expect(blurbLines(measure, 'Small arena.', 300, 3)).toEqual(['Small arena.']);
-    const l = blurbLines(measure, 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen', 150, 2);
-    expect(l.length).toBeLessThanOrEqual(2);
-    expect(l.at(-1)!.endsWith('...')).toBe(true);
-    expect(measure(l.at(-1)!)).toBeLessThanOrEqual(150);
   });
 });

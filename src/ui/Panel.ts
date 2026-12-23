@@ -19,9 +19,35 @@ export class RedrawGate {
     this.since = 0;
     return true;
   }
+  /** Allow a redraw at once. */
+  reset(): void {
+    this.since = 1e9;
+  }
 }
 
-export interface PanelOptions { widthPx: number; heightPx: number; widthM: number; maxHz?: number; transparent?: boolean; mipmaps?: boolean }
+/** Canvas and texture of a panel. Screens of which only one is ever shown (the menus) share one surface. */
+export interface PanelSurface { readonly canvas: HTMLCanvasElement; readonly ctx: CanvasRenderingContext2D; readonly texture: CanvasTexture }
+
+export function createPanelSurface(widthPx: number, heightPx: number, mipmaps = false): PanelSurface {
+  const canvas = document.createElement('canvas');
+  canvas.width = widthPx;
+  canvas.height = heightPx;
+  const ctx = canvas.getContext('2d');
+  if (ctx === null) throw new Error('2D canvas context unavailable');
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.generateMipmaps = mipmaps;
+  texture.minFilter = mipmaps ? LinearMipmapLinearFilter : LinearFilter;
+  texture.magFilter = LinearFilter;
+  return { canvas, ctx, texture };
+}
+
+export interface PanelOptions {
+  widthPx: number; heightPx: number; widthM: number; maxHz?: number; transparent?: boolean; mipmaps?: boolean;
+  /** Draw on this shared surface instead of an own one (same size in px; its owner disposes it). */
+  surface?: PanelSurface;
+}
 
 export abstract class Panel {
   readonly mesh: Mesh;
@@ -29,6 +55,7 @@ export abstract class Panel {
   protected widgets: Widget[] = [];
   protected hovered: string | null = null;
   protected pressed: string | null = null;
+  protected focused: string | null = null;
   readonly widthPx: number;
   readonly heightPx: number;
   protected readonly canvas: HTMLCanvasElement;
@@ -36,27 +63,19 @@ export abstract class Panel {
   protected readonly material: MeshBasicMaterial;
   private readonly geometry: PlaneGeometry;
   private readonly gate: RedrawGate;
+  private readonly ownsSurface: boolean;
   private dirty = true;
   private readonly px = { x: 0, y: 0 };
 
   constructor(opts: PanelOptions) {
     this.widthPx = opts.widthPx;
     this.heightPx = opts.heightPx;
-    const canvas = document.createElement('canvas');
-    canvas.width = opts.widthPx;
-    canvas.height = opts.heightPx;
-    this.canvas = canvas;
-    const ctx = canvas.getContext('2d');
-    if (ctx === null) throw new Error('2D canvas context unavailable');
-    this.ctx = ctx;
+    const surface = opts.surface ?? createPanelSurface(opts.widthPx, opts.heightPx, opts.mipmaps ?? false);
+    this.ownsSurface = opts.surface === undefined;
+    this.canvas = surface.canvas;
+    this.ctx = surface.ctx;
+    this.texture = surface.texture;
     this.gate = new RedrawGate(opts.maxHz ?? 10);
-    this.texture = new CanvasTexture(canvas);
-    this.texture.colorSpace = SRGBColorSpace;
-    this.texture.anisotropy = 4;
-    const mips = opts.mipmaps ?? false;
-    this.texture.generateMipmaps = mips;
-    this.texture.minFilter = mips ? LinearMipmapLinearFilter : LinearFilter;
-    this.texture.magFilter = LinearFilter;
     this.material = new MeshBasicMaterial({
       map: this.texture, toneMapped: false, transparent: opts.transparent ?? true, depthWrite: false,
     });
@@ -67,6 +86,26 @@ export abstract class Panel {
 
   markDirty(): void {
     this.dirty = true;
+  }
+
+  /** Redraw on the next update whatever the rate limit says (the panel was just shown, or its shared surface held another one). */
+  refresh(): void {
+    this.dirty = true;
+    this.gate.reset();
+  }
+
+  setOpacity(v: number): void {
+    this.material.opacity = v;
+  }
+
+  /** False where the canvas is left empty: the pointer then passes through the panel (canvas px). */
+  catches(_px: number, _py: number): boolean {
+    return true;
+  }
+
+  /** Widgets of the current layout (keyboard focus, checks). */
+  get widgetList(): readonly Widget[] {
+    return this.widgets;
   }
 
   /** Head-locked desktop panels ignore the scene depth; world-space panels keep it. */
@@ -93,6 +132,17 @@ export abstract class Panel {
     return hitWidget(this.widgets, this.px.x, this.px.y);
   }
 
+  /** Keyboard focus moved to a widget (null = none). */
+  setFocus(id: string | null): void {
+    if (id === this.focused) return;
+    this.focused = id;
+    this.markDirty();
+  }
+
+  get focus(): string | null {
+    return this.focused;
+  }
+
   /** Default: hover/press highlight bookkeeping + markDirty. */
   onPointer(e: PointerEvent3D): void {
     if (e.type === 'leave') {
@@ -112,6 +162,6 @@ export abstract class Panel {
     this.mesh.removeFromParent();
     this.geometry.dispose();
     this.material.dispose();
-    this.texture.dispose();
+    if (this.ownsSurface) this.texture.dispose();
   }
 }

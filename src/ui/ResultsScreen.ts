@@ -1,11 +1,15 @@
-// Results screen (menu-style panel, §6.7 menu placement): outcome, winner, final table, Rematch / Menu buttons.
+// Results screen (docs/menu-lobby): the outcome as a stage across the top, how the match was decided, the final table and the
+// player's own summary, Rematch / Lobby. Victory fills its blade, defeat only edges it, a draw sets two equal halves side by
+// side, so the result reads without colour as well.
 import { drawIcon, type IconId } from './hud/icons';
+import { ordinal } from './hud/model';
 import { blade, bladePath } from './hud/shapes';
 import { createHudStyle, HUD_COLORS, LEAN, rgba, type HudStyle } from './hud/tokens';
 import { drawText, fitText, textWidth } from './hud/type';
-import { Panel, type PointerEvent3D, type Widget } from './Panel';
-import type { WidgetState } from './widgets';
-import { buildScoreRows, copyRows, drawScoreFrame, drawScoreTable, rowHeight, rowsEqual, SCORE_SIZE, type ScoreActor, type ScoreRow } from './Scoreboard';
+import { body, button, caption, label, MENU, menuFrame, MenuScreen, PAD } from './menu/kit';
+import type { PanelSurface } from './Panel';
+import { buildScoreRows, copyRows, drawScoreTable, rowHeight, rowsEqual, type ScoreActor, type ScoreRow } from './Scoreboard';
+import type { Widget } from './widgets';
 
 export function resultsBanner(winnerName: string, winnerIsPlayer: boolean, draw: boolean): string {
   return draw ? 'DRAW' : winnerIsPlayer ? 'VICTORY' : `${winnerName} WINS`;
@@ -18,16 +22,36 @@ export function outcomeOf(hasPlayer: boolean, winnerIsPlayer: boolean, draw: boo
   return draw ? 'draw' : winnerIsPlayer ? 'victory' : hasPlayer ? 'defeat' : 'over';
 }
 
-const TABLE_TOP = 142;
-const BUTTON = { w: 380, h: 82, bottom: 30 } as const;
-/** Table head above and buttons below the rows. */
-const FRAME_REST = TABLE_TOP + 34 + BUTTON.h + BUTTON.bottom + 26;
+/** One sentence on what ended the match. */
+export function decisionText(draw: boolean, overtime: boolean, winnerFrags: number, fragLimit: number): string {
+  if (draw) return 'Still level after two minutes of overtime.';
+  if (overtime) return 'Decided by the next frag in overtime.';
+  return fragLimit > 0 && winnerFrags >= fragLimit ? `Frag limit of ${fragLimit} reached.` : 'Time is up.';
+}
 
-/** The frame is only as tall as `n` players need and stays centred; the buttons follow its lower edge (canvas px). */
+/** "3 behind KERF": the distance to the winner, or from the winner to the next one. */
+export function gapLine(rows: readonly ScoreRow[], n: number, me: ScoreRow): string {
+  const other = me === rows[0] ? rows[1] : rows[0];
+  if (n < 2 || other === undefined) return '';
+  const gap = me.frags - other.frags;
+  return gap === 0 ? `Level with ${other.name}` : gap > 0 ? `${gap} ahead of ${other.name}` : `${-gap} behind ${other.name}`;
+}
+
+/** Top of the table and the space for the summary next to it (canvas px, inside the frame). */
+export const RESULTS_TABLE_TOP = 176;
+const BUTTON = { w: 430, h: 92, bottom: 28 } as const;
+const HEAD_ROW = 34, SUMMARY_H = 392, SUMMARY_W = 350;
+const FRAME_REST = RESULTS_TABLE_TOP + BUTTON.h + BUTTON.bottom + 22;
+/** Presses are ignored this long after the table appears: the player was still firing a moment ago. */
+export const RESULTS_PRESS_DELAY = 0.7;
+
+/** The frame is only as tall as `n` players (and the summary) need and stays centred; the buttons follow its lower edge. */
 export function resultsFrame(n: number): { top: number; h: number; rowH: number; buttonY: number } {
-  const rowH = rowHeight(n, SCORE_SIZE.h - FRAME_REST), h = FRAME_REST + rowH * n, top = Math.round((SCORE_SIZE.h - h) / 2);
+  const rowH = rowHeight(n, MENU.h - FRAME_REST - HEAD_ROW), h = FRAME_REST + Math.max(SUMMARY_H, HEAD_ROW + rowH * n), top = Math.round((MENU.h - h) / 2);
   return { top, h, rowH, buttonY: top + h - BUTTON.h - BUTTON.bottom };
 }
+
+export interface MatchSummary { arena: string; opponents: string; decision: string; overtime: boolean }
 
 const LOOK: Readonly<Record<Outcome, { text: string; color: string; icon: IconId }>> = {
   victory: { text: 'VICTORY', color: HUD_COLORS.self, icon: 'lead' },
@@ -36,33 +60,29 @@ const LOOK: Readonly<Record<Outcome, { text: string; color: string; icon: IconId
   over: { text: 'MATCH OVER', color: HUD_COLORS.ink, icon: 'target' },
 };
 
-export class ResultsScreen extends Panel {
+export class ResultsScreen extends MenuScreen {
   onRematch: () => void = () => {};
   onMenu: () => void = () => {};
+  readonly pressDelay = RESULTS_PRESS_DELAY;
+  readonly focusStart = 'rematch';
   private outcome: Outcome = 'draw';
   private banner = '';
-  private subtitle = '';
+  private summary: MatchSummary = { arena: '', opponents: '', decision: '', overtime: false };
   private rows: ScoreRow[] = [];
   private shown: ScoreRow[] = [];
   private shownCount = 0;
   private readonly count = { n: 0 };
   private frame = resultsFrame(0);
 
-  constructor(private readonly style: HudStyle = createHudStyle()) {
-    const s = SCORE_SIZE;
-    // Transparent material with an almost opaque background: the program of the other HUD panels, no additional one.
-    super({ widthPx: s.w, heightPx: s.h, widthM: s.widthM * 1.25, maxHz: 20, transparent: true, mipmaps: true });
-    this.mesh.name = 'results';
+  constructor(private readonly style: HudStyle = createHudStyle(), surface?: PanelSurface) {
+    super({ name: 'results', surface });
     const { w, h } = BUTTON;
-    this.widgets = [
-      { id: 'rematch', x: s.w / 2 - w - 16, y: 0, w, h },
-      { id: 'menu', x: s.w / 2 + 16, y: 0, w, h },
-    ] satisfies Widget[];
+    this.widgets = [{ id: 'rematch', x: MENU.w / 2 - w - 12, y: 0, w, h }, { id: 'menu', x: MENU.w / 2 + 12, y: 0, w, h }] satisfies Widget[];
     this.layoutFrame();
   }
 
   /** Set final results once at match end. `winnerId` < 0 with draw = true for a draw. */
-  setResults(actors: readonly ScoreActor[], playerId: number, winnerId: number, draw: boolean, subtitle = ''): void {
+  setResults(actors: readonly ScoreActor[], playerId: number, winnerId: number, draw: boolean, summary: MatchSummary): void {
     const n = buildScoreRows(actors, playerId, this.rows, this.count);
     if (!rowsEqual(this.rows, n, this.shown, this.shownCount)) { copyRows(this.rows, n, this.shown); this.shownCount = n; }
     let wn = ''; let wp = false; let own = false;
@@ -73,7 +93,7 @@ export class ResultsScreen extends Panel {
     this.layoutFrame();
     this.outcome = outcomeOf(own, wp, draw);
     this.banner = resultsBanner(wn, wp, draw);
-    this.subtitle = subtitle;
+    this.summary = summary;
     this.markDirty();
   }
 
@@ -82,54 +102,101 @@ export class ResultsScreen extends Panel {
     for (const w of this.widgets) w.y = this.frame.buttonY;
   }
 
-  override onPointer(e: PointerEvent3D): void {
-    const wasPressed = this.pressed;
-    super.onPointer(e);
-    if (e.type === 'release' && wasPressed !== null && wasPressed === e.widget) {
-      if (wasPressed === 'rematch') this.onRematch();
-      else if (wasPressed === 'menu') this.onMenu();
-    }
+  override catches(_px: number, py: number): boolean {
+    return py >= this.frame.top && py <= this.frame.top + this.frame.h;
   }
 
-  private state(id: string): WidgetState {
-    return this.pressed === id ? 'press' : this.hovered === id ? 'hover' : 'normal';
+  onClick(widget: string): void {
+    if (widget === 'rematch') this.onRematch();
+    else if (widget === 'menu') this.onMenu();
   }
 
   protected draw(ctx: CanvasRenderingContext2D): void {
-    const W = SCORE_SIZE.w, look = LOOK[this.outcome];
+    const look = LOOK[this.outcome], { top, h, rowH } = this.frame;
+    menuFrame(ctx, 0, top, MENU.w, h, look.color);
     ctx.save();
-    ctx.translate(0, this.frame.top);
-    drawScoreFrame(ctx, this.style, 0.97, look.color, this.frame.h);
-    // outcome blade: victory filled, everything else only edged, so the result reads without colour as well
-    const cap = 62, tw = textWidth(look.text, cap, 0.17), bw = tw + 150, bh = 100, filled = this.outcome === 'victory';
-    if (filled) blade(ctx, 30, 24, bw, bh, look.color, { notch: 22 });
-    else {
-      bladePath(ctx, 30, 24, bw, bh, { notch: 22 });
-      ctx.fillStyle = rgba(look.color, 0.14);
-      ctx.fill();
-      blade(ctx, 30, 24, 10, bh, look.color);
-    }
-    const ink = filled ? HUD_COLORS.inkDark : look.color;
-    drawIcon(ctx, look.icon, 72, 48, 52, ink);
-    drawText(ctx, look.text, 142, 24 + bh - 19, cap, ink, { lean: LEAN, weight: 0.19, track: 0.17 });
-    const tx = 30 + bw + 48, room = W - tx - 70;
-    if (this.outcome === 'defeat' || this.outcome === 'over') drawText(ctx, fitText(this.banner, 28, room), tx, 68, 28, HUD_COLORS.ink, { lean: LEAN, weight: 0.17 });
-    if (this.subtitle !== '') drawText(ctx, fitText(this.subtitle, 17, room), tx - 8, 108, 17, HUD_COLORS.inkDim, { weight: 0.15 });
-    drawScoreTable(ctx, this.style, this.shown, this.shownCount, 34, TABLE_TOP, W - 60, this.frame.rowH);
+    ctx.translate(0, top);
+    this.drawStage(ctx);
+    const tableW = MENU.w - PAD * 2 - SUMMARY_W - 34;
+    drawScoreTable(ctx, this.style, this.shown, this.shownCount, PAD, RESULTS_TABLE_TOP, tableW, rowH);
+    this.drawSummary(ctx, MENU.w - PAD - SUMMARY_W, RESULTS_TABLE_TOP);
     ctx.restore();
     const [a, b] = this.widgets as [Widget, Widget];
-    this.drawAction(ctx, a, 'REMATCH', true);
-    this.drawAction(ctx, b, 'MENU', false);
+    button(ctx, a, { label: 'REMATCH', icon: 'restart', kind: 'primary', size: 30, center: true }, this.look('rematch'));
+    button(ctx, b, { label: 'LOBBY', icon: 'lobby', size: 30, center: true }, this.look('menu'));
   }
 
-  /** Blade button inside the widget's hit area; hover adds a bright foot line, press fills it. */
-  private drawAction(ctx: CanvasRenderingContext2D, w: Widget, label: string, primary: boolean): void {
-    const state = this.state(w.id), press = state === 'press', hover = state === 'hover';
-    const bw = w.w - LEAN * w.h, color = HUD_COLORS.self;
-    bladePath(ctx, w.x, w.y, bw, w.h, { notch: 18 });
-    ctx.fillStyle = press ? HUD_COLORS.ink : primary ? rgba(color, hover ? 1 : 0.85) : rgba('#8fa6c8', hover ? 0.42 : 0.2);
-    ctx.fill();
-    if (hover) blade(ctx, w.x, w.y + w.h - 7, bw, 7, HUD_COLORS.ink);
-    drawText(ctx, label, w.x + w.w / 2, w.y + w.h / 2 + 15, 30, press || primary ? HUD_COLORS.inkDark : HUD_COLORS.ink, { lean: LEAN, weight: 0.18, align: 'center' });
+  /** Outcome banner over the full width: rays in the outcome's colour, the word on its blade, the decision beside it. */
+  private drawStage(ctx: CanvasRenderingContext2D): void {
+    const look = LOOK[this.outcome], H = RESULTS_TABLE_TOP - 20, won = this.outcome === 'victory', W = MENU.w;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(W - 56, 0);
+    ctx.lineTo(W, 56);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.clip();
+    const rays = won ? 22 : this.outcome === 'defeat' ? 7 : 11;
+    for (let i = 0; i < rays; i++) blade(ctx, W - 60 - i * (won ? 48 : 96) - (i % 3) * 10, 0, won ? 26 - (i % 4) * 5 : 14, H, rgba(look.color, (won ? 0.26 : 0.13) * (1 - i / rays)), { lean: 0.6 });
+    ctx.fillStyle = rgba(look.color, won ? 0.1 : 0.06);
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = rgba(look.color, 0.7);
+    ctx.fillRect(0, H - 3, W, 3);
+    ctx.restore();
+
+    const cap = 76, tw = textWidth(look.text, cap, 0.15), bw = tw + 176, bh = 112, x = PAD, y = 22;
+    if (won) blade(ctx, x, y, bw, bh, look.color, { notch: 26 });
+    else {
+      bladePath(ctx, x, y, bw, bh, { notch: 26 });
+      ctx.fillStyle = rgba(HUD_COLORS.plate, 0.85);
+      ctx.fill();
+      ctx.fillStyle = rgba(look.color, 0.16);
+      ctx.fill();
+      blade(ctx, x, y, 12, bh, look.color);
+      // a draw is balanced: the same edge on both ends
+      if (this.outcome === 'draw') blade(ctx, x + bw - 12, y + 26, 12 - LEAN * 0, bh - 26, look.color);
+    }
+    const ink = won ? HUD_COLORS.inkDark : look.color;
+    drawIcon(ctx, look.icon, x + 46, y + 26, 60, ink);
+    drawText(ctx, look.text, x + 132, y + bh - 18, cap, ink, { lean: LEAN, weight: 0.2, track: 0.15 });
+
+    const tx = x + bw + 60, room = W - tx - 60, s = this.summary;
+    let ty = y + 34;
+    if (this.outcome === 'defeat' || this.outcome === 'over') {
+      drawText(ctx, fitText(this.banner, 28, room), tx, ty, 28, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
+      ty += 38;
+    } else if (this.outcome === 'draw') {
+      drawText(ctx, 'NO WINNER', tx, ty, 28, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
+      ty += 38;
+    } else {
+      drawText(ctx, 'THE ARENA IS YOURS', tx, ty, 28, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
+      ty += 38;
+    }
+    body(ctx, s.decision, tx - 8, ty, 17, room, s.overtime ? HUD_COLORS.warn : HUD_COLORS.ink, 1);
+    body(ctx, `${s.arena}, ${s.opponents}`, tx - 16, ty + 32, 16, room, HUD_COLORS.inkDim, 1);
+  }
+
+  /** The player's own match; without a player that of the first in the table. */
+  private drawSummary(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+    const C = HUD_COLORS, n = this.shownCount;
+    const r = this.shown.slice(0, n).find((v) => v.isPlayer) ?? this.shown[0];
+    if (n === 0 || r === undefined) return;
+    ctx.fillStyle = rgba('#8fa6c8', 0.08);
+    ctx.fillRect(x, y, SUMMARY_W, SUMMARY_H - 10);
+    blade(ctx, x, y, 90, 5, C.self, { lean: 0.9 });
+    caption(ctx, r.isPlayer ? 'YOUR MATCH' : r.name, x + 22, y + 38);
+    const rank = ordinal(r.rank), rw = drawText(ctx, rank, x + 24, y + 118, 60, C.ink, { lean: LEAN, weight: 0.2 });
+    drawText(ctx, `OF ${n}`, x + 24 + rw + 30, y + 118, 24, C.inkDim, { lean: LEAN, weight: 0.17 });
+    label(ctx, gapLine(this.shown, n, r), x + 22, y + 152, 16, SUMMARY_W - 40, C.inkDim, { weight: 0.155 });
+    const cells = [['FRAGS', String(r.frags)], ['DEATHS', String(r.deaths)], ['HIT RATE', `${r.accuracy}%`], ['DAMAGE', String(r.damage)]] as const;
+    cells.forEach(([name, value], i) => {
+      const cx = x + 22 + (i % 2) * 164, cy = y + 178 + Math.floor(i / 2) * 98;
+      ctx.fillStyle = rgba('#8fa6c8', 0.1);
+      ctx.fillRect(cx, cy, 150, 86);
+      drawText(ctx, value, cx + 14, cy + 44, 30, C.ink, { lean: LEAN, weight: 0.18 });
+      drawText(ctx, name, cx + 12, cy + 70, 15, C.inkDim, { weight: 0.15 });
+    });
   }
 }

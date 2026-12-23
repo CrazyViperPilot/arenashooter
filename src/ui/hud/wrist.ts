@@ -23,11 +23,6 @@ export class WristPanel extends Panel {
     this.mesh.name = 'hud.wrist';
   }
 
-  /** Material access for the look-to-expand brightness (Hud). */
-  setOpacity(o: number): void {
-    this.material.opacity = o;
-  }
-
   protected draw(ctx: CanvasRenderingContext2D): void {
     drawVitals(ctx, this.style, this.vitals, WRIST_VITALS, 'none');
     this.drawMatch(ctx);

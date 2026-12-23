@@ -8,22 +8,20 @@ import { MAPS } from '../../src/maps/registry';
 import { buildMinimap, minimapTransform, worldToMinimap } from '../../src/ui/minimap';
 import { createPointerHit, rayPanelHit, yawOfForward } from '../../src/ui/Pointer';
 import { angleBetweenYaws, stepClamped, stepOption, UiManager, type UiSoundId, type UiSpace } from '../../src/ui/UiManager';
+import { arenaSelectLayout } from '../../src/ui/ArenaSelect';
+import { mainMenuLayout, MainMenu, type MainMenuCallbacks } from '../../src/ui/MainMenu';
+import { matchRulesLayout } from '../../src/ui/MatchRules';
+import { buildStartConfig, knockbackScale, limitsText, opponentsText, RULE_KEYS, ruleOptions, ruleValue, setLimit, setRule, stepLimits, stepMatchRow } from '../../src/ui/MatchSetup';
+import { MENU, MIN_TARGET, sliderTrack } from '../../src/ui/menu/kit';
 import {
-  buildStartConfig, knockbackScale, mainMenuLayout, MainMenu, stepLimits, stepMatchRow, stepSettingsRow, type MenuRowKey,
-} from '../../src/ui/MainMenu';
-import {
-  calibratedHeightOffset, SETTINGS_ROWS, SETTINGS_TABS, setSetting, settingsLayout, SettingsMenu, stepSetting,
+  calibratedHeightOffset, SETTINGS_ROWS, SETTINGS_TABS, setSetting, settingsLayout, SettingsMenu, stepSetting, type SettingsTab,
 } from '../../src/ui/SettingsMenu';
-import { CONFIRM_SECONDS, pauseLayout, PauseMenu } from '../../src/ui/PauseMenu';
-import { stepperHalves, type Widget } from '../../src/ui/widgets';
+import { CONFIRM_SECONDS, PAUSE_FRAME, pauseLayout, PauseMenu } from '../../src/ui/PauseMenu';
+import type { Widget } from '../../src/ui/widgets';
+import { documentStub } from './canvasStub';
 
-// Panels need `document.createElement('canvas')`; a recording-free stub is enough for logic tests.
-const ctxStub = new Proxy({}, {
-  get: (_t, k) => (k === 'measureText' ? (s: string) => ({ width: s.length * 12 }) : () => undefined),
-  set: () => true,
-});
 beforeAll(() => {
-  vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => ctxStub }) });
+  vi.stubGlobal('document', documentStub);
 });
 afterAll(() => {
   vi.unstubAllGlobals();
@@ -206,15 +204,36 @@ describe('option stepping', () => {
     expect(stepMatchRow({ ...c, botCount: MAX_BOTS }, 'bots', 1, false).botCount).toBe(MAX_BOTS);
     expect(stepMatchRow({ ...c, difficulty: 'nightmare' }, 'difficulty', 1, false).difficulty).toBe('easy');
     expect(stepMatchRow({ ...c, moveSpeed: 'fast' }, 'speed', 1, false).moveSpeed).toBe('comfort');
-    expect(stepMatchRow(c, 'turn', 1, false)).toBe(c);
+    expect(stepMatchRow(c, 'knockback', 1, false)).toBe(c);
   });
 
-  it('comfort rows on the main menu return fresh validated settings', () => {
-    const s = DEFAULT_SETTINGS;
-    expect(stepSettingsRow(s, 'knockback', 1).knockback).toBe('full');
-    expect(stepSettingsRow(s, 'turn', 1).turnMode).toBe('smooth');
-    expect(stepSettingsRow(s, 'vignette', -1).vignette).toBe('low');
-    expect(stepSettingsRow(s, 'bots' as MenuRowKey, 1)).toBe(s);
+  it('every rule offers its current value, sets it directly and leaves the other object alone', () => {
+    const c = validateMatchConfig(DEFAULT_MATCH), st = DEFAULT_SETTINGS;
+    for (const debug of [false, true]) {
+      for (const key of RULE_KEYS) {
+        const options = ruleOptions(key, debug);
+        expect(options.map((o) => o.value), key).toContain(ruleValue(key, c, st));
+        for (const o of options) {
+          const next = setRule(key, o.value, c, st);
+          expect(ruleValue(key, next.config, next.settings), `${key} ${o.value}`).toBe(o.value);
+          expect(key === 'knockback' ? next.config : next.settings).toBe(key === 'knockback' ? c : st);
+        }
+      }
+    }
+    expect(ruleOptions('bots', false).map((o) => o.value)).toEqual(Array.from({ length: MAX_BOTS }, (_, i) => String(i + 1)));
+    expect(ruleOptions('bots', true)[0]!.value).toBe('0');
+    expect(setRule('bots', String(c.botCount), c, st)).toEqual({ config: c, settings: st });
+  });
+
+  it('turning the last limit off brings the other one back', () => {
+    expect(setLimit({ fragLimit: 0, timeLimitMin: 5 }, 'time', 0)).toEqual({ fragLimit: DEFAULT_MATCH.fragLimit, timeLimitMin: 0 });
+    expect(setLimit({ fragLimit: 20, timeLimitMin: 0 }, 'frag', 0)).toEqual({ fragLimit: 0, timeLimitMin: DEFAULT_MATCH.timeLimitMin });
+  });
+
+  it('names a match in one line', () => {
+    expect(limitsText({ fragLimit: 15, timeLimitMin: 10 })).toBe('15 frags or 10 min');
+    expect(limitsText({ fragLimit: 0, timeLimitMin: 3 })).toBe('3 min');
+    expect(opponentsText({ botCount: 1, difficulty: 'hard' })).toBe('1 bot - Hard');
   });
 
   it('start config is valid, carries the knockback scale and a seed', () => {
@@ -260,8 +279,11 @@ describe('settings rows', () => {
     }
   });
 
-  it('toggle labels end before the switch', () => { // 480 px row, bold 38 px type, 118 px switch
-    for (const tab of SETTINGS_TABS) for (const r of SETTINGS_ROWS[tab]) if (r.kind === 'toggle') expect(r.label.length, r.label).toBeLessThanOrEqual(15);
+  it('explain themselves: every row has a label and a sentence', () => {
+    for (const tab of SETTINGS_TABS) for (const r of SETTINGS_ROWS[tab]) {
+      expect(r.label.length, r.label).toBeGreaterThan(2);
+      expect(r.note, r.label).toMatch(/^[A-Z0-9].{8,}\.$/);
+    }
   });
 
   it('seated calibration lifts a low head to standing height, clamped', () => {
@@ -283,31 +305,54 @@ describe('layouts (VR hit areas)', () => {
       expect(x.y + x.h, x.id).toBeLessThanOrEqual(h);
     }
   }
-  it('main menu (normal and debug)', () => {
-    check(mainMenuLayout(false).widgets, 1024, 768);
-    const dbg = mainMenuLayout(true);
-    check(dbg.widgets, 1024, 768);
-    const arenas = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive'];
-    // The seventh arena stands on a second page, the greybox of ?debug=1 behind it.
-    for (const [debug, more] of [[false, ['caravan']], [true, ['caravan', 'proto']]] as const) {
-      const first = mainMenuLayout(debug), second = mainMenuLayout(debug, 1);
-      expect(first.cards.map((c) => c.mapId)).toEqual(arenas);
-      expect(first.pages).toBe(2);
-      expect(first.page!.h).toBeGreaterThanOrEqual(64);
-      check(second.widgets, 1024, 768);
-      expect(second.cards.map((c) => c.mapId)).toEqual(more);
-      expect(second.page).toEqual(first.page); // the button stays under the pointer
+  /** No two hit areas may share a point. */
+  function apart(ws: readonly Widget[]): void {
+    ws.forEach((a, i) => ws.slice(i + 1).forEach((b) => {
+      const over = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.01 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.01;
+      expect(over, `${a.id} / ${b.id}`).toBe(false);
+    }));
+  }
+  function both(ws: readonly Widget[]): void {
+    check(ws, MENU.w, MENU.h);
+    apart(ws);
+  }
+
+  it('hit areas are at least 85 mm wide and high at 1.9 m', () => {
+    expect(MIN_TARGET).toBeGreaterThanOrEqual(64);
+    expect((MIN_TARGET / MENU.w) * MENU.widthM).toBeGreaterThan(0.085);
+  });
+  it('home', () => both(mainMenuLayout()));
+  it('arena selection shows all seven arenas on one page, the greybox only with ?debug=1', () => {
+    const arenas = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'];
+    for (const debug of [false, true]) {
+      const l = arenaSelectLayout(debug);
+      expect(l.cards.map((c) => c.mapId)).toEqual(arenas);
+      expect(l.proto === null).toBe(!debug);
+      both([...l.cards, l.info, l.back, l.start, ...(l.proto === null ? [] : [l.proto])]);
     }
   });
-  it('settings tabs', () => {
+  it('match rules', () => {
+    for (const debug of [false, true]) {
+      const l = matchRulesLayout(debug);
+      expect(l.rows.map((r) => r.key)).toEqual([...RULE_KEYS]);
+      both([...l.rows.flatMap((r) => r.cells.map((c) => c.widget)), l.back, l.start]);
+    }
+  });
+  it('settings: six groups, at most eight rows', () => {
+    expect(SETTINGS_TABS).toEqual(['graphics', 'audio', 'controls', 'comfort', 'gameplay', 'access']);
     for (const tab of SETTINGS_TABS) {
       const l = settingsLayout(tab);
-      check([...l.tabs, ...l.slots.map((s) => s.rect), l.back], 1024, 768);
-      expect(l.slots.length).toBeLessThanOrEqual(10);
+      both([...l.tabs, ...l.slots.flatMap((s) => (s.cells.length > 0 ? s.cells.map((c) => c.widget) : [s.control])), l.back, l.reset]);
+      expect(l.slots.length).toBeLessThanOrEqual(8);
+      for (const s of l.slots) check([s.rect], MENU.w, MENU.h);
     }
   });
   it('pause menu', () => {
-    check(pauseLayout(), 768, 640);
+    both(pauseLayout());
+    for (const w of pauseLayout()) {
+      expect(w.x).toBeGreaterThanOrEqual(PAUSE_FRAME.x);
+      expect(w.y + w.h).toBeLessThanOrEqual(PAUSE_FRAME.y + PAUSE_FRAME.h);
+    }
   });
 });
 
@@ -365,10 +410,26 @@ function click(r: Rig, id: string, layout: { widgets: readonly Widget[] }): void
   frame(r, false, false);
 }
 
+const cbs = (o: Partial<MainMenuCallbacks> = {}): MainMenuCallbacks => ({
+  onStart: () => {}, onSettings: () => {}, onOpen: () => {}, onClose: () => {}, onExit: () => {}, onSettingsChanged: () => {}, ...o,
+});
+const home = { widgets: mainMenuLayout() };
+const arenaWidgets = (debug = false): { widgets: Widget[] } => {
+  const l = arenaSelectLayout(debug);
+  return { widgets: [...l.cards, ...(l.proto === null ? [] : [l.proto]), l.back, l.start] };
+};
+const ruleWidgets = { widgets: [...matchRulesLayout(false).rows.flatMap((r) => r.cells.map((c) => c.widget)), matchRulesLayout(false).back, matchRulesLayout(false).start] };
+const settingsWidgets = (tab: SettingsTab): { widgets: Widget[] } => {
+  const l = settingsLayout(tab);
+  return { widgets: [...l.tabs, ...l.slots.flatMap((s) => (s.cells.length > 0 ? s.cells.map((c) => c.widget) : [s.control])), l.back, l.reset] };
+};
+/** Lets the lock after a screen change run out. */
+const settle = (r: Rig): void => { for (let i = 0; i < 30; i++) frame(r, false, false); };
+
 describe('UiManager + MainMenu', () => {
   it('places the panel 1.9 m in front of the head, 0.1 m below the eyes, facing it', () => {
     const r = makeRig();
-    const menu = new MainMenu({ onStart: () => {}, onSettings: () => {}, onSettingsChanged: () => {} });
+    const menu = new MainMenu(cbs());
     r.ui.push(menu);
     frame(r, false, false);
     const p = menu.mesh.position;
@@ -381,10 +442,10 @@ describe('UiManager + MainMenu', () => {
   it('start click emits a validated config and gives hover + click feedback', () => {
     const r = makeRig();
     const starts: MatchConfig[] = [];
-    const menu = new MainMenu({ onStart: (c) => starts.push(c), onSettings: () => {}, onSettingsChanged: () => {} }, DEFAULT_MATCH, DEFAULT_SETTINGS, { makeSeed: () => 99 });
+    const menu = new MainMenu(cbs({ onStart: (c) => starts.push(c) }), DEFAULT_MATCH, DEFAULT_SETTINGS, { makeSeed: () => 99 });
     r.ui.push(menu);
     frame(r, false, false);
-    click(r, 'start', mainMenuLayout(false));
+    click(r, 'start', home);
     expect(starts).toHaveLength(1);
     expect(starts[0]!.seed).toBe(99);
     expect(starts[0]!.mapId).toBe('foundry');
@@ -395,9 +456,9 @@ describe('UiManager + MainMenu', () => {
   it('release off the pressed widget cancels the click', () => {
     const r = makeRig();
     const starts: MatchConfig[] = [];
-    const menu = new MainMenu({ onStart: (c) => starts.push(c), onSettings: () => {}, onSettingsChanged: () => {} });
+    const menu = new MainMenu(cbs({ onStart: (c) => starts.push(c) }));
     r.ui.push(menu);
-    const layout = mainMenuLayout(false);
+    const layout = home;
     frame(r, false, false);
     const [sx, sy] = center(layout, 'start');
     aim(r, sx, sy);
@@ -413,10 +474,10 @@ describe('UiManager + MainMenu', () => {
     const r = makeRig();
     r.a.pointer.hand = 'mouse';
     let settings = 0;
-    const menu = new MainMenu({ onStart: () => {}, onSettings: () => settings++, onSettingsChanged: () => {} });
+    const menu = new MainMenu(cbs({ onSettings: () => settings++ }));
     r.ui.push(menu);
     frame(r, false, false);
-    const [x, y] = center(mainMenuLayout(false), 'settings');
+    const [x, y] = center(home, 'settings');
     aim(r, x, y);
     frame(r, false, false);
     frame(r, true, false);
@@ -425,49 +486,70 @@ describe('UiManager + MainMenu', () => {
     expect(r.ui.pointer.group.visible).toBe(false);
   });
 
-  it('arena cards, steppers and comfort rows change state and emit callbacks', () => {
+  it('arena selection and match rules change the shared setup, start plays it', () => {
     const r = makeRig();
-    const changed: MatchConfig[] = [];
-    const settingsOut: Settings[] = [];
-    const menu = new MainMenu({ onStart: () => {}, onSettings: () => {}, onSettingsChanged: (s) => settingsOut.push(s), onConfigChanged: (c) => changed.push(c) });
+    const changed: MatchConfig[] = [], starts: MatchConfig[] = [], settingsOut: Settings[] = [];
+    const menu: MainMenu = new MainMenu(cbs({
+      onStart: (c) => starts.push(c), onOpen: (s) => r.ui.push(s), onClose: () => void r.ui.pop(),
+      onSettingsChanged: (s) => settingsOut.push(s), onConfigChanged: (c) => changed.push(c),
+    }));
     r.ui.push(menu);
-    const layout = mainMenuLayout(false);
     frame(r, false, false);
-    click(r, 'map:spire', layout);
+    click(r, 'arena', home);
+    expect(r.ui.top).toBe(menu.arenas);
+    settle(r);
+    click(r, 'map:spire', arenaWidgets());
+    click(r, 'map:spire', arenaWidgets()); // already chosen
     expect(menu.getConfig().mapId).toBe('spire');
-    click(r, 'bots:inc', layout);
-    expect(menu.getConfig().botCount).toBe(DEFAULT_MATCH.botCount + 1);
-    click(r, 'difficulty:dec', layout);
-    expect(menu.getConfig().difficulty).toBe('easy');
-    click(r, 'knockback', layout); // middle of the row steps forward
+    expect(changed).toHaveLength(1);
+    click(r, 'back', arenaWidgets());
+    expect(r.ui.top).toBe(menu);
+    settle(r);
+    click(r, 'rules', home);
+    expect(r.ui.top).toBe(menu.rules);
+    settle(r);
+    click(r, 'bots:7', ruleWidgets);
+    click(r, 'difficulty:easy', ruleWidgets);
+    click(r, 'frag:0', ruleWidgets);
+    click(r, 'time:0', ruleWidgets); // both off is impossible
+    click(r, 'knockback:full', ruleWidgets);
+    expect(menu.getConfig()).toMatchObject({ mapId: 'spire', botCount: 7, difficulty: 'easy', timeLimitMin: 0, fragLimit: DEFAULT_MATCH.fragLimit });
     expect(settingsOut.at(-1)!.knockback).toBe('full');
-    click(r, 'turn:inc', layout);
-    expect(settingsOut.at(-1)!.turnMode).toBe('smooth');
-    expect(changed.length).toBe(3);
+    expect(changed).toHaveLength(5);
+    click(r, 'start', ruleWidgets);
+    expect(starts).toHaveLength(1);
+    expect(starts[0]).toMatchObject({ mapId: 'spire', botCount: 7, playerKnockbackScale: 1 });
+    r.ui.back();
+    expect(r.ui.top).toBe(menu);
   });
 
-  it('debug: the page button turns to the greybox and back, a stored greybox match opens on its page', () => {
+  it('the last button leaves; the middle of the home screen lets the pointer through', () => {
     const r = makeRig();
-    const cb = { onStart: () => {}, onSettings: () => {}, onSettingsChanged: () => {} };
-    const menu = new MainMenu(cb, DEFAULT_MATCH, DEFAULT_SETTINGS, { debug: true });
+    let left = 0;
+    const menu = new MainMenu(cbs({ onExit: () => left++ }));
     r.ui.push(menu);
     frame(r, false, false);
-    click(r, 'page', mainMenuLayout(true));
-    click(r, 'map:proto', mainMenuLayout(true, 1));
+    click(r, 'exit', home);
+    expect(left).toBe(1);
+    expect(menu.catches(1000, 300)).toBe(false);
+    for (const w of mainMenuLayout()) expect(menu.catches(w.x + w.w / 2, w.y + w.h / 2), w.id).toBe(true);
+  });
+
+  it('debug: the greybox can be chosen and left again; without debug a stored greybox match falls back to an arena', () => {
+    const r = makeRig();
+    const menu = new MainMenu(cbs(), DEFAULT_MATCH, DEFAULT_SETTINGS, { debug: true });
+    r.ui.push(menu.arenas);
+    frame(r, false, false);
+    click(r, 'map:proto', arenaWidgets(true));
     expect(menu.getConfig().mapId).toBe('proto');
-    click(r, 'page', mainMenuLayout(true, 1));
-    click(r, 'map:archive', mainMenuLayout(true));
+    click(r, 'map:archive', arenaWidgets(true));
     expect(menu.getConfig().mapId).toBe('archive');
-    const opened: MatchConfig[] = [], other = makeRig();
-    other.ui.push(new MainMenu({ ...cb, onConfigChanged: (c) => opened.push(c) }, { ...DEFAULT_MATCH, mapId: 'proto' }, DEFAULT_SETTINGS, { debug: true }));
-    frame(other, false, false);
-    click(other, 'map:proto', mainMenuLayout(true, 1));
-    expect(opened.map((c) => c.mapId)).toEqual(['proto']);
+    expect(new MainMenu(cbs(), { ...DEFAULT_MATCH, mapId: 'proto' }).getConfig().mapId).toBe('foundry');
   });
 
   it('push / pop: lower screen is hidden, pop restores it and back() is routed', () => {
     const r = makeRig();
-    const main = new MainMenu({ onStart: () => {}, onSettings: () => {}, onSettingsChanged: () => {} });
+    const main = new MainMenu(cbs());
     let closed = 0;
     const settings = new SettingsMenu({ onSettingsChanged: () => {}, onClose: () => closed++ }, DEFAULT_SETTINGS);
     r.ui.push(main);
@@ -486,30 +568,30 @@ describe('UiManager + MainMenu', () => {
 });
 
 describe('UiManager + SettingsMenu', () => {
-  it('toggles, steppers, tabs and disabled rows', () => {
+  it('toggles, values, groups and disabled rows', () => {
     const r = makeRig();
     const out: Settings[] = [];
     const menu = new SettingsMenu({ onSettingsChanged: (s) => out.push(s), onClose: () => {} }, DEFAULT_SETTINGS);
     r.ui.push(menu);
     frame(r, false, false);
-    const comfort = settingsLayout('comfort');
-    const all = (): { widgets: Widget[] } => ({
-      widgets: [...comfort.tabs, ...comfort.slots.flatMap((s) => [s.rect, stepperHalves(s.rect).left, stepperHalves(s.rect).right]), comfort.back],
-    });
-    click(r, 's:seated', all());
+    click(r, 'tab:comfort', settingsWidgets('graphics'));
+    expect(menu.currentTab).toBe('comfort');
+    const all = settingsWidgets('comfort');
+    click(r, 's:seated:true', all);
     expect(out.at(-1)!.seated).toBe(true);
-    click(r, 's:vignette:inc', all());
+    click(r, 's:vignette:high', all);
     expect(out.at(-1)!.vignette).toBe('high');
     // Smooth turn speed slider is disabled while snap turning: clicking it does nothing.
     const n = out.length;
-    click(r, 's:smoothTurnDegPerSec', all());
+    click(r, 's:vignette:high', all); // chosen already
+    click(r, 's:smoothTurnDegPerSec', all);
     expect(out.length).toBe(n);
-    click(r, 's:turnMode:inc', all());
+    click(r, 's:turnMode:smooth', all);
     expect(out.at(-1)!.turnMode).toBe('smooth');
     const n2 = out.length;
-    click(r, 's:snapAngleDeg', all()); // now disabled
+    click(r, 's:snapAngleDeg:90', all); // now disabled
     expect(out.length).toBe(n2);
-    click(r, 'tab:audio', all());
+    click(r, 'tab:audio', all);
     expect(menu.currentTab).toBe('audio');
   });
 
@@ -522,9 +604,8 @@ describe('UiManager + SettingsMenu', () => {
     frame(r, false, false);
     const l = settingsLayout('audio');
     const slot = l.slots[0]!;
-    const x0 = slot.rect.x + 24;
-    const x1 = slot.rect.x + slot.rect.w - 24;
-    const cy = slot.rect.y + slot.rect.h / 2;
+    const { x0, x1 } = sliderTrack(slot.control);
+    const cy = slot.control.y + slot.control.h / 2;
     aim(r, x0, cy);
     frame(r, false, false);
     frame(r, true, true);
@@ -532,7 +613,7 @@ describe('UiManager + SettingsMenu', () => {
     aim(r, (x0 + x1) / 2, cy);
     frame(r, false, true);
     expect(out.at(-1)!.masterVolume).toBeCloseTo(0.5);
-    aim(r, 1100, cy); // beyond the right panel edge
+    aim(r, MENU.w + 80, cy); // beyond the right panel edge
     frame(r, false, true);
     expect(out.at(-1)!.masterVolume).toBe(1);
     const count = out.length;
@@ -548,8 +629,8 @@ describe('UiManager + SettingsMenu', () => {
     const menu = new SettingsMenu({ onSettingsChanged: (s) => out.push(s), onClose: () => {} }, DEFAULT_SETTINGS);
     r.ui.push(menu);
     frame(r, false, false);
-    const l = settingsLayout('comfort');
-    const layout = { widgets: l.slots.map((s) => s.rect) };
+    menu.setTab('comfort');
+    const layout = settingsWidgets('comfort');
     click(r, 'a:calibrate', layout);
     expect(out).toHaveLength(0);
     menu.setHeadHeight(1.15);

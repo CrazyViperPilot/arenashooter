@@ -1,6 +1,6 @@
 // window.__game debug API (ARCHITECTURE §4.19). Used by scripts/smoke.mjs and by manual debugging in the console.
 // Client-only; `any` is not needed here but the debug folder is the only place it would be allowed.
-import { Group, Vector3 } from 'three';
+import { Group, Vector3, type PlaneGeometry } from 'three';
 import type { App, AppState } from '../app/App';
 import type { ScriptedInput } from '../app/GameSession';
 import type { MatchConfig } from '../config/match';
@@ -64,6 +64,10 @@ export interface GameDebugApi {
   getUi(): { state: AppState; top: string | null; depth: number };
   /** Presses a widget of the top screen (results: 'rematch' | 'menu'). Returns false when nothing handled it. */
   uiClick(widget: string): boolean;
+  /** Centre of a widget of the top screen in client pixels (desktop view), for clicks with the real mouse. */
+  uiPoint(widget: string): { x: number; y: number } | null;
+  /** Step the loading screen shows, null while it is not up. */
+  getLoading(): string | null;
   /** Forces the scoreboard on / off (null = follow the input). */
   showScoreboard(on: boolean | null): void;
   setPlayerCommand(cmd: Partial<Pick<ActorCommand, 'moveForward' | 'moveRight' | 'fireHeld' | 'jumpHeld'>> & { aimAt?: Vec3T }): void;
@@ -188,6 +192,15 @@ export function installDebugHook(app: App): GameDebugApi {
       top.onClick(widget, 0, 0);
       return true;
     },
+    uiPoint(widget) {
+      const panel = app.ui.top?.panel, w = panel?.widgetList.find((v) => v.id === widget);
+      if (panel === undefined || w === undefined) return null;
+      const g = (panel.mesh.geometry as PlaneGeometry).parameters, cv = app.gr.renderer.domElement.getBoundingClientRect();
+      const p = new Vector3(((w.x + w.w / 2) / panel.widthPx - 0.5) * g.width, (0.5 - (w.y + w.h / 2) / panel.heightPx) * g.height, 0);
+      panel.mesh.localToWorld(p).project(app.gr.camera);
+      return { x: cv.left + ((p.x + 1) / 2) * cv.width, y: cv.top + ((1 - p.y) / 2) * cv.height };
+    },
+    getLoading: () => app.loading.stepId,
     showScoreboard: (on) => { needSession().scoreboardOverride = on; },
 
     setPlayerCommand(cmd): void {

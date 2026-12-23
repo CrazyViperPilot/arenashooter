@@ -46,7 +46,7 @@ const SOURCE: Readonly<Record<string, readonly [number, string]>> = {
   R: [LETTER, 'a6 a0 y0 z1 z2 y3 a3|m3 z5 z6'],
   S: [LETTER, 'z0 b0 a1 a2 b3 y3 z4 z5 y6 a6'],
   T: [0.62, 'a0 z0|m0 m6'],
-  U: [LETTER, 'a0 a6 y6 z5 z0'],
+  U: [LETTER, 'a0 a5 b6 y6 z5 z0'], // both corners cut: with a square one the leaning U read as a V
   V: [0.68, 'a0 a3 m6 z3 z0'],
   W: [0.84, 'a0 a6 m3 z6 z0'],
   X: [LETTER, 'a0 a1 z5 z6|z0 z1 a5 a6'],

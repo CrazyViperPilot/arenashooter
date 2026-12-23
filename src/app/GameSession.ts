@@ -29,7 +29,9 @@ import { Hud, hudResolution } from '../ui/Hud';
 import { placeBoard, placeRect } from '../ui/hud/layout';
 import { createHudStyle } from '../ui/hud/tokens';
 import { KillFeed } from '../ui/KillFeed';
-import { ResultsScreen } from '../ui/ResultsScreen';
+import type { PanelSurface } from '../ui/Panel';
+import { opponentsText } from '../ui/MatchSetup';
+import { decisionText, ResultsScreen } from '../ui/ResultsScreen';
 import { SCORE_SIZE, Scoreboard } from '../ui/Scoreboard';
 import { yawOfForward } from '../ui/Pointer';
 import { HitIndicators } from '../ui/HitIndicators';
@@ -68,6 +70,8 @@ export interface SessionDeps {
   getOffhandGrip: () => Object3D;
   /** App-wide audio (engine, ambience, announcer); null in tests. */
   audio: AppAudio | null;
+  /** Canvas and texture shared by all menus (results screen); an own one without it. */
+  menuSurface?: PanelSurface;
 }
 
 /** Per-map data that survives rematches: static collision and the bot navigation graph (generated once per map load). */
@@ -132,7 +136,7 @@ export class GameSession {
   readonly killFeed: KillFeed;
   readonly announcements: Announcements;
   readonly scoreboard = new Scoreboard(this.hudStyle);
-  readonly results = new ResultsScreen(this.hudStyle);
+  readonly results: ResultsScreen;
   readonly hitIndicators: HitIndicators;
   readonly vignette: Vignette;
   readonly fader = new Fader();
@@ -148,6 +152,7 @@ export class GameSession {
   scoreboardOverride: boolean | null = null;
   /** Set by the `matchEnd` event; the App opens the results screen RESULTS_DELAY seconds later. */
   matchEnded: { winner: number; draw: boolean } | null = null;
+  private overtime = false;
   /** Kill events / suicides seen on the bus (smoke test). */
   killCount = 0;
   suicideCount = 0;
@@ -184,13 +189,15 @@ export class GameSession {
   private readonly scoreHeader = { title: '', fragLimit: 0, clock: 0, overtime: false };
   private readonly vignetteState: VignetteState = { speed: 0, moveSpeed: 1, turnRate: 0, airborne: false };
 
-  constructor(private readonly deps: SessionDeps, readonly config: MatchConfig, assets: MapAssets) {
+  /** `level`: the arena's visible part when the caller built it already (loading screen); the session owns it from then on. */
+  constructor(private readonly deps: SessionDeps, readonly config: MatchConfig, assets: MapAssets, level?: LevelView) {
     const { gr, rig } = deps;
     const map = MAPS[config.mapId];
     const ss = hudResolution(gr.renderer.domElement.height, gr.renderer.xr.isPresenting);
     this.hud = new Hud(this.hudStyle, ss);
     this.killFeed = new KillFeed(this.hudStyle, ss);
     this.announcements = new Announcements(this.hudStyle, ss);
+    this.results = new ResultsScreen(this.hudStyle, deps.menuSurface);
     this.world = new World(map, assets.col, config);
     this.builder = new PlayerCommandBuilder(deps.getSettings);
 
@@ -211,7 +218,7 @@ export class GameSession {
     }
 
     gr.setEnvironment(THEMES[map.theme]);
-    this.level = new LevelView(map, deps.getSettings().quality);
+    this.level = level ?? new LevelView(map, deps.getSettings().quality);
     gr.scene.add(this.level.group);
     this.debugDraw = new DebugDraw(gr.scene);
     this.debugDraw.setMap(map);
@@ -248,6 +255,9 @@ export class GameSession {
       this.bus.onAny((e) => audio?.announcer?.onEvent(e, this.world.player()?.id ?? -1)),
       this.bus.on('matchEnd', (e) => {
         this.matchEnded = { winner: e.winner, draw: e.draw };
+      }),
+      this.bus.on('matchPhase', (e) => {
+        if (e.phase === 'overtime') this.overtime = true;
       }),
     );
     this.unsubs.push(
@@ -516,9 +526,10 @@ export class GameSession {
     this.announcements.mesh.visible = this.announcements.active && !this.menuOpen && !held;
   }
 
-  /** A modal menu (pause / results) is up: announcements and scoreboard step aside, the kill feed stays. */
+  /** A modal menu (pause / results) is up: HUD, announcements and scoreboard step aside, the kill feed stays. */
   setMenuOpen(open: boolean): void {
     this.menuOpen = open;
+    this.hud.setVisible(!open);
     this.announcements.mesh.visible = !open && this.announcements.active;
     if (open) this.scoreboard.setVisible(false);
     this.scoreboardShown = false;
@@ -535,10 +546,11 @@ export class GameSession {
   fillResults(): void {
     const world = this.world;
     const e = this.matchEnded;
-    const map = MAPS[this.config.mapId];
-    const bots = this.config.botCount;
-    const sub = `${map.name}  -  ${bots} ${bots === 1 ? 'bot' : 'bots'}  -  ${this.config.difficulty}`;
-    this.results.setResults(world.actors, world.player()?.id ?? -1, e?.winner ?? -1, e?.draw ?? true, sub);
+    const c = this.config, winner = world.actors.find((a) => a.id === e?.winner), draw = e?.draw ?? true;
+    this.results.setResults(world.actors, world.player()?.id ?? -1, e?.winner ?? -1, draw, {
+      arena: MAPS[c.mapId].name, opponents: opponentsText(c), overtime: this.overtime,
+      decision: decisionText(draw, this.overtime, winner?.frags ?? 0, c.fragLimit),
+    });
   }
 
   /** XR reference space reset (recenter): the next head sample's pose change is absorbed by the rig, not the body. */

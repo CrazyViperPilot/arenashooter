@@ -3,13 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#090c12" />
     <title>ArenaShooter</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-10 -10 120 120'%3E%3Crect x='-10' y='-10' width='120' height='120' rx='14' fill='%23090c12'/%3E%3Cpath d='M76 8L70 2L30 2L2 30L2 70L8 76L15 69L12 66L12 34L34 12L66 12L69 15ZM24 92L30 98L70 98L98 70L98 30L92 24L85 31L88 34L88 66L66 88L34 88L31 85ZM18 82L47 20L61 20L32 82ZM57 34L64 20L71 35L71 35L64 49ZM68 58L75 44L84 63L84 82L79 82Z' fill='%23f4f7fb'/%3E%3Cpath d='M40 64L45 54L60 54L92 13L97 18L65 64Z' fill='%233ef0ff'/%3E%3C/svg%3E" />
     <style>
       html, body {
         margin: 0;
         height: 100%;
-        background: #05060a;
-        color: #e8eef7;
+        background: #090c12;
+        color: #f4f7fb;
         font-family: system-ui, sans-serif;
         overflow: hidden;
       }
@@ -22,44 +24,69 @@
         width: 100%;
         height: 100%;
       }
+      /* Shown until the game has drawn its first frame. Same look as the title screen (src/ui/DesktopOverlay.ts). */
       #startup {
         position: fixed;
         inset: 0;
         z-index: 20;
+        box-sizing: border-box;
         display: flex;
         flex-direction: column;
-        align-items: center;
         justify-content: center;
-        gap: 12px;
-        text-align: center;
-        padding: 20px;
-        background: #05080e;
+        gap: 22px;
+        padding: 24px clamp(28px, 7vw, 130px);
+        background:
+          linear-gradient(102deg, transparent 0 57%, rgba(62, 240, 255, 0.16) 57% 57.3%, transparent 57.3% 58.4%, rgba(143, 166, 200, 0.05) 58.4% 66%, transparent 66%),
+          linear-gradient(180deg, #0d1420 0, #090c12 60%);
       }
       #startup h1 {
         margin: 0;
-        letter-spacing: 0.18em;
-        font-size: clamp(20px, 6vw, 32px);
+      }
+      #startup svg {
+        display: block;
+        width: min(470px, 100%);
       }
       #startup p {
-        max-width: 32em;
+        margin: 0;
+        max-width: 34em;
+        min-height: 3.1em;
         line-height: 1.55;
+        color: #b3c0d1;
         overflow-wrap: anywhere;
       }
       #startup button {
+        align-self: flex-start;
         font: inherit;
-        padding: 12px 24px;
-        border-radius: 8px;
-        border: 1px solid #35d0ff;
-        background: #111a2b;
-        color: inherit;
+        font-weight: 600;
+        padding: 14px 44px;
+        border: 0;
+        clip-path: polygon(11px 0, calc(100% - 14px) 0, calc(100% - 3px) 14px, calc(100% - 11px) 100%, 0 100%);
+        background: #3ef0ff;
+        color: #10070a;
         cursor: pointer;
+      }
+      #startup button:hover,
+      #startup button:focus-visible {
+        background: #f4f7fb;
+        outline: none;
+      }
+      #startup button[hidden] {
+        display: none;
       }
     </style>
   </head>
   <body>
     <div id="app"></div>
     <div id="startup">
-      <h1>ArenaShooter</h1>
+      <h1 aria-label="ArenaShooter">
+        <svg viewBox="0 0 1189 172" aria-hidden="true">
+          <path d="M76 8L70 2L30 2L2 30L2 70L8 76L15 69L12 66L12 34L34 12L66 12L69 15ZM24 92L30 98L70 98L98 70L98 30L92 24L85 31L88 34L88 66L66 88L34 88L31 85ZM18 82L47 20L61 20L32 82ZM57 34L64 20L71 35L71 35L64 49ZM68 58L75 44L84 63L84 82L79 82Z" fill="#f4f7fb" transform="scale(1.72)" />
+          <path d="M40 64L45 54L60 54L92 13L97 18L65 64Z" fill="#3ef0ff" transform="scale(1.72)" />
+          <path d="M0 100L17.6 17L38.3 0L71.3 0L84.6 17L67 100L43 100L48.3 75L29.3 75L24 100ZM40.2 24L34.2 52L53.2 52L59.2 24ZM100.3 0L150.3 0L163.6 17L157.5 46L142.9 58L152.4 70L146 100L122 100L126.7 78L118.8 68L109.8 68L103 100L79 100ZM119.2 24L114.7 45L133.7 45L138.2 24ZM179.3 0L239.3 0L234.2 24L198.2 24L195.2 38L225.2 38L220.1 62L190.1 62L187.1 76L223.1 76L218 100L158 100ZM230 100L251.3 0L276.3 0L286.5 46L296.3 0L320.3 0L299 100L274 100L263.8 54L254 100ZM311 100L328.6 17L349.3 0L382.3 0L395.6 17L378 100L354 100L359.3 75L340.3 75L335 100ZM351.2 24L345.2 52L364.2 52L370.2 24Z" fill="#f4f7fb" fill-rule="evenodd" transform="translate(210 36)" />
+          <path d="M79.2 -95.0L40.2 -95.0L22.0 -80.0L18.8 -65.0L30.6 -50.0L54.6 -50.0L66.4 -35.0L63.3 -20.0L45.1 -5.0L6.1 -5.0M109.2 -95.0L90.1 -5.0M163.2 -95.0L144.1 -5.0M99.6 -50.0L153.6 -50.0M208.2 -95.0L232.2 -95.0L244.0 -80.0L231.3 -20.0L213.1 -5.0L189.1 -5.0L177.3 -20.0L190.0 -80.0ZM292.2 -95.0L316.2 -95.0L328.0 -80.0L315.3 -20.0L297.1 -5.0L273.1 -5.0L261.3 -20.0L274.0 -80.0ZM361.2 -95.0L413.2 -95.0M387.2 -95.0L368.1 -5.0M491.2 -95.0L443.2 -95.0L424.1 -5.0L472.1 -5.0M433.6 -50.0L466.6 -50.0M502.1 -5.0L521.2 -95.0L560.2 -95.0L572.0 -80.0L568.8 -65.0L550.6 -50.0L511.6 -50.0" fill="none" stroke="#3ef0ff" stroke-width="10" transform="translate(607 136)" />
+          <path d="M935.2 52L956.3 80L952 100" fill="none" stroke="#3ef0ff" stroke-width="10" transform="translate(210 36)" />
+        </svg>
+      </h1>
       <p role="status">Loading game…</p>
       <noscript>Enable JavaScript and reload the page to play.</noscript>
       <button hidden onclick="location.reload()">Reload</button>

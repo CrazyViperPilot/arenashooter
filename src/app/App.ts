@@ -2,7 +2,7 @@
 //
 // State machine:
 //   boot ──► menu (lobby + main menu; desktop: DOM overlay "Enter VR / Play on desktop" on top)
-//   menu ──Start──► loading (fade to black, dispose old session, colliders + nav, build session, precompile) ──► match
+//   menu ──Start──► loading (LoadingScreen over black: drop the old session, colliders + nav, LevelView, session, precompile) ──► match
 //   match ──pause──► match[paused] (pause menu: Resume / Settings / Restart / Quit) ──quit──► menu | ──restart──► loading
 //   match ──matchEnd + RESULTS_DELAY──► results (world frozen, results panel) ──Rematch (seed+1)──► loading | ──Menu──► menu
 // Menus are world-space panels (UiManager) in both XR and desktop mode; the DOM overlay only gates the first entry.
@@ -15,15 +15,23 @@ import type { Params } from '../debug/params';
 import { StatsPanel } from '../debug/StatsPanel';
 import { DesktopInput } from '../input/DesktopInput';
 import type { InputActions } from '../input/InputActions';
+import { LevelView } from '../render/LevelView';
 import { LOBBY_SPAWN, LobbyView } from '../render/LobbyView';
 import { GameRenderer } from '../render/Renderer';
 import { MAPS } from '../maps/registry';
 import { THEMES } from '../render/themes';
 import { DesktopOverlay } from '../ui/DesktopOverlay';
+import { readClock, readStanding, createStanding, ordinal, type ClockState } from '../ui/hud/model';
+import { LoadingScreen, type LoadStep } from '../ui/LoadingScreen';
 import { MainMenu } from '../ui/MainMenu';
-import { PauseMenu } from '../ui/PauseMenu';
+import { knockbackScale, limitsText, opponentsText } from '../ui/MatchSetup';
+import { MENU } from '../ui/menu/kit';
+import { menuKeyOf } from '../ui/menu/focus';
+import { ArenaPreviews } from '../ui/menu/previews';
+import { createPanelSurface } from '../ui/Panel';
+import { PauseMenu, type PauseInfo } from '../ui/PauseMenu';
 import { SettingsMenu } from '../ui/SettingsMenu';
-import { UiManager, type UiScreen } from '../ui/UiManager';
+import { UiManager } from '../ui/UiManager';
 import { ControllerModels } from '../xr/ControllerModels';
 import { Fader, FADE_BLACK } from '../xr/Fader';
 import { PlayerRig } from '../xr/PlayerRig';
@@ -33,10 +41,6 @@ import { XRSessionManager } from '../xr/XRSession';
 import { AppAudio } from './AppAudio';
 import { ControllerNotice } from './ControllerNotice';
 import { buildMapAssets, GameSession, RESULTS_DELAY, type MapAssets } from './GameSession';
-
-function knockbackScale(s: Settings): number {
-  return s.knockback === 'full' ? 1 : s.knockback === 'reduced' ? 0.5 : 0;
-}
 
 export type AppState = 'boot' | 'menu' | 'loading' | 'match' | 'results';
 
@@ -84,7 +88,13 @@ export class App {
   readonly mainMenu: MainMenu;
   readonly settingsMenu: SettingsMenu;
   readonly pauseMenu: PauseMenu;
+  readonly loading: LoadingScreen;
+  readonly previews = new ArenaPreviews();
 
+  /** One canvas and texture for all menus: only one of them is ever on screen. */
+  private readonly menuSurface = createPanelSurface(MENU.w, MENU.h, true);
+  private readonly standing = createStanding();
+  private readonly matchClock: ClockState = { mode: 'countdown', seconds: 0 };
   private readonly controllerModels: ControllerModels;
   private readonly overlay: DesktopOverlay;
   private readonly statsPanel: StatsPanel;
@@ -176,6 +186,12 @@ export class App {
           void this.loadMatch(cfg);
         },
         onSettings: (): void => this.openSettings(),
+        onOpen: (screen): void => this.ui.push(screen),
+        onClose: (): void => void this.ui.pop(),
+        onExit: (): void => {
+          if (this.xr.presenting) void this.xr.end();
+          else this.overlay.show();
+        },
         onSettingsChanged: (s): void => this.changeSettings(s, 'main'),
         onConfigChanged: (cfg): void => {
           this.lastConfig = cfg;
@@ -185,21 +201,30 @@ export class App {
       },
       this.lastConfig,
       this.settings,
-      { debug: params.debug },
+      { debug: params.debug, surface: this.menuSurface, previews: this.previews },
     );
     this.settingsMenu = new SettingsMenu(
       { onSettingsChanged: (s): void => this.changeSettings(s, 'settings'), onClose: (): void => void this.ui.pop() },
       this.settings,
+      this.menuSurface,
     );
     this.pauseMenu = new PauseMenu({
       onResume: (): void => this.setPaused(false),
       onSettings: (): void => this.openSettings(),
       onRestart: (): void => void this.loadMatch({}),
       onQuit: (): void => void this.goMenu(),
-    });
+    }, this.previews, this.menuSurface);
+    this.loading = new LoadingScreen(this.previews, this.menuSurface);
+    this.previews.onReady = (): void => {
+      this.mainMenu.redraw();
+      this.pauseMenu.markDirty();
+      this.loading.markDirty();
+      this.lobby.setMap(this.lobby.currentMap);
+    };
+    this.ui.reducedMotion = this.settings.reducedMotion;
 
-    // Modal panels draw over everything else (announcements, HUD) and are never hidden by nearby walls.
-    this.makeModal(this.pauseMenu.mesh);
+    // Menus draw over everything else (lobby, announcements, HUD) and are never hidden by nearby walls.
+    for (const m of [this.mainMenu, this.mainMenu.arenas, this.mainMenu.rules, this.settingsMenu, this.pauseMenu]) this.makeModal(m.mesh);
 
     for (let i = 0; i < 2; i++) {
       const ray = this.rig.controllerRay[i]!;
@@ -221,6 +246,12 @@ export class App {
     // Audio needs a user gesture: the first click / key / pointer press creates (or resumes) the AudioContext.
     const unlockAudio = (): void => void this.audio.unlock();
     for (const type of ['pointerdown', 'click', 'keydown'] as const) window.addEventListener(type, unlockAudio, { capture: true });
+    // Menus by keyboard: arrows / WASD move, Enter / Space press. A held key repeats the movement, never the press.
+    window.addEventListener('keydown', (e) => {
+      if (!this.ui.active || this.xr.presenting || this.overlay.visible || this.desktopInput.isLocked || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.repeat && menuKeyOf(e.code) === 'press') return;
+      if (this.ui.key(e.code)) e.preventDefault();
+    });
     if (params.debug) {
       window.addEventListener('keydown', (e) => {
         if (e.code === 'KeyF' && !e.repeat) this.debugSpawnFx();
@@ -254,7 +285,7 @@ export class App {
       seed: p.seed ?? (p.autotest ? 1 : base.seed),
       dummies: p.dummies ?? (p.autotest ? 0 : base.dummies),
       spectate: p.autotest && !p.player,
-      playerKnockbackScale: knockbackScale(this.settings),
+      playerKnockbackScale: knockbackScale(this.settings.knockback),
     });
   }
 
@@ -273,6 +304,7 @@ export class App {
   /** Re-applies runtime-changeable settings (vignette level, knockback, dominant hand, stats panel, seated height). */
   applySettings(): void {
     this.session?.applySettings();
+    this.ui.reducedMotion = this.settings.reducedMotion;
     this.audio.setVolumes(this.settings);
     if (this.xr.presenting) this.xr.setRefreshRate(this.settings.refreshRate);
     // Quality applies in the menu only (the session keeps its preset until the next match is built).
@@ -319,6 +351,7 @@ export class App {
       this.overlay.hide();
       await this.loadMatch({});
     } else {
+      this.previews.load(this.lastConfig.mapId);
       this.enterMenu();
       try {
         await this.gr.precompile();
@@ -351,6 +384,7 @@ export class App {
     this.ui.clear();
     this.mainMenu.setSettings(this.settings);
     this.mainMenu.setConfig(this.lastConfig);
+    this.mainMenu.setVr(presenting);
     this.ui.setDesktop(!presenting);
     this.ui.push(this.mainMenu);
     this.ui.recenter();
@@ -389,23 +423,33 @@ export class App {
     this.session = null;
   }
 
+  /** Names the step that starts now on the loading screen and lets one frame show it. */
+  private async loadStep(step: LoadStep): Promise<void> {
+    this.loading.step(step);
+    await this.nextFrame();
+  }
+
   /**
    * Builds a new match (replacing the current one) and starts its countdown. `cfg` overrides the last used config.
-   * Steps run behind the fader: fade out, drop the old session, colliders + nav graph, build the session, shader
-   * precompile, start, fade in. Safe to call while a load is running (waits for it).
+   * Steps run behind the fader under the loading screen: drop the old session, colliders + nav graph, visible arena,
+   * the session, shader precompile, start, fade in. Safe to call while a load is running (waits for it).
    */
   async loadMatch(cfg: Partial<MatchConfig> = {}): Promise<void> {
     await this.waitIdle();
     this.busy = true;
+    let level: LevelView | null = null; // built here, owned by the session once that exists
     try {
-      const config = validateMatchConfig({ ...this.lastConfig, ...cfg, playerKnockbackScale: knockbackScale(this.settings) });
+      const config = validateMatchConfig({ ...this.lastConfig, ...cfg, playerKnockbackScale: knockbackScale(this.settings.knockback) });
       this.lastConfig = config;
       saveLastMatch(config, this.store);
       this.state = 'loading';
       this.paused = false;
       this.ui.clear();
+      if (!this.params.autotest) {
+        this.loading.begin(config.mapId, `${opponentsText(config)}, ${limitsText(config)}`, this.xr.presenting, config.seed);
+        this.loading.show(this.gr.camera, this.xr.presenting ? this.rig.offset : null);
+      }
       await this.fade(1, FADE_OUT);
-      if (!this.xr.presenting && !this.params.autotest) this.overlay.setLoading(true);
       await this.nextFrame();
       this.disposeSession();
       this.lobby.setVisible(false);
@@ -414,10 +458,13 @@ export class App {
       if (this.settings.quality !== this.envQuality) this.gr.releasePrograms();
       await this.nextFrame();
       if (this.mapAssets === null || this.mapAssets.mapId !== config.mapId) {
+        await this.loadStep('paths');
         this.mapAssets = null; // free the previous graph first
         this.mapAssets = buildMapAssets(config.mapId);
       }
-      await this.nextFrame();
+      await this.loadStep('arena');
+      level = new LevelView(MAPS[config.mapId], this.settings.quality);
+      await this.loadStep('fighters');
       // Hand off synchronously to the single pooled effect light.
       this.menuLight.removeFromParent();
       const session = new GameSession(
@@ -429,10 +476,13 @@ export class App {
           getDominantRay: () => this.dominantRay(),
           getOffhandGrip: () => this.offhandGrip(),
           audio: this.audio,
+          menuSurface: this.menuSurface,
         },
         config,
         this.mapAssets,
+        level,
       );
+      level = null;
       session.debugDraw.setVisible(this.params.debug);
       session.debugDraw.setNavVisible(this.params.debug || this.params.nav);
       this.envQuality = this.settings.quality; // LevelView applied the preset to the shared environment
@@ -441,7 +491,7 @@ export class App {
       this.rig.setDesktopMode(!this.xr.presenting);
       this.rig.setHeightOffset(0);
       this.rig.resetSmoothing();
-      await this.nextFrame();
+      await this.loadStep('shaders');
       // Everything pooled / mounted exists now: compile + upload textures (no shader compile may happen mid-match).
       await this.gr.precompile();
       session.programsAtStart = this.gr.stats().programs;
@@ -458,18 +508,20 @@ export class App {
       this.state = 'match';
       this.paused = false;
       this.busy = false;
+      this.loading.hide();
       void this.fade(0, FADE_IN);
       if (!this.xr.presenting && !this.params.autotest) this.desktopInput.requestLock(this.canvas);
     } catch (err) {
       console.error('match load failed', err);
       this.busy = false;
+      this.loading.hide(true);
+      level?.dispose();
       this.disposeSession();
       this.enterMenu();
       void this.fade(0, FADE_IN);
       if (!this.xr.presenting && !this.params.autotest) this.overlay.show();
       this.overlay.showError(err instanceof Error ? err.message : String(err));
     } finally {
-      this.overlay.setLoading(false);
       this.busy = false;
     }
   }
@@ -513,8 +565,8 @@ export class App {
     if (paused) {
       s.builder.setSuppressed({ fire: true, move: true, weapons: true });
       s.setMenuOpen(true);
-      const m = s.config;
-      this.pauseMenu.setInfo(`${s.world.map.name}  -  ${m.botCount} ${m.botCount === 1 ? 'bot' : 'bots'}  -  ${m.difficulty}`);
+      this.loading.hide(true);
+      this.pauseMenu.setInfo(this.pauseInfo(s));
       this.ui.clear();
       this.ui.setDesktop(!presenting);
       this.ui.push(this.pauseMenu);
@@ -528,6 +580,20 @@ export class App {
       this.clock.reset();
       if (!presenting && !this.params.autotest) this.desktopInput.requestLock(this.canvas);
     }
+  }
+
+  private pauseInfo(s: GameSession): PauseInfo {
+    const st = this.standing, k = this.matchClock, r = st.rival;
+    readStanding(s.world.actors, s.world.player()?.id ?? -1, st);
+    readClock(s.world, k);
+    const frags = `${st.frags} ${st.frags === 1 ? 'frag' : 'frags'}`;
+    return {
+      mapId: s.config.mapId, opponents: opponentsText(s.config), limits: limitsText(s.config),
+      place: st.rank === 0 ? '' : `${ordinal(st.rank)} OF ${st.players}`,
+      score: r.id < 0 ? frags : `${frags}, ${st.gap === 0 ? 'level with' : st.gap > 0 ? `${st.gap} ahead of` : `${-st.gap} behind`} ${r.name}`,
+      clockLabel: k.mode === 'overtime' ? 'OVERTIME LEFT' : k.mode === 'elapsed' ? 'TIME PLAYED' : 'TIME LEFT',
+      clock: `${Math.floor(k.seconds / 60)}:${String(k.seconds % 60).padStart(2, '0')}`,
+    };
   }
 
   private showResults(): void {
@@ -545,10 +611,7 @@ export class App {
     document.exitPointerLock?.();
     this.ui.clear();
     this.ui.setDesktop(!this.xr.presenting);
-    const xr = this.xr;
-    // On a monitor the table comes closer than a menu, so its small columns stay readable at 720p.
-    const screen: UiScreen = { panel: s.results, get distance() { return xr.presenting ? 1.9 : 1.35; } };
-    this.ui.push(screen);
+    this.ui.push(s.results);
     this.ui.recenter();
   }
 
@@ -579,6 +642,7 @@ export class App {
     this.noControllerFor = 0;
     this.ui.setDesktop(false);
     this.ui.recenter();
+    this.mainMenu.setVr(true);
     if (this.state === 'menu') {
       this.rig.setFree(this.lobbyPos, LOBBY_SPAWN.yaw);
       this.rig.setHeightOffset(this.settings.heightOffset);
@@ -594,6 +658,7 @@ export class App {
     this.rig.setDesktopMode(true);
     this.ui.setDesktop(true);
     this.ui.recenter();
+    this.mainMenu.setVr(false);
     this.session?.attachToRig(false);
     this.notice.setVisible(false);
     this.rig.resetSmoothing();
@@ -652,8 +717,13 @@ export class App {
       if (this.ui.top === this.settingsMenu) this.settingsMenu.setHeadHeight(actions.head.valid ? actions.head.position.y : null);
     }
 
-    // Menus (main / settings / pause / results).
-    if (this.ui.active) this.ui.update(dt, actions, this.rig);
+    // Menus (home, arena, rules, settings, pause, results).
+    // Under the title screen they wait unseen: only the lobby (or the paused match) shows through.
+    const titled = !presenting && this.overlay.visible;
+    this.ui.group.visible = !titled;
+    if (!presenting) this.ui.setView(this.gr.camera.fov, this.gr.camera.aspect);
+    if (this.ui.active && !titled) this.ui.update(dt, actions, this.rig);
+    this.loading.animate(dt);
 
     if (session !== null) {
       if (this.state === 'match') {
@@ -727,6 +797,8 @@ export class App {
     this.mainMenu.dispose();
     this.settingsMenu.dispose();
     this.pauseMenu.dispose();
+    this.loading.dispose();
+    this.menuSurface.texture.dispose();
     this.notice.dispose();
     this.appFader.mesh.removeFromParent();
     this.appFader.dispose();

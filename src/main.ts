@@ -28,6 +28,7 @@ async function start(): Promise<void> {
   renderer.domElement.addEventListener('webglcontextrestored', () => {
     if (api.ready) startup.remove();
   });
+  status.textContent = 'Preparing the lobby…';
   await app.boot();
   api.ready = true;
   if (!renderer.getContext().isContextLost()) startup.remove();

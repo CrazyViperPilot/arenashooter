@@ -1,13 +1,13 @@
 // UI manager (ARCHITECTURE §6.7): screen stack, placement in front of the head, pointer routing (XR laser or desktop mouse ray),
-// hover / click feedback hooks. Menus are plain `UiScreen` objects; they never touch the App. Also hosts `MenuPanel`, the shared
-// base class of the main / settings / pause menus, and small pure option helpers.
+// keyboard focus, hover / click feedback hooks. Menus are plain `UiScreen` objects; they never touch the App. Also hosts small
+// pure option helpers. The menus themselves draw with ui/menu/kit.ts.
 import { Group, PlaneGeometry, Vector3 } from 'three';
 import type { Hand } from '../core/types';
 import type { InputActions } from '../input/InputActions';
-import { Panel, type PointerEvent3D } from './Panel';
+import { menuKeyOf, nextFocus, type FocusDir } from './menu/focus';
+import type { Panel, PointerEvent3D } from './Panel';
 import { createPointerHit, PointerVisual, rayPanelHit, yawOfForward } from './Pointer';
-import { UI_COLORS, font } from './theme';
-import { roundRect, drawButton, uvToPx, type Widget, type WidgetState } from './widgets';
+import { uvToPx } from './widgets';
 
 export type UiSoundId = 'ui_hover' | 'ui_click' | 'ui_back';
 export type UiHapticKind = 'hover' | 'click';
@@ -15,8 +15,12 @@ export type UiHapticKind = 'hover' | 'click';
 /** A screen on the stack. `panel` is the only mesh raycast while the screen is on top. All other members are optional. */
 export interface UiScreen {
   readonly panel: Panel;
-  /** Placement distance from the head in metres (default 1.9; desktop uses 80 % of it). */
+  /** Placement distance from the head in metres (default 1.9). On a monitor the panel is fitted into the view instead. */
   readonly distance?: number;
+  /** Seconds after it appeared during which presses are ignored (a screen that pops up while the player is firing). */
+  readonly pressDelay?: number;
+  /** Widget the keyboard focus starts on (default: the first one). */
+  readonly focusStart?: string;
   onEnter?(): void;
   onExit?(): void;
   /** Pointer pressed on a widget (canvas px). */
@@ -25,6 +29,8 @@ export interface UiScreen {
   onDrag?(widget: string, px: number, py: number): void;
   /** Released over the widget it was pressed on. */
   onClick?(widget: string, px: number, py: number): void;
+  /** Arrow left / right on the focused widget: returns true when the widget used it (sliders). */
+  onAdjust?(widget: string, dir: 1 | -1): boolean;
   /** B / Y / Esc. */
   onBack?(): void;
   /** Per-frame logic hook (named `tick` because menus are Panels, whose `update` is the redraw). */
@@ -46,7 +52,12 @@ export interface UiManagerOptions {
 }
 
 const DEFAULT_DISTANCE = 1.9;
-const DESKTOP_DISTANCE_SCALE = 0.8;
+/** Share of the monitor's height / width a panel may fill. */
+export const DESKTOP_FIT = { h: 0.88, w: 0.94 } as const;
+/** A click that changed the screen blocks further presses this long: a double click must not hit what appears below it. */
+export const SCREEN_CHANGE_LOCK = 0.25;
+/** Fade-in of a new screen (s). */
+const APPEAR_SECONDS = 0.14;
 const HEIGHT_DROP = 0.1; // XR: panel centre sits this far below the eyes
 const LOST_ANGLE = (100 * Math.PI) / 180;
 const LOST_SECONDS = 3;
@@ -67,6 +78,14 @@ export class UiManager {
   private readonly tmp = new Vector3();
   private readonly hit = createPointerHit();
   private readonly px = { x: 0, y: 0 };
+  private readonly lastPx = { x: 0, y: 0 };
+
+  private view = { fovDeg: 75, aspect: 16 / 9 };
+  private pressLock = 0;
+  /** 0..1 fade-in of the top screen. */
+  private appear = 1;
+  /** Fade between screens (`Settings.reducedMotion` turns it off). */
+  reducedMotion = false;
 
   private overPanel = false;
   private hover: string | null = null;
@@ -104,6 +123,13 @@ export class UiManager {
     this.pendingPlace = true;
   }
 
+  /** Desktop camera: panels are fitted into its view. */
+  setView(fovDeg: number, aspect: number): void {
+    if (fovDeg === this.view.fovDeg && aspect === this.view.aspect) return;
+    this.view = { fovDeg, aspect };
+    if (this.desktop) this.pendingPlace = true;
+  }
+
   push(screen: UiScreen): void {
     const prev = this.top;
     if (prev !== null) {
@@ -112,11 +138,7 @@ export class UiManager {
       prev.panel.mesh.visible = false;
     }
     this.stack.push(screen);
-    this.group.add(screen.panel.mesh);
-    screen.panel.mesh.visible = true;
-    screen.panel.markDirty();
-    this.pendingPlace = true;
-    screen.onEnter?.();
+    this.show(screen, prev);
   }
 
   pop(): UiScreen | null {
@@ -126,16 +148,27 @@ export class UiManager {
     s.onExit?.();
     s.panel.mesh.removeFromParent();
     const next = this.top;
-    if (next !== null) {
-      this.group.add(next.panel.mesh);
-      next.panel.mesh.visible = true;
-      next.panel.markDirty();
-      this.pendingPlace = true;
-      next.onEnter?.();
-    } else {
-      this.pointer.hide();
-    }
+    if (next !== null) this.show(next, s);
+    else this.pointer.hide();
     return s;
+  }
+
+  /** Brings a screen up where the previous one stood; the first one is placed in front of the head on the next update. */
+  private show(screen: UiScreen, prev: UiScreen | null): void {
+    const mesh = screen.panel.mesh;
+    this.group.add(mesh);
+    mesh.visible = true;
+    screen.panel.refresh();
+    screen.panel.setFocus(null);
+    screen.panel.setOpacity(0); // invisible until it is placed and drawn
+    this.appear = 0;
+    this.pressLock = screen.pressDelay ?? 0;
+    if (prev !== null && !this.pendingPlace && (prev.distance ?? DEFAULT_DISTANCE) === (screen.distance ?? DEFAULT_DISTANCE)) {
+      mesh.position.copy(prev.panel.mesh.position);
+      mesh.rotation.copy(prev.panel.mesh.rotation);
+      mesh.updateMatrixWorld(true);
+    } else this.pendingPlace = true;
+    screen.onEnter?.();
   }
 
   /** Replace the top screen (or push when empty). */
@@ -174,11 +207,59 @@ export class UiManager {
       return;
     }
     this.readHead(actions, space);
+    this.pressLock = Math.max(0, this.pressLock - dt);
+    this.present(screen, dt);
+    this.updatePointer(screen, actions, space);
+    // A click that opened another screen shows it in the same frame.
+    const next = this.top;
+    if (next !== null && next !== screen) this.present(next, dt);
+  }
+
+  private present(screen: UiScreen, dt: number): void {
     if (this.pendingPlace) this.place(screen);
     else this.trackLost(dt, screen);
     screen.tick?.(dt);
+    if (this.top !== screen) return;
     screen.panel.update(dt);
-    this.updatePointer(screen, actions, space);
+    if (this.appear < 1) {
+      this.appear = this.reducedMotion ? 1 : Math.min(1, this.appear + dt / APPEAR_SECONDS);
+      screen.panel.setOpacity(this.appear * (2 - this.appear));
+    }
+  }
+
+  /**
+   * Keyboard control of the top screen (KeyboardEvent.code): arrows or WASD move the focus or adjust the focused slider,
+   * Enter / Space press it. Returns true when the key was used. Esc runs through `back()` like the B button.
+   */
+  key(code: string): boolean {
+    const screen = this.top, k = menuKeyOf(code);
+    if (screen === null || k === null) return false;
+    const panel = screen.panel, ws = panel.widgetList;
+    if (k === 'press') {
+      const id = panel.focus;
+      if (id === null || !ws.some((w) => w.id === id && w.enabled !== false)) return false;
+      if (this.pressLock > 0) return true;
+      this.sound('ui_click');
+      this.click(screen, id, 0, 0);
+      return true;
+    }
+    const at = panel.focus;
+    if (at !== null && (k === 'left' || k === 'right') && screen.onAdjust?.(at, k === 'left' ? -1 : 1) === true) {
+      this.sound('ui_hover');
+      return true;
+    }
+    const to = nextFocus(ws, at, k satisfies FocusDir, screen.focusStart);
+    if (to !== null && to !== at) {
+      panel.setFocus(to);
+      this.sound('ui_hover');
+    }
+    return true;
+  }
+
+  /** Runs a widget's click; when that changes the screen, presses are locked for a moment. */
+  private click(screen: UiScreen, widget: string, px: number, py: number): void {
+    screen.onClick?.(widget, px, py);
+    if (this.top !== null && this.top !== screen) this.pressLock = Math.max(this.pressLock, SCREEN_CHANGE_LOCK);
   }
 
   dispose(): void {
@@ -207,13 +288,19 @@ export class UiManager {
   private place(screen: UiScreen): void {
     this.pendingPlace = false;
     this.lostFor = 0;
-    const d = (screen.distance ?? DEFAULT_DISTANCE) * (this.desktop ? DESKTOP_DISTANCE_SCALE : 1);
+    const d = this.desktop ? this.fitDistance(screen.panel) : screen.distance ?? DEFAULT_DISTANCE;
     const yaw = this.headYaw;
     const m = screen.panel.mesh;
     m.position.set(this.headPos.x - Math.sin(yaw) * d, this.headPos.y - (this.desktop ? 0 : HEIGHT_DROP), this.headPos.z - Math.cos(yaw) * d);
     m.rotation.set(0, yaw, 0);
     m.scale.set(1, 1, 1);
     m.updateMatrixWorld(true);
+  }
+
+  /** Distance at which the whole panel fits into the desktop camera's view, whatever the window's shape. */
+  private fitDistance(panel: Panel): number {
+    const p = (panel.mesh.geometry as PlaneGeometry).parameters, t = Math.tan((this.view.fovDeg * Math.PI) / 360);
+    return Math.max(p.height / (2 * t * DESKTOP_FIT.h), p.width / (2 * t * this.view.aspect * DESKTOP_FIT.w));
   }
 
   /** If the user turned away from the menu for a long time, bring it back in front. */
@@ -242,7 +329,16 @@ export class UiManager {
     const geo = panel.mesh.geometry as PlaneGeometry;
     const dragging = this.pressed !== null && p.selectHeld;
     const gotHit = rayPanelHit(panel.mesh.matrixWorld, this.rayO, this.rayD, geo.parameters.width, geo.parameters.height, dragging, this.hit);
-    const onPanel = gotHit && this.hit.inside;
+    let onPanel = gotHit && this.hit.inside;
+    if (onPanel) {
+      uvToPx(this.hit.uv.x, this.hit.uv.y, panel.widthPx, panel.heightPx, this.px);
+      onPanel = panel.catches(this.px.x, this.px.y);
+    }
+    if (p.hand !== 'mouse' || this.px.x !== this.lastPx.x || this.px.y !== this.lastPx.y) {
+      if (onPanel) panel.setFocus(null); // the pointer moved: it leads again
+      this.lastPx.x = this.px.x;
+      this.lastPx.y = this.px.y;
+    }
 
     // Hover bookkeeping.
     let over: string | null = null;
@@ -261,7 +357,7 @@ export class UiManager {
     this.hovering = this.hover;
 
     // Press / drag / release.
-    if (p.selectPressed && onPanel && over !== null && this.pressed === null) {
+    if (p.selectPressed && onPanel && over !== null && this.pressed === null && this.pressLock <= 0) {
       this.pressed = over;
       panel.onPointer({ type: 'press', widget: over, hand: p.hand });
       uvToPx(this.hit.uv.x, this.hit.uv.y, panel.widthPx, panel.heightPx, this.px);
@@ -282,7 +378,7 @@ export class UiManager {
         if (click) {
           uvToPx(this.hit.uv.x, this.hit.uv.y, panel.widthPx, panel.heightPx, this.px);
           this.feedback(p.hand, 'click', 'ui_click');
-          screen.onClick?.(w, this.px.x, this.px.y);
+          this.click(screen, w, this.px.x, this.px.y);
         }
         if (this.top !== screen) return;
       }
@@ -341,123 +437,4 @@ export function angleBetweenYaws(a: number, b: number): number {
   let d = Math.abs(a - b) % (Math.PI * 2);
   if (d > Math.PI) d = Math.PI * 2 - d;
   return d;
-}
-
-/** Greedy word wrap of `text` into at most `maxLines` lines of at most `maxW` px (uses the context's current font). */
-export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number, maxLines: number): string[] {
-  const words = text.split(' ');
-  const lines: string[] = [];
-  let cur = '';
-  for (const w of words) {
-    const t = cur === '' ? w : `${cur} ${w}`;
-    if (cur !== '' && ctx.measureText(t).width > maxW) {
-      lines.push(cur);
-      cur = w;
-      if (lines.length === maxLines) break;
-    } else {
-      cur = t;
-    }
-  }
-  if (lines.length < maxLines && cur !== '') lines.push(cur);
-  return lines;
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// MenuPanel: shared canvas drawing + hover/press state of the menus
-
-export interface MenuPanelOptions {
-  widthPx: number;
-  heightPx: number;
-  widthM: number;
-  distance?: number;
-  maxHz?: number;
-}
-
-export abstract class MenuPanel extends Panel implements UiScreen {
-  readonly distance: number | undefined;
-
-  constructor(opts: MenuPanelOptions) {
-    super({ widthPx: opts.widthPx, heightPx: opts.heightPx, widthM: opts.widthM, maxHz: opts.maxHz ?? 30, transparent: true, mipmaps: true });
-    this.distance = opts.distance;
-  }
-
-  get panel(): Panel {
-    return this;
-  }
-
-  /** Visual state of a widget `id`; derived widgets (`id:dec`, `id:inc`) count for their parent. */
-  protected stateOf(id: string): WidgetState {
-    if (this.pressed !== null && (this.pressed === id || this.pressed.startsWith(`${id}:`))) return 'press';
-    if (this.hovered !== null && (this.hovered === id || this.hovered.startsWith(`${id}:`))) return 'hover';
-    return 'normal';
-  }
-
-  /** Dark rounded panel with a glowing border and a centred title. */
-  protected drawFrame(ctx: CanvasRenderingContext2D, title: string, titlePx = 56): void {
-    const w = this.widthPx;
-    const h = this.heightPx;
-    ctx.fillStyle = 'rgba(8,12,20,0.94)';
-    roundRect(ctx, 4, 4, w - 8, h - 8, 28);
-    ctx.fill();
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = UI_COLORS.border;
-    ctx.stroke();
-    ctx.fillStyle = UI_COLORS.text;
-    ctx.font = font(titlePx);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(title, w / 2, 46);
-  }
-
-  /** Largest font size ≤ `px` at which `text` fits `maxW`. */
-  protected fit(ctx: CanvasRenderingContext2D, text: string, maxW: number, px: number, bold = true): number {
-    let size = px;
-    ctx.font = font(size, bold);
-    while (size > 16 && ctx.measureText(text).width > maxW) {
-      size -= 2;
-      ctx.font = font(size, bold);
-    }
-    return size;
-  }
-
-  /** Stepper row: dimmed label above the value, `<` `>` arrows at the sides. */
-  protected drawChoice(ctx: CanvasRenderingContext2D, w: Widget, label: string, value: string, state: WidgetState, arrows = true): void {
-    drawButton(ctx, w, '', state);
-    const enabled = w.enabled !== false;
-    const cy = w.y + w.h / 2;
-    if (arrows && enabled) {
-      ctx.fillStyle = UI_COLORS.accent;
-      ctx.font = font(Math.min(64, w.h * 0.62));
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('<', w.x + w.h * 0.5, cy);
-      ctx.fillText('>', w.x + w.w - w.h * 0.5, cy);
-    }
-    const inner = w.w - w.h * 2 - 8;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = enabled ? UI_COLORS.textDim : UI_COLORS.disabled;
-    ctx.font = font(Math.min(30, w.h * 0.34));
-    ctx.fillText(label, w.x + w.w / 2, w.y + w.h * 0.27);
-    ctx.fillStyle = enabled ? UI_COLORS.text : UI_COLORS.disabled;
-    ctx.font = font(this.fit(ctx, value, inner, Math.min(46, w.h * 0.5)));
-    ctx.fillText(value, w.x + w.w / 2, w.y + w.h * 0.68);
-  }
-
-  /** Plain button with auto-shrunk label (primary = accent fill). */
-  protected drawAction(ctx: CanvasRenderingContext2D, w: Widget, label: string, state: WidgetState, primary = false, danger = false): void {
-    const enabled = w.enabled !== false;
-    ctx.fillStyle = !enabled ? UI_COLORS.panel : state === 'press' ? UI_COLORS.press : state === 'hover' ? (danger ? '#8a2a2a' : UI_COLORS.hover)
-      : danger ? '#5a1c1c' : primary ? UI_COLORS.accentDim : UI_COLORS.panelLight;
-    roundRect(ctx, w.x, w.y, w.w, w.h, 14);
-    ctx.fill();
-    ctx.lineWidth = state === 'hover' ? 6 : 3;
-    ctx.strokeStyle = !enabled ? UI_COLORS.disabled : danger ? UI_COLORS.danger : UI_COLORS.border;
-    ctx.stroke();
-    ctx.fillStyle = !enabled ? UI_COLORS.disabled : state === 'press' ? UI_COLORS.bgSolid : UI_COLORS.text;
-    ctx.font = font(this.fit(ctx, label, w.w - 32, Math.min(52, w.h * 0.52)));
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, w.x + w.w / 2, w.y + w.h / 2 + 2);
-  }
 }

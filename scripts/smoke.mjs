@@ -93,7 +93,9 @@ async function checkDesktop(browser, pageErrors) {
     } else {
       await page.getByTestId('play-desktop').click();
       await page.getByTestId('overlay').waitFor({ state: 'hidden' });
-      await page.mouse.click(336, 362); // START MATCH on the 800x500 world-space menu
+      // START MATCH with the real mouse, wherever the world-space menu puts it on the 800x500 page.
+      const start = await (await page.waitForFunction(() => window.__game.uiPoint?.('start'))).jsonValue();
+      await page.mouse.click(start.x, start.y);
       await page.waitForFunction(() => window.__game.getState().appState === 'match');
       // Check rendered RGB after the fade, even when the canvas drawing buffer isn't preserved.
       await page.waitForFunction(() => {

@@ -37,6 +37,8 @@ Auf `b0de771` nach dem Merge von `origin/main` (`a8ea7a3`, LAST CARAVAN):
 - `npm run smoke -- --firefight --perf` → bestanden, Draw Calls höchstens 30 / 28 / 29 / 30 / 31 / 32 / 30, keine verworfenen Partikel
 - `npm run test:lighting` → bestanden, 32 / 33 / 35 / 32 / 36 / 37 / 37 Draw Calls, höchstens 77.452 Dreiecke, 33,2 MB Texturen
 
+Nach der Korrektur am Backen (`71f6542`) wiederholt: `npm run typecheck`, `npm test` (1.123 bestanden, 17 übersprungen), `npm run build`, `npm run smoke`, `npm run smoke -- --firefight --perf` und `npm run test:lighting` → alle bestanden, Draw Calls, Dreiecke und Texturdaten unverändert.
+
 ## Offen
 - Alles, was nur auf einer Quest 3 prüfbar ist, siehe Bericht.
 - `Settings.reticle = 'dotBeam'` hatte schon vorher keine Wirkung.

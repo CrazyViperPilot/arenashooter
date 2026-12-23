@@ -2,10 +2,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PlaneGeometry, Vector3 } from 'three';
 import { DEFAULT_SETTINGS, defaultSettings, type Settings } from '../../src/config/settings';
 import { createInputActions } from '../../src/input/InputActions';
+import { MAPS } from '../../src/maps/registry';
 import { UiManager, type UiSpace } from '../../src/ui/UiManager';
 import { CALIBRATE_SECONDS, RESET_CONFIRM_SECONDS, SETTINGS_ROWS, SETTINGS_TABS, settingsLayout, SettingsMenu } from '../../src/ui/SettingsMenu';
 import { stepperHalves } from '../../src/ui/widgets';
-import { blurbLines, cardBlurb, CARD_BLURB_LINES, CARD_BLURB_PX, CARD_BLURB_STEP, CARD_THUMB, CARD_THUMB_Y, mainMenuLayout } from '../../src/ui/MainMenu';
+import { blurbLines, cardBlurb, CARD_BLURB_LINES, CARD_BLURB_PX, CARD_BLURB_Y, CARD_PAD, CARD_TEXT_X, CARD_THUMB, mainMenuLayout } from '../../src/ui/MainMenu';
 
 const ctxStub = new Proxy({}, {
   get: (_t, k) => (k === 'measureText' ? (s: string) => ({ width: s.length * 12 }) : () => undefined),
@@ -166,18 +167,25 @@ describe('lobby map cards', () => {
   const measure = (t: string): number => t.length * 10.5; // ~ 20 px bold sans
 
   it('cards stay clear of the first stepper row and the blurb block fits inside the card', () => {
-    const l = mainMenuLayout(false);
-    for (const c of l.cards) expect(c.y + c.h).toBeLessThanOrEqual(l.rows[0]!.rect.y - 4);
-    const bottom = CARD_THUMB_Y + CARD_THUMB + 18 + (CARD_BLURB_LINES - 1) * CARD_BLURB_STEP + CARD_BLURB_PX / 2 + 4;
-    expect(bottom).toBeLessThanOrEqual(l.cards[0]!.h);
+    for (const l of [mainMenuLayout(false), mainMenuLayout(true)]) for (const c of l.cards) {
+      expect(c.y + c.h).toBeLessThanOrEqual(l.rows[0]!.rect.y - 4);
+      expect(CARD_BLURB_Y + CARD_BLURB_PX / 2 + 4).toBeLessThanOrEqual(c.h);
+      expect(CARD_THUMB + 2 * 8).toBeLessThanOrEqual(c.h);
+    }
+  });
+
+  it('keeps five and six cards wide enough for arena names of 24 px or more', () => {
+    for (const debug of [false, true]) for (const c of mainMenuLayout(debug).cards) {
+      expect(MAPS[c.mapId].name.length * 24 * 0.68).toBeLessThanOrEqual(c.w - CARD_TEXT_X - CARD_PAD); // ~ bold sans capitals
+    }
   });
 
   it('every arena description is shortened at a clause, fits in the lines and keeps a full stop', () => {
     for (const c of [...mainMenuLayout(false).cards, ...mainMenuLayout(true).cards]) {
-      const lines = cardBlurb(measure, c.mapId, c.w - 28);
+      const lines = cardBlurb(measure, c.mapId, c.w - CARD_TEXT_X - CARD_PAD);
       expect(lines.length).toBeGreaterThan(0);
       expect(lines.length).toBeLessThanOrEqual(CARD_BLURB_LINES);
-      for (const ln of lines) expect(measure(ln)).toBeLessThanOrEqual(c.w - 28);
+      for (const ln of lines) expect(measure(ln)).toBeLessThanOrEqual(c.w - CARD_TEXT_X - CARD_PAD);
       expect(lines.at(-1)!.endsWith('.')).toBe(true);
       expect(lines.join(' ').endsWith('...')).toBe(false);
     }

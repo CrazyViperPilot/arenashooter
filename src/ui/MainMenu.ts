@@ -140,14 +140,14 @@ export function blurbLines(measure: (s: string) => number, text: string, maxW: n
   return lines;
 }
 
-/** Card text for cards too narrow for any whole clause of the description (five arenas, six with the test arena). */
+/** One line for cards too narrow for a whole clause of the description. */
 const CARD_TAGLINES: Record<MapId, string> = {
   proto: 'Greybox test arena.',
-  foundry: 'Slag pit and high bridge.',
-  reactor: 'Coolant and a glowing core.',
-  spire: 'Islands over the void.',
-  temple: 'Temple with twelve updrafts.',
-  district: 'Neon street and wet roofs.',
+  foundry: 'Slag pit and bridge.',
+  reactor: 'Coolant and a core.',
+  spire: 'Islands in the void.',
+  temple: 'Twelve updrafts.',
+  district: 'Neon and wet roofs.',
 };
 
 /** Lines of one arena card: the description, shortened at a clause, or the tagline where that would cut a clause. */
@@ -156,12 +156,14 @@ export function cardBlurb(measure: (s: string) => number, mapId: MapId, maxW: nu
   return lines.at(-1)!.endsWith('...') ? blurbLines(measure, CARD_TAGLINES[mapId], maxW, CARD_BLURB_LINES) : lines;
 }
 
+/** Arena cards stand in two rows of three: thumbnail on the left, beside it name, bot count and one line of text. */
+export const CARD_COLUMNS = 3;
+export const CARD_THUMB = 68;
+export const CARD_PAD = 12;
+export const CARD_TEXT_X = CARD_PAD + CARD_THUMB + 12;
 export const CARD_BLURB_PX = 20;
-export const CARD_BLURB_STEP = 24;
-export const CARD_BLURB_LINES = 3;
-/** Arena card from top to bottom: name over the full width, thumbnail with the bot count beside it, blurb. */
-export const CARD_THUMB_Y = 46;
-export const CARD_THUMB = 66;
+export const CARD_BLURB_Y = 73;
+export const CARD_BLURB_LINES = 1;
 
 export interface CardRect extends Widget { mapId: MapId }
 export interface RowRect { key: MenuRowKey; rect: Widget }
@@ -175,11 +177,12 @@ const ROW_KEYS: readonly (readonly [MenuRowKey, MenuRowKey])[] = [['bots', 'diff
 /** Widget rectangles in canvas px (every hit area ≥ 64 px). Stepper rows register the whole row, then its `:dec` / `:inc` arrows. */
 export function mainMenuLayout(debug: boolean): MainMenuLayout {
   const maps: readonly MapId[] = debug ? ['proto', ...MENU_MAPS] : MENU_MAPS;
-  const n = maps.length;
-  const gap = n > 3 ? 16 : 20;
-  const cw = (MAIN_MENU_W - 48 - gap * (n - 1)) / n;
+  const gap = 12, ch = 92;
+  const cw = (MAIN_MENU_W - 48 - gap * (CARD_COLUMNS - 1)) / CARD_COLUMNS;
   const widgets: Widget[] = [];
-  const cards: CardRect[] = maps.map((mapId, i) => ({ id: `map:${mapId}`, mapId, x: 24 + i * (cw + gap), y: 92, w: cw, h: 196 }));
+  const cards: CardRect[] = maps.map((mapId, i) => ({
+    id: `map:${mapId}`, mapId, x: 24 + (i % CARD_COLUMNS) * (cw + gap), y: 92 + Math.floor(i / CARD_COLUMNS) * (ch + gap), w: cw, h: ch,
+  }));
   widgets.push(...cards);
   const rows: RowRect[] = [];
   const colW = 480;
@@ -300,6 +303,7 @@ export class MainMenu extends MenuPanel {
   protected draw(ctx: CanvasRenderingContext2D): void {
     this.drawFrame(ctx, GAME_TITLE, 60);
     for (const card of this.layout.cards) this.drawCard(ctx, card);
+    this.drawDescription(ctx);
     for (const { key, rect } of this.layout.rows) {
       const t = this.rowText(key);
       this.drawChoice(ctx, rect, t.label, t.value, this.stateOf(key));
@@ -320,25 +324,37 @@ export class MainMenu extends MenuPanel {
     ctx.strokeStyle = selected ? accent : state === 'hover' ? UI_COLORS.border : UI_COLORS.disabled;
     ctx.stroke();
 
-    ctx.drawImage(getMinimapCanvas(map, 160), card.x + 14, card.y + CARD_THUMB_Y, CARD_THUMB, CARD_THUMB);
+    const ty = card.y + (card.h - CARD_THUMB) / 2;
+    ctx.drawImage(getMinimapCanvas(map, 160), card.x + CARD_PAD, ty, CARD_THUMB, CARD_THUMB);
     ctx.lineWidth = 2;
     ctx.strokeStyle = selected ? accent : UI_COLORS.disabled;
-    ctx.strokeRect(card.x + 14, card.y + CARD_THUMB_Y, CARD_THUMB, CARD_THUMB);
+    ctx.strokeRect(card.x + CARD_PAD, ty, CARD_THUMB, CARD_THUMB);
 
+    const x = card.x + CARD_TEXT_X, w = card.w - CARD_TEXT_X - CARD_PAD;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = UI_COLORS.text;
-    ctx.font = font(this.fit(ctx, map.name, card.w - 28, 30));
-    ctx.fillText(map.name, card.x + 14, card.y + 27);
-    const tx = card.x + 14 + CARD_THUMB + 14;
+    ctx.font = font(this.fit(ctx, map.name, w, 30));
+    ctx.fillText(map.name, x, card.y + 21);
     ctx.fillStyle = selected ? accent : UI_COLORS.textDim;
-    ctx.font = font(30);
-    ctx.fillText(`${map.recommendedBots[0]}-${map.recommendedBots[1]}`, tx, card.y + CARD_THUMB_Y + 20);
-    ctx.font = font(22, false);
-    ctx.fillText('bots', tx, card.y + CARD_THUMB_Y + 48);
+    ctx.font = font(24);
+    ctx.fillText(`${map.recommendedBots[0]}-${map.recommendedBots[1]} bots`, x, card.y + 48);
     ctx.fillStyle = UI_COLORS.textDim;
     ctx.font = font(CARD_BLURB_PX, false);
-    const lines = cardBlurb((t) => ctx.measureText(t).width, card.mapId, card.w - 28);
-    for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i]!, card.x + 14, card.y + CARD_THUMB_Y + CARD_THUMB + 18 + i * CARD_BLURB_STEP);
+    for (const line of cardBlurb((t) => ctx.measureText(t).width, card.mapId, w)) ctx.fillText(line, x, card.y + CARD_BLURB_Y);
+  }
+
+  /** The free place behind the last card tells more about the selected arena. */
+  private drawDescription(ctx: CanvasRenderingContext2D): void {
+    const { cards } = this.layout;
+    const last = cards.at(-1)!;
+    if (cards.length % CARD_COLUMNS === 0) return;
+    const x = last.x + last.w + 24;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = UI_COLORS.textDim;
+    ctx.font = font(22, false);
+    const lines = blurbLines((t) => ctx.measureText(t).width, MAPS[this.config.mapId].description, MAIN_MENU_W - 32 - x, 3);
+    lines.forEach((line, i) => ctx.fillText(line, x, last.y + last.h / 2 + (i - (lines.length - 1) / 2) * 27));
   }
 }

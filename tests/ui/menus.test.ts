@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Mesh, PlaneGeometry, Vector3 } from 'three';
+import { MAX_BOTS } from '../../src/config/constants';
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../../src/config/match';
 import { DEFAULT_SETTINGS, validateSettings, type Settings } from '../../src/config/settings';
 import { createInputActions, type InputActions } from '../../src/input/InputActions';
@@ -198,11 +199,11 @@ describe('option stepping', () => {
     expect(stepLimits({ fragLimit: 15, timeLimitMin: 10 }, 'frag', 1)).toEqual({ fragLimit: 20, timeLimitMin: 10 });
   });
 
-  it('match rows: bots 1..7 (0 only in debug), difficulty cycles, speed cycles', () => {
+  it('match rows: bots 1..10 (0 only in debug), difficulty cycles, speed cycles', () => {
     const c = validateMatchConfig({ botCount: 1 });
     expect(stepMatchRow(c, 'bots', -1, false).botCount).toBe(1);
     expect(stepMatchRow(c, 'bots', -1, true).botCount).toBe(0);
-    expect(stepMatchRow({ ...c, botCount: 7 }, 'bots', 1, false).botCount).toBe(7);
+    expect(stepMatchRow({ ...c, botCount: MAX_BOTS }, 'bots', 1, false).botCount).toBe(MAX_BOTS);
     expect(stepMatchRow({ ...c, difficulty: 'nightmare' }, 'difficulty', 1, false).difficulty).toBe('easy');
     expect(stepMatchRow({ ...c, moveSpeed: 'fast' }, 'speed', 1, false).moveSpeed).toBe('comfort');
     expect(stepMatchRow(c, 'turn', 1, false)).toBe(c);

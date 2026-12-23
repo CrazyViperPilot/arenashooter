@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Color, Group, InstancedMesh } from 'three';
 import { EventBus } from '../../src/core/events';
 import { BOT_PALETTES, setBotPalette } from '../../src/config/botNames';
+import { MAX_BOTS } from '../../src/config/constants';
 import type { World } from '../../src/sim/World';
 import { BASE_DARKEN, isNearWhite, BOT_PATTERN_NEUTRAL, BotViews, PART_ARMS, PART_HEAD, PART_LEGS, PART_TORSO } from '../../src/render/BotViews';
 
@@ -22,8 +23,8 @@ const rgb = (m: InstancedMesh, i: number): number[] => {
 };
 
 describe('bot stripe patterns', () => {
-  it('8 distinct neutral-part masks; the identity colour always stays on the visor', () => {
-    expect(new Set(BOT_PATTERN_NEUTRAL).size).toBe(8);
+  it('10 distinct neutral-part masks; the identity colour always stays on the visor', () => {
+    expect(new Set(BOT_PATTERN_NEUTRAL).size).toBe(MAX_BOTS);
     expect(BOT_PATTERN_NEUTRAL[0]).toBe(0);
     for (const m of BOT_PATTERN_NEUTRAL) expect(m & ~(PART_TORSO | PART_HEAD | PART_ARMS | PART_LEGS)).toBe(0);
   });
@@ -34,10 +35,10 @@ describe('bot stripe patterns', () => {
     const world = bots(cols);
     const views = new BotViews(new Group(), new EventBus());
     views.sync(world, 1);
-    for (let i = 0; i < 8; i++) expect(rgb(part(views, 'legs'), i * 2)).toEqual(rgb(part(views, 'torso'), i));
+    for (let i = 0; i < MAX_BOTS; i++) expect(rgb(part(views, 'legs'), i * 2)).toEqual(rgb(part(views, 'torso'), i));
     views.setPatterns(true);
     views.sync(world, 1);
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < MAX_BOTS; i++) {
       const mask = BOT_PATTERN_NEUTRAL[i]!;
       const neutralLegs = (mask & PART_LEGS) !== 0;
       const legs = rgb(part(views, 'legs'), i * 2);

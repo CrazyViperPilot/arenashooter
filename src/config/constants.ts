@@ -47,7 +47,8 @@ export const VOID_CREDIT_WINDOW = 4.0; // void death credited to last attacker w
 export const MULTIKILL_WINDOW = 3.0;
 export const COUNTDOWN_SECONDS = 3;
 export const OVERTIME_MAX = 120; // sudden death cap, then draw
-export const MAX_ACTORS = 8; // player + 7 bots (dummies only in debug, count against this)
+export const MAX_BOTS = 10; // per match
+export const MAX_ACTORS = MAX_BOTS + 1; // player + bots (dummies only in debug, count against this)
 export const MAX_PROJECTILES = 64;
 // AI budgets
 export const MAX_LOS_CHECKS_PER_TICK = 12;

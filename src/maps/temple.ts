@@ -270,6 +270,8 @@ const spawns: SpawnDef[] = [
   ...[0, 1, 2, 3].map((k) => spawnAt(rotPt([20.2, DECK_Y, 2.3], k))),
   spawnAt([6.4, DECK_Y, -6.2]),
   spawnAt([-6.4, DECK_Y, 6.2]),
+  // Gallery north-east and south-west, close to the updrafts that bots took least; the yaw leads the eye (and the bots) through the arch to them.
+  ...[0, 2].map((k) => spawnAt(rotPt([20, DECK_Y, -12], k), 35)),
 ];
 
 // --- pickups ----------------------------------------------------------------------------------------------------------
@@ -375,5 +377,5 @@ export const temple: MapDef = {
       { min: [-OUT, 9.4, -OUT], max: [OUT, 17, OUT] },
     ],
   },
-  recommendedBots: [4, 7],
+  recommendedBots: [5, 10],
 };

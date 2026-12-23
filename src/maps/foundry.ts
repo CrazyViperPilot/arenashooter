@@ -191,6 +191,7 @@ export const foundry: MapDef = {
     [-2, 0, -11.5], // floor, north of the pit
     [-18, DECK_Y, -13], // west catwalk, beside the NW ramp
     [8, DECK_Y, -18], // north catwalk
+    [18, 0, -5, 27], // floor, under the east catwalk, turned to look past the crate
   ].flatMap(([x, y, z, off]) => [spawn(x!, y!, z!, off), spawn(-x!, y!, -z!, off)]),
   pickups: [
     // Power items

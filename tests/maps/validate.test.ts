@@ -14,10 +14,10 @@ describe('validateMap', () => {
     expect(validateMap(map)).toEqual([]);
   });
 
-  it('flags too few spawns (proto 4, arenas 8)', () => {
+  it('flags too few spawns (proto 4, arenas 12)', () => {
     expect(validateMap(makeMap()).join('\n')).toMatch(/1 spawns, needs at least 4/);
     const arena = makeMap([], { id: 'foundry', spawns: MAPS.proto.spawns.slice(0, 4) });
-    expect(validateMap(arena).join('\n')).toMatch(/4 spawns, needs at least 8/);
+    expect(validateMap(arena).join('\n')).toMatch(/4 spawns, needs at least 12/);
   });
 
   it('flags a spawn inside solid and a spawn without floor', () => {

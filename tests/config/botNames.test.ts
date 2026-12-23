@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   BOT_PALETTES, BOT_ROSTER, botColor, botIdentity, botPatternOf, setBotPalette, type BotPaletteId, type BotPaletteTheme,
 } from '../../src/config/botNames';
+import { MAX_BOTS } from '../../src/config/constants';
 import { THEMES } from '../../src/render/themes';
 
 function hsv(c: number): { h: number; s: number; v: number } {
@@ -41,13 +42,14 @@ afterEach(() => setBotPalette('standard', 'grey'));
 describe('bot palettes', () => {
   it('default is the original roster', () => {
     setBotPalette('standard', 'grey');
-    for (let i = 0; i < 8; i++) expect(botIdentity(i).color).toBe(BOT_ROSTER[i]!.color);
-    expect(botIdentity(9).name).toBe(BOT_ROSTER[1]!.name);
+    for (let i = 0; i < BOT_ROSTER.length; i++) expect(botIdentity(i).color).toBe(BOT_ROSTER[i]!.color);
+    expect(botIdentity(11).name).toBe(BOT_ROSTER[1]!.name);
   });
 
-  it('every table has 8 distinct colours', () => {
+  it('every bot of a full match has its own name and colour', () => {
+    expect(new Set(BOT_ROSTER.map((b) => b.name)).size).toBe(MAX_BOTS);
     for (const p of PALETTES) for (const t of Object.keys(BOT_PALETTES[p]) as BotPaletteTheme[]) {
-      expect(new Set(BOT_PALETTES[p][t]).size, `${p}/${t}`).toBe(8);
+      expect(new Set(BOT_PALETTES[p][t]).size, `${p}/${t}`).toBe(MAX_BOTS);
     }
   });
 
@@ -80,9 +82,9 @@ describe('bot palettes', () => {
 
   it('botIdentity / botColor follow setBotPalette; patterns map back to the roster slot', () => {
     setBotPalette('colorblind', 'spire');
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < MAX_BOTS; i++) {
       expect(botIdentity(i).color).toBe(BOT_PALETTES.colorblind.spire[i]);
-      expect(botColor(i + 8)).toBe(botColor(i));
+      expect(botColor(i + MAX_BOTS)).toBe(botColor(i));
       expect(botPatternOf(botColor(i))).toBe(i);
     }
     expect(botPatternOf(0x123456)).toBe(0);

@@ -44,7 +44,7 @@ export const PART_TORSO = 1;
 export const PART_HEAD = 2;
 export const PART_ARMS = 4;
 export const PART_LEGS = 8;
-export const BOT_PATTERN_NEUTRAL: readonly number[] = [0, PART_LEGS, PART_ARMS, PART_HEAD, PART_ARMS | PART_LEGS, PART_TORSO, PART_HEAD | PART_LEGS, PART_TORSO | PART_ARMS];
+export const BOT_PATTERN_NEUTRAL: readonly number[] = [0, PART_LEGS, PART_ARMS, PART_HEAD, PART_ARMS | PART_LEGS, PART_TORSO, PART_HEAD | PART_LEGS, PART_TORSO | PART_ARMS, PART_TORSO | PART_LEGS, PART_HEAD | PART_ARMS];
 const NEUTRAL_TINT = 0xdfe6f2;
 /** A bot that was just hit lights up in its own colour (gain, plus a little white) instead of turning into a white silhouette. */
 const HIT_FLASH_GAIN = 1.4;

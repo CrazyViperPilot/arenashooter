@@ -162,12 +162,12 @@ describe('match config', () => {
   it('defaults and clamping', () => {
     expect(validateMatchConfig({})).toEqual(DEFAULT_MATCH);
     const c = validateMatchConfig({ botCount: 99, difficulty: 'bogus' as never, fragLimit: 0, timeLimitMin: 0, dummies: 50, seed: -4 });
-    expect(c.botCount).toBe(7);
+    expect(c.botCount).toBe(10);
     expect(c.difficulty).toBe('medium');
     expect(c.fragLimit).toBe(15);
-    expect(c.dummies).toBe(0); // 1 player + 7 bots = full
+    expect(c.dummies).toBe(0); // 1 player + 10 bots = full
     expect(c.seed).toBe(0);
-    expect(validateMatchConfig({ botCount: 2, dummies: 50 }).dummies).toBe(5);
+    expect(validateMatchConfig({ botCount: 2, dummies: 50 }).dummies).toBe(8);
     expect(validateMatchConfig({ fragLimit: 0, timeLimitMin: 5 }).fragLimit).toBe(0);
   });
   it('last match round-trips and tolerates garbage', () => {

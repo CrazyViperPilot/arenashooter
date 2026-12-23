@@ -108,6 +108,7 @@ describe('damage direction', () => {
     a.hit(8, 0, 1);
     a.h.update(1 / 60);
     expect(a.visible()).toBe(2); // contour + sliver
+    expect((a.h.mesh as Mesh).geometry.getAttribute('color').getW(14)).toBeGreaterThan(0.9); // thin, but not pale
     const b = setup();
     b.hit(85, 0, 1);
     b.h.update(1 / 60);

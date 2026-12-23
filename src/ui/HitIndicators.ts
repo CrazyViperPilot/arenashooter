@@ -19,8 +19,10 @@ const ARC = (Math.PI * 2) / INDICATOR_SEGMENTS;
 // Ring radius as tangent of the viewing angle, half width (rad on the ring) and thickness. Desktop stays below the message
 // lines; the headset ring lies at 24 degrees, outside the central field and inside the area both eyes see.
 const RADIUS = { desktop: 0.29, xr: 0.44 } as const;
-const LIGHT = { half: 0.17, thick: 0.02 } as const;
+const LIGHT = { half: 0.18, thick: 0.024 } as const;
 const HEAVY = { half: 0.34, thick: 0.044 } as const;
+/** Lifts the weakest hit (0.45) to full opacity at the start: a light hit is thin, not pale. */
+const OPACITY = 2.2;
 /** Desktop: unit distance (depth is ignored); XR: two metres, comfortable for both eyes. */
 const DISTANCE = { desktop: 1, xr: 2 } as const;
 
@@ -148,7 +150,7 @@ export class HitIndicators {
       }
       any = true;
       const heavy = this.inten[i]! >= HEAVY_INTENSITY, s = heavy ? HEAVY : LIGHT, r = this.radius;
-      const angle = indicatorAngle(this.hx[i]!, this.hz[i]!, headYaw), alpha = Math.min(1, a * 1.7);
+      const angle = indicatorAngle(this.hx[i]!, this.hz[i]!, headYaw), alpha = Math.min(1, a * OPACITY);
       this.setArc(o, angle, r, s.half + 0.03, s.thick + 0.014, 0.012);
       this.setArc(o + 1, angle, r, s.half, s.thick, 0.002);
       this.setAlpha(o, alpha * 0.6);

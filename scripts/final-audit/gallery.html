@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArenaShooter: Abschlussaudit Grafik</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1318;--plate:#1a2028;--line:#2e3742;--ink:#e6ebf0;--dim:#97a3b0;--on:#39d7e6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{padding:24px 16px 12px;max-width:1500px;margin:auto}
+h1{font-size:22px;margin:0 0 4px}
+p{margin:0;color:var(--dim);max-width:75ch}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+nav>div{max-width:1500px;margin:auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 20px}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px}
+button{font:inherit;font-size:13px;color:var(--ink);background:var(--plate);border:1px solid var(--line);border-radius:4px;padding:5px 10px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--on);color:var(--on)}
+:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+main{max-width:1500px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+figure{margin:0;background:var(--plate);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+figcaption{padding:8px 10px;font-size:13px;color:var(--dim)}
+figcaption b{color:var(--ink);font-weight:600}
+.pair{position:relative;aspect-ratio:16/9;--x:50%;touch-action:pan-y;cursor:ew-resize}
+.pair img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none}
+.pair .b{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.pair::after{content:"";position:absolute;top:0;bottom:0;left:var(--x);width:2px;margin-left:-1px;background:var(--on)}
+.pair span{position:absolute;bottom:6px;padding:1px 6px;background:#000a;font-size:12px;border-radius:3px;pointer-events:none}
+.pair span:first-of-type{left:6px}.pair span:last-of-type{right:6px}
+figure button{float:right;padding:2px 8px}
+dialog{width:min(96vw,1500px);max-width:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:12px}
+dialog::backdrop{background:#000c}
+dialog .bar{display:flex;gap:8px;align-items:center;margin-top:10px}
+dialog .bar b{flex:1}
+</style>
+<header>
+<h1>Abschlussaudit Grafik: Vorher und Nachher</h1>
+<p>Echte Spielbilder mit festen Kameras, links der Ausgangsstand 78fc5a3, rechts dieses Paket. Linie ziehen oder Pfeiltasten benutzen. Funken und Explosionen sind zufällig und unterscheiden sich in jedem Lauf.</p>
+</header>
+<nav><div id="filters"></div></nav>
+<main id="grid"></main>
+<dialog id="big" aria-label="Großansicht"><div id="stage"></div><div class="bar"><button id="prev">Zurück</button><b id="title"></b><button id="next">Weiter</button><button id="close">Schließen</button></div></dialog>
+<script>
+const DATA = /*DATA*/;
+const $ = (id) => document.getElementById(id), PROFILE = { performance: 'Performance', balanced: 'Balanced', quality: 'Quality' };
+const pick = { arena: '', profile: '', kind: '' };
+const sets = { arena: Object.entries(DATA.arenas), profile: Object.entries(PROFILE), kind: [...new Set(DATA.items.map((i) => i.kind))].map((k) => [k, k]) };
+let shown = [], at = 0;
+function pair(i) {
+  const d = document.createElement('div');
+  d.className = 'pair';
+  d.tabIndex = 0;
+  d.setAttribute('role', 'slider');
+  d.setAttribute('aria-label', 'Vorher und Nachher vergleichen');
+  d.innerHTML = `<img loading="lazy" draggable="false" src="${i.after}" alt="Nachher"><img class="b" loading="lazy" draggable="false" src="${i.before}" alt="Vorher"><span>Vorher</span><span>Nachher</span>`;
+  let x = 50;
+  const set = (v) => { x = Math.max(0, Math.min(100, v)); d.style.setProperty('--x', x + '%'); d.setAttribute('aria-valuenow', Math.round(x)); };
+  const move = (e) => { const r = d.getBoundingClientRect(); set(((e.clientX - r.left) / r.width) * 100); };
+  d.addEventListener('pointerdown', (e) => { d.setPointerCapture(e.pointerId); move(e); });
+  d.addEventListener('pointermove', (e) => { if (e.buttons) move(e); });
+  d.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') set(x - 5); else if (e.key === 'ArrowRight') set(x + 5); else return; e.preventDefault(); e.stopPropagation(); });
+  set(50);
+  return d;
+}
+const name = (i) => `${DATA.arenas[i.arena]}, ${i.label}, ${PROFILE[i.profile]}`;
+function open(k) { at = (k + shown.length) % shown.length; $('stage').replaceChildren(pair(shown[at])); $('title').textContent = name(shown[at]); if (!$('big').open) $('big').showModal(); }
+function draw() {
+  $('filters').replaceChildren(...Object.entries(sets).map(([key, opts]) => {
+    const f = document.createElement('fieldset');
+    for (const [v, t] of [['', 'Alle'], ...opts]) {
+      const b = document.createElement('button');
+      b.textContent = t;
+      b.setAttribute('aria-pressed', pick[key] === v);
+      b.onclick = () => { pick[key] = v; draw(); };
+      f.append(b);
+    }
+    return f;
+  }));
+  shown = DATA.items.filter((i) => Object.entries(pick).every(([k, v]) => v === '' || i[k] === v));
+  $('grid').replaceChildren(...shown.map((i, k) => {
+    const f = document.createElement('figure'), c = document.createElement('figcaption'), b = document.createElement('button'), t = document.createElement('b');
+    b.textContent = 'Groß';
+    b.onclick = () => open(k);
+    t.textContent = DATA.arenas[i.arena];
+    c.append(b, t, ` ${i.label}, ${PROFILE[i.profile]}`);
+    f.append(pair(i), c);
+    return f;
+  }));
+}
+$('prev').onclick = () => open(at - 1);
+$('next').onclick = () => open(at + 1);
+$('close').onclick = () => $('big').close();
+draw();
+</script>
+</html>

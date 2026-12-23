@@ -48,7 +48,10 @@ All in the settings menu (main menu or pause menu), saved in the browser (`local
 | Seated mode, height offset, height calibration | off, -0.5 to +1.0 m (off, 0) |
 | Knockback on the player | full, reduced, off (reduced) |
 | Move speed (per match) | comfort 3.5, standard 5.0, fast 6.5 m/s (standard) |
-| Reticle | dot, dot + beam, off (dot) |
+| Reticle | on, on + beam (no beam yet), off (on) |
+| Reticle shape | per weapon, dot (per weapon) |
+| HUD size, HUD contrast (Graphics tab) | 80 to 130 %, standard or high (100 %, standard) |
+| Reduce motion in the HUD (Graphics tab) | on, off (off) |
 | Auto-switch on pickup | never, better, always (better) |
 | Haptics | 0 to 1 (1) |
 | Christmas mode (Graphics tab) | on, off (off): Santa hats for the bots, snowballs from every weapon, Christmas songs (volume: ambience) |

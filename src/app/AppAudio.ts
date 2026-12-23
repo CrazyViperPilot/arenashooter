@@ -6,7 +6,7 @@
 import type { Settings } from '../config/settings';
 import { Announcer, WebAudioAnnouncerPlayer } from '../audio/Announcer';
 import { Ambience } from '../audio/Ambience';
-import { AudioEngine } from '../audio/AudioEngine';
+import { AudioEngine, volumeTaper } from '../audio/AudioEngine';
 import { MusicPlayer } from '../audio/MusicPlayer';
 import type { SongId } from '../audio/songs';
 import type { AnnouncerLineId } from '../config/announcer';
@@ -77,7 +77,12 @@ export class AppAudio {
     const ctx = this.engine.context;
     const bus = this.engine.busNode('announcer');
     if (ctx === null || bus === null || this.announcer !== null) return;
-    this.player = new WebAudioAnnouncerPlayer(ctx, bus);
+    this.player = new WebAudioAnnouncerPlayer(ctx, bus, {
+      speechVolume: (): number => {
+        const s = this.getSettings();
+        return this.muted ? 0 : volumeTaper(s.masterVolume) * volumeTaper(s.announcerVolume);
+      },
+    });
     void this.player.preload().catch(() => undefined); // missing clips fall back to speechSynthesis
     this.announcer = new Announcer(this.player, {
       onSubtitle: (text, id): void => this.onSubtitle?.(text, id),
@@ -128,6 +133,7 @@ export class AppAudio {
   update(dt: number): void {
     this.engine.update(dt);
     this.announcer?.update();
+    this.engine.setVoiceOver(this.announcer !== null && this.announcer.currentLine !== null);
     this.ambience.update(dt);
   }
 

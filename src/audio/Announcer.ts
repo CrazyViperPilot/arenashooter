@@ -2,8 +2,8 @@
 // Pure logic (Announcer, announcerLineFor) is testable with a fake clock and fake player.
 // Does not import AudioEngine: the WebAudio player takes a plain AudioContext + destination node.
 import {
-  ANNOUNCER_FALLBACK_PITCH, ANNOUNCER_FALLBACK_RATE, ANNOUNCER_LINES, ANNOUNCER_LINE_IDS,
-  ANNOUNCER_MAX_AGE_S, ANNOUNCER_MAX_QUEUE, ANNOUNCER_MIN_GAP_S, type AnnouncerLineId,
+  ANNOUNCER_CUT_FADE_S, ANNOUNCER_FALLBACK_PITCH, ANNOUNCER_FALLBACK_RATE, ANNOUNCER_LINES, ANNOUNCER_LINE_IDS,
+  ANNOUNCER_MAX_AGE_S, ANNOUNCER_MAX_LOAD_S, ANNOUNCER_MAX_QUEUE, ANNOUNCER_MIN_GAP_S, type AnnouncerLineId,
 } from '../config/announcer';
 import type { GameEvent } from '../sim/events';
 
@@ -86,10 +86,14 @@ export class Announcer {
   get currentLine(): AnnouncerLineId | null { return this.playing; }
   get queued(): readonly AnnouncerLineId[] { return this.queue.map((q) => q.id); }
 
-  /** Queue a line. Duplicate queued ids are ignored; overflow drops the lowest priority (oldest first). */
+  /**
+   * Queue a line. Duplicate queued ids are ignored; an outdated line of the same group goes; overflow drops the lowest priority
+   * (oldest first).
+   */
   enqueue(id: AnnouncerLineId): void {
     if (this.disposed || this.muted) return;
     if (this.queue.some((q) => q.id === id)) return;
+    this.supersede(id);
     this.queue.push({ id, priority: ANNOUNCER_LINES[id].priority, t: this.clock(), seq: this.seq++ });
     while (this.queue.length > this.maxQueue) {
       let worst = 0;
@@ -102,12 +106,27 @@ export class Announcer {
     this.pump();
   }
 
+  private supersede(id: AnnouncerLineId): void {
+    const { group, rank = 0 } = ANNOUNCER_LINES[id];
+    if (group === undefined) return;
+    for (let i = this.queue.length - 1; i >= 0; i--) if (ANNOUNCER_LINES[this.queue[i]!.id].group === group) this.queue.splice(i, 1);
+    const cur = this.playing === null ? null : ANNOUNCER_LINES[this.playing];
+    if (group === 'kills' && cur?.group === 'kills' && rank > (cur.rank ?? 0)) this.cut();
+  }
+
+  private cut(): void {
+    this.token++;
+    this.playing = null;
+    this.player.stop();
+  }
+
   /** Feed a sim event (any event; irrelevant ones are ignored). */
   onEvent(e: GameEvent, playerId: number): void {
     if (e.type === 'matchPhase' && e.phase === 'countdown') {
       this.reset();
       this.playerHadLead = false; // new match: lead tracking starts over (reset() alone keeps it, see there)
     }
+    if (e.type === 'matchEnd') this.queue.length = 0; // the result is the only news left
     let line = announcerLineFor(e, playerId);
     if (e.type === 'leadChange') {
       // Only announce losing/tying the lead if the player actually had it.
@@ -130,11 +149,7 @@ export class Announcer {
    */
   reset(): void {
     this.queue.length = 0;
-    if (this.playing !== null) {
-      this.token++;
-      this.playing = null;
-      this.player.stop();
-    }
+    if (this.playing !== null) this.cut();
   }
 
   dispose(): void {
@@ -146,12 +161,10 @@ export class Announcer {
   private pump(): void {
     const now = this.clock();
     if (this.playing !== null && now - this.playStart > this.maxPlay) {
-      this.token++;
-      this.playing = null;
-      this.player.stop();
+      this.cut();
     }
     for (let i = this.queue.length - 1; i >= 0; i--) {
-      if (now - this.queue[i]!.t > this.maxAge) this.queue.splice(i, 1);
+      if (now - this.queue[i]!.t > Math.min(this.maxAge, ANNOUNCER_LINES[this.queue[i]!.id].maxAge ?? Infinity)) this.queue.splice(i, 1);
     }
     if (this.playing !== null || this.queue.length === 0 || now - this.lastStart < this.minGap) return;
     let best = 0;
@@ -182,6 +195,8 @@ export interface WebAudioPlayerOptions {
   fetchFn?: (url: string) => Promise<{ ok: boolean; arrayBuffer(): Promise<ArrayBuffer> }>;
   /** Pass null to disable the speechSynthesis fallback. */
   speech?: SpeechSynthesis | null;
+  /** Volume 0..1 of that fallback. It does not pass through the audio graph, so it has to be told; 0 = silent. */
+  speechVolume?: () => number;
 }
 
 export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
@@ -189,17 +204,22 @@ export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
   private readonly baseUrl: string;
   private readonly fetchFn: NonNullable<WebAudioPlayerOptions['fetchFn']>;
   private readonly speech: SpeechSynthesis | null;
+  private readonly speechVolume: () => number;
+  private readonly input: AudioNode;
   private source: AudioBufferSourceNode | null = null;
+  private level: GainNode | null = null;
   private token = 0;
 
   constructor(
     private readonly ctx: AudioContext,
-    private readonly destination: AudioNode,
+    destination: AudioNode,
     opts: WebAudioPlayerOptions = {},
   ) {
     this.baseUrl = opts.baseUrl ?? import.meta.env.BASE_URL;
     this.fetchFn = opts.fetchFn ?? ((u) => fetch(u));
     this.speech = opts.speech !== undefined ? opts.speech : (typeof speechSynthesis !== 'undefined' ? speechSynthesis : null);
+    this.speechVolume = opts.speechVolume ?? ((): number => 1);
+    this.input = presence(ctx, destination);
   }
 
   /** Start fetching + decoding every clip (call after the AudioContext exists; safe before a gesture). */
@@ -210,21 +230,28 @@ export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
   play(id: AnnouncerLineId, onEnded: () => void): void {
     const tok = ++this.token;
     this.stopSource();
+    const asked = this.ctx.currentTime;
     void this.load(id).then((buf) => {
       if (tok !== this.token) return; // stopped or superseded while loading
+      if (this.ctx.currentTime - asked > ANNOUNCER_MAX_LOAD_S) { onEnded(); return; }
       if (buf === null) { this.speak(id, onEnded); return; }
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(this.destination);
+      const level = this.ctx.createGain();
+      level.gain.value = Math.pow(10, ANNOUNCER_LINES[id].gainDb / 20);
+      src.connect(level);
+      level.connect(this.input);
       let done = false;
       src.onended = () => {
         if (done) return;
         done = true;
         src.disconnect();
-        if (this.source === src) this.source = null;
+        level.disconnect();
+        if (this.source === src) { this.source = null; this.level = null; }
         if (tok === this.token) onEnded();
       };
       this.source = src;
+      this.level = level;
       src.start();
     });
   }
@@ -236,13 +263,15 @@ export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
   }
 
   private stopSource(): void {
-    const s = this.source;
+    const s = this.source, level = this.level;
     this.source = null;
-    if (s !== null) {
-      s.onended = null;
-      try { s.stop(); } catch { /* not started */ }
-      s.disconnect();
-    }
+    this.level = null;
+    if (s === null || level === null) return;
+    const now = this.ctx.currentTime; // a cut line fades instead of clicking
+    level.gain.setValueAtTime(level.gain.value, now);
+    level.gain.linearRampToValueAtTime(0, now + ANNOUNCER_CUT_FADE_S);
+    s.onended = (): void => { s.disconnect(); level.disconnect(); };
+    try { s.stop(now + ANNOUNCER_CUT_FADE_S); } catch { /* not started */ }
   }
 
   private load(id: AnnouncerLineId): Promise<AudioBuffer | null> {
@@ -260,12 +289,29 @@ export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
 
   private speak(id: AnnouncerLineId, onEnded: () => void): void {
     const sp = this.speech;
-    if (sp === null || typeof SpeechSynthesisUtterance === 'undefined') { onEnded(); return; }
+    const volume = Math.min(1, Math.max(0, this.speechVolume()));
+    if (sp === null || typeof SpeechSynthesisUtterance === 'undefined' || volume <= 0) { onEnded(); return; }
     const u = new SpeechSynthesisUtterance(ANNOUNCER_LINES[id].text);
+    u.volume = volume;
     u.rate = ANNOUNCER_FALLBACK_RATE;
     u.pitch = ANNOUNCER_FALLBACK_PITCH;
     u.onend = () => onEnded();
     u.onerror = () => onEnded();
     sp.speak(u);
   }
+}
+
+/** Playback chain of the clips: rumble out, consonants up a little. They have to be read through explosions, not beside them. */
+function presence(ctx: AudioContext, destination: AudioNode): AudioNode {
+  if (typeof ctx.createBiquadFilter !== 'function') return destination;
+  const cut = ctx.createBiquadFilter(), lift = ctx.createBiquadFilter();
+  cut.type = 'highpass';
+  cut.frequency.value = 120;
+  lift.type = 'peaking';
+  lift.frequency.value = 2700;
+  lift.Q.value = 0.8;
+  lift.gain.value = 3;
+  cut.connect(lift);
+  lift.connect(destination);
+  return cut;
 }

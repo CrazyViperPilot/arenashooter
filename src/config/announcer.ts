@@ -21,36 +21,46 @@ export interface AnnouncerLine {
   priority: number;
   /** Path relative to the site root, e.g. 'audio/announcer/engage.ogg'. */
   file: string;
+  /** Playback trim: the clips differ by 3.4 dB, "Victory" being the quietest. Brings each to −14.5 LUFS (loudest 0.3 s). */
+  gainDb: number;
+  /**
+   * Lines that replace each other. A new one removes older ones of its group from the queue; in 'kills' a higher rank also cuts
+   * the running one ("Double ki.. Triple kill"), since the higher count says it all.
+   */
+  group?: 'kills' | 'streak' | 'lead' | 'frags';
+  rank?: number;
+  /** Seconds this line may wait, if shorter than ANNOUNCER_MAX_AGE_S. */
+  maxAge?: number;
 }
 
 export const ANNOUNCER_LINES: Record<AnnouncerLineId, AnnouncerLine> = {
-  three: { text: 'Three', priority: 8, file: 'audio/announcer/three.ogg' },
-  two: { text: 'Two', priority: 8, file: 'audio/announcer/two.ogg' },
-  one: { text: 'One', priority: 8, file: 'audio/announcer/one.ogg' },
-  engage: { text: 'Engage!', priority: 9, file: 'audio/announcer/engage.ogg' },
-  first_blood: { text: 'First blood', priority: 8, file: 'audio/announcer/first_blood.ogg' },
-  double_kill: { text: 'Double kill', priority: 7, file: 'audio/announcer/double_kill.ogg' },
-  triple_kill: { text: 'Triple kill', priority: 7, file: 'audio/announcer/triple_kill.ogg' },
-  quad_kill: { text: 'Quad kill', priority: 7, file: 'audio/announcer/quad_kill.ogg' },
-  massacre: { text: 'Massacre', priority: 8, file: 'audio/announcer/massacre.ogg' },
-  streak_5: { text: 'Killing streak', priority: 6, file: 'audio/announcer/streak_5.ogg' },
-  streak_10: { text: 'Relentless', priority: 7, file: 'audio/announcer/streak_10.ogg' },
-  streak_15: { text: 'Untouchable', priority: 7, file: 'audio/announcer/streak_15.ogg' },
-  lead_taken: { text: 'You have the lead', priority: 6, file: 'audio/announcer/lead_taken.ogg' },
-  lead_tied: { text: 'Tied for the lead', priority: 5, file: 'audio/announcer/lead_tied.ogg' },
-  lead_lost: { text: 'Lead lost', priority: 6, file: 'audio/announcer/lead_lost.ogg' },
-  frags_3: { text: 'Three frags left', priority: 5, file: 'audio/announcer/frags_3.ogg' },
-  frags_2: { text: 'Two frags left', priority: 6, file: 'audio/announcer/frags_2.ogg' },
-  frags_1: { text: 'One frag left', priority: 7, file: 'audio/announcer/frags_1.ogg' },
-  time_5min: { text: 'Five minutes remaining', priority: 5, file: 'audio/announcer/time_5min.ogg' },
-  time_1min: { text: 'One minute remaining', priority: 7, file: 'audio/announcer/time_1min.ogg' },
-  time_10s: { text: 'Ten seconds', priority: 8, file: 'audio/announcer/time_10s.ogg' },
-  sudden_death: { text: 'Sudden death', priority: 9, file: 'audio/announcer/sudden_death.ogg' },
-  victory: { text: 'Victory', priority: 10, file: 'audio/announcer/victory.ogg' },
-  defeat: { text: 'Defeat', priority: 10, file: 'audio/announcer/defeat.ogg' },
-  draw: { text: 'Draw', priority: 10, file: 'audio/announcer/draw.ogg' },
-  prepare: { text: 'Combat imminent', priority: 6, file: 'audio/announcer/prepare.ogg' },
-  respawn_ready: { text: 'Ready to respawn', priority: 3, file: 'audio/announcer/respawn_ready.ogg' },
+  three: { text: 'Three', priority: 8, file: 'audio/announcer/three.ogg', gainDb: 0.9, maxAge: 0.6 },
+  two: { text: 'Two', priority: 8, file: 'audio/announcer/two.ogg', gainDb: 0.7, maxAge: 0.6 },
+  one: { text: 'One', priority: 8, file: 'audio/announcer/one.ogg', gainDb: 0.9, maxAge: 0.6 },
+  engage: { text: 'Engage!', priority: 9, file: 'audio/announcer/engage.ogg', gainDb: 0.4, maxAge: 0.8 },
+  first_blood: { text: 'First blood', priority: 8, file: 'audio/announcer/first_blood.ogg', gainDb: 1.3 },
+  double_kill: { text: 'Double kill', priority: 7, file: 'audio/announcer/double_kill.ogg', gainDb: 1.5, group: 'kills', rank: 2 },
+  triple_kill: { text: 'Triple kill', priority: 7, file: 'audio/announcer/triple_kill.ogg', gainDb: 2, group: 'kills', rank: 3 },
+  quad_kill: { text: 'Quad kill', priority: 7, file: 'audio/announcer/quad_kill.ogg', gainDb: 1.4, group: 'kills', rank: 4 },
+  massacre: { text: 'Massacre', priority: 8, file: 'audio/announcer/massacre.ogg', gainDb: 1.3, group: 'kills', rank: 5 },
+  streak_5: { text: 'Killing streak', priority: 6, file: 'audio/announcer/streak_5.ogg', gainDb: 0.7, group: 'streak', rank: 5 },
+  streak_10: { text: 'Relentless', priority: 7, file: 'audio/announcer/streak_10.ogg', gainDb: 1.2, group: 'streak', rank: 10 },
+  streak_15: { text: 'Untouchable', priority: 7, file: 'audio/announcer/streak_15.ogg', gainDb: 1.8, group: 'streak', rank: 15 },
+  lead_taken: { text: 'You have the lead', priority: 6, file: 'audio/announcer/lead_taken.ogg', gainDb: 1.8, group: 'lead', rank: 0 },
+  lead_tied: { text: 'Tied for the lead', priority: 5, file: 'audio/announcer/lead_tied.ogg', gainDb: 1.2, group: 'lead', rank: 0 },
+  lead_lost: { text: 'Lead lost', priority: 6, file: 'audio/announcer/lead_lost.ogg', gainDb: 1, group: 'lead', rank: 0 },
+  frags_3: { text: 'Three frags left', priority: 5, file: 'audio/announcer/frags_3.ogg', gainDb: 1.5, group: 'frags', rank: 1 },
+  frags_2: { text: 'Two frags left', priority: 6, file: 'audio/announcer/frags_2.ogg', gainDb: 1, group: 'frags', rank: 2 },
+  frags_1: { text: 'One frag left', priority: 7, file: 'audio/announcer/frags_1.ogg', gainDb: 1, group: 'frags', rank: 3 },
+  time_5min: { text: 'Five minutes remaining', priority: 5, file: 'audio/announcer/time_5min.ogg', gainDb: 1.2 },
+  time_1min: { text: 'One minute remaining', priority: 7, file: 'audio/announcer/time_1min.ogg', gainDb: 1.8 },
+  time_10s: { text: 'Ten seconds', priority: 8, file: 'audio/announcer/time_10s.ogg', gainDb: 1.5, maxAge: 1.2 },
+  sudden_death: { text: 'Sudden death', priority: 9, file: 'audio/announcer/sudden_death.ogg', gainDb: 2.2 },
+  victory: { text: 'Victory', priority: 10, file: 'audio/announcer/victory.ogg', gainDb: 3.5 },
+  defeat: { text: 'Defeat', priority: 10, file: 'audio/announcer/defeat.ogg', gainDb: 2.5 },
+  draw: { text: 'Draw', priority: 10, file: 'audio/announcer/draw.ogg', gainDb: 0.9 },
+  prepare: { text: 'Combat imminent', priority: 6, file: 'audio/announcer/prepare.ogg', gainDb: 2 },
+  respawn_ready: { text: 'Ready to respawn', priority: 3, file: 'audio/announcer/respawn_ready.ogg', gainDb: 0.1 },
 };
 
 // Queue and playback limits (ARCHITECTURE §10.4).
@@ -59,3 +69,5 @@ export const ANNOUNCER_MAX_AGE_S = 2; // queued lines older than this are droppe
 export const ANNOUNCER_MAX_QUEUE = 4; // lower-priority lines are dropped beyond this
 export const ANNOUNCER_FALLBACK_RATE = 1.0; // speechSynthesis fallback rate
 export const ANNOUNCER_FALLBACK_PITCH = 0.6; // speechSynthesis fallback pitch
+export const ANNOUNCER_MAX_LOAD_S = 0.7; // a clip that is still loading after this is skipped: a late call-out is a wrong one
+export const ANNOUNCER_CUT_FADE_S = 0.03;

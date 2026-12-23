@@ -4,6 +4,8 @@ import { smoothstep } from '../core/math';
 import type { Contact } from './BotGround';
 
 const CAP = MAX_ACTORS * 2;
+/** Drawn floor detail reaches up to 30 mm above the collision floor (tests/render/botShadows.test.ts). */
+export const COVER = 0.032;
 
 /** Two soft contacts per actor. Local XY maps to world X,-Z with Y from the
  * receiver plane. Fade to zero just inside each edge, including stair risers. */
@@ -24,7 +26,13 @@ export class BotShadows {
         offset = position.xy * 2.0;
         margin = bounds + vec4(offset, -offset);
         density = strength;
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        mat4 toView = modelViewMatrix * instanceMatrix;
+        vec4 p = toView * vec4(position, 1.0);
+        // Pull the disc along the line of sight until it lies ${COVER} m higher: floor plates, puddles and marks above the
+        // collision floor no longer hide it, and it stays where it was in the picture (for each eye).
+        float eye = max(0.0, -dot(toView[3].xyz, viewMatrix[1].xyz));
+        p.xyz *= 1.0 - min(${COVER} / max(eye, 0.001), 0.05);
+        gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `
       varying vec4 margin;

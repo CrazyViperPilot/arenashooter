@@ -11,7 +11,7 @@ import type { MapDef } from '../../src/maps/MapDef';
 import { buildColliders } from '../../src/maps/builders/colliders';
 import { BotViews } from '../../src/render/BotViews';
 import { exhaustView, launchBlend, MERGE_DISTANCE, ProjectileViews } from '../../src/render/ProjectileViews';
-import { buildMarkerGeometry } from '../../src/render/Reticle';
+import { buildMarkerGeometry, ReticleGeometry } from '../../src/render/reticleShapes';
 import { axialFade, composeAxial } from '../../src/render/effects/axial';
 import { BEAM_TAPER_DIST, beamWidthScale, MIN_BEAM_ANGLE } from '../../src/render/effects/Beams';
 import { ATLAS_GLSL, ATLAS_SIZE, ATLAS_TILES, makeFxAtlas, T_ARC, T_JET, T_RING, T_SCORCH, T_WAVE } from '../../src/render/effects/FxAtlas';
@@ -243,7 +243,10 @@ describe('atlas and shader inputs', () => {
   it('the hit marker keeps its centre open and shares the reticle attribute layout', () => {
     const g = buildMarkerGeometry(), p = g.getAttribute('position');
     for (let i = 0; i < p.count; i++) expect(Math.hypot(p.getX(i), p.getY(i))).toBeGreaterThan(0.25);
-    expect(Object.keys(g.attributes).sort()).toEqual(['normal', 'position']);
+    // position + RGBA colour, as in the reticle, the beams and the damage wedges: one shader program for all of them
+    expect(Object.keys(g.attributes).sort()).toEqual(['color', 'position']);
+    expect(Object.keys(new ReticleGeometry().geometry.attributes).sort()).toEqual(Object.keys(g.attributes).sort());
+    expect(g.getAttribute('color').itemSize).toBe(4);
   });
 });
 

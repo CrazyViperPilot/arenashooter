@@ -101,6 +101,7 @@ export class Beams {
       depthWrite: false,
       side: DoubleSide,
       toneMapped: false,
+      fog: false, // additive light like fx.glow and the particles; shares the program of reticle and damage crescents
     });
     this.material.forceSinglePass = true; // T5.1: transparent DoubleSide otherwise draws twice (back, front) and compiles a flipped program
     this.mesh = new Mesh(this.geometry, this.material);

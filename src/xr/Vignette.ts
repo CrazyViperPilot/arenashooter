@@ -20,7 +20,11 @@ export const VIGNETTE_INNER = 0.3;
 export const VIGNETTE_INNER_BY_LEVEL: Readonly<Record<VignetteLevel, number>> = { off: 0.3, low: 0.4, medium: VIGNETTE_INNER, high: 0.22 };
 export const SNAP_BLINK_SECONDS = 0.1;
 export const SNAP_BLINK_STRENGTH = 0.9;
-/** Damage flash strength 0.15..0.5 from damage amount (10 -> 0.15+, 60+ -> 0.5). */
+// Damage tints the edge only slightly: direction and weight are shown by the crescents (ui/HitIndicators.ts), and strong red
+// areas are unpleasant in the headset (docs/hud-redesign; before: 0.15 + 0.35).
+const DAMAGE_FLASH_BASE = 0.03;
+const DAMAGE_FLASH_RANGE = 0.05;
+/** Damage flash intensity 0..1 from the damage amount (10 -> 0, 60+ -> 1). */
 export function damageFlashIntensity(amount: number): number {
   return Math.min(1, Math.max(0, (amount - 10) / 50));
 }
@@ -113,7 +117,7 @@ export class Vignette {
 
   /** Red damage flash; `intensity` 0..1 (e.g. damageHapticIntensity). Works at level 'off' too. */
   damagePulse(intensity: number): void {
-    this.damageStrength = Math.max(this.damageT > 0 ? this.damageStrength * (this.damageT / DAMAGE_PULSE_SECONDS) : 0, 0.15 + 0.35 * Math.min(1, Math.max(0, intensity)));
+    this.damageStrength = Math.max(this.damageT > 0 ? this.damageStrength * (this.damageT / DAMAGE_PULSE_SECONDS) : 0, DAMAGE_FLASH_BASE + DAMAGE_FLASH_RANGE * Math.min(1, Math.max(0, intensity)));
     this.damageT = DAMAGE_PULSE_SECONDS;
   }
 

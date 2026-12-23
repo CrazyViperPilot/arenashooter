@@ -112,7 +112,7 @@ const palette = {
   shadow: ['dark', [0.3, 0.3, 0.34]],
   readingLamp: ['trim', [2.1, 1.62, 1.02]],
   lampShade: ['trim', [1.05, 0.66, 0.34]],
-  lampDim: ['trim', [0.44, 0.36, 0.32]],
+  lampDim: ['trim', [0.42, 0.34, 0.3]],
   ultra: ['accent', [1, 1, 1]],
   ultraDim: ['accent', [0.42, 0.42, 0.42]],
   ultraHot: ['accent', [2.4, 1.9, 1.7]],

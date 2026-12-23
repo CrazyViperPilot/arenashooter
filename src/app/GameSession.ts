@@ -1,6 +1,6 @@
 // GameSession: everything that lives for one match (ARCHITECTURE §5): collision, world, event bus, views, fx.
 // App owns the renderer, rig, input and the frame loop; the session owns the match and its presentation objects.
-import { Vector3, type MeshBasicMaterial, type Object3D } from 'three';
+import { Vector3, type Object3D } from 'three';
 import { MAX_ACTORS, MAX_STEPS_PER_FRAME, SIM_DT } from '../config/constants';
 import { BotManager } from '../ai/BotManager';
 import { GameAudio } from '../audio/GameAudio';
@@ -25,10 +25,12 @@ import { Reticle } from '../render/Reticle';
 import { THEMES } from '../render/themes';
 import { Viewmodel } from '../render/viewmodels/Viewmodel';
 import { Announcements, subtitleFor } from '../ui/Announcements';
-import { Hud } from '../ui/Hud';
+import { Hud, hudResolution } from '../ui/Hud';
+import { placeBoard, placeRect } from '../ui/hud/layout';
+import { createHudStyle } from '../ui/hud/tokens';
 import { KillFeed } from '../ui/KillFeed';
 import { ResultsScreen } from '../ui/ResultsScreen';
-import { Scoreboard } from '../ui/Scoreboard';
+import { SCORE_SIZE, Scoreboard } from '../ui/Scoreboard';
 import { yawOfForward } from '../ui/Pointer';
 import { HitIndicators } from '../ui/HitIndicators';
 import { WeaponWheel } from '../ui/WeaponWheel';
@@ -92,6 +94,11 @@ export const RESULTS_DELAY = 2.5;
 const FOLLOW_SNAP = (35 * Math.PI) / 180;
 const FOLLOW_RATE = 8;
 const PANEL_ORDER = 50;
+
+/** XR placement around the lazily following view: direction (rad, left / up positive), distance (m), size factor. */
+interface FollowedPanel { yaw: number; pitch: number; dist: number; scale: number }
+const MESSAGES_XR: FollowedPanel = { yaw: 0, pitch: 0.24, dist: 2, scale: 1.35 };
+const FEED_XR: FollowedPanel = { yaw: -0.39, pitch: 0.17, dist: 2, scale: 1.6 };
 /** Announcer lines whose sim event has no on-screen announcement (`announcementFor`): shown as a subtitle when enabled. */
 
 /** Debug override for the weapon wheel (desktop has no wheel input). */
@@ -118,12 +125,14 @@ export class GameSession {
   readonly fx: FxDirector;
   readonly gameAudio: GameAudio | null;
   readonly bots: BotManager;
-  readonly hud = new Hud();
-  readonly wheel = new WeaponWheel();
-  readonly killFeed = new KillFeed();
-  readonly announcements = new Announcements();
-  readonly scoreboard = new Scoreboard();
-  readonly results = new ResultsScreen();
+  /** Shared look of all HUD panels; `applySettings` changes it in place. */
+  private readonly hudStyle = createHudStyle();
+  readonly hud: Hud;
+  readonly wheel = new WeaponWheel(this.hudStyle);
+  readonly killFeed: KillFeed;
+  readonly announcements: Announcements;
+  readonly scoreboard = new Scoreboard(this.hudStyle);
+  readonly results = new ResultsScreen(this.hudStyle);
   readonly hitIndicators: HitIndicators;
   readonly vignette: Vignette;
   readonly fader = new Fader();
@@ -156,6 +165,9 @@ export class GameSession {
   private followActive = false;
   private followInit = false;
   private scoreboardShown = false;
+  /** Desktop panels are placed; reset when the layout has to be computed again. */
+  private placed = false;
+  private hudScale = 1;
   private menuOpen = false;
   private lastWheelHighlight: string | null = null;
   /** The first `spawn` of the match (inside `start()`) must not blink: the App fade covers it. */
@@ -169,12 +181,16 @@ export class GameSession {
   private readonly d = new Vector3();
   private readonly head = new Vector3();
   private readonly fwd = new Vector3();
-  private readonly scoreHeader = { title: '', fragLimit: 0, clock: 0 };
+  private readonly scoreHeader = { title: '', fragLimit: 0, clock: 0, overtime: false };
   private readonly vignetteState: VignetteState = { speed: 0, moveSpeed: 1, turnRate: 0, airborne: false };
 
   constructor(private readonly deps: SessionDeps, readonly config: MatchConfig, assets: MapAssets) {
     const { gr, rig } = deps;
     const map = MAPS[config.mapId];
+    const ss = hudResolution(gr.renderer.domElement.height);
+    this.hud = new Hud(this.hudStyle, ss);
+    this.killFeed = new KillFeed(this.hudStyle, ss);
+    this.announcements = new Announcements(this.hudStyle, ss);
     this.world = new World(map, assets.col, config);
     this.builder = new PlayerCommandBuilder(deps.getSettings);
 
@@ -217,10 +233,9 @@ export class GameSession {
     this.vignette = new Vignette(deps.getSettings().vignette);
     this.vignette.attachTo(gr.camera);
     this.fader.attachTo(gr.camera);
-    this.hud.setVisible(!config.spectate);
     for (const p of [this.killFeed, this.announcements, this.scoreboard]) {
       p.mesh.renderOrder = PANEL_ORDER;
-      (p.mesh.material as MeshBasicMaterial).depthTest = false;
+      p.setDepthTest(false);
     }
     this.scoreboard.mesh.renderOrder = PANEL_ORDER + 5;
     this.attachToRig(false);
@@ -250,6 +265,9 @@ export class GameSession {
       this.bus.on('kill', (e) => {
         const p = this.world.player();
         if (p !== null && e.victim === p.id) void this.fader.death();
+      }),
+      this.bus.on('dryFire', (e) => {
+        if (e.actor === this.world.player()?.id) this.hud.weapon.dry.fire();
       }),
       this.bus.on('pickup', (e) => {
         const p = this.world.player();
@@ -425,6 +443,8 @@ export class GameSession {
       else gr.camera.add(p.mesh);
       p.mesh.rotation.set(0, 0, 0);
     }
+    this.hitIndicators.setXr(xr);
+    this.placed = false;
     this.followInit = false;
     this.scoreboardShown = false;
     this.scoreboard.setVisible(false);
@@ -451,14 +471,16 @@ export class GameSession {
           if (Math.abs(diff) < 0.03) this.followActive = false;
         }
       }
-      this.placeFollowed(this.announcements.mesh, 2.0, this.head.y - 0.15);
-      this.placeFollowed(this.killFeed.mesh, 2.0, this.head.y - 0.15 + 0.23);
+      // Above and to the upper right of the line of sight: the central field stays free for the fight.
+      this.placeFollowed(this.announcements.mesh, MESSAGES_XR);
+      this.placeFollowed(this.killFeed.mesh, FEED_XR);
     } else {
-      const half = Math.tan((cam.fov * Math.PI) / 360);
-      const halfW = half * cam.aspect;
-      this.announcements.mesh.position.set(0, half * 0.45, -1);
-      this.killFeed.mesh.position.set(halfW - 0.5, half * 0.8, -1);
-      this.scoreboard.mesh.position.set(0, 0, -1.05);
+      if (this.hud.placeDesktop(cam.fov, cam.aspect) || !this.placed) {
+        this.placed = true;
+        placeRect(this.announcements.mesh, 'announce', this.hud.layout, cam.fov);
+        placeRect(this.killFeed.mesh, 'feed', this.hud.layout, cam.fov);
+        placeBoard(this.scoreboard.mesh, SCORE_SIZE, this.hud.layout, cam.fov);
+      }
     }
 
     const held = !this.menuOpen && (this.scoreboardOverride ?? (actions !== null && actions.scoreboardHeld));
@@ -474,33 +496,39 @@ export class GameSession {
         const m = this.scoreboard.mesh;
         m.position.set(this.head.x - Math.sin(y) * 1.5, this.head.y - 0.05, this.head.z - Math.cos(y) * 1.5);
         m.rotation.set(0, y, 0);
+        m.scale.setScalar(1);
       }
     }
     if (held) {
       const world = this.world;
       const m = world.match;
-      const limit = this.config.timeLimitMin * 60;
       this.scoreHeader.title = MAPS[this.config.mapId].name;
       this.scoreHeader.fragLimit = this.config.fragLimit;
-      this.scoreHeader.clock = limit > 0 ? Math.max(0, Math.ceil(limit - m.playTime)) : Math.floor(m.playTime);
+      this.scoreHeader.overtime = m.phase === 'overtime';
+      this.scoreHeader.clock = this.hud.match.clock.seconds;
       this.scoreboard.sync(world.actors, world.player()?.id ?? -1, this.scoreHeader);
       this.scoreboard.update(dt);
     }
     this.killFeed.update(dt);
     this.announcements.update(dt);
+    // Empty panels cost no draw call.
+    this.killFeed.mesh.visible = this.killFeed.active;
+    this.announcements.mesh.visible = this.announcements.active && !this.menuOpen && !held;
   }
 
   /** A modal menu (pause / results) is up: announcements and scoreboard step aside, the kill feed stays. */
   setMenuOpen(open: boolean): void {
     this.menuOpen = open;
-    this.announcements.mesh.visible = !open;
+    this.announcements.mesh.visible = !open && this.announcements.active;
     if (open) this.scoreboard.setVisible(false);
     this.scoreboardShown = false;
   }
 
-  private placeFollowed(m: Object3D, dist: number, y: number): void {
-    m.position.set(this.head.x - Math.sin(this.followYaw) * dist, y, this.head.z - Math.cos(this.followYaw) * dist);
-    m.rotation.y = this.followYaw;
+  private placeFollowed(m: Object3D, at: FollowedPanel): void {
+    const yaw = this.followYaw + at.yaw, flat = at.dist * Math.cos(at.pitch);
+    m.position.set(this.head.x - Math.sin(yaw) * flat, this.head.y + Math.sin(at.pitch) * at.dist, this.head.z - Math.cos(yaw) * flat);
+    m.rotation.set(at.pitch, yaw, 0, 'YXZ'); // faces the head, so both edges are equally far away
+    m.scale.setScalar(at.scale * this.deps.getSettings().hudScale);
   }
 
   /** Fills the results panel from the final standings. */
@@ -523,6 +551,15 @@ export class GameSession {
     const st = this.deps.getSettings();
     if (this.xr && st.dominantHand !== this.attachedHand) this.attachToRig(true); // viewmodel / wrist HUD move to the other hand
     this.vignette.setLevel(this.xr ? st.vignette : 'off');
+    this.reticle.configure({ style: st.reticleStyle, xr: this.xr, reducedMotion: st.reducedMotion });
+    const look = createHudStyle(st.hudContrast, st.reducedMotion), now = this.hudStyle;
+    if (st.hudScale !== this.hudScale || look.plateAlpha !== now.plateAlpha || look.reducedMotion !== now.reducedMotion) {
+      this.hudScale = st.hudScale;
+      Object.assign(now, look);
+      this.hud.applyStyle(st.hudScale);
+      this.placed = false;
+      for (const p of [this.wheel, this.killFeed, this.announcements, this.scoreboard, this.results]) p.markDirty();
+    }
     this.world.config.playerKnockbackScale = st.knockback === 'full' ? 1 : st.knockback === 'reduced' ? 0.5 : 0;
   }
 
@@ -626,12 +663,13 @@ export class GameSession {
 
     // HUD / wheel / hit indicators. `this.d` holds the aim direction; the HUD look-to-expand needs the head forward.
     if (this.xr) gr.camera.getWorldDirection(this.fwd);
-    this.hud.sync(dt, world, 0, this.xr ? this.fwd : null);
+    this.hud.sync(dt, world, player?.id ?? -1, this.xr ? this.fwd : null);
     const wo = this.wheelOverride;
     const held = wo !== null ? wo.held : actions !== null && actions.wheelHeld;
     const sx = wo !== null ? wo.x : actions !== null ? actions.wheelStick.x : 0;
     const sy = wo !== null ? wo.y : actions !== null ? actions.wheelStick.y : 0;
     this.wheel.sync(dt, held, sx, sy, player ?? undefined, this.xr ? this.o : null, this.xr ? this.head : null);
+    this.viewmodel.setDisplayVisible(!held || !this.xr);
     this.hitIndicators.update(dt);
     const hl = held ? this.wheel.highlighted : null;
     if (hl !== this.lastWheelHighlight) {

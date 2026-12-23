@@ -146,9 +146,9 @@ function drawSlot(ctx: CanvasRenderingContext2D, style: HudStyle, id: WeaponId, 
   const iw = active ? 72 : 46, ih = iw * WEAPON_ICON_RATIO, right = x + w + LEAN * h * 0.5, ix = right - iw - 9;
   drawWeapon(ctx, id, ix, y + (h - ih) / 2, iw, color);
   if (active) {
-    if (wide) drawText(ctx, def.shortName, x + 24, bottom - 10, 14, HUD_COLORS.inkDark, { lean: LEAN, weight: 0.17 });
+    if (wide) drawText(ctx, def.shortName, x + 24, bottom - 9, 16, HUD_COLORS.inkDark, { lean: LEAN, weight: 0.17 });
   } else {
-    if (wide) drawText(ctx, String(r.ammo), x + 12, bottom - 11, 12, empty ? HUD_COLORS.danger : r.state === 'low' ? HUD_COLORS.warn : HUD_COLORS.ink, { weight: 0.17 });
+    if (wide) drawText(ctx, String(r.ammo), x + 12, bottom - 10, 15, empty ? HUD_COLORS.danger : r.state === 'low' ? HUD_COLORS.warn : HUD_COLORS.ink, { weight: 0.17 });
     blade(ctx, x, bottom - 3, w * Math.min(1, r.ammo / def.maxAmmo), 3, r.state === 'low' ? HUD_COLORS.warn : tint);
   }
   if (empty) { // struck through: no ammunition

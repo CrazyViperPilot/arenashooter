@@ -24,13 +24,15 @@ export const PLATE_ALPHA = { standard: 0.7, high: 0.94 } as const;
 /** Look of a HUD canvas; one shared, mutable instance per match (`Settings.hudContrast`, `Settings.reducedMotion`). */
 export interface HudStyle {
   plateAlpha: number;
+  /** Share of `plateAlpha` left at the faded end of a plate (bright floors must not wash out bars and gains). */
+  fadeTo: number;
   /** Dark outline around free-standing text and symbols, as a fraction of the cap height. */
   outline: number;
   reducedMotion: boolean;
 }
 
 export function createHudStyle(contrast: 'standard' | 'high' = 'standard', reducedMotion = false): HudStyle {
-  return { plateAlpha: PLATE_ALPHA[contrast], outline: contrast === 'high' ? 0.16 : 0.09, reducedMotion };
+  return { plateAlpha: PLATE_ALPHA[contrast], fadeTo: contrast === 'high' ? 0.95 : 0.6, outline: contrast === 'high' ? 0.16 : 0.09, reducedMotion };
 }
 
 /** 0xRRGGBB → 'rgba(r,g,b,a)'. */

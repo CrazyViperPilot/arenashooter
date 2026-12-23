@@ -6,10 +6,12 @@ import { armorIcon, drawIcon } from './icons';
 import { HUD_SIZES } from './layout';
 import { isCritical, overhealOf, Pulse, ValueReaction } from './model';
 import { blade, bladePath, hazardTicks, plate, segmentBar } from './shapes';
-import { HUD_COLORS, LEAN, rgba, type HudStyle } from './tokens';
+import { createHudStyle, HUD_COLORS, LEAN, rgba, type HudStyle } from './tokens';
 import { drawText, textWidth } from './type';
 
 const ARMOR_BASE = 100;
+/** On the filled critical plate dark figures stand without a contour. */
+const NO_OUTLINE = { ...createHudStyle(), outline: 0 };
 
 export class VitalsState {
   readonly health = new ValueReaction();
@@ -69,7 +71,7 @@ export interface VitalsLayout {
 }
 
 export const DESKTOP_VITALS: VitalsLayout = {
-  x: 6, y: 164, w: 400, healthH: 96, armorH: 52, armorW: 340, gap: 6, healthCap: 56, armorCap: 28, icon: 42, barX: 226, barW: 160, barH: 22,
+  x: 6, y: 164, w: 400, healthH: 96, armorH: 52, armorW: 372, gap: 6, healthCap: 56, armorCap: 28, icon: 42, barX: 226, barW: 160, barH: 22,
 };
 
 /** Left edge of the slanted column at height `yy` above the block's bottom. */
@@ -121,14 +123,14 @@ function drawHealth(ctx: CanvasRenderingContext2D, style: HudStyle, s: VitalsSta
   }
   if (s.health.delta > 0) {
     const dy = over > 0 ? by - l.barH * 0.75 - 7 * k : by - 9 * k;
-    drawDelta(ctx, s.health.delta, bx + l.barW + LEAN * (base - dy) - 2 * k, dy, 17 * k, crit ? HUD_COLORS.inkDark : over > 0 ? HUD_COLORS.overheal : HUD_COLORS.health);
+    drawDelta(ctx, crit ? NO_OUTLINE : style, s.health.delta, bx + l.barW + LEAN * (base - dy) - 2 * k, dy, 17 * k, crit ? HUD_COLORS.inkDark : over > 0 ? HUD_COLORS.overheal : HUD_COLORS.health);
   }
 }
 
-function drawDelta(ctx: CanvasRenderingContext2D, delta: number, right: number, base: number, cap: number, color: string): void {
+function drawDelta(ctx: CanvasRenderingContext2D, style: HudStyle, delta: number, right: number, base: number, cap: number, color: string): void {
   const t = `+${delta}`, w = textWidth(t, cap);
-  drawText(ctx, t, right, base, cap, color, { align: 'right', weight: 0.19 });
-  drawIcon(ctx, 'up', right - w - cap * 1.15, base - cap * 0.92, cap * 0.8, color);
+  drawText(ctx, t, right, base, cap, color, { align: 'right', weight: 0.19, outline: style.outline * 1.6 });
+  drawIcon(ctx, 'up', right - w - cap * 1.15, base - cap * 0.92, cap * 0.8, color, 2.5);
 }
 
 function drawArmor(ctx: CanvasRenderingContext2D, style: HudStyle, s: VitalsState, l: VitalsLayout, fade: 'right' | 'none'): void {
@@ -144,7 +146,7 @@ function drawArmor(ctx: CanvasRenderingContext2D, style: HudStyle, s: VitalsStat
   segmentBar(ctx, bx, base - h, w, h, 4, Math.min(v, ARMOR_BASE), ARMOR_BASE, HUD_COLORS.armor, { trail: Math.min(s.armor.trail, ARMOR_BASE), gap: 5 * k });
   const over = v - ARMOR_BASE, overTrail = s.armor.trail - ARMOR_BASE;
   if (over > 0 || overTrail > 0) segmentBar(ctx, bx + LEAN * h * 1.8, base - h * 1.75, w, h * 0.45, 4, Math.max(0, over), ARMOR_BASE, HUD_COLORS.ink, { trail: Math.max(0, overTrail), trailColor: HUD_COLORS.armor, gap: 5 * k });
-  if (s.armor.delta > 0) drawDelta(ctx, s.armor.delta, bx + w + 72 * k, base, 15 * k, HUD_COLORS.armor);
+  if (s.armor.delta > 0) drawDelta(ctx, style, s.armor.delta, bx + w + 72 * k, base, 15 * k, HUD_COLORS.armor);
 }
 
 function drawDown(ctx: CanvasRenderingContext2D, style: HudStyle, s: VitalsState, l: VitalsLayout, fade: 'right' | 'none'): void {

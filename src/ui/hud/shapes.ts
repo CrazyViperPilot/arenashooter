@@ -39,9 +39,9 @@ export function plate(
     ctx.fillStyle = rgba(HUD_COLORS.plate, a);
   } else {
     const g = ctx.createLinearGradient(x, 0, x + w, 0);
-    const end = rgba(HUD_COLORS.plate, a * 0.35);
+    const end = rgba(HUD_COLORS.plate, a * style.fadeTo);
     g.addColorStop(fade === 'left' ? 1 : 0, rgba(HUD_COLORS.plate, a));
-    g.addColorStop(0.5, rgba(HUD_COLORS.plate, a * 0.94));
+    g.addColorStop(0.5, rgba(HUD_COLORS.plate, a * Math.max(0.94, style.fadeTo)));
     g.addColorStop(fade === 'left' ? 0 : 1, end);
     ctx.fillStyle = g;
   }

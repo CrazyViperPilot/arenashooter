@@ -14,7 +14,7 @@ import { fitText, hasGlyphs, textWidth } from '../../src/ui/hud/type';
 import { VitalsState } from '../../src/ui/hud/vitals';
 import { SWITCH_SECONDS, WeaponState } from '../../src/ui/hud/weapon';
 import { announcementFor } from '../../src/ui/Announcements';
-import { outcomeOf } from '../../src/ui/ResultsScreen';
+import { outcomeOf, resultsFrame } from '../../src/ui/ResultsScreen';
 import { rankLabel, rowHeight, SCORE_SIZE, standingLine, type ScoreRow } from '../../src/ui/Scoreboard';
 
 describe('design tokens', () => {
@@ -394,6 +394,17 @@ describe('scoreboard texts', () => {
     expect(rowHeight(2, 584)).toBeGreaterThan(rowHeight(11, 584));
     expect(rowHeight(11, 584) * 11).toBeLessThanOrEqual(584);
     expect(rowHeight(11, 584)).toBeGreaterThan(40);
+  });
+
+  it('results: the frame fits any number of players, buttons below the last row', () => {
+    for (const n of [1, 2, 8, 11]) {
+      const f = resultsFrame(n);
+      expect(f.top, `${n}`).toBeGreaterThanOrEqual(0);
+      expect(f.top + f.h, `${n}`).toBeLessThanOrEqual(SCORE_SIZE.h + 1);
+      expect(f.buttonY, `${n}`).toBeGreaterThan(f.top + 142 + 34 + f.rowH * n);
+      expect(f.rowH, `${n}`).toBeGreaterThan(40);
+    }
+    expect(resultsFrame(2).h).toBeLessThan(resultsFrame(11).h);
   });
 
   it('outcome from the local point of view', () => {

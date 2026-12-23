@@ -41,7 +41,7 @@ export class MatchState {
 /** Colours and label of the clock; warning states invert the plate, so they differ in shape and brightness too. */
 export function clockLook(c: ClockState): { text: string; fill: string | null; ink: string } {
   switch (c.mode) {
-    case 'countdown': return { text: '-:--', fill: null, ink: HUD_COLORS.inkDim };
+    case 'countdown': return { text: formatClock(c.seconds), fill: null, ink: HUD_COLORS.inkDim };
     case 'minute': return { text: formatClock(c.seconds), fill: null, ink: HUD_COLORS.warn };
     case 'final': return { text: formatClock(c.seconds), fill: HUD_COLORS.warn, ink: HUD_COLORS.inkDark };
     case 'overtime': return { text: formatClock(c.seconds), fill: HUD_COLORS.danger, ink: HUD_COLORS.inkDark };
@@ -118,8 +118,8 @@ export class MatchPanel extends Panel {
         blade(ctx, tx + tw * riv - 3, ty - 6, 6, 17, 'rgba(5,7,11,0.85)');
         blade(ctx, tx + tw * riv - 2, ty - 5, 4, 15, hexCss(s.rival.color));
       }
-      drawIcon(ctx, 'target', tx + tw + 12, ty - 6, 16, HUD_COLORS.inkDim, 1.5);
-      drawText(ctx, String(fragLimit), tx + tw + 34, ty + 9, 14, HUD_COLORS.ink, { outline: st.outline * 1.4 });
+      drawIcon(ctx, 'target', tx + tw + 12, ty - 6, 16, HUD_COLORS.ink, 3);
+      drawText(ctx, String(fragLimit), tx + tw + 34, ty + 9, 14, HUD_COLORS.ink, { outline: st.outline * 2 });
       if (player && s.rival.id >= 0) this.drawGap(ctx, s.gap, tx - 14, ty + 10);
     } else if (clock.mode === 'overtime') {
       drawText(ctx, 'SUDDEN DEATH', cx, ty + 16, 18, HUD_COLORS.danger, { lean: LEAN, align: 'center', weight: 0.18, outline: st.outline * 1.3 });
@@ -132,7 +132,7 @@ export class MatchPanel extends Panel {
   private drawGap(ctx: CanvasRenderingContext2D, gap: number, right: number, base: number): void {
     const color = gap > 0 && this.state.spectated === null ? HUD_COLORS.self : gap < 0 ? HUD_COLORS.warn : HUD_COLORS.ink;
     const t = gapText(gap);
-    drawText(ctx, t, right, base, 17, color, { align: 'right', weight: 0.18, outline: this.style.outline * 1.4 });
-    drawIcon(ctx, gapIcon(gap), right - textWidth(t, 17) - 21, base - 15, 14, color, 1.5);
+    drawText(ctx, t, right, base, 17, color, { align: 'right', weight: 0.18, outline: this.style.outline * 2 });
+    drawIcon(ctx, gapIcon(gap), right - textWidth(t, 17) - 21, base - 15, 14, color, 3);
   }
 }

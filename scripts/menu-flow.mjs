@@ -1,4 +1,5 @@
 // Repeated full round trips through a production build with real input events (build first):
+// The language is switched in every menu on the way.
 //   start -> lobby -> arena -> rules -> match -> pause -> settings -> match -> results -> rematch -> pause -> lobby -> ...
 //   node scripts/menu-flow.mjs [--device=mouse|keyboard|xr] [--rounds=3] [--port=4223]
 // Fails when an input does not do what the button says, when one press triggers twice, when settings are not restored after a
@@ -153,6 +154,31 @@ try {
     await press('back');
   }
 
+  // ---- language: one press on a flag, from every menu, back out of a language nobody here can read ----------------------
+  const speaks = async (lang, where) => {
+    const [set, doc] = await page.evaluate(() => [window.__game.getSettings().language, document.documentElement.lang]);
+    check(set === lang && doc === lang, `${where}: expected ${lang}, settings say ${set}, page says ${doc}`);
+  };
+  await press('lang:pl');
+  await speaks('pl', 'home');
+  const polish = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => r.name.includes('/announcer/pl/')).length);
+  check(polish > 20, `Polish announcer clips loaded: ${polish}`);
+  if (DEVICE !== 'xr') {
+    await open();
+    await speaks('pl', 'reload');
+    await page.getByTestId('lang-de').click();
+    await speaks('de', 'title');
+    check((await page.getByTestId('overlay').innerText()).includes('Maus') || (await page.getByTestId('play-desktop').getAttribute('aria-label'))?.includes('PC'), 'title texts are not German');
+    if (DEVICE === 'keyboard') { await page.getByTestId('play-desktop').focus(); await page.keyboard.press('Enter'); } else await page.getByTestId('play-desktop').click();
+    await settle(600);
+  }
+  for (const [open, close, lang] of [['settings', 'back', 'pl'], ['arena', 'back', 'de'], ['rules', 'back', 'en']]) {
+    await press(open);
+    await press('lang:' + lang);
+    await speaks(lang, open);
+    await press(close);
+  }
+
   // ---- rounds --------------------------------------------------------------------------------------------------------
   const t0 = Date.now();
   for (let round = 1; round <= ROUNDS; round++) for (const arena of ARENAS) {
@@ -176,6 +202,8 @@ try {
     await page.evaluate(() => { window.__fx.world.actors[0].god = true; });
     if (!(await page.evaluate(() => window.__game.getState().paused))) await pauseKey();
     check(await page.evaluate(() => window.__game.getState().paused), at + ': pause key does not pause');
+    await press('lang:' + (arena === 'reactor' ? 'pl' : 'en'));
+    await speaks(arena === 'reactor' ? 'pl' : 'en', at + ' pause');
     await press('settings');
     await press('tab:audio');
     await press('back');
@@ -186,6 +214,8 @@ try {
     await finishMatch();
     await until('results');
     await settle(900);
+    await press('lang:de');
+    await speaks('de', at + ' results');
     await press('rematch', 2);
     await until('match');
     await settle(500);

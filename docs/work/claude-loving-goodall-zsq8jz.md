@@ -15,3 +15,4 @@ Alle Texte und der Ansager auf Deutsch und Polnisch. Der Sprachwechsel ist aus j
 ## Änderungen an gemeinsam genutzten Dateien
 - `src/config/settings.ts`: Feld `language` (additiv)
 - `src/app/App.ts`, `src/app/GameSession.ts`: Sprache anwenden, Texte übersetzen
+- `scripts/menu-screenshots.mjs` (`--lang`), `scripts/menu-flow.mjs` (Sprachwechsel in jedem Menü), `index.html` (Starttexte)

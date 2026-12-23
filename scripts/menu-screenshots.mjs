@@ -1,6 +1,6 @@
 // Reproducible captures of everything outside a running match from a production build (build first).
 //   node scripts/menu-screenshots.mjs <label> [--sizes=1920x1080,1280x720] [--shots=home,pause] [--no-xr] [--no-desktop]
-//     [--dist=dir] [--port=4219] [--settings={"quality":"quality"}] [--legacy]
+//     [--lang=de] [--dist=dir] [--port=4219] [--settings={"quality":"quality"}] [--legacy]
 // Output: test-results/menu/<label>/<size|xr>-<shot>.jpg plus metrics.json (draw calls, triangles, programs, textures).
 // Menus are opened through the same widgets a player clicks (`__game.uiClick`); results come from the real match logic.
 // --legacy: shot list of the menus before package 10 (for reference builds). XR runs on a simulated device
@@ -226,7 +226,7 @@ const metrics = [];
 try {
   browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const open = async (width, height, xr) => {
-    const page = await browser.newPage({ viewport: { width, height } });
+    const page = await browser.newPage({ viewport: { width, height }, locale: value('lang', 'en-US') });
     page.setDefaultTimeout(600000);
     page.errors = [];
     page.on('pageerror', (e) => page.errors.push(e.message));

@@ -266,7 +266,8 @@ src/
     ControllerModels.ts      Procedural off-hand controller ("bracer wand" with wrist dock under the HUD) — no CDN models.
     Vignette.ts              Comfort vignette mesh + strength model.
     Fader.ts                 Full-view fade (black / red) for respawn, loading, pause.
-    haptics.ts               Haptic pulse helper (gamepad.hapticActuators[0].pulse).
+    haptics.ts               Haptic pulse helper (gamepad.hapticActuators[0].pulse), UI ticks.
+    GameHaptics.ts           GameEvent → short pulse patterns with priorities per hand.
   input/
     InputActions.ts          InputActions type + createInputActions/resetEdges.
     DesktopInput.ts          Keyboard, mouse, pointer lock → InputActions.
@@ -301,13 +302,19 @@ src/
     minimap.ts               Top-down map thumbnail drawn from MapDef.
     DesktopOverlay.ts        Title screen (DOM): word mark, "Enter VR", "Play on desktop", controls, errors.
   audio/
-    AudioEngine.ts           AudioContext, buses, listener, voice pool with priorities.
+    AudioEngine.ts           AudioContext, buses, listener, voice pool with priorities, ducks, output stage.
     GameAudio.ts             GameEvent → positioned SFX; footsteps; local player feedback sounds.
+    acoustics.ts             Material per map surface and theme; one-ray occlusion.
+    spatial.ts               Pure functions: distance level, air and direction lowpass, bearing, soft clip curve.
+    mix.ts                   Loudness plan: tier and target loudness of every match sound.
     Announcer.ts             Queue + priorities + cooldowns; clip playback (WebAudioAnnouncerPlayer); speechSynthesis fallback.
     MusicPlayer.ts, songs.ts Christmas mode only: synthesized songs, scheduled ahead on the ambience bus (started by AppAudio).
-    Ambience.ts              Per-theme looping ambience (lobby + 6 arenas).
+    Ambience.ts              Per-theme looping ambience (lobby + 7 arenas), owns ArenaSound.
+    ArenaSound.ts            Machines and hall events of an arena, outside the voice pool.
+    arenaSounds.ts           Their positions, ranges and pauses (SLAGWORKS, CRYO REACTOR, VOID SPIRE).
     synth/dsp.ts             Pure DSP on Float32Array (oscillators, noise, envelopes, biquads, distortion).
-    synth/recipes.ts         SfxId union + parametric recipe per sound.
+    synth/recipes.ts         SfxId union + table of all sounds; menu sounds and beds.
+    synth/{weapons,impacts,arena,parts}.ts  Recipes of package 11 and their shared parts.
     synth/sfxBank.ts         Renders all recipes into AudioBuffers at load.
   debug/
     debugHook.ts             window.__game API (§4.19).
@@ -726,7 +733,7 @@ export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>>;
 | rocket | Hammerhead Rocket Launcher / HAMMERHEAD | projectile | 85 direct | 0.0 | — | 0.95 | 0 / — | 0 / 8 / 5 / 25 | 22 / 0.12 / 6.0 | 3.2 / 50 / 0.5 | 16 | 4 / 12 / 30 / 0.75 | `0xff4a3d` | 0.7 / 80 |
 | rail | Lancer Railgun / LANCER | hitscan | 90 × 1 | 0.0 | 200 | 1.5 | 0 / — | 0 / 8 / 5 / 20 | — | — | 4 | 6 / 22 / 200 / 0.8 | `0x6dff7a` | 1.0 / 90 |
 
-The table is the balanced result of the M3 and M5 reviews (the original design had pulse 8, plasma 14, rocket 100 / splash 85 / cooldown 0.85 / knockback 10, rail 100): no weapon one-shots a fresh 100 hp spawn (the rocket needs a direct hit plus splash or chip damage, two rails or rail + chip damage), the pulse rifle is a 44 DPS sidearm so that bots do not over-use it, and `tests/balance/*` pins the numbers (after tuning, run the balance tests and the gated sweep). `WeaponDef.haptic` is the nominal value; the per-weapon fire pulses actually played are in `xr/haptics.ts` (`FIRE_PATTERNS`: pulse 0.15 / 18 ms, shotgun 1.0 / 70, plasma 0.3 / 45, rocket 0.8 / 110, rail 1.0 / 22). `range` is 0 for projectile weapons, `projectile*` / `splash*` are 0 for hitscan, `reloadTime` is 0 without a magazine.
+The table is the balanced result of the M3 and M5 reviews (the original design had pulse 8, plasma 14, rocket 100 / splash 85 / cooldown 0.85 / knockback 10, rail 100): no weapon one-shots a fresh 100 hp spawn (the rocket needs a direct hit plus splash or chip damage, two rails or rail + chip damage), the pulse rifle is a 44 DPS sidearm so that bots do not over-use it, and `tests/balance/*` pins the numbers (after tuning, run the balance tests and the gated sweep). `WeaponDef.haptic` is the nominal value; the per-weapon fire pulses actually played are in `xr/haptics.ts` (first pulse, `FIRE_PATTERNS`) and `xr/GameHaptics.ts` (what follows it). `range` is 0 for projectile weapons, `projectile*` / `splash*` are 0 for hitscan, `reloadTime` is 0 without a magazine.
 
 Ammo rules: with `magSize > 0`, shots consume `mag`; reload moves `min(magSize - mag, reserve)` from reserve to mag (auto-reload when mag is 0 and reserve > 0; manual reload when mag < magSize). With `magSize = 0` shots consume `reserve` directly (the long Railgun cooldown is its "reload"; Viewmodel shows a charge bar). No firing while lowering/raising/reloading. When a weapon is fully empty: `dryFire` event, then auto-switch to the first owned weapon with ammo in `AUTO_SWITCH_PRIORITY`. Weapon pickups set `owned` and add `pickupWeaponAmmo` (clamped to `maxAmmo`); new weapons auto-switch per `Settings.autoSwitch` (player) or bot logic.
 
@@ -1052,30 +1059,35 @@ export interface PlayOptions {
   variant?: number;         // fixed variant index (default random, never the same twice in a row)
   ref?: number;             // panner refDistance override
   noJitter?: boolean;       // skip rate / gain randomisation
+  own?: boolean;            // from the player: panned voice, no distance filter, no occlusion
 }
 export type VoiceHandle = number;          // -1 = not played
 export class AudioEngine {
   constructor(bank?: SfxBank);
   readonly ready: boolean; readonly context: AudioContext | null; readonly now: number; readonly stats: AudioStats;
-  prepare(opts?): Promise<void>;           // pure-DSP bank render (≈ 0.8 s in 5 ms slices); run at boot / loading, no gesture needed
+  prepare(opts?): Promise<void>;           // pure-DSP bank render (≈ 1.5 s in 5 ms slices); fight and menu sounds first (`ready`), then the scenery; no gesture needed
   init(): Promise<void>;                   // MUST run in a user gesture handler (desktop click, Enter VR): creates / resumes the AudioContext, then prepare(); idempotent
   resume(): Promise<void>;                 // resumes a suspended context (any user gesture)
   setSuspended(s: boolean): void;          // system menu / hidden tab: suspend / resume the context
   setXrActive(active: boolean): void;      // while an immersive session presents, document.hidden is ignored (XR visibilityState decides)
-  setPaused(p: boolean): void;             // ducks sfx (0.2) and ambience (0.4); rendering and the context keep running
+  setPaused(p: boolean): void;             // silences sfx, ducks ambience (0.4); rendering and the context keep running
   setVolumes(s: Pick<Settings, 'masterVolume' | 'sfxVolume' | 'announcerVolume' | 'ambienceVolume'>): void;
   setListenerFromMatrix(m: Matrix4): void; // every frame from camera.matrixWorld
   play(id: SfxId, opts?: PlayOptions): VoiceHandle;
   playBuffer(buf: AudioBuffer, opts?: PlayOptions): VoiceHandle; // announcer clips
   stop(h: VoiceHandle, fadeSec?: number): void; stopId(id: SfxId, fadeSec?: number): void;
   isPlaying(h: VoiceHandle): boolean; setVoicePosition(h: VoiceHandle, p: Vector3): void;
+  occlusion: ((x, y, z) => boolean) | null; // is a point behind something solid (GameAudio sets it from Acoustics)
+  readonly ear: Listener;                  // head position and axes of this frame
+  setVoiceOver(on: boolean): void;         // announcer speaks: fight and ambience step back (AppAudio, every frame)
+  stopFight(fadeSec?: number): void;       // end of a match: all sfx voices end
   busNode(b: Bus): GainNode | null;        // the announcer player connects to the announcer bus
   update(dt: number): void;                // follow targets, recycle ended voices
   playAll() / cancelPlayAll(): …           // debug (?debug=1, key G)
   dispose(): void;
 }
 ```
-`SfxId` is the string-literal union exported by `audio/synth/recipes.ts` (list in §10.3). The engine reads a `PlayOptions` object synchronously and never keeps it, so callers (`GameAudio`) may reuse one scratch object. App-level wiring is in `app/AppAudio.ts` (§10.1). `GameAudio(engine, bus, world, { getOwnMuzzle })` must be constructed **before** `world.start()`, otherwise the first events (countdown, spawn) are missed. Which audio details are tuned (loudness, caps, XR visibility handling) is still being adjusted by the bug-bash task; see the code.
+`SfxId` is the string-literal union exported by `audio/synth/recipes.ts` (list in §10.3). The engine reads a `PlayOptions` object synchronously and never keeps it, so callers (`GameAudio`) may reuse one scratch object. App-level wiring is in `app/AppAudio.ts` (§10.1). `GameAudio(engine, bus, world, { getOwnMuzzle, acoustics })` must be constructed **before** `world.start()`, otherwise the first events (countdown, spawn) are missed. Levels follow `audio/mix.ts`: change a target there, run `node scripts/audio-gains.mjs --write`; `tests/audio/mix.test.ts` measures the result.
 
 ### 4.18 UI panel — `ui/Panel.ts`
 ```ts
@@ -1251,7 +1263,7 @@ The left controller's ≡ button and the Meta button are reserved by the system 
 - The Viewmodel is parented to the **dominant controller's target-ray space** (`getController`), offset so its grip sits in the hand: `XR_OFFSET = (0, 0, 0.07)` plus a per-weapon y offset of `−WEAPON_MUZZLE[id].y`, so the muzzle lies exactly on the aim ray (unit-tested), `XR_PITCH = 0`, and the pistol grip of every model raked by `GRIP_RAKE = −0.52` (~30°). This guarantees the barrel is exactly the gameplay aim ray (`InputActions.aim` = target ray origin and −Z). The headset tuning knobs are `XR_OFFSET[2]` and `GRIP_RAKE` in `render/viewmodels/`, never the pitch.
 - Hitscan rays start at the aim origin; tracers are drawn from the visual muzzle point. Projectiles spawn at `aimOrigin + aimDir·0.25`; if that point is inside geometry, they spawn at the aim origin.
 - Reticle: at the first surface/actor hit along the aim ray (`CollisionWorld.traceRay` + actor capsules once per frame, max 120 m), constant angular size. One shape per weapon (`reticleShapes.ts`): the ticks of the pulse rifle and the ring of the shotgun lie on the real `spreadRad` cone (unit-tested), the other weapons have no spread and show none. The opponent cue (open diamond, orange) means only "this ray meets an opponent within range". While the weapon cannot fire the shape gives way to a progress arc, without ammunition to a broken bar. VR: depth test on, drawn 5–15 % closer to the eye on the same line of sight; desktop: depth test off. Hit markers differ by shape: single ticks (hit), double ticks (armour), brackets (kill). No fog, so reticle, markers, beams and damage crescents share one shader program.
-- Haptics (`xr/haptics.ts`, feature-detected, best effort): firing (per-weapon `FIRE_PATTERNS`, dominant hand; rail ready tick; weapon wheel detents), taking damage (both hands, intensity and duration scale with `damage.amount`), pickups (off-hand, 0.2 / 30 ms), UI hover (0.1 / 10 ms) — all scaled by `Settings.haptics`.
+- Haptics: `xr/haptics.ts` pulses one hand (feature-detected, best effort, scaled by `Settings.haptics`) and holds the UI ticks (hover 0.1 / 10 ms, weapon wheel detents). `xr/GameHaptics.ts` maps match events to patterns of short pulses (at most 130 ms each) timed like the sound: per weapon in the gun hand (Breacher two barrels and two pump strokes, Lancer crack and coils), reload, dry fire, rail ready, elimination; damage in both hands with the attacker's side stronger, thinner with armour; power items, pads, hard landings, rockets nearby, respawn, countdown and match end in both hands; small items in the other hand. Each hand feels one thing at a time (priorities), automatic fire rests more than half the time, and a menu cancels what is still queued.
 - Desktop: viewmodel attached to the camera, scale 0.45, offset `(0.17, −0.16, −0.22)`, 0.05 rad yaw inward; aim = camera forward.
 
 ### 6.7 Menus and HUD placement
@@ -1611,30 +1623,34 @@ A freighter broken in two in a desert canyon, with a trading post in its wreck. 
 
 ### 10.1 Graph
 ```
-voices (AudioBufferSourceNode → GainNode → PannerNode HRTF | equalpower) ─► sfx bus ┐
-UI sounds (non-spatial)                                                     ─► ui bus  ├─► master Gain ─► DynamicsCompressor ─► destination
-announcer clips (non-spatial)                                               ─► announcer bus ┘   (master volume)
-ambience loops (stereo, slow random gain/filter modulation)                ─► ambience bus ┘
+voices 0-9   source → gain → lowpass → PannerNode HRTF ───────────────────────┐
+voices 10-23 source → gain → lowpass → PannerNode equalpower → crossfeed (one) ┼► sfx bus → compressor → fight duck ─┐
+flat voices  source → gain ───────────────────────────────────────────────────┘                                     │
+UI sounds                                                            → ui bus ───────────────────────────────────────┼► master → limiter → soft clip → destination
+announcer clips → trim → presence EQ                                 → announcer bus ────────────────────────────────┤
+beds (stereo, slow modulation) · arena machines and events (StereoPanner) → ambience bus → room duck ────────────────┘
 ```
+Only the fight passes the compressor (−15 dB, 3:1), so it never pumps the announcer or the menu. The limiter (−4 dB, 20:1) and a soft clip curve that stays below 0.97 catch what is left. Reasons and measurements: [audio package](docs/audio-gamefeel/README.md).
 - `AudioContext` is created/resumed in the first user gesture (desktop click or Enter VR). The listener is updated every frame from `camera.matrixWorld` (position, forward −Z, up +Y) via `listener.positionX.value` etc.
-- **Voice pool**: 24 persistent spatial voices (gain + panner nodes created at init); voices 0–9 use `panningModel 'HRTF'`, 10–23 `'equalpower'`, plus 6 flat (non-spatial) voices. Allocation: highest priority first into HRTF slots; when full, steal the lowest priority / most distant / oldest voice (priority / proximity / age scoring); per-id caps (`maxVoices`) and an impact rate limit apply; sounds below ≈ −48 dB effective gain are not given a voice. Master → compressor → limiter → destination. Priorities: announcer (separate bus) > own weapon & own damage 90 > explosions 80 > enemy fire 70 > impacts 50 > pickups 40 > jump pads 40 > footsteps 20.
-- Distance model `'inverse'`, `refDistance 2`, `rolloffFactor 1.1`, `maxDistance 60`. No occlusion in v1.
+- **Voice pool**: 24 persistent spatial voices (gain + panner nodes created at init); voices 0–9 use `panningModel 'HRTF'`, 10–23 `'equalpower'`, plus 6 flat (non-spatial) voices. Allocation: highest priority first into HRTF slots; when full, steal the lowest priority / most distant / oldest voice (priority / proximity / age scoring); per-id caps (`maxVoices`) and an impact rate limit apply; sounds below ≈ −48 dB effective gain are not given a voice. Priorities per tier: `mix.ts: TIER_PRIORITY` (own weapon and damage 90 > explosions 80 > enemy fire 70 > own handling 60 > steps within 13 m 58 > impacts 40–50 > pads, pickups 40–50 > steps 20). HRTF voices are for priority ≥ 40 within 32 m and never for the player's own weapon. A sound from outside the field of view wins a tie.
+- Distance model `'inverse'`, `refDistance 2`, `rolloffFactor 1.1`, `maxDistance 60`. On top every voice has a lowpass (`spatial.ts`): air from 5 m on, below the listener, behind the listener (panned voices only) and behind a wall (one `traceRay` per sound when it starts, loops five times a second; also −3.3 dB). Panned voices share one crossfeed, so no source sits in one ear only. Explosions use another recording within 7 m and beyond 24 m.
 - Player's own weapon sound is spatialised at the dominant controller (strong VR presence), others at the event position; footsteps of the player at −12 dB.
+- Ambience and machines step back in a fight (three or more voices with priority ≥ 70) and under the announcer. The context is resumed when something other than the game suspends it.
 - Each play gets `rate` jitter ±4 % and gain jitter ±1.5 dB (unless `noJitter`); frequently repeated sounds have 2–4 rendered variants.
 - `AppAudio` owns the engine, `Ambience` (`setTheme('lobby' | themeId, fade)`) and the announcer for the app lifetime: `prepare()` at boot, `unlock()` on the first pointerdown / click / keydown, the Play-desktop / Enter-VR click or XR start; `?mute=1` / autotest force master 0 but run all audio code. Per frame: `setListenerFromMatrix(camera.matrixWorld)` → `gameAudio.update(dt)` → `engine.update(dt)`; `ambience.update(dt)`. UI sounds are routed through `App.onUiSound` → `engine.play(id, { bus: 'ui', noJitter: true })`.
 
 ### 10.2 Synthesis (`audio/synth/*`)
 - `dsp.ts`: pure functions on `Float32Array` (no WebAudio): oscillators (sine, saw, square, triangle with phase accumulator), seeded white/pink noise, ADSR and exponential envelopes, pitch sweeps, RBJ biquads (lowpass, highpass, bandpass, peaking), one-pole filters, tanh distortion, bit-crush, simple comb/allpass reverb tail, mix/normalise. Unit-testable in Node.
-- `recipes.ts`: `export type SfxId = …` and `RECIPES: Record<SfxId, Recipe>` with `{ duration, variants, render(sr, rng, variant), loop?, sampleRate?, gain?, priority? }`. Peak normalised to −1 dBFS, then a per-recipe `gain` trim balances loudness (levels are untuned by ear; the bug-bash task adjusts a few).
-- `sfxBank.ts`: renders all recipes into float buffers at boot (≈ 0.8 s, pure DSP, time-sliced in 5 ms slices behind the boot screen, no AudioContext needed); the engine turns them into `AudioBuffer`s once the context exists.
+- `recipes.ts`: `export type SfxId = …` and `RECIPES: Record<SfxId, Recipe>` with `{ duration, variants, render(sr, rng, variant), loop?, sampleRate?, gain?, priority? }`. Peak normalised to −1 dBFS, then a per-recipe `gain`, computed from the loudness plan in `audio/mix.ts`, sets the level (measured, not judged by ear).
+- `sfxBank.ts`: renders all recipes into float buffers at boot (77 sounds, 14.1 MB, ≈ 1.5 s, pure DSP, time-sliced in 5 ms slices behind the boot screen, no AudioContext needed); the engine turns them into `AudioBuffer`s once the context exists.
 
 ### 10.3 Sound list (`SfxId`)
-`pulse_fire`(3), `shotgun_fire`, `shotgun_pump`, `plasma_fire`(2), `plasma_impact`, `rocket_fire`, `rocket_flight` (loop, ≤ 4 voices), `explosion`(2), `rail_fire`, `rail_charge` (rising whine during cooldown, own weapon only), `rail_ready`, `impact_metal`(3), `impact_energy`, `ricochet`(2), `weapon_switch`, `weapon_raise`, `dry_fire`, `reload_start`, `reload_end`, `footstep_metal`(4), `footstep_grate`(4), `footstep_concrete`(4), `jump`, `land`, `jumppad`, `pickup_health`, `pickup_mega`, `pickup_armor`, `pickup_shard`, `pickup_weapon`, `pickup_ammo`, `item_respawn`, `hit_marker`, `kill_confirm`, `hurt`, `death_bot`, `respawn`, `ui_hover`, `ui_click`, `ui_back`, `countdown_beep`, `match_start`, `match_end`, `ambience_foundry`, `ambience_reactor`, `ambience_spire`, `ambience_temple`, `ambience_district`, `ambience_archive`, `ambience_lobby` (8–12 s seamless loops, crossfaded at the loop point). Design notes: weapons layer a transient click + body (filtered noise / oscillator sweep) + tail; explosions = low sine thump + noise burst with lowpass sweep + reverb tail; pickups are bright arpeggios (health rising major, armor metallic ping, mega a chord); UI sounds are short sine blips.
+`pulse_fire`(3), `shotgun_fire`(2), `shotgun_pump`, `plasma_fire`(2), `plasma_impact`, `rocket_fire`(2), `rocket_flight` (loop, ≤ 4 voices), `explosion`(2), `explosion_near`, `explosion_far` (chosen by distance, never played by id), `rail_fire`(2), `rail_charge` (five coils during the cooldown, own weapon only), `rail_ready`, `impact_metal`(3), `impact_ceramic`(3), `impact_stone`(2), `impact_wood`(2), `impact_armor`(2), `impact_energy`, `ricochet`(2), `weapon_switch`, `weapon_raise`, `dry_fire`, `reload_start`, `reload_end`, `footstep_metal`(4), `footstep_grate`(4), `footstep_concrete`(4), `footstep_ceramic`(4), `footstep_wood`(4), `jump`, `land`, `land_grate`, `land_stone`, `jumppad`, `pickup_health`, `pickup_mega`, `pickup_armor`(light, heavy), `pickup_shard`, `pickup_weapon`(one per weapon), `pickup_ammo`(one per kind), `item_respawn`, `hit_marker`, `hit_armor`, `kill_confirm`, `hurt`(2), `hurt_armor`(2), `death_bot`(2), `respawn`, `ui_hover`, `ui_click`, `ui_back`, `countdown_beep`, `match_start`, `match_end`, `ambience_foundry`, `ambience_reactor`, `ambience_spire`, `ambience_temple`, `ambience_district`, `ambience_archive`, `ambience_caravan`, `ambience_lobby` (8–12 s seamless loops, crossfaded at the loop point), machines `arena_furnace`, `arena_slag`, `arena_fan`, `arena_coolant`, `arena_core`, `arena_transformer`, `arena_coil`, `arena_beam` (4 s loops), hall events (2 each) `arena_press`, `arena_groan`, `arena_steam`, `arena_arc`, `arena_relay`, `arena_surge`. Design notes: weapons layer a transient click + body (filtered noise / oscillator sweep) + tail; explosions = low sine thump + noise burst with lowpass sweep + reverb tail; pickups are bright arpeggios (health rising major, armor metallic ping, mega a chord); UI sounds are short sine blips.
 
 ### 10.4 Announcer
 - Lines (`config/announcer.ts`, `AnnouncerLineId` → text): `three` "Three", `two` "Two", `one` "One", `engage` "Engage!", `first_blood` "First blood", `double_kill` "Double kill", `triple_kill` "Triple kill", `quad_kill` "Quad kill", `massacre` "Massacre", `streak_5` "Killing streak", `streak_10` "Relentless", `streak_15` "Untouchable", `lead_taken` "You have the lead", `lead_tied` "Tied for the lead", `lead_lost` "Lead lost", `frags_3` "Three frags left", `frags_2` "Two frags left", `frags_1` "One frag left", `time_5min` "Five minutes remaining", `time_1min` "One minute remaining", `time_10s` "Ten seconds", `sudden_death` "Sudden death", `victory` "Victory", `defeat` "Defeat", `draw` "Draw", `prepare` "Combat imminent", `respawn_ready` "Ready to respawn".
 - Generation (`scripts/gen-announcer.mjs`, `npm run gen:announcer`, run locally, output committed): `espeak-ng -v en-us+m3 -s 145 -p 30 -w tmp.wav "<text>"` → `ffmpeg` filter chain (pitch down ≈ 0.9, `highpass`, EQ, `acompressor`, short `aecho` arena slap, trim, `loudnorm` −16 LUFS), encoded to `public/audio/announcer/<id>.ogg` (Ogg Opus, mono, 36 kbps; 27 clips, 0.46–1.65 s, ≈ 131 KB total). The script skips existing files unless `--force`; it is the only place that needs espeak-ng / ffmpeg.
-- Playback (`audio/Announcer.ts`, `WebAudioAnnouncerPlayer`): clips are fetched and decoded at `AppAudio.unlock()` (`import.meta.env.BASE_URL + 'audio/announcer/' + id + '.ogg'`) on the announcer bus; missing clips fall back to `speechSynthesis` (rate 1.0, pitch 0.6). Mapping (`announcerLineFor`): countdown 3/2/1/0 → three / two / one / engage; first blood, multi-kills and sprees only for the player; lead taken / lost / tied relative to the player (silent when bots trade the lead); frags left and time warnings direct; overtime → sudden_death; match end → victory / defeat / draw from the player's view. `prepare` and `respawn_ready` are not mapped to events. Queue with priority, `MAX_QUEUE` 4, drop lines older than 2 s, min gap 0.3 s. The announcer is reset on pause / results / dispose. Subtitles are shown only for lines without on-screen text (sudden_death, prepare, respawn_ready) when `Settings.subtitles`; the big centre text for the other events comes from `Announcements`.
+- Playback (`audio/Announcer.ts`, `WebAudioAnnouncerPlayer`): clips are fetched and decoded at `AppAudio.unlock()` (`import.meta.env.BASE_URL + 'audio/announcer/' + id + '.ogg'`) on the announcer bus; missing clips fall back to `speechSynthesis` (rate 1.0, pitch 0.6, volume from the settings); a clip that takes longer than 0.7 s to load is skipped. Each line has a level trim (`gainDb`), because the clips differ by 3.4 dB. Mapping (`announcerLineFor`): countdown 3/2/1/0 → three / two / one / engage; first blood, multi-kills and sprees only for the player; lead taken / lost / tied relative to the player (silent when bots trade the lead); frags left and time warnings direct; overtime → sudden_death; match end → victory / defeat / draw from the player's view. `prepare` and `respawn_ready` are not mapped to events. Queue with priority, `MAX_QUEUE` 4, drop lines older than 2 s (countdown 0.6 s), min gap 0.3 s. A new line replaces queued ones of its group (kills, streak, lead, frags left), a higher multi-kill cuts the lower one that is playing, and the result clears the queue. The announcer is reset on pause / results / dispose. Subtitles are shown only for lines without on-screen text (sudden_death, prepare, respawn_ready) when `Settings.subtitles`; the big centre text for the other events comes from `Announcements`.
 
 ---
 

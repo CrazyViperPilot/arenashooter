@@ -8,11 +8,11 @@ Working rules for every agent, including parallel work, are in [`AGENTS.md`](../
 
 | What | Where | Status |
 |---|---|---|
-| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets, §4 interfaces, §9 art direction and arenas, §11 testing) | §6.6–6.7 cover the HUD and the menus, §9.6 the lobby, §9 graphics packages 1–8, GALE TEMPLE (§9.7), RAIN DISTRICT (§9.8), SUNKEN ARCHIVE (§9.9) and LAST CARAVAN (§9.10). §2.7 is the historical M5 measurement; current numbers are in §3 below. The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
-| Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.5 done, T5.R open. Graphics packages 1–10 done on the desktop. "Playtest notes" holds every review's findings. |
+| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets, §4 interfaces, §9 art direction and arenas, §11 testing) | §6.6–6.7 cover the HUD and the menus, §9.6 the lobby, §9 graphics packages 1–8, GALE TEMPLE (§9.7), RAIN DISTRICT (§9.8), SUNKEN ARCHIVE (§9.9) and LAST CARAVAN (§9.10). §2.7 is the historical M5 measurement; current numbers are in §3 below. The code wins on conflicts; audio is §4.17 and §10 (package 11); check the explosion-cap lines against the T5.4 entry in INTEGRATION_NOTES. |
+| Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.5 done, T5.R open. Graphics packages 1–10 and package 11 (audio, haptics) done on the desktop. "Playtest notes" holds every review's findings. |
 | Actual APIs and deviations per task | `docs/INTEGRATION_NOTES.md` | Per-task change log of M1–M5 (history). New work is logged in `docs/work/`. |
 | Work in progress and per-branch notes | `docs/work/` | One note per branch, see its README. |
-| Graphics package reports (before / after, measurements, reproduction) | `docs/enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish`, `combat-fx`, `gale-temple`, `rain-district`, `sunken-archive`, `last-caravan`, `hud-redesign`, `menu-lobby` | Packages 1–8 in this order, then arenas 4 to 7, then package 9 (HUD) and 10 (menus, lobby, loading screen). |
+| Graphics package reports (before / after, measurements, reproduction) | `docs/enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish`, `combat-fx`, `gale-temple`, `rain-district`, `sunken-archive`, `last-caravan`, `hud-redesign`, `menu-lobby`, `audio-gamefeel` | Packages 1–8 in this order, then arenas 4 to 7, then package 9 (HUD), 10 (menus, lobby, loading screen) and 11 (audio and haptics, with listening samples). |
 | This handoff | `docs/HANDOFF.md` | — |
 
 Code layout (details in ARCHITECTURE §3): `src/sim` (deterministic 60 Hz simulation, no DOM/random/time), `src/ai` (nav graph, A*, bot brains), `src/maps` (7 arenas + proto, builders, bake), `src/render` (renderer, level/bot/pickup views, effects, viewmodels), `src/xr`, `src/input`, `src/ui` (canvas-texture panels), `src/audio` (WebAudio engine, synthesized SFX, announcer), `src/app` (App, GameSession, AppAudio), `src/debug` (`window.__game` hook used by smoke/screenshot scripts), `src/config` (weapons, pickups, difficulty, settings, bot names/colours, announcer lines).
@@ -31,6 +31,9 @@ node scripts/hud-screenshots.mjs <label>   # every HUD state in all arenas, desk
 node scripts/hud-uploads.mjs        # canvas texture uploads of the HUD in a scripted match
 node scripts/menu-screenshots.mjs <label>  # every state of menus, lobby and loading screen, desktop and simulated XR (options in the file)
 node scripts/menu-flow.mjs --device=mouse  # also keyboard, xr: full menu / match rounds with real input events, fails on a leak (about 1 min each)
+node scripts/audio-record.mjs <label>      # records and measures weapons, hits, arenas and matches with 7 bots offline (--root=<other checkout> for a comparison)
+node scripts/audio-gains.mjs        # after changing a sound: recipe gains from the loudness plan in src/audio/mix.ts (--write)
+node scripts/audio-lifecycle.mjs    # match starts, pause, suspended context, simulated VR sessions, controller pulses (build first)
 node scripts/arena-previews.mjs     # menu pictures of the arenas → public/previews; run it after an arena changed its looks
 npm run dev                         # https dev server with --host (open on the Quest via LAN IP)
 ```
@@ -44,7 +47,8 @@ npm run dev                         # https dev server with --host (open on the 
 
 ## 3. Current state (verified 2026-12-23 on `claude/fervent-carson-yvwbxl` at `52701e5` with package 10, based on `main` at `0ea018b`)
 
-- Typecheck and build pass; 1,159 unit tests pass (17 gated skipped).
+- Typecheck and build pass; 1,247 unit tests pass (17 gated skipped), with package 11 (audio, `claude/friendly-heisenberg-zgpq48`). Rendering budgets are unchanged by it.
+- Audio with 7 Nightmare bots: median 19–20 and peak 26 of 30 voices, true peak −0.8 dBTP, sound bank 14.1 MB. `node scripts/audio-lifecycle.mjs` passes.
 - `npm run smoke` passes (3 bots, 90 s per arena): draw calls peak 26 / 25 / 26 / 26 / 27 / 29 / 27 (on foundry / reactor / spire / temple / district / archive / caravan), shader programs constant 22, no geometry / texture growth, no console or page errors.
 - `npm run test:lighting` passes (35 loads, **10** Nightmare bots, all presets): 32 / 33 / 35 / 32 / 36 / 37 / 37 draw calls, 73,558 / 77,452 / 59,990 / 75,552 / 73,480 / 73,556 / 71,645 triangles in Balanced and Quality (52,754 / 54,762 / 50,090 / 55,868 / 51,670 / 53,563 / 40,408 in Performance), texture payload up to 33.4 MB, no growth on reload.
 - `node scripts/menu-flow.mjs` passes with mouse, keyboard and the simulated XR laser (14 matches each, 38 with `--rounds=9`): textures, geometries, programs, listeners and DOM nodes of the lobby do not change from round to round.
@@ -106,7 +110,7 @@ Collected in TASKS.md Playtest notes (M1–M4 "Pending (no headset)"). Short lis
 - Snap/smooth turn, vignette levels, snap blink, explosion flash comfort.
 - HUD (package 9): wrist panel, ammo plate on the weapon and weapon wheel readable in motion, depth of reticle and message panels, damage crescents at 24°, kill feed at the upper right; pause via Y and via the Meta button; trigger held through the Resume click.
 - Menus and lobby (package 10): small text through the lenses (smallest capitals 20 mm at 1.9 m), distance and size of the panel, laser on the option cells (85 mm), brightness of display and ceiling lamps, flicker of the lamp fins, hologram beside the menu, frame rate in the lobby, how the short stops of the loading screen feel.
-- Audio by ear (levels, HRTF direction, announcer over gunfire, ambience) and whether audio survives entering/leaving VR.
+- Audio by ear (package 11: levels, direction and height, announcer over gunfire, arena machines, muffled sounds behind walls), cost of ten HRTF voices, whether audio survives entering/leaving VR, and how the haptic patterns feel (Breacher pump, Lancer coils, damage side).
 - Feel of the balance: pulse rifle 4 damage (5 was tested: bots then over-use it on Nightmare), rocket 85 direct damage, weapons close to spawns.
 - Foveation / framebuffer scale / refresh rate per preset; pickups drawn in one call (needs `WEBGL_multi_draw`).
 

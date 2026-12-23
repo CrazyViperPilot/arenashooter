@@ -368,6 +368,16 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Three visual passes, scripted rounds with mouse, keyboard and simulated XR laser without a leak. Record [captures, measurements and test results](docs/menu-lobby/README.md).
 - [ ] On Quest 3, check legibility and distance of the menus, laser accuracy, brightness of display and lamps, flicker of the lamp fins, and the frame rate in the lobby.
 
+## Package 11 — Audio, atmosphere and game feel
+
+- [x] Overview of all sounds, levels and priorities, reproducible recordings of the state before.
+- [x] New weapon sounds, hits by material and armour, explosions by distance, items per kind, steps and landings by surface.
+- [x] Direction, distance and occlusion per voice, machines and hall events in SLAGWORKS, CRYO REACTOR and VOID SPIRE.
+- [x] Loudness plan with tests, separate fight compressor, limiter and soft clip, announcer over the fight.
+- [x] Announcer timing, haptic patterns with priorities, lifecycle check. Record [measurements and listening samples](docs/audio-gamefeel/README.md).
+- [ ] Judge the samples by ear; check loudness, direction, haptics and audio cost on Quest 3.
+- [ ] New announcer recordings (text list and requirements in the report). Machines for the other four arenas.
+
 ## Arena 4 — GALE TEMPLE
 
 - [x] Build the playable temple: four rooms, tall two-level corridors, central hall, twelve commissioned updrafts. Verify symmetry, pad-free access, flights, head clearance, navigation and bot usage with tests.

@@ -6,8 +6,7 @@ import { opponentsText, type MatchDraft } from './MatchSetup';
 import { arenaFacts, ARENA_COLOR, menuMaps, TAGLINES } from './menu/arenaInfo';
 import { drawMenuIcon } from './menu/icons';
 import { body, button, caption, fact, label, MENU, MENU_COLORS, menuFrame, MenuScreen, menuTitle, PAD, type Look } from './menu/kit';
-import { coverRect, type ArenaPreviews } from './menu/previews';
-import { getMinimapCanvas } from './minimap';
+import { drawPreview, type ArenaPreviews } from './menu/previews';
 import type { PanelSurface } from './Panel';
 import { blade } from './hud/shapes';
 import { rgba } from './hud/tokens';
@@ -122,19 +121,4 @@ export class ArenaSelect extends MenuScreen {
     fact(ctx, 'pads', String(f.pads), 'JUMP PADS', x + 148, y - 34, 19);
     fact(ctx, 'size', f.size, 'M', x, y, 19);
   }
-}
-
-/** The arena's picture filling a rectangle; its floor plan while the picture is still loading. */
-export function drawPreview(ctx: CanvasRenderingContext2D, previews: ArenaPreviews | null, id: MapId, x: number, y: number, w: number, h: number, focusY = 0.45): void {
-  const img = previews?.get(id) ?? null;
-  if (img !== null) {
-    const r = coverRect(img.naturalWidth, img.naturalHeight, w, h, focusY);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, r.x, r.y, r.w, r.h, x, y, w, h);
-    return;
-  }
-  ctx.fillStyle = '#0c1420';
-  ctx.fillRect(x, y, w, h);
-  const s = Math.min(w, h) * 0.9;
-  ctx.drawImage(getMinimapCanvas(MAPS[id], 256, 'card'), x + (w - s) / 2, y + (h - s) / 2, s, s);
 }

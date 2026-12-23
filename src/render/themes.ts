@@ -247,26 +247,27 @@ const caravan: Theme = {
   },
 };
 
-/** Lobby: dark navy deck under a starfield with cyan rims. */
+/** Lobby: ready room of dark metal, lit by its own fixtures (baked), cyan light lines, stars behind the windows. */
 const lobby: Theme = {
   id: 'lobby',
   sky: { top: 0x04060f, horizon: 0x16254a, bottom: 0x070a16, stars: true, dome: true, glow: 0.7 },
   fog: { color: 0x0a1228, near: 18, far: 90 },
-  hemi: { sky: 0xbcd4ff, ground: 0x2a3858, intensity: 0.95 },
-  sun: { color: 0xd8ecff, intensity: 0.8, dir: [-0.3, -1, -0.5] },
+  hemi: { sky: 0xc4d2ea, ground: 0x4a5464, intensity: 0.56 },
+  sun: { color: 0xd8e6ff, intensity: 0.42, dir: [-0.3, -1, -0.5] },
   accent: 0x35d6ff, secondary: 0xffffff, padColor: 0x35d6ff,
   exposure: 1.05,
-  envIntensity: 0.9,
+  bake: { base: [0.36, 0.4, 0.5], ao: 0.78, reach: 3, shade: 0.12, spread: 0.14, gain: 1.05, ceiling: 0.8 },
+  envIntensity: 0.5,
   anim: 'none',
   surfaces: SURFACES,
   materials: {
-    floor: { color: 0x6a7a98, roughness: 0.5, metalness: 0.35, pattern: 'panels' },
-    grate: { color: 0x70809e, roughness: 0.5, metalness: 0.5, pattern: 'grate' },
-    wall: { color: 0x6a7a98, roughness: 0.55, metalness: 0.3, pattern: 'panels' },
-    metal: { color: 0x8a9ab8, roughness: 0.4, metalness: 0.7, pattern: 'panels' },
-    dark: { color: 0x4a5878, roughness: 0.55, metalness: 0.5, pattern: 'panels' },
+    floor: { color: 0x4a525c, roughness: 0.42, metalness: 0.45, pattern: 'deck' },
+    grate: { color: 0x5a6472, roughness: 0.5, metalness: 0.5, pattern: 'grate' },
+    wall: { color: 0x575e68, roughness: 0.52, metalness: 0.35, pattern: 'alloy' },
+    metal: { color: 0x7d8897, roughness: 0.38, metalness: 0.68, pattern: 'panels' },
+    dark: { color: 0x424b59, roughness: 0.5, metalness: 0.5, pattern: 'alloy' },
     trim: { color: 0x35d6ff, roughness: 0.5, metalness: 0.0, emissive: 0x35d6ff, emissiveIntensity: 1.2, pattern: 'plain' },
-    accent: { color: 0xffffff, roughness: 0.5, metalness: 0.0, emissive: 0xffffff, emissiveIntensity: 0.8, pattern: 'panels' },
+    accent: { color: 0xffffff, roughness: 0.5, metalness: 0.0, emissive: 0xffffff, emissiveIntensity: 0.8, pattern: 'plain' },
     hazard: { color: 0xf0c030, roughness: 0.7, metalness: 0.1, pattern: 'hazard' },
     pad: { color: 0x35d6ff, roughness: 0.5, metalness: 0.0, emissive: 0x35d6ff, emissiveIntensity: 1.0, pattern: 'plain' },
   },

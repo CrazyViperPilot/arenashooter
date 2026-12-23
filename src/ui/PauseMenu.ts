@@ -2,13 +2,12 @@
 // Restart and leaving need a second click within 3 s (accidental trigger pulls must not throw away a match).
 import type { MapId } from '../core/types';
 import { MAPS } from '../maps/registry';
-import { drawPreview } from './ArenaSelect';
 import { blade } from './hud/shapes';
 import { rgba } from './hud/tokens';
 import { drawText } from './hud/type';
 import type { MenuIconId } from './menu/icons';
 import { body, button, caption, label, MENU_COLORS, menuFrame, MenuScreen } from './menu/kit';
-import type { ArenaPreviews } from './menu/previews';
+import { drawPreview, type ArenaPreviews } from './menu/previews';
 import type { PanelSurface } from './Panel';
 import type { Widget } from './widgets';
 

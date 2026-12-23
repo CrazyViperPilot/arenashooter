@@ -176,7 +176,7 @@ export class App {
       },
       onSound: (id): void => this.onUiSound?.(id),
     });
-    this.lobby = new LobbyView(this.lastConfig.mapId);
+    this.lobby = new LobbyView(this.lastConfig.mapId, this.previews, this.settings.quality);
     this.gr.scene.add(this.ui.group, this.lobby.group);
     this.appFader.attachTo(this.gr.camera);
     this.notice.attachTo(this.gr.camera);
@@ -215,13 +215,13 @@ export class App {
       onQuit: (): void => void this.goMenu(),
     }, this.previews, this.menuSurface);
     this.loading = new LoadingScreen(this.previews, this.menuSurface);
-    this.previews.onReady = (): void => {
+    this.previews.onReady = (id): void => {
       this.mainMenu.redraw();
       this.pauseMenu.markDirty();
       this.loading.markDirty();
-      this.lobby.setMap(this.lobby.currentMap);
+      if (id === this.lobby.currentMap) this.lobby.redraw();
     };
-    this.ui.reducedMotion = this.settings.reducedMotion;
+    this.ui.reducedMotion = this.lobby.still = this.settings.reducedMotion;
 
     // Menus draw over everything else (lobby, announcements, HUD) and are never hidden by nearby walls.
     for (const m of [this.mainMenu, this.mainMenu.arenas, this.mainMenu.rules, this.settingsMenu, this.pauseMenu]) this.makeModal(m.mesh);
@@ -304,7 +304,7 @@ export class App {
   /** Re-applies runtime-changeable settings (vignette level, knockback, dominant hand, stats panel, seated height). */
   applySettings(): void {
     this.session?.applySettings();
-    this.ui.reducedMotion = this.settings.reducedMotion;
+    this.ui.reducedMotion = this.lobby.still = this.settings.reducedMotion;
     this.audio.setVolumes(this.settings);
     if (this.xr.presenting) this.xr.setRefreshRate(this.settings.refreshRate);
     // Quality applies in the menu only (the session keeps its preset until the next match is built).
@@ -326,10 +326,14 @@ export class App {
   private syncMenuQuality(): void {
     const q = this.settings.quality;
     this.syncStandInLight(q);
-    if (q === this.envQuality) return;
+    if (q === this.envQuality) {
+      this.lobby.setQuality(q); // a match may have dropped the cached level materials
+      return;
+    }
     this.envQuality = q;
     this.gr.environment.setQuality(q);
     this.gr.releasePrograms(); // every program key changed (light count, env map): free the old set (T5.1)
+    this.lobby.setQuality(q);
     void this.gr.precompile();
   }
 

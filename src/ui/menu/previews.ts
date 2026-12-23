@@ -1,7 +1,8 @@
 // Arena preview images (public/previews, made by scripts/arena-previews.mjs) for cards, lobby viewport and loading screen.
 // They load in the background after start; until one is there, its place shows the arena's floor plan.
 import type { MapId } from '../../core/types';
-import { MENU_MAPS } from '../../maps/registry';
+import { MAPS, MENU_MAPS } from '../../maps/registry';
+import { getMinimapCanvas } from '../minimap';
 
 const FILES: ReadonlySet<MapId> = new Set(MENU_MAPS);
 
@@ -35,4 +36,19 @@ export class ArenaPreviews {
 export function coverRect(iw: number, ih: number, w: number, h: number, focusY = 0.5): { x: number; y: number; w: number; h: number } {
   const k = Math.min(iw / w, ih / h), sw = w * k, sh = h * k;
   return { x: (iw - sw) / 2, y: (ih - sh) * focusY, w: sw, h: sh };
+}
+
+/** The arena's picture filling a rectangle; its floor plan while the picture is still loading. */
+export function drawPreview(ctx: CanvasRenderingContext2D, previews: ArenaPreviews | null, id: MapId, x: number, y: number, w: number, h: number, focusY = 0.45): void {
+  const img = previews?.get(id) ?? null;
+  if (img !== null) {
+    const r = coverRect(img.naturalWidth, img.naturalHeight, w, h, focusY);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, r.x, r.y, r.w, r.h, x, y, w, h);
+    return;
+  }
+  ctx.fillStyle = '#0c1420';
+  ctx.fillRect(x, y, w, h);
+  const s = Math.min(w, h) * 0.9;
+  ctx.drawImage(getMinimapCanvas(MAPS[id], 256, 'card'), x + (w - s) / 2, y + (h - s) / 2, s, s);
 }

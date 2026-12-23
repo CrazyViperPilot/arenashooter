@@ -95,3 +95,28 @@ export function wordmarkPaths(): { width: number; ink: string; accent: string; l
     leg: LEG_POINTS.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${num(x)} ${num(y)}`).join(''),
   };
 }
+
+/**
+ * Word mark for the relief in the lobby: filled outlines (first contour, then its holes) and the centre lines of the strokes, in
+ * units of the cap height with the baseline at y = 0 and y up.
+ */
+export function wordmarkRelief(): { width: number; stroke: number; letters: [number, number][][][]; lines: [number, number][][] } {
+  const up = (x: number, y: number): [number, number] => [x / 100, y / 100];
+  const letters: [number, number][][][] = [];
+  let i = 0;
+  for (const [polys] of HEAVY) {
+    letters.push(polys.map(() => {
+      const p = HEAVY_POLYS[i++]!, out: [number, number][] = [];
+      for (let k = 0; k < p.length; k += 2) out.push(up(p[k]!, 100 - p[k + 1]!));
+      return out;
+    }));
+  }
+  const t = textPath('SHOOTEP', 100, LIGHT), lines: [number, number][][] = [];
+  for (const d of t.d.split('M').slice(1)) {
+    const line = d.replace('Z', '').split('L').map((q) => q.split(' ').map(Number)).map(([x, y]) => up(x! + lightX, -y!));
+    if (d.endsWith('Z')) line.push(line[0]!);
+    lines.push(line);
+  }
+  lines.push(LEG_POINTS.map(([x, y]) => up(x, 100 - y)));
+  return { width: wordmarkWidth(1), stroke: LIGHT.weight, letters, lines };
+}

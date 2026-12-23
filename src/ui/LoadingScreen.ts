@@ -3,14 +3,13 @@
 import { Vector3, type Object3D, type PerspectiveCamera, type PlaneGeometry } from 'three';
 import type { MapId } from '../core/types';
 import { MAPS } from '../maps/registry';
-import { drawPreview } from './ArenaSelect';
 import { blade } from './hud/shapes';
 import { LEAN, rgba } from './hud/tokens';
 import { drawText } from './hud/type';
 import { arenaFacts, ARENA_COLOR } from './menu/arenaInfo';
 import { drawEmblem } from './menu/brand';
 import { body, caption, fact, label, MENU, MENU_COLORS, MenuScreen, PAD } from './menu/kit';
-import type { ArenaPreviews } from './menu/previews';
+import { drawPreview, type ArenaPreviews } from './menu/previews';
 import { tipFor } from './menu/tips';
 import type { PanelSurface } from './Panel';
 import { yawOfForward } from './Pointer';

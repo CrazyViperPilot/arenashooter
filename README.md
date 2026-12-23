@@ -31,6 +31,10 @@ Right-handed is the default. Left-handed mirrors every hand (setting "dominant h
 
 The Meta button and the left menu button belong to the system and are not used. Hand tracking is not supported; without controllers the game shows a "use your controllers" notice.
 
+## Language
+
+English, German and Polish, texts and announcer. The first start follows the browser. To switch, press a flag: on the title screen, at the top of every menu, in the pause menu, or beside the buttons of the results. The flags carry the languages' own names, so you find the way back out of a language you cannot read. Also in the settings under Accessibility.
+
 ## Comfort options
 
 All in the settings menu (main menu or pause menu) in six groups: Graphics, Audio, Controls, VR Comfort, Gameplay, Accessibility. Saved in the browser (`localStorage`):
@@ -148,6 +152,7 @@ Append to the URL, for example `/?debug=1&map=spire`. Parsed in `src/debug/param
 | `difficulty=<easy\|medium\|hard\|nightmare>` | bot difficulty |
 | `seed=<n>` | match seed (matches are deterministic per seed) |
 | `dummies=<n>` | target dummies (proto map only) |
+| `lang=<en\|de\|pl>` | language at the start |
 | `mute=1` | master volume 0 (audio code still runs) |
 | `stats=1` | performance stats panel |
 | `nav=1` | draw the bot navigation graph |

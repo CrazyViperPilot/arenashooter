@@ -411,6 +411,11 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Raise the limit from seven to ten bots in every arena (`MAX_BOTS`): twelve spawns per arena, ten names, colours and stripe patterns, menu, tests, soak and budgets with ten bots. The owner reports that RAIN DISTRICT runs smoothly with seven bots.
 - [ ] On Quest 3, check sustained 72 Hz Balanced and 90 Hz Performance with ten bots in every arena.
 
+## Languages
+
+- [x] English, German and Polish for every text and the announcer. Language switch with flags on the title screen and in every menu. [Report](docs/languages/README.md).
+- [ ] On Quest 3: accents and flags through the lenses. A native speaker reads the Polish texts and listens to the announcer.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

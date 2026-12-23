@@ -201,7 +201,7 @@ try {
     };
   });
   for (const name of ['forward','side','strafe','reverse','backward','jump','pad','fall','ramp','stairs',
-    'pulse','shotgun','plasma','rocket','rail','death','seven','match-foundry','idle','match-reactor','edge','match-spire','match-temple','match-district']) {
+    'pulse','shotgun','plasma','rocket','rail','death','seven','match-foundry','idle','match-reactor','edge','match-spire','match-temple','match-district','match-archive']) {
     if (process.argv[3] && !new RegExp(process.argv[3]).test(name)) continue;
     const { frames, ...stats } = await page.evaluate(s => window.capture(s), name);
     if (errors.length) throw Error(errors.join('\n'));

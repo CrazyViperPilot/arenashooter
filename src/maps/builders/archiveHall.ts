@@ -87,7 +87,7 @@ export function landing(f: Frame): void {
 
 /** Columns under the edge of the gallery: fluted shaft, brass collar, spreading capital. */
 export function column(f: Frame, x: number, z: number, r: number, h: number): void {
-  const n = f.fine ? 10 : 8, c: Point = [x, 0, z];
+  const n = f.fine ? 9 : 6, c: Point = [x, 0, z];
   f.lathe('y', c, n, f.fine
     ? [[0, r + 0.14, 'limePale'], [0.24, r + 0.14, 'limePale'], [0.36, r + 0.01, 'limestone'], [1.7, r, 'limestone'], [h - 0.62, r - 0.03, 'brassHot'], [h - 0.5, r + 0.03, 'limePale'], [h - 0.14, r + 0.26, 'limePale'], [h, r + 0.26]]
     : [[0, r + 0.13, 'limePale'], [0.34, r + 0.01, 'limestone'], [h - 0.55, r, 'limePale'], [h - 0.12, r + 0.26, 'limePale'], [h, r + 0.26]]);
@@ -189,7 +189,6 @@ function studyFront(g: Frame, id: number, a: number): void {
   const { door0, door1, head } = STUDY, x = (door0 + door1) / 2, w = (door1 - door0) / 2, spring = head - 0.08 - w;
   sheet(g, 'limestone', -door0, door0, GALLERY_Y, head);
   medallion(g, id, 0, 6.35, 0.82);
-  wallLamp(g, id, 0, 5.05, 0.3, 0.9);
   for (const s of signs) {
     archHead(g, 'limestone', s * x, w, spring, head, w, 0.4);
     for (const e of [-1, 1]) {

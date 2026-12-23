@@ -1,6 +1,6 @@
 // Shelf rows of the SUNKEN ARCHIVE. Joinery and books stand a hand in front of the block of the collider,
 // because the baked light cannot reach into a solid. Every collection has its own cupboard row, its own gable and its own lamp.
-import { type Shelf, F_SHORT, HALF_SHELF, PLANKS, SHELVES, TOP_Y } from '../archive';
+import { type Shelf, F_SHORT, HALF_SHELF, PLANKS, SHELVES, TOP_Y, UNDER_FLIGHT } from '../archive';
 import { bookcase, CLOTH, hash, ledge, level, mark, medallion, polarFrame, post, PROUD, sheet, wallLamp } from './archiveParts';
 import { quarter } from './archiveHall';
 import type { Finish, Frame, Point } from './steelwork';
@@ -76,7 +76,7 @@ function longSide(f: Frame, id: number, l: number, h: number, seed: number): voi
 }
 
 /** Short end: panelled oak, sign of the collection, its lamp above. `lit` ends face the open floor. */
-function shortEnd(f: Frame, id: number, h: number, lit: boolean, gable: boolean): void {
+function shortEnd(f: Frame, id: number, h: number, lit: boolean, gable: boolean, lamp = true): void {
   const w = HALF_SHELF + PROUD;
   sheet(f, 'oak', -w, w, 0, h, 0, 1.7);
   if (f.fine) for (const s of signs) post(f, 'oakLight', s * (w - 0.09), 0, h - 0.3, 0.18, 0.035, 0, 9);
@@ -86,13 +86,13 @@ function shortEnd(f: Frame, id: number, h: number, lit: boolean, gable: boolean)
   if (f.fine) f.panel('oakDeep', 0, 0.78, 0.012, 0.86, 0.72, 0.1);
   if (!lit) { f.panel('oakDeep', 0, 1.85, 0.012, 0.86, 1.1, 0.1); return; }
   medallion(f, id, 0, 1.68, 0.36);
-  wallLamp(f, id, 0, h - 0.62, 0.32, 1.05);
+  if (lamp) wallLamp(f, id, 0, h - 0.62, 0.32, 1.05);
   if (!gable) return;
   // Crest over the end of the tall rows: a round one for the tides, a pointed one for the heavens.
   const top: [number, number][] = id === 1
     ? Array.from({ length: 7 }, (_, i): [number, number] => [w * Math.cos((i * Math.PI) / 6), h + 0.42 * Math.sin((i * Math.PI) / 6)])
     : [[w, h], [0.16, h + 0.34], [0, h + 0.62], [-0.16, h + 0.34], [-w, h]];
-  f.plate('oakLight', top, -0.08, 0.04, true);
+  f.plate('oak', top, -0.08, 0.04, true);
   mark(f, id, 0, h + 0.16, 0.046, 0.13, 'brassHot');
 }
 
@@ -100,7 +100,7 @@ function shelf(f: Frame, s: Shelf): void {
   const id = quarter(s.angle), r = (s.r0 + s.r1) / 2, l = (s.r1 - s.r0) / 2, seed = Math.round(s.angle * 2 + s.r0 * 10);
   longSide(polarFrame(f, s.angle, r, HALF_SHELF, 0, 'cw'), id, l, s.h, seed);
   longSide(polarFrame(f, s.angle, r, -HALF_SHELF, 0, 'ccw'), id, l, s.h, seed + 3);
-  shortEnd(polarFrame(f, s.angle, s.r0, 0, 0, 'in'), id, s.h, true, s.h > TOP_Y);
+  shortEnd(polarFrame(f, s.angle, s.r0, 0, 0, 'in'), id, s.h, true, s.h > TOP_Y, !UNDER_FLIGHT.includes(s.angle));
   if (s.r1 < 21) shortEnd(polarFrame(f, s.angle, s.r1, 0, 0, 'out'), id, s.h, s.r1 < 17, s.h > TOP_Y);
   const top = polarFrame(f, s.angle, 0, 0, 0, 'cw');
   level(top, s.top ? 'oakLight' : 'oakDeep', s.r0, s.r1, -HALF_SHELF - PROUD, HALF_SHELF + PROUD, s.h);

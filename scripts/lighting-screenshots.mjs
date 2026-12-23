@@ -16,7 +16,7 @@ const pol = (deg, r, y, t = 0) => {
   return [+(r * c + t * s).toFixed(3), y, +(-r * s + t * c).toFixed(3)];
 };
 /** Seven bots along the middle line of an aisle between two shelf rows. */
-const aisle = (deg) => [11, 12.2, 13.4, 14.6, 15.8, 17, 18.6].map((r, i) => pol(deg, r, 0, (i % 3 - 1) * (0.3 + r * 0.045)));
+const aisle = (deg) => [12.6, 13.4, 14.4, 15.6, 16.6, 17.8, 19.2].map((r, i) => pol(deg, r, 0, (i % 3 - 1) * (0.2 + r * 0.055)));
 
 // Eye, target, optional bot positions on the floor. Seven weapon poses in the staged crossfire.
 const shots = {
@@ -192,7 +192,7 @@ const shots = {
     rowsSW: [pol(213.75,9.4,1.6),pol(213.75,20,1.9),[],true],
     rowsNW: [pol(146.25,9.4,1.6),pol(146.25,20,1.9),[],true],
     rowsBack: [pol(56.25,20,1.6),pol(56.25,6,2.6),[],true],
-    ...Object.fromEntries([11, 33.75, 56.25, 79, -11, -33.75, -56.25, -79].map((d) => ['aisle' + (d > 0 ? 'N' : 'S') + Math.abs(Math.round(d)), [pol(d, 7.9, 1.6), pol(d, 17, 1.1), aisle(d), true]])),
+    ...Object.fromEntries([11, 33.75, 56.25, 79, -11, -33.75, -56.25, -79].map((d) => ['aisle' + (d > 0 ? 'N' : 'S') + Math.abs(Math.round(d)), [pol(d, 9.4, 1.6), pol(d, 17, 1.2), aisle(d), true]])),
     tops: [pol(22.5,11.2,4.6),pol(56,14,3.2),[],true],
     galleryEast: [[18.4,6.1,8.2],[19.4,6.6,-6],[],true],
     galleryNorth: [[-7.8,6.1,-18.2],[6,7.2,-20.4],[],true],

@@ -86,6 +86,9 @@ export const SHELVES: readonly Shelf[] = [...HALF_SHELVES, ...HALF_SHELVES.map((
 const shelves: Prim[] = SHELVES.flatMap((s) => (s.top ? [[s.r0, PLANK_R], [PLANK_R, s.r1]] : [[s.r0, s.r1]])
   .map(([a, b]) => block(s.angle, a!, b!, -HALF_SHELF, HALF_SHELF, 0, s.h, 'dark', BARE)));
 
+/** Rows below the flights to the balconies: no lamp on their inner end, it would stand in the way. */
+export const UNDER_FLIGHT: readonly number[] = [-67.5, 112.5];
+
 /** Planks between the tops: middle of the gap, direction and half length. */
 export const PLANKS = [22.5, 45, 202.5, 225].map((a) => ({ angle: a, r: PLANK_R, half: 0.75 }));
 const planks: Prim[] = PLANKS.map(({ angle, r, half }) => {
@@ -185,7 +188,7 @@ function flight(up: '+x' | '-x' | '+z' | '-z', from: number, to: number, half: r
 const flights: Prim[] = both([
   ...flight('-z', F.main.z0, F.main.z1, [-F.main.half, F.main.half], 0, GALLERY_Y, 18, 3, 'floor', true, { skirt: 'wall', cell: 1.6 }),
   ...flight('+z', F.side.z0, F.side.z1, [F.side.x0, F.side.x1], 0, GALLERY_Y, 18, 3, 'floor', true, { skirt: 'dark', cell: 1.3 }),
-  ...flight('-x', F.upper.x1, F.upper.x0, [-F.upper.half, F.upper.half], GALLERY_Y, BRIDGE_Y, 20, 4, 'floor', false, { skirt: 'metal', cell: 1.3 }),
+  ...flight('-x', F.upper.x1, F.upper.x0, [-F.upper.half, F.upper.half], GALLERY_Y, BRIDGE_Y, 20, 4, 'floor', false, { skirt: 'dark', cell: 1.3 }),
   ...flight('+x', F.pool.x0, F.pool.x1, [-F.pool.half, F.pool.half], POOL_Y, 0, 8, 2, 'floor', true, { skirt: 'wall', cell: 1.6 }),
   // Shelf tops -> gallery, one flight east and one north.
   ...flight('+x', F.short.a0, F.short.a1, [F.short.b0, F.short.b1], TOP_Y, GALLERY_Y, 6, 2, 'dark', false, { cell: 1.6 }),
@@ -295,7 +298,7 @@ const lit = (color: number, intensity: number, range: number, ...spots: Vec3T[])
 const lights: BakeLight[] = [
   // Ends of the shelf rows, over the medallions.
   ...SHELVES.filter((s) => s.r1 < 17).map((s) => polar(s.angle, s.r0 - 0.45, 0, s.h - 0.7)).flatMap((p) => lit(LAMP, 1.3, 6.5, p)),
-  ...SHELVES.filter((s) => s.r1 >= 17).map((s) => polar(s.angle, s.r0 - 0.45, 0, s.h - 0.7)).flatMap((p) => lit(LAMP, 1.1, 5.5, p)),
+  ...SHELVES.filter((s) => s.r1 >= 17 && !UNDER_FLIGHT.includes(s.angle)).map((s) => polar(s.angle, s.r0 - 0.45, 0, s.h - 0.7)).flatMap((p) => lit(LAMP, 1.1, 5.5, p)),
   // Walls under the gallery, gallery, studies.
   ...[0, 45, 90, 135, 180, 225, 270, 315].flatMap((a) => [-1, 1].flatMap((s) => [
     ...lit(LAMP, 1.1, 5.5, polar(a, WALL - 0.5, s * (a % 90 ? 4.3 : 3.05), 2.5)),

@@ -334,7 +334,7 @@ export function balustrade(f: Frame, x0: number, x1: number): void {
   }
   f.face('limePale', [x0, 0.16, 0.1], [x1, 0.16, 0.1], [x1, 0.16, -0.1], [x0, 0.16, -0.1]);
   f.face('brassHot', [x0, 1.1, 0.07], [x1, 1.1, 0.07], [x1, 1.1, -0.07], [x0, 1.1, -0.07]);
-  const n = Math.max(1, Math.round(w / (f.fine ? 0.74 : 1.7)));
+  const n = Math.max(1, Math.round(w / (f.fine ? 0.8 : 1.8)));
   for (let i = 0; i <= n; i++) {
     const end = i === 0 || i === n, x = Math.min(x1 - 0.08, Math.max(x0 + 0.08, x0 + (w * i) / n));
     if (end) {

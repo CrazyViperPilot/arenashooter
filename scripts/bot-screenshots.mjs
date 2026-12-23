@@ -27,6 +27,7 @@ for (const map of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive
   }
 }
 shots.push({ name: 'district-colorblind', map: 'district', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
+shots.push({ name: 'archive-colorblind', map: 'archive', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 shots.push({ name: 'temple-colorblind', map: 'temple', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 
 const server = await createServer({ configFile: false, server: { host: '127.0.0.1', port: 4196, hmr: false } });
@@ -75,6 +76,7 @@ try {
         spire: range ? [17.45, 0, -12] : [18.4, 0, -10.6],
         temple: range ? [1.5, 0, -12] : [0.2, 0, -12],
         district: range ? [0, 0, -12] : [0, 0, 11.5],
+        archive: range ? [0, 9, -12] : [9.6, 0, -1.2],
       }[map];
       setBotPalette(patterns ? 'colorblind' : 'standard', map);
       const actors = Array.from({ length: count }, (_, i) => {

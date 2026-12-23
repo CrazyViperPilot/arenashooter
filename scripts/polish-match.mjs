@@ -46,6 +46,7 @@ try {
       if (mapId === 'spire') game.teleport(20.5, 0.01, -12.5);
       if (mapId === 'temple') game.teleport(-14, 0.01, 1.8);
       if (mapId === 'district') game.teleport(-4, 7.51, 0.6);
+      if (mapId === 'archive') game.teleport(9.4, 0.01, 0.4);
       let yaw;
       function faceNearest() {
         const { actors } = game.getState();

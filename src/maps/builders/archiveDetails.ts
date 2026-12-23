@@ -6,7 +6,7 @@ import { balustrade, dropEdge, pedestal, polarFrame } from './archiveParts';
 import { column, dome, floors, landing, outerWall, sea, stairCases, study } from './archiveHall';
 import { bridges, flotsam, globe, landingMark, pad, readingTable, upperRails } from './archiveGlobe';
 import { footing, shelfRows } from './archiveShelves';
-import { type Face, Frame } from './steelwork';
+import { type Face, Frame, type Point } from './steelwork';
 import { place, spin } from './templeParts';
 
 /** Balustrades stand exactly on the invisible clips along the deck edges. */
@@ -26,7 +26,19 @@ function railings(f: Frame, map: MapDef): void {
   }
 }
 
-export function archiveDetails(map: MapDef, emit: Face, fine: boolean): void {
+/** Lamps burn hottest at their lower edge and turn to amber above, instead of being one flat colour. */
+const flame = (emit: Face): Face => (slot, tint, points, tints) => {
+  if (slot !== 'trim' || tints) return emit(slot, tint, points, tints);
+  const ys = points.map((p) => p[1]), low = Math.min(...ys), span = Math.max(...ys) - low;
+  if (span < 0.03) return emit(slot, tint, points);
+  emit(slot, tint, points, ys.map((y): Point => {
+    const t = (y - low) / span;
+    return [Math.max(0.3, tint[0] * (1.12 - 0.3 * t)), Math.max(0.3, tint[1] * (1.1 - 0.48 * t)), Math.max(0.3, tint[2] * (1.05 - 0.66 * t))];
+  }));
+};
+
+export function archiveDetails(map: MapDef, emitAll: Face, fine: boolean): void {
+  const emit = flame(emitAll);
   const f = new Frame(emit, [0, 0, 0], 0, fine);
   floors(f);
   for (let a = 0; a < 360; a += 45) {

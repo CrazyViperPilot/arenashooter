@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { Mesh, PlaneGeometry, Vector3 } from 'three';
+import { Euler, Mesh, Object3D, PlaneGeometry, Vector3 } from 'three';
 import { MAX_BOTS } from '../../src/config/constants';
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../../src/config/match';
 import { DEFAULT_SETTINGS, validateSettings, type Settings } from '../../src/config/settings';
@@ -484,6 +484,27 @@ describe('UiManager + MainMenu', () => {
     expect(settings).toBe(1);
     expect(r.haptics).toEqual([]);
     expect(r.ui.pointer.group.visible).toBe(false);
+  });
+
+  it('desktop: the menu stands square in the middle of the view, wherever the player looked when it opened', () => {
+    const r = makeRig(), root = new Object3D(), forward = new Vector3(), at = new Vector3();
+    const space: UiSpace = {
+      trackingToWorld: (p, out) => out.copy(p).applyQuaternion(root.quaternion).add(root.position),
+      trackingDirToWorld: (d, out) => out.copy(d).applyQuaternion(root.quaternion),
+    };
+    root.position.set(4, 2, -7);
+    r.ui.setDesktop(true);
+    r.ui.push(new MainMenu(cbs({})));
+    for (const [yaw, pitch] of [[0, 0], [2.4, 0.9], [-1.1, -1.553], [3.1, 1.553]] as const) {
+      root.rotation.y = yaw;
+      r.a.head.quaternion.setFromEuler(new Euler(pitch, 0, 0));
+      r.ui.update(1 / 72, r.a, space);
+      const eye = space.trackingToWorld(r.a.head.position, new Vector3()), m = r.ui.top!.panel.mesh;
+      space.trackingDirToWorld(forward.set(0, 0, -1).applyQuaternion(r.a.head.quaternion), forward);
+      expect(at.copy(m.position).sub(eye).normalize().dot(forward)).toBeCloseTo(1, 5);
+      expect(at.set(0, 0, -1).applyQuaternion(m.quaternion).dot(forward)).toBeCloseTo(1, 5);
+      expect(at.set(1, 0, 0).applyQuaternion(m.quaternion).y).toBeCloseTo(0, 5); // no roll
+    }
   });
 
   it('arena selection and match rules change the shared setup, start plays it', () => {

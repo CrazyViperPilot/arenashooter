@@ -29,6 +29,11 @@ export function decisionText(draw: boolean, overtime: boolean, winnerFrags: numb
   return fragLimit > 0 && winnerFrags >= fragLimit ? `Frag limit of ${fragLimit} reached.` : 'Time is up.';
 }
 
+/** A draw has no second place: everyone level at the top is first, whatever the deaths say. */
+export function shareLead(rows: readonly ScoreRow[], n: number): void {
+  for (let i = 1; i < n && rows[i]!.frags === rows[0]!.frags; i++) rows[i]!.rank = rows[0]!.rank;
+}
+
 /** "3 behind KERF": the distance to the winner, or from the winner to the next one. */
 export function gapLine(rows: readonly ScoreRow[], n: number, me: ScoreRow): string {
   const other = me === rows[0] ? rows[1] : rows[0];
@@ -84,6 +89,7 @@ export class ResultsScreen extends MenuScreen {
   /** Set final results once at match end. `winnerId` < 0 with draw = true for a draw. */
   setResults(actors: readonly ScoreActor[], playerId: number, winnerId: number, draw: boolean, summary: MatchSummary): void {
     const n = buildScoreRows(actors, playerId, this.rows, this.count);
+    if (draw) shareLead(this.rows, n);
     if (!rowsEqual(this.rows, n, this.shown, this.shownCount)) { copyRows(this.rows, n, this.shown); this.shownCount = n; }
     let wn = ''; let wp = false; let own = false;
     for (let i = 0; i < actors.length; i++) {

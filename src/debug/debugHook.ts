@@ -4,6 +4,7 @@ import { Group, Vector3, type PlaneGeometry } from 'three';
 import type { App, AppState } from '../app/App';
 import type { ScriptedInput } from '../app/GameSession';
 import type { MatchConfig } from '../config/match';
+import { nextFocus } from '../ui/menu/focus';
 import { validateSettings, type Settings } from '../config/settings';
 import type { AudioStats } from '../audio/AudioEngine';
 import type { ActorId, DifficultyId, MapId, MatchPhase, Vec3T, WeaponId } from '../core/types';
@@ -66,6 +67,13 @@ export interface GameDebugApi {
   uiClick(widget: string): boolean;
   /** Centre of a widget of the top screen in client pixels (desktop view), for clicks with the real mouse. */
   uiPoint(widget: string): { x: number; y: number } | null;
+  /** The same point in the headset's tracking space, for a simulated laser. */
+  uiTracked(widget: string): Vec3T | null;
+  /** Widget the keyboard focus stands on. */
+  uiFocus(): string | null;
+  /** Keys that walk the focus to a widget (KeyboardEvent.code; sliders are only passed up or down), null when it is out of reach. */
+  uiRoute(widget: string): string[] | null;
+  getSettings(): Settings;
   /** Step the loading screen shows, null while it is not up. */
   getLoading(): string | null;
   /** Forces the scoreboard on / off (null = follow the input). */
@@ -138,6 +146,12 @@ export function installDebugHook(app: App): GameDebugApi {
 
   const handPose = new Group();
 
+  const widgetCentre = (widget: string): Vector3 | null => {
+    const panel = app.ui.top?.panel, w = panel?.widgetList.find((v) => v.id === widget);
+    if (panel === undefined || w === undefined) return null;
+    const g = (panel.mesh.geometry as PlaneGeometry).parameters;
+    return panel.mesh.localToWorld(new Vector3(((w.x + w.w / 2) / panel.widthPx - 0.5) * g.width, (0.5 - (w.y + w.h / 2) / panel.heightPx) * g.height, 0));
+  };
   const api: GameDebugApi = {
     ready: false,
     version: GAME_VERSION,
@@ -193,13 +207,35 @@ export function installDebugHook(app: App): GameDebugApi {
       return true;
     },
     uiPoint(widget) {
-      const panel = app.ui.top?.panel, w = panel?.widgetList.find((v) => v.id === widget);
-      if (panel === undefined || w === undefined) return null;
-      const g = (panel.mesh.geometry as PlaneGeometry).parameters, cv = app.gr.renderer.domElement.getBoundingClientRect();
-      const p = new Vector3(((w.x + w.w / 2) / panel.widthPx - 0.5) * g.width, (0.5 - (w.y + w.h / 2) / panel.heightPx) * g.height, 0);
-      panel.mesh.localToWorld(p).project(app.gr.camera);
+      const p = widgetCentre(widget);
+      if (p === null) return null;
+      const cv = app.gr.renderer.domElement.getBoundingClientRect();
+      p.project(app.gr.camera);
       return { x: cv.left + ((p.x + 1) / 2) * cv.width, y: cv.top + ((1 - p.y) / 2) * cv.height };
     },
+    uiTracked(widget) {
+      const p = widgetCentre(widget);
+      return p === null ? null : app.rig.offset.worldToLocal(p).toArray();
+    },
+    uiFocus: () => app.ui.top?.panel.focus ?? null,
+    uiRoute(widget) {
+      const top = app.ui.top, ws = top?.panel.widgetList;
+      if (top === null || ws === undefined) return null;
+      // Breadth first over the menus' own navigation rule: the way a player finds with the fewest keys.
+      const queue: { at: string | null; keys: string[] }[] = [{ at: top.panel.focus, keys: [] }], seen = new Set<string | null>([top.panel.focus]);
+      for (let node = queue.shift(); node !== undefined; node = queue.shift()) {
+        if (node.at === widget) return node.keys;
+        for (const dir of ['down', 'up', 'right', 'left'] as const) {
+          if ((dir === 'left' || dir === 'right') && node.at !== null && /^s:[^:]+$/.test(node.at)) continue; // a slider takes these itself
+          const to = nextFocus(ws, node.at, dir, top.focusStart);
+          if (seen.has(to)) continue;
+          seen.add(to);
+          queue.push({ at: to, keys: [...node.keys, `Arrow${dir[0]!.toUpperCase()}${dir.slice(1)}`] });
+        }
+      }
+      return null;
+    },
+    getSettings: () => ({ ...app.settings }),
     getLoading: () => app.loading.stepId,
     showScoreboard: (on) => { needSession().scoreboardOverride = on; },
 

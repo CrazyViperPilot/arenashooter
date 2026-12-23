@@ -101,27 +101,30 @@ async function capture({ xr, only, settings, match, legacy, prefix }) {
 
   // Loading: every step the player sees, captured from the real load.
   const loading = async (start, name) => {
-    let n = 0;
     cap.draw = true;
     cap.run(true);
     const seen = new Set();
     const canvas = document.querySelector('#app canvas');
-    const probe = () => {
+    const grab = () => {
       if (state() !== 'loading') return;
-      const step = game.getLoading?.() ?? 'black';
-      if (seen.has(step)) return;
-      seen.add(step);
-      n++;
+      seen.add(game.getLoading?.() ?? 'black');
+      const key = `${name}-${seen.size}`;
+      if (want(name) && !images[key]) images[key] = canvas.toDataURL('image/jpeg', 0.92);
+      // The picture of a step is the last one before the next step starts: the first one is still fading in.
+      else if (want(name) && seen.size === 1) images[key] = canvas.toDataURL('image/jpeg', 0.92);
     };
+    // The headset draws after the window's callbacks, so its picture is read right after its own frame.
+    const device = window.__xrDevice, pump = device.pump;
+    if (xr) device.pump = (t) => { pump(t); grab(); };
     const original = window.requestAnimationFrame;
     const done = start();
     for (let i = 0; i < 4000 && state() !== 'match'; i++) {
-      await new Promise((r) => original(() => { probe(); if (want(name) && state() === 'loading' && !images[`${name}-${seen.size}`]) images[`${name}-${seen.size}`] = canvas.toDataURL('image/jpeg', 0.92); r(); }));
+      await new Promise((r) => original(() => { if (!xr) grab(); r(); }));
       await wait(0);
     }
+    device.pump = pump;
     await done;
     cap.run(false);
-    return n;
   };
   const START = { mapId: 'foundry', botCount: 7, seed: 3, difficulty: 'easy', fragLimit: 20, timeLimitMin: 10, moveSpeed: 'standard', spectate: false, dummies: 0, ...match };
   const world = () => window.__fx.world;

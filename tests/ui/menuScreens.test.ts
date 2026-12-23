@@ -139,6 +139,13 @@ describe('menu texts', () => {
     expect(words(0, false)).toContain('VICTORY');
     expect(words(1, false)).toEqual(expect.arrayContaining(['DEFEAT', 'TREMOLO 1 WINS']));
     expect(words(-1, true)).toEqual(expect.arrayContaining(['DRAW', 'NO WINNER']));
+    // Level on frags is first together, also with more deaths; the others keep their places.
+    const trio = [{ ...actor(0, 8), deaths: 9 }, { ...actor(1, 8), deaths: 2 }, actor(2, 3)];
+    screen.setResults(trio, 0, -1, true, { arena: 'A', opponents: 'B', overtime: true, decision: '' });
+    const seen = texts(screen).map((t) => t.text);
+    expect(seen.filter((t) => t === '=1')).toHaveLength(2);
+    expect(seen).toEqual(expect.arrayContaining(['1ST', '3']));
+    expect(seen).not.toContain('2ND');
   });
 
   it('loading screen fits for every arena, tip and step', () => {

@@ -73,6 +73,7 @@ export class UiManager {
 
   private readonly headPos = new Vector3(0, 1.6, 0);
   private headYaw = 0;
+  private headPitch = 0;
   private readonly rayO = new Vector3();
   private readonly rayD = new Vector3();
   private readonly tmp = new Vector3();
@@ -216,7 +217,8 @@ export class UiManager {
   }
 
   private present(screen: UiScreen, dt: number): void {
-    if (this.pendingPlace) this.place(screen);
+    // On the desktop the view may still move in the frame a menu opens (last mouse movement, interpolation): follow it.
+    if (this.pendingPlace || this.desktop) this.place(screen);
     else this.trackLost(dt, screen);
     screen.tick?.(dt);
     if (this.top !== screen) return;
@@ -281,18 +283,25 @@ export class UiManager {
       this.tmp.set(0, 0, -1);
     }
     space.trackingDirToWorld(this.tmp, this.tmp);
-    const yaw = yawOfForward(this.tmp);
+    this.headPitch = Math.asin(Math.max(-1, Math.min(1, this.tmp.y)));
+    let yaw = yawOfForward(this.tmp);
+    if (this.desktop) {
+      // Looking straight up or down leaves no forward direction on the ground; the view's right-hand side always is one.
+      space.trackingDirToWorld(this.tmp.set(1, 0, 0), this.tmp);
+      yaw = Math.atan2(-this.tmp.z, this.tmp.x);
+    }
     if (!Number.isNaN(yaw)) this.headYaw = yaw;
   }
 
+  /** VR: upright in the room ahead of the head, then it stays. Desktop: square in the middle of the view, wherever it points. */
   private place(screen: UiScreen): void {
     this.pendingPlace = false;
     this.lostFor = 0;
     const d = this.desktop ? this.fitDistance(screen.panel) : screen.distance ?? DEFAULT_DISTANCE;
-    const yaw = this.headYaw;
+    const yaw = this.headYaw, pitch = this.desktop ? this.headPitch : 0, flat = Math.cos(pitch) * d;
     const m = screen.panel.mesh;
-    m.position.set(this.headPos.x - Math.sin(yaw) * d, this.headPos.y - (this.desktop ? 0 : HEIGHT_DROP), this.headPos.z - Math.cos(yaw) * d);
-    m.rotation.set(0, yaw, 0);
+    m.position.set(this.headPos.x - Math.sin(yaw) * flat, this.headPos.y + (this.desktop ? Math.sin(pitch) * d : -HEIGHT_DROP), this.headPos.z - Math.cos(yaw) * flat);
+    m.rotation.set(pitch, yaw, 0, 'YXZ');
     m.scale.set(1, 1, 1);
     m.updateMatrixWorld(true);
   }

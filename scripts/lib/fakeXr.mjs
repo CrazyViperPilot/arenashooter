@@ -23,7 +23,7 @@ export function installCaptureClock() {
   const loop = (t) => {
     const dt = last === 0 ? 16 : Math.min(100, t - last);
     last = t;
-    if (running) pump(dt);
+    if (running) pump(Math.min(100, dt * cap.speed));
     native(loop);
   };
   native(loop);
@@ -36,8 +36,12 @@ export function installCaptureClock() {
   };
   const cap = {
     draw: true,
+    /** Factor of the running clock (menu-flow.mjs skips waiting times with it). */
+    speed: 1,
     run(on) { running = on; },
     frame(ms = 1000 / 60) { pump(ms); },
+    /** Clock of the page (ms): what the game has seen pass, however slow the machine is. */
+    get now() { return now; },
   };
   window.__cap = cap;
   for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) {

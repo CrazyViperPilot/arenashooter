@@ -2,6 +2,7 @@
 // navigation, spawns and sight lines come from `district.ts` alone.
 import { ROOF_Y, ROOM_Y } from '../district';
 import type { MapDef } from '../MapDef';
+import { slopeAt } from '../slope';
 import { alleyProps, alleys, fronts, road, stall, streetLights, underpass, van } from './districtStreets';
 import { billboards, drops, fish, monorail, neighbours, pad, roof, roofCables } from './districtRoofs';
 import { flightGuard, guard } from './districtParts';
@@ -87,7 +88,7 @@ export function districtDetails(map: MapDef, emitAll: Face, fine: boolean): void
   fish(world);
   neighbours(world);
   railings(world, map);
-  for (const { pos } of map.pickups) pedestal(place(world, ...pos));
+  for (const { pos } of map.pickups) if (slopeAt(map, pos) === null) pedestal(place(world, ...pos));
   for (const p of map.jumpPads) {
     const [x, y, z] = p.pos, [tx, ty, tz] = p.target;
     pad(place(world, x, y, z), place(world, tx, ty, tz), p.radius, Math.atan2(tx - x, tz - z), 1.4);

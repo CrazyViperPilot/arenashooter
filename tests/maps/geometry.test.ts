@@ -4,6 +4,7 @@ import { buildMapGeometry, buildPrimGeometry, countTriangles } from '../../src/m
 import { box, cylinder, mirrorX, obb, platform, ramp, ring8, rotate180, stairs } from '../../src/maps/helpers';
 import type { Prim } from '../../src/maps/MapDef';
 import { MAPS } from '../../src/maps/registry';
+import { slopeAt } from '../../src/maps/slope';
 import { MAP_IDS } from '../../src/core/types';
 
 function single(prim: Prim): BufferGeometry {
@@ -109,6 +110,22 @@ describe('geometry builder', () => {
     expect(m.has('metal')).toBe(true); // base disc
     expect(m.has('trim')).toBe(true); // glowing rim ring
     expect(m.has('dark')).toBe(true); // inner disc
+  });
+});
+
+describe('item spots on slopes', () => {
+  it('finds the ramp or stairs under a spot and leaves level ground alone', () => {
+    const prims = [ramp([0, 0, 0], [4, 2, 2], '+x', 'floor'), stairs([0, 0, 5], [2, 2, 9], '-z', 8, 'floor'), box([0, -1, -4], [4, 0, 0], 'floor')];
+    expect(slopeAt({ prims }, [2, 1, 1])).toEqual({ dx: 0.5, dz: 0, edge: 0 });
+    expect(slopeAt({ prims }, [1, 1, 7])).toEqual({ dx: 0, dz: -0.5, edge: 0.25 });
+    expect(slopeAt({ prims }, [2, 0, -2])).toBeNull();
+    expect(slopeAt({ prims }, [2, 3, 1])).toBeNull(); // a deck above the ramp
+  });
+
+  it('only armour shards lie on ramps and stairs, so only they go without a pedestal', () => {
+    for (const [id, n] of [['foundry', 6], ['reactor', 8], ['temple', 6], ['district', 6], ['spire', 0]] as const) {
+      expect(MAPS[id].pickups.filter((p) => slopeAt(MAPS[id], p.pos) !== null).map((p) => p.kind), id).toEqual(Array(n).fill('armorShard'));
+    }
   });
 });
 

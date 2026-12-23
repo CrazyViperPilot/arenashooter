@@ -19,6 +19,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PICKUP_FLOAT_HEIGHT, PICKUPS } from '../config/pickups';
 import { WEAPONS } from '../config/weapons';
+import { slopeAt } from '../maps/slope';
 import type { EventBus } from '../core/events';
 import type { PickupKind, WeaponId } from '../core/types';
 import type { GameEvent } from '../sim/events';
@@ -116,6 +117,9 @@ export class PickupViews {
   private readonly unsub: (() => void)[] = [];
   /** Per pickup index: batch instance id (-1 none) and the kind it was built for. */
   private readonly inst = new Int32Array(MAX_PICKUPS).fill(-1);
+  /** Lay of the respawn ring per spot: along the slope on ramps and stairs, else flat on the pedestal. */
+  private readonly ringTurn: Quaternion[] = [];
+  private readonly ringY: number[] = [];
   private readonly kinds: (PickupKind | null)[] = new Array<PickupKind | null>(MAX_PICKUPS).fill(null);
   private builtCount = 0;
   private visible = 0;
@@ -251,6 +255,12 @@ export class PickupViews {
       this.batch.setVisibleAt(id, false);
       this.inst[i] = id;
       this.kinds[i] = pk.kind;
+      // On ramps and stairs there is no pedestal: the ring lies along the slope, just above the step edges.
+      const pos = this.world?.map.pickups[i]?.pos, slope = pos === undefined ? null : slopeAt(this.world!.map, pos);
+      const turn = new Quaternion();
+      if (slope !== null) turn.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(-slope.dx, 1, -slope.dz).normalize());
+      this.ringTurn[i] = turn.multiply(this.qFlat);
+      this.ringY[i] = slope === null ? PEDESTAL_TOP : 0.02 + slope.edge / 2;
     }
     this.builtCount = n;
   }
@@ -307,9 +317,9 @@ export class PickupViews {
         const remaining = Math.max(0, pk.respawnAt - w.time);
         const total = Math.max(def.respawn, remaining, 0.001);
         const fill = Math.min(1, Math.max(0, 1 - remaining / total));
-        this.p.set(pk.pos.x, pk.pos.y - PICKUP_FLOAT_HEIGHT + PEDESTAL_TOP, pk.pos.z);
+        this.p.set(pk.pos.x, pk.pos.y - PICKUP_FLOAT_HEIGHT + this.ringY[i]!, pk.pos.z);
         this.s.set(RING_RADIUS, RING_RADIUS, 1);
-        this.m.compose(this.p, this.qFlat, this.s);
+        this.m.compose(this.p, this.ringTurn[i]!, this.s);
         discs.add(this.m, r, g, b, fill);
         continue;
       }

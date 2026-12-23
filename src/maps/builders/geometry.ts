@@ -10,11 +10,13 @@ import { archiveDetails } from './archiveDetails';
 import { caravanDetails } from './caravanDetails';
 import { districtDetails } from './districtDetails';
 import { reactorDetails } from './reactorDetails';
+import { separateCoplanar } from './separate';
 import type { Face } from './steelwork';
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import type { Vec3T } from '../../core/types';
 import { brushFromBox, brushFromCylinder, brushFromObb, brushFromPrism, brushFromRamp, type Brush } from '../../sim/collision/Brush';
 import { CollisionWorld } from '../../sim/collision/CollisionWorld';
+import { slopeAt } from '../slope';
 import type { BoxPrim, CylinderPrim, MapDef, MatSlot, ObbPrim, PickupSpot, Prim, PrismPrim, RampPrim, StairsPrim } from '../MapDef';
 
 /** Maximum face cell size in metres (vertex lighting resolution). */
@@ -367,7 +369,7 @@ function addPrim(slots: Map<MatSlot, Acc>, p: Prim): void {
 
 /**
  * Pedestal under every pickup spot: 0.9 m disc, 0.08 m high (metal), a glowing rim ring (trim, accent colour) and a dark
- * inner disc, so the item spot reads as a lit ring on the floor. T4.2 adds the respawn ring on top.
+ * inner disc, so the item spot reads as a lit ring on the floor. T4.2 adds the respawn ring on top. None on ramps and stairs.
  */
 function addPedestal(slots: Map<MatSlot, Acc>, spot: PickupSpot): void {
   const [x, y, z] = spot.pos;
@@ -494,11 +496,12 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
     if (map.id === 'archive') archiveDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'caravan') caravanDetails(map, detailWriter(slots), cellSize < 2, solidWorld ?? buildSolidWorld(map), solidWorld !== null);
     // District, archive and caravan bring their own pedestals: the same three discs without their hidden faces.
-    if (map.id !== 'district' && map.id !== 'archive' && map.id !== 'caravan') for (const spot of map.pickups) addPedestal(slots, spot);
+    if (map.id !== 'district' && map.id !== 'archive' && map.id !== 'caravan') for (const spot of map.pickups) if (slopeAt(map, spot.pos) === null) addPedestal(slots, spot);
   } finally {
     cellSize = MAX_CELL;
     solidWorld = null;
   }
+  separateCoplanar(slots.values()); // flush parts must not flicker
   return finish(slots);
 }
 

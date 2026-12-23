@@ -263,6 +263,8 @@ export function dropEdge(f: Frame, w: number, posts = true): void {
 }
 
 // --- wet ground ---------------------------------------------------------------------------------------------------------
+/** Heights of a puddle, above every road marking (up to 0.014 m): water covers paint. */
+const WATER = 0.018, STREAK = 0.021;
 /**
  * Puddle with the still mirror image of the lights above it: a flat dark patch, and on it long streaks in the colours of the
  * nearest signs that fade out at both ends. Painted by vertex colours on the dim unlit slot, no reflection pass. The streaks run
@@ -274,10 +276,10 @@ export function puddle(f: Frame, x: number, z: number, rx: number, rz: number, l
   const reach = (a: number): number => 1 + 0.13 * Math.sin(a * 2 + seed) + 0.09 * Math.sin(a * 3 + seed * 2.3);
   const at = (i: number): Point => {
     const a = (i * 2 * Math.PI) / n;
-    return [x + rx * reach(a) * Math.cos(a), 0.009, z + rz * reach(a) * Math.sin(a)];
+    return [x + rx * reach(a) * Math.cos(a), WATER, z + rz * reach(a) * Math.sin(a)];
   };
   const night: Point = [0.03, 0.037, 0.1], rim: Point = [0.036, 0.052, 0.14];
-  for (let i = 0; i < n; i++) put([[x, 0.009, z], at(i + 1), at(i)], [night, rim, rim]);
+  for (let i = 0; i < n; i++) put([[x, WATER, z], at(i + 1), at(i)], [night, rim, rim]);
   /** Colour of the plain water at a point, so that the streaks melt into it. */
   const still = (px: number, pz: number): Point => {
     const t = Math.min(1, Math.hypot((px - x) / rx, (pz - z) / rz));
@@ -295,7 +297,7 @@ export function puddle(f: Frame, x: number, z: number, rx: number, rz: number, l
     for (let j = 0; j < m; j++) {
       const A = row(j), B = row(j + 1);
       for (const s of signs) {
-        const pts: Point[] = [[A.c, 0.011, A.v], [B.c, 0.011, B.v], [B.c + s * B.q, 0.011, B.v], [A.c + s * A.q, 0.011, A.v]];
+        const pts: Point[] = [[A.c, STREAK, A.v], [B.c, STREAK, B.v], [B.c + s * B.q, STREAK, B.v], [A.c + s * A.q, STREAK, A.v]];
         const tints = [A.tint, B.tint, still(B.c + s * B.q, B.v), still(A.c + s * A.q, A.v)];
         put(s > 0 ? pts : pts.reverse(), s > 0 ? tints : tints.reverse());
       }

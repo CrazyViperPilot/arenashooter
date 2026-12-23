@@ -47,11 +47,12 @@ async function match() {
   await Promise.all(ARENAS.map(async (mapId) => {
     const seconds = 48, r = await lab.run('match', { mapId, seconds, seed: 3, bots: 7 });
     const ch = r.channels.map(decode);
+    const reduction = r.reduction.slice(30); // the meter of a DynamicsCompressorNode starts at about −31 dB and settles within 0.3 s
     writeWav(`${dir}/match-${mapId}.wav`, ch, LAB_RATE);
     out.match[mapId] = {
       ...measure(ch, LAB_RATE), voicesMedian: percentile(r.voices, 0.5), voicesPeak: Math.max(...r.voices), sourcesMedian: percentile(r.sources, 0.5), sourcesPeak: Math.max(...r.sources),
       played: r.stats.played, stolen: r.stats.stolen, dropped: r.stats.dropped, culled: r.stats.culled,
-      reductionMedianDb: percentile(r.reduction, 0.5), reductionMaxDb: Math.min(...r.reduction), nodes: r.nodes, events: r.counts, sounds: r.ids, lines: r.lines,
+      reductionMedianDb: percentile(reduction, 0.5), reductionMaxDb: Math.min(...reduction), nodes: r.nodes, events: r.counts, sounds: r.ids, lines: r.lines,
     };
   }));
 }

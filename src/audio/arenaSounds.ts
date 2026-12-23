@@ -29,8 +29,8 @@ export const ARENA_SCENES: Partial<Record<ThemeId, ArenaScene>> = {
   },
   reactor: {
     machines: [
-      { id: 'arena_core', at: [0, 3, 0], level: 1, ref: 6, range: 34 },
-      { id: 'arena_coolant', at: [19.5, 9, 0], level: 0, ref: 4, range: 28 }, // cooling sector, east
+      { id: 'arena_core', at: [0, 3, 0], level: -3, ref: 6, range: 34 },
+      { id: 'arena_coolant', at: [19.5, 9, 0], level: -2, ref: 4, range: 28 }, // cooling sector, east
       { id: 'arena_transformer', at: [-19.5, 8, 0], level: -3, ref: 3.5, range: 26 }, // power sector, west
       { id: 'arena_fan', at: [0, 12, 20], level: -5, ref: 4, range: 26, rate: 1.18 }, // air handling above the lock, south
     ],

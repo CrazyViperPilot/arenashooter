@@ -74,20 +74,18 @@ describe('AudioEngine: distance, direction, cover', () => {
 
 describe('AudioEngine: ducks and lifecycle', () => {
   beforeEach(() => start(FIGHT));
-  const ducked = (n: number): Gain[] => ctx.gains.filter((g) => g.gain.targets.length > 0 && g.gain.value === n);
 
   it('steps back for the announcer and returns; not when the announcer is turned off', () => {
     const count = (): number => ctx.gains.reduce((n, g) => n + g.gain.targets.length, 0);
     engine.setVoiceOver(true);
-    const low = ctx.gains.filter((g) => g.gain.targets.length > 0 && g.gain.value < 1);
-    expect(low.length).toBe(2);
+    const moved = ctx.gains.filter((g) => g.gain.targets.length > 0), low = moved.map((g) => g.gain.value);
     engine.setVoiceOver(false);
-    expect(low.every((g) => g.gain.value === 1)).toBe(true);
+    moved.forEach((g, i) => expect(low[i]!).toBeLessThan(g.gain.value * 0.7));
+    expect(moved.length).toBe(2);
     engine.setVolumes({ masterVolume: 1, sfxVolume: 1, announcerVolume: 0, ambienceVolume: 0.5 });
     const before = count();
     engine.setVoiceOver(true);
     expect(count()).toBe(before);
-    expect(ducked(1).length).toBeGreaterThanOrEqual(2);
   });
 
   it('stopFight ends the match sounds, keeps the menu, forgets the walls', () => {

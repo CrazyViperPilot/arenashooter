@@ -60,7 +60,9 @@ const HRTF_RANGE = 32; // farther away the direction is served well enough by pa
 const PANNED_GAIN = 1.7; // equalpower panning plays a source 4.6 dB quieter than the HRTF does
 /** Shares of a panned source that reach the other ear. Without it, a shot from the side would be in one ear only. */
 const CROSSFEED = { gain: 0.32, hz: 1600, delay: 0.00028 };
-const DUCK = { sfx: 0.62, ambienceVoice: 0.45, ambienceFight: 0.6 };
+/** After the compressor, whose make-up gain would otherwise leave no room above the fight for the announcer and the menu. */
+const FIGHT_LEVEL = 0.84;
+const DUCK = { sfx: 0.55, ambienceVoice: 0.45, ambienceFight: 0.6 };
 const FIGHT_VOICES = 3;
 /** Same event, other recording by distance (metres). The voice keeps the id of the event, so limits count all of them. */
 const LOD: Partial<Record<SfxId, { near: SfxId; nearTo: number; far: SfxId; farFrom: number }>> = {
@@ -78,7 +80,7 @@ export function volumeTaper(v: number): number {
 }
 
 /** Per-bus trim before the user volume. */
-const BUS_BASE: Record<Bus, number> = { sfx: 1, ui: 0.9, announcer: 1, ambience: 1 };
+const BUS_BASE: Record<Bus, number> = { sfx: 1, ui: 0.9, announcer: 1.2, ambience: 1 };
 
 interface Voice {
   readonly index: number;
@@ -272,7 +274,7 @@ export class AudioEngine {
 
     const master = ctx.createGain();
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -18;
+    comp.threshold.value = -15; // works on pile-ups (median −3 dB in a fight of eight), leaves single shots alone
     comp.knee.value = 14;
     comp.ratio.value = 3;
     comp.attack.value = 0.006; // lets the edge of a shot through
@@ -289,6 +291,7 @@ export class AudioEngine {
     this.comp = comp;
     this.limiter = limiter;
     const sfxDuck = this.sfxDuck = ctx.createGain();
+    sfxDuck.gain.value = FIGHT_LEVEL;
     const ambienceDuck = this.ambienceDuck = ctx.createGain();
     comp.connect(sfxDuck);
     sfxDuck.connect(master);
@@ -439,7 +442,7 @@ export class AudioEngine {
     const ctx = this.ctx;
     if (ctx === null || this.sfxDuck === null || this.ambienceDuck === null) return;
     const t = ctx.currentTime, down = this.voiceOver;
-    this.sfxDuck.gain.setTargetAtTime(down ? DUCK.sfx : 1, t, down ? 0.03 : 0.16);
+    this.sfxDuck.gain.setTargetAtTime(FIGHT_LEVEL * (down ? DUCK.sfx : 1), t, down ? 0.03 : 0.16);
     const room = Math.min(down ? DUCK.ambienceVoice : 1, this.fighting ? DUCK.ambienceFight : 1);
     this.ambienceDuck.gain.setTargetAtTime(room, t, room < 1 ? 0.12 : 0.9);
   }

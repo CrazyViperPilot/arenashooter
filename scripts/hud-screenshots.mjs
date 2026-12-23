@@ -300,7 +300,7 @@ async function capture({ mapId, xr, only, settings, prefix }) {
     world().match.playTime = 599.99; game.step(0.05); world().match.phaseStart -= 121;
     finish('draw');
   });
-  await extra(['spectator'], { spectate: true }, () => { game.step(12); run(60); if (want('spectator')) shot('spectator'); });
+  await extra(['spectator'], { spectate: true }, () => { game.step(12); run(75, 100); if (want('spectator')) shot('spectator'); });
   cap.run(true);
   cap.draw = true;
   return { images, rows };

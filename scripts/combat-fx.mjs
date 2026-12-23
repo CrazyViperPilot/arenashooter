@@ -1,5 +1,5 @@
 // Time-resolved combat effect plates from the production build (graphics package 8).
-//   npm run build && node scripts/combat-fx.mjs <label> [--diag] [--quality=balanced] [--maps=foundry,reactor,spire,temple,district,archive] [--scenes=regexp]
+//   npm run build && node scripts/combat-fx.mjs <label> [--diag] [--quality=balanced] [--maps=foundry,reactor,spire,temple,district,archive,caravan] [--scenes=regexp]
 // Runs unchanged against older checkouts (copy it into the worktree): it only uses window.__game and window.__fx.
 //
 // Every scene is stepped one 60 Hz tick at a time inside ONE browser task, so the desktop RAF cannot advance anything in
@@ -19,7 +19,7 @@ const label = args.find((a) => !a.startsWith('--')) ?? 'current';
 if (!/^[\w-]+$/.test(label)) throw Error('Expected a simple output label');
 const diag = args.includes('--diag');
 const quality = opt('quality', 'balanced');
-const maps = opt('maps', 'foundry,reactor,spire,temple,district,archive').split(',');
+const maps = opt('maps', 'foundry,reactor,spire,temple,district,archive,caravan').split(',');
 const sceneFilter = opt('scenes', '.');
 const port = Number(opt('port', '4215'));
 const dir = 'test-results/combat-fx/' + label;
@@ -40,6 +40,7 @@ async function captureArena([mapId, quality, sceneFilter, diag]) {
     temple: { pos: [-14, 0.01, 1.7], yaw: -Math.PI / 2 },
     district: { pos: [0.6, 0.01, -18], yaw: Math.PI },
     archive: { pos: [19.3, 0.01, 6.5], yaw: 0 },
+    caravan: { pos: [19, 4.51, 12], yaw: 0 },
   }[mapId];
   const initial = (game.renderFrame(), game.getState().programs);
   game.step(7); // countdown and announcements are over
@@ -370,6 +371,7 @@ async function captureMatch([mapId, quality]) {
   if (mapId === 'temple') game.teleport(-14, 0.01, 1.8);
   if (mapId === 'district') game.teleport(0.6, 0.01, -14);
   if (mapId === 'archive') game.teleport(9.4, 0.01, 0.4);
+  if (mapId === 'caravan') game.teleport(1.6, 0.01, 8.4);
   game.setGod(true);
   function faceNearest() {
     const { actors } = game.getState();

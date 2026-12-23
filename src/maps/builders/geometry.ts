@@ -7,6 +7,7 @@ import { foundryDetails } from './foundryDetails';
 import { spireDetails } from './spireDetails';
 import { templeDetails } from './templeDetails';
 import { archiveDetails } from './archiveDetails';
+import { caravanDetails } from './caravanDetails';
 import { districtDetails } from './districtDetails';
 import { reactorDetails } from './reactorDetails';
 import type { Face } from './steelwork';
@@ -456,7 +457,7 @@ export function buildSolidWorld(map: MapDef): CollisionWorld {
 // Fabricated details are already tessellated by part. Keep their face
 // boundaries sharp and their cost independent of the light grid.
 function detailWriter(slots: Map<MatSlot, Acc>): Face {
-  return (slot, tint, points, vertexTints) => {
+  return (slot, tint, points, vertexTints, uv) => {
     const acc = slotAcc(slots, slot);
     const base = acc.vertexCount;
     const a = sub(points[1], points[0]), b = sub(points[2], points[0]);
@@ -465,6 +466,7 @@ function detailWriter(slots: Map<MatSlot, Acc>): Face {
     if (length < 1e-9) return;
     n[0] /= length; n[1] /= length; n[2] /= length;
     for (let i = 0; i < points.length; i++) acc.tint[pushVertex(acc, points[i], n, 2, true)] = vertexTints?.[i] ?? tint;
+    if (uv) for (let i = 0; i < points.length; i++) { acc.uv[(base + i) * 2] = uv[i][0]; acc.uv[(base + i) * 2 + 1] = uv[i][1]; }
     for (let i=2; i<points.length; i++) acc.idx.push(base,base+i-1,base+i);
   };
 }
@@ -490,8 +492,9 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
     if (map.id === 'temple') templeDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'district') districtDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'archive') archiveDetails(map, detailWriter(slots), cellSize < 2);
-    // District and archive bring their own pedestals: the same three discs without their hidden faces.
-    if (map.id !== 'district' && map.id !== 'archive') for (const spot of map.pickups) addPedestal(slots, spot);
+    if (map.id === 'caravan') caravanDetails(map, detailWriter(slots), cellSize < 2, solidWorld ?? buildSolidWorld(map), solidWorld !== null);
+    // District, archive and caravan bring their own pedestals: the same three discs without their hidden faces.
+    if (map.id !== 'district' && map.id !== 'archive' && map.id !== 'caravan') for (const spot of map.pickups) addPedestal(slots, spot);
   } finally {
     cellSize = MAX_CELL;
     solidWorld = null;

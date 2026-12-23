@@ -33,6 +33,8 @@ export const HULL = {
   bay: -11.6, foot: -5, well: -2.1,
 } as const;
 export const HUB = 2.3;
+/** Direction of the sunlight, the same as in the theme (checked by a test): the visible surfaces are cut along its shadows. */
+export const SUN = [0.8646, -0.454, -0.2155] as const;
 
 const both = (prims: readonly Prim[]): Prim[] => [...prims, ...rotate180(prims)];
 const HIDDEN: PrimOpts = { visible: false };
@@ -87,8 +89,8 @@ const ramps: Prim[] = both([
 ]);
 
 /** Canyon wall behind the ledges: strata of prisms, leaning back. The knots are the edge at the foot of the wall. */
-const WALL_N: Knots = [[-22, 20.6], [-18.4, 20.9], [-14.2, 20.6], [-10, 21.1], [-6.6, 20.8], [-3.6, 21.2], [-0.8, 20.7], [3.4, 21.1], [7.6, 20.7], [11.4, 21], [15.6, 20.6], [19, 21], [22, 20.6]];
-const WALL_E: Knots = [[-22, 20.7], [-18, 20.9], [-13.4, 20.7], [-10, 21.2], [-6.4, 20.8], [-2.2, 21.1], [1.8, 20.7], [5.6, 21], [9.4, 20.7], [13.6, 21.1], [18, 20.7], [22, 20.9]];
+export const WALL_N: Knots = [[-22, 20.6], [-18.4, 20.9], [-14.2, 20.6], [-10, 21.1], [-6.6, 20.8], [-3.6, 21.2], [-0.8, 20.7], [3.4, 21.1], [7.6, 20.7], [11.4, 21], [15.6, 20.6], [19, 21], [22, 20.6]];
+export const WALL_E: Knots = [[-22, 20.7], [-18, 20.9], [-13.4, 20.7], [-10, 21.2], [-6.4, 20.8], [-2.2, 21.1], [1.8, 20.7], [5.6, 21], [9.4, 20.7], [13.6, 21.1], [18, 20.7], [22, 20.9]];
 export const RIM_LOW = 7.6; // height of the canyon in the west and south-west
 export const PARAPET = 5.9;
 /** Mouth of the canyon, west: only a parapet, the valley and the sun behind it. */
@@ -247,7 +249,12 @@ const post: Prim[] = both([
 ]);
 
 const floors: Prim[] = [box([-OUT, -1, -OUT], [OUT, 0, OUT], 'floor', BARE)];
-const prims: Prim[] = [...floors, ...ledges, ...ramps, ...walls, ...rocks, ...hull, ...spine, ...bridges, ...post];
+/** Torn main engine in the eastern wall, over the nose of the stern; the bow has its broken prow there. Only a blast gets that far. */
+export const ENGINE = { x: 19.5, y: 12.3, z: 3.2, r: 3.7 } as const;
+const engine: Prim[] = both([box([ENGINE.x, 8.6, ENGINE.z - ENGINE.r], [OUT, 16, ENGINE.z + ENGINE.r], 'metal', HIDDEN)]);
+/** The prims by theme, for the builders of the visible surfaces. */
+export const PARTS = { floors, ledges, ramps, walls, rocks, hull, spine, bridges, post } as const;
+const prims: Prim[] = [...Object.values(PARTS).flat(), ...engine];
 
 // --- spawns ---------------------------------------------------------------------------------------------------------------
 const yawToCentre = (x: number, z: number): number => Math.round((Math.atan2(x, z) * 180) / Math.PI);
@@ -286,7 +293,24 @@ const jumpPads: JumpPadDef[] = [
   ...twice({ pos: [-16.4, LEDGE_Y, -16.4], radius: 1, target: [-10.2, BACK_Y, -3.8], apex: 3.6 }), // corner platform -> back
 ];
 
-const lights: BakeLight[] = [];
+/** Violet for engines and nothing else, amber for everything the traders lit. */
+const ION = 0xa65cff, AMBER = 0xffa552;
+const lights: BakeLight[] = [
+  ...jumpPads.map(({ pos: [x, y, z] }): BakeLight => ({ pos: [x, y + 0.7, z], color: ION, intensity: 1.5, range: 4.2 })),
+  { pos: [ENGINE.x - 2.4, ENGINE.y, ENGINE.z], color: ION, intensity: 3, range: 11 }, // the core on the rock around it
+  { pos: [17, 7.6, 3.2], color: ION, intensity: 1.1, range: 6 },
+  // Bow: amber lamps in the hold and on the deck. Stern: violet coils below, amber above.
+  ...[-12.6, -10, -5.25].map((x): BakeLight => ({ pos: [x, 3.2, -4.5], color: AMBER, intensity: 1.7, range: 5.5 })),
+  ...[10, 5.25].map((x): BakeLight => ({ pos: [x, 2, 5.6], color: ION, intensity: 1.5, range: 4.6 })),
+  { pos: [12.3, 1.2, 4.9], color: ION, intensity: 1.4, range: 4.2 },
+  { pos: [7.6, 3.2, 4.4], color: AMBER, intensity: 1.4, range: 5.5 },
+  ...[-10.9, -5.5, 10.9, 5.5].map((x): BakeLight => ({ pos: [x, 7, x < 0 ? -3.2 : 3.2], color: AMBER, intensity: 1.6, range: 5.5 })),
+  // Market, water tower, stalls, lamp posts.
+  ...pair([T.x, 3.3, T.z]).map((pos): BakeLight => ({ pos, color: AMBER, intensity: 1.7, range: 6 })),
+  ...STALLS.flatMap(([x, z]) => pair([x, 2.2, z])).map((pos): BakeLight => ({ pos, color: AMBER, intensity: 1.2, range: 3.8 })),
+  ...([[11.6, 6.8, -20], [19.8, 6.8, 7.3], [17.4, 6.8, -13.5]] as Vec3T[]).flatMap(pair).map((pos): BakeLight => ({ pos, color: AMBER, intensity: 1.5, range: 5 })),
+  { pos: [0, 6.6, 0], color: ION, intensity: 0.9, range: 5 }, // the broken collar under the hub
+];
 
 export const caravan: MapDef = {
   id: 'caravan',

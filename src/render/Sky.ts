@@ -1,7 +1,8 @@
 // Sky dome (ARCHITECTURE §9.1): one inside-out sphere, gradient + hash-based stars + a soft nebula band, drawn first with
 // no depth write. The vertex shader ignores camera translation and pushes the sphere to the far plane, so the dome follows
 // the head without any per-frame work and works for both XR eye cameras.
-import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry } from 'three';
+import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
+import type { Vec3T } from '../core/types';
 import { LEVEL_TIME } from './materials';
 
 const VERT = /* glsl */ `
@@ -22,6 +23,7 @@ uniform vec3 uTint;
 uniform float uPlanet;
 uniform float uCity;
 uniform float uSea;
+uniform vec3 uSun;
 uniform float uTime;
 varying vec3 vDir;
 
@@ -141,6 +143,42 @@ vec3 sea(vec3 d) {
   return col + vec3(0.4, 0.6, 0.9) * speck * 0.22;
 }
 
+// Desert dusk: a low sun (uSun, zero vector without) in a hot horizon, thin lit cloud bars, three rows of mesas and a hazy plain.
+vec3 dusk(vec3 d, vec3 col) {
+  float h = d.y, up = max(0.0, h);
+  float s = max(0.0, dot(d, uSun)), side = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(uSun.xz));
+  // Violet overhead, deep orange towards the sun, dull rose on the far side.
+  vec3 low = mix(uHorizon * vec3(0.62, 0.55, 0.78), uHorizon, side * side);
+  col = mix(low, uTop, smoothstep(0.0, 0.62, pow(up, 0.72)));
+  col += vec3(1.0, 0.42, 0.1) * (pow(s, 6.0) * 0.34 + pow(s, 40.0) * 0.5);
+  float a = atan(d.x, d.z);
+  if (h > 0.02) {
+    // Level bars: long in azimuth, thin in height, with a frayed lower edge.
+    vec2 c = vec2(cos(a), sin(a));
+    float y = sqrt(h) * 15.0 + 1.2 * vnoise(vec3(c * 2.3, 1.0));
+    float bar = vnoise(vec3(c * 1.9, y)) * 0.68 + vnoise(vec3(c * 6.0, y * 2.3)) * 0.32;
+    float veil = smoothstep(0.52, 0.72, bar) * smoothstep(0.02, 0.1, h) * smoothstep(0.62, 0.22, h);
+    col = mix(col, mix(vec3(0.5, 0.2, 0.3), vec3(1.5, 0.62, 0.24), side * 0.75 + 0.35 * pow(s, 4.0)), veil * 0.55);
+  }
+  float disc = acos(clamp(s, 0.0, 1.0));
+  col = mix(col, vec3(3.4, 1.9, 0.8), smoothstep(0.056, 0.051, disc));
+  col += vec3(1.3, 0.55, 0.16) * smoothstep(0.2, 0.05, disc) * 0.45;
+  for (int i = 0; i < 3; i++) {
+    float k = float(i), n = 9.0 + 5.0 * (2.0 - k);
+    vec2 c = vec2(cos(a), sin(a)) * n * 0.42;
+    float m = vnoise(vec3(c, 3.0 + 5.0 * k));
+    // Table mountains: steep flanks, flat tops at two heights, a little rubble.
+    float table = smoothstep(0.52, 0.56, m) * 0.075 + smoothstep(0.68, 0.71, m) * 0.05;
+    float top = table * (1.15 - 0.2 * k) + 0.012 * vnoise(vec3(c * 5.0, k)) - 0.012 - 0.022 * k;
+    vec3 body = mix(low * vec3(0.8, 0.62, 0.66), vec3(0.2, 0.062, 0.06), 0.3 + 0.27 * k);
+    body *= 1.0 + 0.25 * step(0.5, fract((h - top) * 46.0)) * (0.4 + 0.2 * k);
+    col = mix(col, body, smoothstep(0.0025, -0.0025, h - top));
+  }
+  vec3 plain = mix(low * vec3(0.72, 0.5, 0.5), uBottom, smoothstep(-0.05, -0.5, h));
+  float dune = vnoise(vec3(d.xz / max(0.05, -h) * 0.8, 6.0));
+  return mix(col, plain * (0.86 + 0.28 * dune), smoothstep(-0.02, -0.045, h));
+}
+
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -160,12 +198,13 @@ void main() {
   if (uPlanet > 0.5) col = planet(d, col);
   if (uCity > 0.5) col = city(d, col);
   if (uSea > 0.5) col = sea(d);
+  if (dot(uSun, uSun) > 0.0) col = dusk(d, col);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
-export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean }
+export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T }
 
 export class Sky {
   readonly mesh: Mesh;
@@ -186,6 +225,7 @@ export class Sky {
         uPlanet: { value: 0 },
         uCity: { value: 0 },
         uSea: { value: 0 },
+        uSun: { value: new Vector3() },
         uTime: LEVEL_TIME,
         uTint: { value: new Color(0x6a2aa8) },
       },
@@ -215,6 +255,8 @@ export class Sky {
     u.uPlanet!.value = p.planet === true ? 1 : 0;
     u.uCity!.value = p.city === true ? 1 : 0;
     u.uSea!.value = p.sea === true ? 1 : 0;
+    (u.uSun!.value as Vector3).set(...(p.dusk ?? [0, 0, 0]));
+    if (p.dusk) (u.uSun!.value as Vector3).normalize();
     this.mesh.visible = p.dome === true;
   }
 

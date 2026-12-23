@@ -12,9 +12,9 @@ import { reactorDetails } from './reactorDetails';
 import type { Face } from './steelwork';
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import type { Vec3T } from '../../core/types';
-import { brushFromBox, brushFromCylinder, brushFromObb, brushFromRamp, type Brush } from '../../sim/collision/Brush';
+import { brushFromBox, brushFromCylinder, brushFromObb, brushFromPrism, brushFromRamp, type Brush } from '../../sim/collision/Brush';
 import { CollisionWorld } from '../../sim/collision/CollisionWorld';
-import type { BoxPrim, CylinderPrim, MapDef, MatSlot, ObbPrim, PickupSpot, Prim, RampPrim, StairsPrim } from '../MapDef';
+import type { BoxPrim, CylinderPrim, MapDef, MatSlot, ObbPrim, PickupSpot, Prim, PrismPrim, RampPrim, StairsPrim } from '../MapDef';
 
 /** Maximum face cell size in metres (vertex lighting resolution). */
 export const MAX_CELL = 2;
@@ -305,6 +305,18 @@ function addObb(acc: Acc, trim: Acc, p: ObbPrim, uvScale: number): void {
   if (p.edgeGlow) addEdgeGlow(trim, min, max, uvScale, xf);
 }
 
+/** Both outlines and the side faces of a prism, as fans of flat polygons. */
+function addPrism(acc: Acc, p: PrismPrim, uvScale: number): void {
+  const all = [...p.a, ...p.b], mid = [0, 1, 2].map((k) => all.reduce((s, v) => s + v[k]!, 0) / all.length) as V3;
+  const face = (pts: readonly Vec3T[]): void => {
+    const c = [0, 1, 2].map((k) => pts.reduce((s, v) => s + v[k]!, 0) / pts.length) as V3;
+    for (let i = 2; i < pts.length; i++) addPoly(acc, [[...pts[0]!], [...pts[i - 1]!], [...pts[i]!]], sub(c, mid), uvScale);
+  };
+  face(p.a);
+  face(p.b);
+  p.a.forEach((v, i) => face([v, p.a[(i + 1) % p.a.length]!, p.b[(i + 1) % p.a.length]!, p.b[i]!]));
+}
+
 export function slotAcc(slots: Map<MatSlot, Acc>, slot: MatSlot): Acc {
   let a = slots.get(slot);
   if (!a) {
@@ -344,6 +356,7 @@ function addPrim(slots: Map<MatSlot, Acc>, p: Prim): void {
     case 'stairs': addStairs(skirt, p, uvScale, acc); break;
     case 'cylinder': addCylinder(acc, p, uvScale); break;
     case 'obb': addObb(acc, slotAcc(slots, 'trim'), p, uvScale); break;
+    case 'prism': addPrism(acc, p, uvScale); break;
   }
   cellSize = grid;
   if (p.glow !== undefined) {
@@ -434,6 +447,7 @@ export function buildSolidWorld(map: MapDef): CollisionWorld {
         break;
       }
       case 'obb': brushes.push(brushFromObb(p.center, p.half, p.yawDeg, 'metal')); break;
+      case 'prism': brushes.push(brushFromPrism(p.a, p.b, 'metal')); break;
     }
   }
   return new CollisionWorld(brushes, 4);

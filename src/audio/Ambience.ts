@@ -13,6 +13,7 @@ const THEME_SFX: Record<ThemeId, SfxId> = {
   temple: 'ambience_temple',
   district: 'ambience_district',
   archive: 'ambience_archive',
+  caravan: 'ambience_caravan',
   lobby: 'ambience_lobby',
   grey: 'ambience_lobby',
 };
@@ -25,6 +26,7 @@ const THEME_MOD: Record<string, { fMin: number; fMax: number; gMin: number }> = 
   ambience_temple: { fMin: 900, fMax: 4200, gMin: 0.7 },
   ambience_district: { fMin: 1100, fMax: 5200, gMin: 0.75 },
   ambience_archive: { fMin: 420, fMax: 2600, gMin: 0.72 },
+  ambience_caravan: { fMin: 700, fMax: 4400, gMin: 0.62 },
   ambience_lobby: { fMin: 1500, fMax: 3500, gMin: 0.85 },
 };
 

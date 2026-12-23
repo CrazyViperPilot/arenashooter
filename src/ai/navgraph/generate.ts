@@ -365,6 +365,36 @@ function primSamples(p: Prim, spacing: number, emit: (x: number, y: number, z: n
       for (const v of _vs) for (const u of _us) emit(p.center[0] + c * u + s * v, p.center[1] + p.half[1], p.center[2] - s * u + c * v, 0);
       return;
     }
+    case 'prism': {
+      // Every face that is flat enough to walk on: a level top or a sloping plate.
+      const n = p.a.length;
+      const faces = [p.a, p.b, ...p.a.map((v, i) => [v, p.a[(i + 1) % n]!, p.b[(i + 1) % n]!, p.b[i]!])];
+      const midY = [...p.a, ...p.b].reduce((s, v) => s + v[1], 0) / (2 * n);
+      for (const f of faces) {
+        const o = f[0]!;
+        // Newell's normal is stable when an edge has shrunk to a point.
+        let nx = 0, ny = 0, nz = 0;
+        f.forEach((v, i) => {
+          const w = f[(i + 1) % f.length]!;
+          nx += (v[1] - w[1]) * (v[2] + w[2]); ny += (v[2] - w[2]) * (v[0] + w[0]); nz += (v[0] - w[0]) * (v[1] + w[1]);
+        });
+        const len = Math.hypot(nx, ny, nz);
+        if (len < 1e-9 || Math.abs(ny) / len < MIN_WALK_NORMAL_Y || f.reduce((s, v) => s + v[1], 0) / f.length <= midY) continue;
+        const cx = f.reduce((s, v) => s + v[0], 0) / f.length, cz = f.reduce((s, v) => s + v[2], 0) / f.length;
+        axisSamples(Math.min(...f.map((v) => v[0])), Math.max(...f.map((v) => v[0])), spacing, _us);
+        axisSamples(Math.min(...f.map((v) => v[2])), Math.max(...f.map((v) => v[2])), spacing, _vs);
+        for (const z of _vs) for (const x of _us) {
+          const inside = f.every((a, i) => {
+            const b = f[(i + 1) % f.length]!, dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz);
+            if (l < 1e-6) return true;
+            const side = (dx * (cz - a[2]) - dz * (cx - a[0])) / l;
+            return ((dx * (z - a[2]) - dz * (x - a[0])) / l) * Math.sign(side) >= Math.min(NAV_INSET, Math.abs(side)) - 1e-9;
+          });
+          if (inside) emit(x, o[1] - (nx * (x - o[0]) + nz * (z - o[2])) / ny, z, (HULL_HALF_WIDTH * (Math.abs(nx) + Math.abs(nz))) / Math.abs(ny));
+        }
+      }
+      return;
+    }
   }
 }
 

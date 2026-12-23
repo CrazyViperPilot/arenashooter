@@ -282,7 +282,7 @@ const lights: BakeLight[] = [0, 1, 2, 3].flatMap((k): BakeLight[] => [
 
 // --- navigation: tops that nobody can stand on --------------------------------------------------------------------------
 const topsOf = (p: Prim): { min: Vec3T; max: Vec3T } => {
-  if (p.kind === 'obb') throw new Error('unexpected obb');
+  if (p.kind === 'obb' || p.kind === 'prism') throw new Error('unexpected ' + p.kind);
   const [min, max] = p.kind === 'cylinder'
     ? [[p.base[0] - p.radius, 0, p.base[2] - p.radius], [p.base[0] + p.radius, p.base[1] + p.height, p.base[2] + p.radius]] as const : [p.min, p.max];
   return { min: [min[0] - 0.5, max[1] - 0.1, min[2] - 0.5], max: [max[0] + 0.5, max[1] + 0.2, max[2] + 0.5] };

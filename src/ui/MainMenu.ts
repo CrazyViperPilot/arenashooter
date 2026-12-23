@@ -150,6 +150,7 @@ const CARD_TAGLINES: Record<MapId, string> = {
   temple: 'Twelve updrafts.',
   district: 'Neon and wet roofs.',
   archive: 'Stacks under the sea.',
+  caravan: 'A wreck at sunset.',
 };
 
 /** Lines of one arena card: the description, shortened at a clause, or the tagline where that would cut a clause. */

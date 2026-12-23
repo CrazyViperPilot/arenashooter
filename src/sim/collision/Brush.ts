@@ -126,6 +126,36 @@ export function brushFromObb(center: Vec3T, half: Vec3T, yawDeg: number, surface
   return finish(list, new Vector3(cx - ex, cy - hy, cz - ez), new Vector3(cx + ex, cy + hy, cz + ez), surface);
 }
 
+/** Convex solid between two flat outlines with matching corners (`PrismPrim`), in any orientation. */
+export function brushFromPrism(a: readonly Vec3T[], b: readonly Vec3T[], surface: SurfaceKind): Brush {
+  const list: number[] = [];
+  const all = [...a, ...b];
+  const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity), mid = new Vector3();
+  for (const [x, y, z] of all) {
+    const p = new Vector3(x, y, z);
+    min.min(p); max.max(p); mid.addScaledVector(p, 1 / all.length);
+  }
+  const u = new Vector3(), v = new Vector3(), n = new Vector3();
+  const through = (o: Vec3T, p: Vec3T, q: Vec3T): void => {
+    u.set(p[0] - o[0], p[1] - o[1], p[2] - o[2]);
+    v.set(q[0] - o[0], q[1] - o[1], q[2] - o[2]);
+    n.crossVectors(u, v);
+    if (n.lengthSq() < 1e-12) return; // an edge that has shrunk to a point
+    n.normalize();
+    let d = n.x * o[0] + n.y * o[1] + n.z * o[2];
+    if (n.dot(mid) > d) { n.negate(); d = -d; }
+    addPlane(list, n.x, n.y, n.z, d);
+  };
+  through(a[0]!, a[1]!, a[2]!);
+  through(b[0]!, b[1]!, b[2]!);
+  a.forEach((p, i) => {
+    const j = (i + 1) % a.length;
+    if (Math.hypot(a[j]![0] - p[0], a[j]![1] - p[1], a[j]![2] - p[2]) > 1e-6) through(p, a[j]!, b[i]!);
+    else through(p, b[i]!, b[j]!);
+  });
+  return finish(list, min, max, surface);
+}
+
 /** True when `p` is strictly inside every plane of the brush. */
 export function pointInBrush(b: Brush, p: Vector3): boolean {
   const pl = b.planes;

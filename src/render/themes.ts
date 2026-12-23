@@ -221,6 +221,32 @@ const archive: Theme = {
   },
 };
 
+/** LAST CARAVAN: dark red rock, scorched white and graphite hull, low sun. Violet marks only what the ion engines light. */
+const caravan: Theme = {
+  id: 'caravan',
+  sky: { top: 0x4a3a66, horizon: 0xf0873c, bottom: 0x7a3a26, stars: false, dome: true, glow: 0.3 },
+  fog: { color: 0xc0714a, near: 16, far: 110 },
+  hemi: { sky: 0xffe2cc, ground: 0xb07a68, intensity: 0.5 },
+  sun: { color: 0xffb070, intensity: 1.2, dir: [0.8, -0.36, -0.42] },
+  bake: { base: [2.2, 1.9, 1.6], ao: 0.62, reach: 60, shade: 0.8, spread: 0.02, gain: 1.1, cool: [0.8, 0.9, 1.4], away: 0.7, ceiling: 0.62 },
+  accent: 0x9a5cff, secondary: 0xffb46a, padColor: 0x9a5cff,
+  exposure: 1.0,
+  envIntensity: 0.3,
+  anim: 'wind',
+  surfaces: { ...SURFACES, metal: 'metal', dark: 'metal', grate: 'grate' },
+  materials: {
+    floor: { color: 0xa8683e, roughness: 0.92, metalness: 0.0, pattern: 'asphalt' },
+    grate: { color: 0x8a6448, roughness: 0.8, metalness: 0.0, pattern: 'wood' },
+    wall: { color: 0x9a4630, roughness: 0.92, metalness: 0.0, pattern: 'asphalt' },
+    metal: { color: 0xb8b2a6, roughness: 0.55, metalness: 0.25, pattern: 'panels' },
+    dark: { color: 0x4c4a4e, roughness: 0.6, metalness: 0.4, pattern: 'alloy' },
+    trim: { color: 0xffc48a, roughness: 0.5, metalness: 0.0, emissive: 0xffc48a, emissiveIntensity: 0.7, pattern: 'plain' },
+    accent: { color: 0x9a5cff, roughness: 0.5, metalness: 0.0, emissive: 0x9a5cff, emissiveIntensity: 1.0, pattern: 'plain' },
+    hazard: { color: 0x8c8c8c, roughness: 0.85, metalness: 0.0, pattern: 'plain' },
+    pad: { color: 0x9a5cff, roughness: 0.5, metalness: 0.0, emissive: 0x9a5cff, emissiveIntensity: 1.0, pattern: 'plain' },
+  },
+};
+
 /** Lobby: dark navy deck under a starfield with cyan rims. */
 const lobby: Theme = {
   id: 'lobby',
@@ -246,4 +272,4 @@ const lobby: Theme = {
   },
 };
 
-export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, lobby };
+export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, caravan, lobby };

@@ -44,6 +44,10 @@ function primExtent(p: Prim): { min: [number, number, number]; max: [number, num
         max: [p.center[0] + ex, p.center[1] + p.half[1], p.center[2] + ez],
       };
     }
+    case 'prism': {
+      const all = [...p.a, ...p.b], on = (k: 0 | 1 | 2): number[] => all.map((v) => v[k]);
+      return { min: [Math.min(...on(0)), Math.min(...on(1)), Math.min(...on(2))], max: [Math.max(...on(0)), Math.max(...on(1)), Math.max(...on(2))] };
+    }
   }
 }
 

@@ -4,7 +4,7 @@ import { Rng } from '../../src/core/rng';
 import type { MapDef, Prim } from '../../src/maps/MapDef';
 import { buildColliders } from '../../src/maps/builders/colliders';
 import {
-  brushFromBox, brushFromCylinder, brushFromObb, brushFromRamp, pointInBrush,
+  brushFromBox, brushFromCylinder, brushFromObb, brushFromPrism, brushFromRamp, pointInBrush,
   type Brush,
 } from '../../src/sim/collision/Brush';
 import { CollisionWorld } from '../../src/sim/collision/CollisionWorld';
@@ -58,6 +58,21 @@ describe('brush builders', () => {
     const b = brushFromObb([0, 1, 0], [1, 1, 1], 45, 'metal');
     expect(b.planeCount).toBe(10);
     expect(b.max.x).toBeCloseTo(Math.SQRT2, 9);
+  });
+
+  it('prism between two outlines: the same planes for either winding, tight bounds, a box when it is one', () => {
+    const at = (y: number, r: number): [number, number, number][] => [[-r, y, -r], [r, y, -r], [r, y, r], [-r, y, r]];
+    const plain = brushFromPrism(at(0, 1), at(2, 1), 'concrete');
+    expect(plain.planeCount).toBe(6);
+    for (const [a, c] of [[at(0, 2), at(2, 1)], [at(0, 2).reverse(), at(2, 1).reverse()]] as const) {
+      const b = brushFromPrism(a, c, 'concrete'); // a stump that leans back
+      for (let i = 0; i < b.planeCount; i++) expect(Math.hypot(b.planes[4 * i]!, b.planes[4 * i + 1]!, b.planes[4 * i + 2]!)).toBeCloseTo(1, 9);
+      expect(b.min.toArray()).toEqual([-2, 0, -2]);
+      expect(b.max.toArray()).toEqual([2, 2, 2]);
+      expect(pointInBrush(b, v(1.4, 1, 0))).toBe(true);
+      expect(pointInBrush(b, v(1.6, 1, 0))).toBe(false);
+      expect(ray(worldOf(b), v(5, 1, 0), v(-5, 1, 0)).endPos.x).toBeCloseTo(1.5, 2);
+    }
   });
 });
 

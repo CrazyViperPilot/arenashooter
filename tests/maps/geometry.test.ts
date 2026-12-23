@@ -140,7 +140,7 @@ describe('proto and registry', () => {
       if (p.kind === 'cylinder') {
         expect(p.base[0] - p.radius).toBeGreaterThanOrEqual(min[0]);
         expect(p.base[1] + p.height).toBeLessThanOrEqual(max[1]);
-      } else if (p.kind !== 'obb') {
+      } else if (p.kind !== 'obb' && p.kind !== 'prism') {
         for (let i = 0; i < 3; i++) {
           expect(p.min[i]).toBeGreaterThanOrEqual(min[i]);
           expect(p.max[i]).toBeLessThanOrEqual(max[i]);

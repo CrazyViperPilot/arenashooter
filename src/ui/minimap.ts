@@ -1,8 +1,8 @@
 // Top-down map thumbnail drawn from a MapDef (ARCHITECTURE §3 `ui/minimap.ts`).
 // `buildMinimap` is a pure function producing draw commands (Node-testable); `drawMinimap` replays them on a 2D context
 // and `getMinimapCanvas` caches one canvas per (map, size, style) for the menu cards and the lobby hologram.
-import type { PickupKind } from '../core/types';
-import type { MapDef, Prim } from '../maps/MapDef';
+import type { PickupKind, Vec3T } from '../core/types';
+import type { MapDef, Prim, PrismPrim } from '../maps/MapDef';
 
 export type MinimapStyle = 'card' | 'holo';
 
@@ -57,6 +57,7 @@ function topOf(p: Prim): number {
   switch (p.kind) {
     case 'cylinder': return p.base[1] + p.height;
     case 'obb': return p.center[1] + p.half[1];
+    case 'prism': return Math.max(...p.a.map((v) => v[1]), ...p.b.map((v) => v[1]));
     default: return p.max[1];
   }
 }
@@ -65,14 +66,28 @@ function botOf(p: Prim): number {
   switch (p.kind) {
     case 'cylinder': return p.base[1];
     case 'obb': return p.center[1] - p.half[1];
+    case 'prism': return Math.min(...p.a.map((v) => v[1]), ...p.b.map((v) => v[1]));
     default: return p.min[1];
   }
+}
+
+/** Outline of a prism from above: the wider of two level outlines, else the rectangle around it. */
+function planOf(p: PrismPrim): readonly Vec3T[] {
+  const spread = (o: readonly Vec3T[]): number => Math.max(...o.map((v) => v[0])) - Math.min(...o.map((v) => v[0]));
+  if (p.a.every((v) => Math.abs(v[1] - p.a[0]![1]) < 1e-6)) return spread(p.a) >= spread(p.b) ? p.a : p.b;
+  const all = [...p.a, ...p.b], xs = all.map((v) => v[0]), zs = all.map((v) => v[2]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  return [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]];
 }
 
 function areaOf(p: Prim): number {
   switch (p.kind) {
     case 'cylinder': return Math.PI * p.radius * p.radius;
     case 'obb': return 4 * p.half[0] * p.half[2];
+    case 'prism': {
+      const o = planOf(p);
+      return Math.abs(o.reduce((s, v, i) => s + v[0] * o[(i + 1) % o.length]![2] - o[(i + 1) % o.length]![0] * v[2], 0)) / 2;
+    }
     default: return (p.max[0] - p.min[0]) * (p.max[2] - p.min[2]);
   }
 }
@@ -116,6 +131,13 @@ export function buildMinimap(map: MapDef, size: number, opts: MinimapOptions = {
     } else if (pr.kind === 'cylinder') {
       worldToMinimap(t, pr.base[0], pr.base[2], p);
       cmds.push({ op: 'circle', x: p.x, y: p.y, r: pr.radius * t.scale, color, stroke: ramp.edge });
+    } else if (pr.kind === 'prism') {
+      const pts: number[] = [];
+      for (const v of planOf(pr)) {
+        worldToMinimap(t, v[0], v[2], p);
+        pts.push(p.x, p.y);
+      }
+      cmds.push({ op: 'poly', pts, color, stroke: ramp.edge });
     } else {
       // Obb: local +x maps to (cos, -sin) in (x, z), local +z to (sin, cos) (Object3D rotation.y sense).
       const yaw = (pr.yawDeg * Math.PI) / 180;

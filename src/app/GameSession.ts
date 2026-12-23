@@ -187,7 +187,7 @@ export class GameSession {
   constructor(private readonly deps: SessionDeps, readonly config: MatchConfig, assets: MapAssets) {
     const { gr, rig } = deps;
     const map = MAPS[config.mapId];
-    const ss = hudResolution(gr.renderer.domElement.height);
+    const ss = hudResolution(gr.renderer.domElement.height, gr.renderer.xr.isPresenting);
     this.hud = new Hud(this.hudStyle, ss);
     this.killFeed = new KillFeed(this.hudStyle, ss);
     this.announcements = new Announcements(this.hudStyle, ss);

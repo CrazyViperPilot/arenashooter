@@ -10,7 +10,9 @@ import { Panel } from './Panel';
 
 export const KILLFEED_MAX = 5;
 export const KILLFEED_LIFETIME = 6;
-export const KILLFEED_FADE = 1;
+export const KILLFEED_FADE = 0.6;
+/** Each step of the fade redraws and uploads the canvas, so there are only a few. */
+const FADE_STEPS = 4;
 
 export interface KillEntry {
   killer: string;
@@ -81,9 +83,9 @@ export class KillFeedModel {
       this.count--;
       changed = true;
     }
-    // fade only changes the picture in 0.1 steps
+    // the fade changes the picture only in FADE_STEPS
     let step = 0;
-    for (let i = 0; i < this.count; i++) step += Math.round(fadeAlpha(this.entries[i]!.age) * 10);
+    for (let i = 0; i < this.count; i++) step += Math.round(fadeAlpha(this.entries[i]!.age) * FADE_STEPS);
     if (step !== this.lastAlphaStep) { this.lastAlphaStep = step; changed = true; }
     return changed;
   }

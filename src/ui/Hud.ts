@@ -23,9 +23,12 @@ export function lookExpansion(dot: number): number {
   return smoothstep(HUD_LOOK_START, HUD_LOOK_FULL, dot);
 }
 
-/** Canvas px per design px (1080 lines): sharp on common screens without oversized uploads. */
-export function hudResolution(screenHeightPx: number): number {
-  return screenHeightPx > 1500 ? 2 : 1.5;
+/**
+ * Canvas px per design px (1080 lines): sharp on common screens without oversized uploads. In the headset the panels cover
+ * about 29 degrees at most, so more than 1.5 would only cost upload time and shimmer.
+ */
+export function hudResolution(screenHeightPx: number, xr: boolean): number {
+  return !xr && screenHeightPx > 1500 ? 2 : 1.5;
 }
 
 export class Hud {

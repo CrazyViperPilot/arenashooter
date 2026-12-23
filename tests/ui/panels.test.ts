@@ -24,6 +24,16 @@ describe('kill feed model', () => {
     m.tick(0.1);
     expect(m.tick(0.5)).toBe(false);
   });
+  it('one entry costs only a few redraws over its whole life', () => {
+    const m = new KillFeedModel();
+    m.push('a', true, 'b', false, 'rail', false);
+    m.tick(1 / 72);
+    let redraws = 0;
+    for (let i = 0; i < 72 * 7; i++) if (m.tick(1 / 72)) redraws++;
+    expect(m.count).toBe(0);
+    expect(redraws).toBeGreaterThanOrEqual(3); // still a fade, no hard cut
+    expect(redraws).toBeLessThanOrEqual(5);
+  });
   it('phrasing', () => {
     expect(killPhrase({ cause: 'void', suicide: false })).toBe('fell into the void');
     expect(killPhrase({ cause: 'rocket', suicide: true })).toBe('self-destructed');

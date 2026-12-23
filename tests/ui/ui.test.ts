@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { WEAPON_ORDER } from '../../src/core/types';
 import { RedrawGate } from '../../src/ui/Panel';
 import { hitWidget, sliderValueAt, uvToPx, fraction, stepperHalves } from '../../src/ui/widgets';
-import { lookExpansion } from '../../src/ui/Hud';
+import { hudResolution, lookExpansion } from '../../src/ui/Hud';
 import { createStanding, readStanding } from '../../src/ui/hud/model';
 import { VitalsState } from '../../src/ui/hud/vitals';
 import { indicatorAlpha, indicatorSegment } from '../../src/ui/HitIndicators';
@@ -89,6 +89,11 @@ describe('hud logic', () => {
     expect(lookExpansion(-0.95)).toBe(1);
     expect(lookExpansion(-0.8)).toBeGreaterThan(0);
     expect(lookExpansion(-0.8)).toBeLessThan(1);
+  });
+  it('canvas resolution follows tall screens but never grows in the headset', () => {
+    expect(hudResolution(1080, false)).toBe(1.5);
+    expect(hudResolution(2160, false)).toBe(2);
+    expect(hudResolution(1760, true)).toBe(1.5);
   });
   it('formats clock and colours', () => {
     expect(formatClock(125)).toBe('2:05');

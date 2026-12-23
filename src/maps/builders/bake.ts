@@ -4,9 +4,9 @@ import { Color, Vector3 } from 'three';
 import { THEMES } from '../../render/themes';
 import type { BufferGeometry } from 'three';
 import type { CollisionWorld } from '../../sim/collision/CollisionWorld';
-import { createTrace } from '../../sim/collision/trace';
 import type { MapDef, MatSlot } from '../MapDef';
 import { BakeCache } from './bakeCache';
+import { BakeRays } from './bakeRays';
 
 export interface BakeOptions {
   /** AO ray length in metres (default 2.1). */
@@ -40,10 +40,6 @@ const NO_BAKE: ReadonlySet<MatSlot> = new Set<MatSlot>(['trim', 'pad', 'accent']
 const paint = new WeakMap<BufferGeometry, Float32Array | null>();
 const SIDE_RAYS = 8;
 const SIDE_ELEV = 0.55; // sin of the elevation of the ring rays above the surface plane (≈ 33°)
-const _tr = createTrace();
-const _a = new Vector3();
-const _b = new Vector3();
-
 const _t = new Vector3();
 const _bt = new Vector3();
 
@@ -94,14 +90,10 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
   let aoMin = 1;
   let aoMax = 0;
   let colorMax = 0;
-  const hit = (sx: number, sy: number, sz: number, dx: number, dy: number, dz: number, len: number): number => {
-    _a.set(sx, sy, sz);
-    _b.set(sx + dx * len, sy + dy * len, sz + dz * len);
-    rays++;
-    world.traceRay(_a, _b, _tr);
-    return _tr.fraction;
-  };
-
+  // A short cone toward the key.
+  const spread = profile?.spread ?? 0.14;
+  const cone = [-1, 0, 1].map(k => new Vector3(key.x + k * spread, key.y, key.z - k * spread).multiplyScalar(canopyRange));
+  const around = new BakeRays(world, aoRange, lights, cone);
   let capacity = 0;
   for (const [slot, geo] of geos) if (!NO_BAKE.has(slot)) capacity += geo.getAttribute('position').count;
   const cache = new BakeCache(capacity);
@@ -135,21 +127,24 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
         const bx = ny * _t.z - nz * _t.y, by = nz * _t.x - nx * _t.z, bz = nx * _t.y - ny * _t.x;
         const tx = _t.x, ty = _t.y, tz = _t.z;
 
-        let occ = obstruction(hit(sx, sy, sz, nx, ny, nz, aoRange));
-        for (const [u, v] of ring) {
+        around.from(sx, sy, sz);
+        rays += SIDE_RAYS + 1;
+        let occ = obstruction(around.trace(nx, ny, nz));
+        for (let k = 0; k < SIDE_RAYS; k++) {
+          const u = ring[k]![0], v = ring[k]![1];
           const dx = tx * u + bx * v + nx * SIDE_ELEV;
           const dy = ty * u + by * v + ny * SIDE_ELEV;
           const dz = tz * u + bz * v + nz * SIDE_ELEV;
-          occ += obstruction(hit(sx, sy, sz, dx, dy, dz, aoRange));
+          occ += obstruction(around.trace(dx, dy, dz));
         }
         const ao = Math.max(0.3, 1 - aoStrength * occ / (SIDE_RAYS + 1));
-        // A short cone toward the key. The hall roofs are diffuse sources,
+        // Rays toward the key. The hall roofs are diffuse sources,
         // while the open spire can cast long directional shadows.
         let shelter = 0;
         if (canopyRange > 0 && ny > -0.3 && nx * key.x + ny * key.y + nz * key.z > 0) {
-          const spread = profile?.spread ?? 0.14;
-          for (let k = -1; k <= 1; k++) {
-            const f = hit(sx, sy, sz, key.x + k * spread, key.y, key.z - k * spread, canopyRange);
+          rays += 3;
+          for (let k = 0; k < 3; k++) {
+            const f = around.key(k);
             if (f < 1) shelter += (1 - f * f) / 3;
           }
         } else if (profile?.away !== undefined) shelter = profile.away;
@@ -177,8 +172,9 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
           violet = Math.max(0, 1 - d / 4.7) * (0.28 + inward) * Math.min(1, (5 - py) / 3);
         }
         let lr = heat * 1.16 + violet * 1.62, lg = heat * 0.18, lb = violet * 1.2;
-        for (let li = 0; li < lights.length; li++) {
-          const L = lights[li]!;
+        const lamps = around.inRange;
+        for (let n = 0; n < lamps.length; n++) {
+          const li = lamps[n]!, L = lights[li]!;
           const dx = L.x - px, dy = L.y - py, dz = L.z - pz;
           const d2 = dx * dx + dy * dy + dz * dz;
           if (d2 < 1e-6 || d2 >= L.range * L.range) continue;
@@ -189,7 +185,8 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
           const w = (0.22 + 0.78 * ndl) * L.i * q * q * lightGain;
           if (w < 0.01) continue;
           // Trace to the actual fixture, including thin occluders near it.
-          if (hit(sx, sy, sz, L.x - sx, L.y - sy, L.z - sz, 1) < 1) continue;
+          rays++;
+          if (around.hidden(li, L.x, L.y, L.z)) continue;
           lr += L.r * w;
           lg += L.g * w;
           lb += L.b * w;

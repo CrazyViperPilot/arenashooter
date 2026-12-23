@@ -30,6 +30,24 @@ const ANIM_GLSL = `
 uniform float uLvlKind;
 float levelAnim(vec3 p) {
   if (uLvlKind < 0.5) return 1.0;
+  if (uLvlKind > 7.5) {
+    if (uLvlKind > 9.5) {
+      // Archive, dim slot: lines of light wander over the flooded reading room and the reef; panes and whales stay calm.
+      float r2 = dot(p.xz, p.xz);
+      if (p.y > -1.9 && r2 < 700.0) return 1.0;
+      vec2 q = p.xz * (r2 < 700.0 ? 1.15 : 0.35);
+      vec2 w = q + 0.55 * vec2(sin(q.y * 1.3 + uLvlTime * 0.31), sin(q.x * 1.1 - uLvlTime * 0.27));
+      float a = abs(sin(w.x + sin(w.y * 1.7 + uLvlTime * 0.23)) + sin(w.y * 1.4 - uLvlTime * 0.19 + 0.8 * sin(w.x * 1.2)));
+      float b = abs(sin(w.x * 1.9 - w.y * 1.1 - uLvlTime * 0.29) + sin(w.y * 2.3 + w.x * 0.7 + uLvlTime * 0.21));
+      float net = smoothstep(0.2, 0.0, a) + 0.6 * smoothstep(0.24, 0.0, b);
+      return p.y > 6.5 ? 1.0 : 1.0 + (r2 < 700.0 ? 2.6 : 0.5) * net;
+    }
+    // Ultramarine slot: a slow breath climbs the graticule of the globe. Lamps and route lights are steady.
+    vec3 g = p - vec3(0.0, 4.9, 0.0);
+    if (uLvlKind > 8.5 || dot(g, g) > 13.0) return 1.0;
+    float breath = 0.5 + 0.5 * sin(g.y * 0.7 - uLvlTime * 0.7);
+    return 0.42 + 0.95 * breath * breath;
+  }
   if (uLvlKind < 1.5) {
     // Opposed troughs. Advect both wavelengths together so the hot
     // islands drift along the channel without flashing in peripheral vision.
@@ -93,6 +111,13 @@ uniform float uLvlTime;
 uniform float uLvlKind;
 vec3 levelSpin(vec3 p) {
   if (uLvlKind < 3.5) return p;
+  if (uLvlKind > 7.5) {
+    // Two whales circle the dome of the archive, beating slowly; nothing else of the dim slot is that far out and that high.
+    if (uLvlKind < 9.5 || p.y < 6.5 || dot(p.xz, p.xz) < 900.0) return p;
+    float along = atan(p.z, p.x) * 34.0, turn = uLvlTime * 0.018;
+    p.y += sin(uLvlTime * 0.5 + along * 0.28) * 0.45;
+    return vec3(p.x * cos(turn) - p.z * sin(turn), p.y, p.x * sin(turn) + p.z * cos(turn));
+  }
   if (uLvlKind > 5.5) {
     // The hologram fish above the crossing swims on the spot, along the diagonal (1, 0, -1): nothing else is that high.
     if (p.y < 12.6 || dot(p.xz, p.xz) > 64.0) return p;
@@ -118,8 +143,8 @@ vec3 levelSpin(vec3 p) {
 }`;
 
 /** Patches a material so its glow is multiplied by `levelAnim(worldPos)`. */
-function applyAnim(m: Material, anim: LevelAnim, warm = false): void {
-  const kind = { value: ANIM_KIND[anim] + (warm && (anim === 'wind' || anim === 'neon') ? 1 : 0) };
+function applyAnim(m: Material, anim: LevelAnim, warm = false, still = false): void {
+  const kind = { value: ANIM_KIND[anim] + (warm && (anim === 'wind' || anim === 'neon' || anim === 'sea') ? 1 : 0) + (still ? 2 : 0) };
   m.customProgramCacheKey = (): string => 'lvl:diffuse';
   m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms): void => {
     shader.uniforms.uLvlTime = LEVEL_TIME;
@@ -147,12 +172,13 @@ function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality, anim:
   // Glow slots and pad discs are unlit; the emissive intensity is baked into the colour (> 1 burns to white under ACES).
   if (slot === 'trim' || slot === 'pad' || slot === 'accent') {
     const m = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.emissiveIntensity ?? 1), vertexColors: true });
-    applyAnim(m, slot === 'pad' ? 'none' : anim, slot === 'trim');
+    applyAnim(m, slot === 'pad' && anim !== 'sea' ? 'none' : anim, slot === 'trim', slot === 'pad' && anim === 'sea');
     return m;
   }
   const wide = slot === 'wall' || slot === 'dark' || slot === 'floor';
   // The painted `hazard` slot of the temple keeps a (4 px, white) map: without one it would need a shader program of its own.
-  const map = spec.pattern === 'plain' && slot !== 'hazard' ? null : wide ? getWideTexture(spec.pattern) : getTexture(spec.pattern);
+  // Polished brass of the archive: the same white map, for the same reason.
+  const map = spec.pattern === 'plain' && slot !== 'hazard' && !(slot === 'metal' && anim === 'sea') ? null : wide ? getWideTexture(spec.pattern) : getTexture(spec.pattern);
   if (quality === 'performance') {
     const m = new MeshLambertMaterial({ color: new Color(spec.color), map, vertexColors: true });
     if (spec.emissive !== undefined) {

@@ -405,6 +405,7 @@ export function generatePattern(pattern: TexturePattern | 'noise' | 'glow'): { s
     case 'noise': g = noise(rng); break;
     case 'glow': g = glow(); break;
     case 'plain': g = plain(); break;
+    case 'books': // the same boards, see `getTexture`
     case 'wood': g = wood(rng); break;
   }
   return { size: g.n, data: g.d };
@@ -439,6 +440,13 @@ const cache = new Map<string, DataTexture>();
 /** Cached texture for a pattern (any environment: pure data). */
 export function getTexture(pattern: TexturePattern): DataTexture {
   let t = cache.get(pattern);
+  if (!t && pattern === 'books') {
+    // Spines are boards at a quarter of the width: a clone of the wood, so the pixels are uploaded once.
+    t = getTexture('wood').clone();
+    t.repeat.set(4, 1);
+    t.name = 'tex:books';
+    cache.set(pattern, t);
+  }
   if (!t) {
     t = toTexture(pattern, true, pattern !== 'plain');
     t.name = `tex:${pattern}`;

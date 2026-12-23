@@ -2,6 +2,7 @@
 // no depth write. The vertex shader ignores camera translation and pushes the sphere to the far plane, so the dome follows
 // the head without any per-frame work and works for both XR eye cameras.
 import { BackSide, Color, Mesh, ShaderMaterial, SphereGeometry } from 'three';
+import { LEVEL_TIME } from './materials';
 
 const VERT = /* glsl */ `
 varying vec3 vDir;
@@ -20,6 +21,8 @@ uniform float uGlow;
 uniform vec3 uTint;
 uniform float uPlanet;
 uniform float uCity;
+uniform float uSea;
+uniform float uTime;
 varying vec3 vDir;
 
 float hash13(vec3 p) {
@@ -105,6 +108,39 @@ vec3 city(vec3 d, vec3 col) {
   return mix(col, cloud, sea);
 }
 
+// Deep water: bright towards the surface, slow shafts of light, three ridges of reef that fade with distance, drifting specks.
+vec3 sea(vec3 d) {
+  float h = d.y;
+  vec3 col = mix(uHorizon, uTop, smoothstep(0.02, 0.95, h));
+  col = mix(col, uBottom, smoothstep(0.1, -0.5, h));
+  float a = atan(d.x, d.z);
+  // Shafts fan out from one bright place high above and sink into the blue.
+  vec3 s = normalize(vec3(0.42, 0.9, -0.3));
+  float up = dot(d, s);
+  vec2 q = vec2(dot(d, normalize(cross(s, vec3(0.0, 0.0, 1.0)))), dot(d, normalize(cross(s, vec3(1.0, 0.0, 0.0)))));
+  float fan = atan(q.y, q.x) * 3.8197;
+  float ray = vnoise(vec3(fan * 1.5 + 0.12 * uTime, 3.0, 0.07 * uTime)) * vnoise(vec3(fan * 4.0 - 0.09 * uTime, 9.0, 1.0));
+  col += vec3(0.2, 0.42, 0.85) * smoothstep(0.2, 0.62, ray) * smoothstep(-0.35, 0.75, h) * (0.35 + 0.65 * smoothstep(0.1, 1.0, up));
+  col += vec3(0.3, 0.55, 0.95) * pow(max(0.0, up), 9.0) * 0.8;
+  if (h > 0.25) {
+    // Underside of the waves, far above.
+    vec2 w = d.xz / h * 3.2;
+    float net = abs(vnoise(vec3(w * 1.6, 0.16 * uTime)) - 0.5) + abs(vnoise(vec3(w * 3.4 + 7.0, 0.2 * uTime)) - 0.5);
+    col += vec3(0.3, 0.5, 0.9) * smoothstep(0.17, 0.0, net) * smoothstep(0.35, 0.95, h) * 0.6;
+  }
+  for (int i = 0; i < 3; i++) {
+    float k = float(i), n = 10.0 + 9.0 * (2.0 - k);
+    // Seamless around the horizon: the noise is read on a circle.
+    vec2 c = vec2(cos(a), sin(a)) * n * 0.36;
+    float ridge = vnoise(vec3(c, 4.0 + k * 7.0)) * 0.22 + vnoise(vec3(c * 3.3, 1.0 + k * 5.0)) * 0.09 + 0.025 * vnoise(vec3(c * 11.0, k));
+    float top = ridge - 0.22 - 0.075 * k;
+    vec3 body = mix(uHorizon, uBottom, 0.42 + 0.27 * k);
+    col = mix(col, body * (1.0 + 0.5 * smoothstep(-0.05, 0.0, h - top)), smoothstep(0.012, -0.004, h - top));
+  }
+  float speck = starLayer(d + vec3(0.0, 0.004 * uTime, 0.0), 46.0, 0.1, 0.07) + starLayer(d, 90.0, 0.06, 0.1) * 0.6;
+  return col + vec3(0.4, 0.6, 0.9) * speck * 0.22;
+}
+
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -123,12 +159,13 @@ void main() {
   }
   if (uPlanet > 0.5) col = planet(d, col);
   if (uCity > 0.5) col = city(d, col);
+  if (uSea > 0.5) col = sea(d);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
-export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean }
+export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean }
 
 export class Sky {
   readonly mesh: Mesh;
@@ -148,6 +185,8 @@ export class Sky {
         uGlow: { value: 0 },
         uPlanet: { value: 0 },
         uCity: { value: 0 },
+        uSea: { value: 0 },
+        uTime: LEVEL_TIME,
         uTint: { value: new Color(0x6a2aa8) },
       },
       side: BackSide,
@@ -175,6 +214,7 @@ export class Sky {
     u.uGlow!.value = p.glow ?? 0;
     u.uPlanet!.value = p.planet === true ? 1 : 0;
     u.uCity!.value = p.city === true ? 1 : 0;
+    u.uSea!.value = p.sea === true ? 1 : 0;
     this.mesh.visible = p.dome === true;
   }
 

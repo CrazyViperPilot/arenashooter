@@ -157,6 +157,9 @@ export const FLIGHT = {
   pool: { half: 1.6, x0: 4.1, x1: POOL },
 } as const;
 const F = FLIGHT;
+/** The visible triangle of the landing beside the gallery, and the short flights, for the detail builders. */
+export const F_LAND = { x0: 14.4, z0: 17 * TAN, z1: 9.64 } as const;
+export const F_SHORT = FLIGHT.short;
 const L = GALLERY * TAN; // half length of the inner gallery edge on every side
 const gallery: Prim[] = both([
   // Three slabs: the middle one gives bots a node right at the head of the stairs.
@@ -176,7 +179,7 @@ function flight(up: '+x' | '-x' | '+z' | '-z', from: number, to: number, half: r
     const at = (k: number): number => round(from + ((to - from) * k) / n), y = (k: number): number => round(y0 + ((y1 - y0) * k) / n);
     const a = Math.min(at(i), at(i + 1)), b = Math.max(at(i), at(i + 1)), x = up[1] === 'x';
     const min: Vec3T = x ? [a, y(i), half[0]] : [half[0], y(i), a], max: Vec3T = x ? [b, y(i + 1), half[1]] : [half[1], y(i + 1), b];
-    return [stairs(min, max, up, steps / n, mat, opts), ...(solid && i > 0 ? [box([min[0], y0, min[2]], [max[0], y(i), max[2]], opts.skirt ?? mat, BARE)] : [])];
+    return [stairs(min, max, up, steps / n, mat, opts), ...(solid && i > 0 ? [box([min[0], y0, min[2]], [max[0], y(i), max[2]], opts.skirt ?? mat)] : [])];
   }).flat();
 }
 const flights: Prim[] = both([
@@ -286,8 +289,27 @@ const jumpPads: JumpPadDef[] = [
 ];
 
 // --- baked lights -------------------------------------------------------------------------------------------------------------
-const LAMP = 0xffb562;
-const lights: BakeLight[] = pair([0, 11, 0]).slice(0, 1).map((pos) => ({ pos, color: LAMP, intensity: 1, range: 12 }));
+// Warm light belongs to a visible lamp (builders/archive*.ts), blue light to the sea or the globe.
+const LAMP = 0xffb562, SEA = 0x4f7cff;
+const lit = (color: number, intensity: number, range: number, ...spots: Vec3T[]): BakeLight[] => spots.map((pos) => ({ pos, color, intensity, range }));
+const lights: BakeLight[] = [
+  // Ends of the shelf rows, over the medallions.
+  ...SHELVES.filter((s) => s.r1 < 17).map((s) => polar(s.angle, s.r0 - 0.45, 0, s.h - 0.7)).flatMap((p) => lit(LAMP, 1.3, 6.5, p)),
+  ...SHELVES.filter((s) => s.r1 >= 17).map((s) => polar(s.angle, s.r0 - 0.45, 0, s.h - 0.7)).flatMap((p) => lit(LAMP, 1.1, 5.5, p)),
+  // Walls under the gallery, gallery, studies.
+  ...[0, 45, 90, 135, 180, 225, 270, 315].flatMap((a) => [-1, 1].flatMap((s) => [
+    ...lit(LAMP, 1.1, 5.5, polar(a, WALL - 0.5, s * (a % 90 ? 4.3 : 3.05), 2.5)),
+    ...lit(LAMP, 1.2, 6.5, polar(a, WALL - 0.6, s * 4.27, a % 90 ? 6.5 : 7.35)),
+  ])),
+  ...[45, 135, 225, 315].flatMap((a) => lit(LAMP, 1.5, 6, polar(a, 23.2, 0, 6.8))),
+  // Reading room: table lamps and the light in the water.
+  ...lit(LAMP, 1.2, 5, ...pair([0, POOL_Y + 1.5, -4.6])),
+  ...lit(SEA, 1.1, 7, ...pair([4.4, -0.7, -0.4]), ...pair([0, -0.7, 5.8])),
+  ...lit(LAMP, 1.0, 7, ...pair([0, 7.5, -8.2])),
+  // The sea in the windows and in the crown.
+  ...lit(SEA, 1.0, 13, ...[0, 90, 180, 270].map((a) => polar(a, 19.4, 0, 9.4))),
+  ...lit(SEA, 0.9, 12, [0, 15.5, 0]),
+];
 
 // --- navigation: tops that only a jump reaches -----------------------------------------------------------------------------------
 const tops = (p: Vec3T, r: number): Array<{ min: Vec3T; max: Vec3T }> => pair(p).map(([x, y, z]) => ({ min: [x - r, y - 0.3, z - r], max: [x + r, y + 0.3, z + r] }));

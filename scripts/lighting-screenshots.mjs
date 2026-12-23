@@ -10,6 +10,14 @@ if (!/^[\w-]+$/.test(label)) throw Error('Expected a simple output label');
 const dir = 'test-results/lighting/' + label;
 mkdirSync(dir, { recursive: true });
 
+// Polar position in the archive: degrees (0 east, 90 north), metres outwards, height, metres sideways.
+const pol = (deg, r, y, t = 0) => {
+  const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180);
+  return [+(r * c + t * s).toFixed(3), y, +(-r * s + t * c).toFixed(3)];
+};
+/** Seven bots along the middle line of an aisle between two shelf rows. */
+const aisle = (deg) => [11, 12.2, 13.4, 14.6, 15.8, 17, 18.6].map((r, i) => pol(deg, r, 0, (i % 3 - 1) * (0.3 + r * 0.045)));
+
 // Eye, target, optional bot positions on the floor. Seven weapon poses in the staged crossfire.
 const shots = {
   foundry: {
@@ -168,6 +176,49 @@ const shots = {
     fight: [[6.5,1.6,5.55],[-0.6,1.7,-1.5], [[2.2,0,2.6],[-1.6,0,3.4],[4.6,0,-0.6],[2.9,0,-3.6],[-3.4,0,0.8],[-4.6,0,3.8],[5.6,0,2]],true],
     fightCorridor: [[18.7,1.6,-7.6],[18.8,2,2], [[17.4,0,-2],[18.6,0,-0.4],[19.9,0,-3.2],[17.2,0,2.6],[18.8,0,3.4],[20.2,4.5,-1.6],[20.3,4.5,2.2]],true],
   },
+  archive: {
+    hall: [pol(-78,16.4,1.6),[0.4,4.4,0],[],true],
+    fight: [pol(12,15.4,1.6),[-2,2.2,-1], [[9.4,0,-0.6],[8.6,0,1.9],[-8.6,0,2],[-9.4,0,-2.4],[7.6,9,0.4],pol(-22.5,9.2,0),pol(22.5,9.6,0,0.6)],true],
+    room: [[6.4,-0.4,-3.2],[-2,-1,1.6],[],true],
+    roomFight: [[7.9,1.6,-1.1],[-1.6,-0.8,0.6], [[3.8,-2,-1.6],[1.8,-2,3.4],[-1.4,-2,3.6],[-3.6,-2,1.6],[-4.9,-2,-1],[-1.6,-2,-3.6],[2.2,-2,-3]],true],
+    globe: [[10.2,1.6,8.4],[0,4.6,0],[],true],
+    globeNear: [[6.6,5.2,5.2],[0,4.9,0],[],true],
+    stairs: [[-3.4,1.6,-8.6],[0.4,4.6,-18],[],true],
+    walkEast: [[19.4,1.6,8.4],[19,1.9,-6],[],true],
+    walkNorth: [[-7.4,1.6,-19.2],[7,1.9,-19],[],true],
+    // Between the rows, from the hub outwards, one per collection; the fights look along every aisle.
+    rowsNE: [pol(33.75,9.4,1.6),pol(33.75,20,1.9),[],true],
+    rowsSE: [pol(-33.75,9.4,1.6),pol(-33.75,20,1.9),[],true],
+    rowsSW: [pol(213.75,9.4,1.6),pol(213.75,20,1.9),[],true],
+    rowsNW: [pol(146.25,9.4,1.6),pol(146.25,20,1.9),[],true],
+    rowsBack: [pol(56.25,20,1.6),pol(56.25,6,2.6),[],true],
+    ...Object.fromEntries([11, 33.75, 56.25, 79, -11, -33.75, -56.25, -79].map((d) => ['aisle' + (d > 0 ? 'N' : 'S') + Math.abs(Math.round(d)), [pol(d, 7.9, 1.6), pol(d, 17, 1.1), aisle(d), true]])),
+    tops: [pol(22.5,11.2,4.6),pol(56,14,3.2),[],true],
+    galleryEast: [[18.4,6.1,8.2],[19.4,6.6,-6],[],true],
+    galleryNorth: [[-7.8,6.1,-18.2],[6,7.2,-20.4],[],true],
+    galleryNE: [pol(45,18.2,6.1,7.4),pol(45,20.6,6.9,-2),[],true],
+    galleryNW: [pol(135,18.2,6.1,-7.4),pol(135,20.6,6.9,2),[],true],
+    longLine: [[4.6,6.1,18.6],[3.4,5.2,-18],[],true],
+    window: [[1.4,6.1,-17.6],[-0.4,8.2,-24],[],true],
+    studyNE: [pol(45,21.9,6.1,3.3),pol(45,25.4,5.7,-1.6),[],true],
+    studySE: [pol(-45,21.9,6.1,3.3),pol(-45,25.4,5.7,-1.6),[],true],
+    studySW: [pol(225,21.9,6.1,3.3),pol(225,25.4,5.7,-1.6),[],true],
+    studyNW: [pol(135,21.9,6.1,3.3),pol(135,25.4,5.7,-1.6),[],true],
+    span: [[0.6,10.6,-16],[0,9.4,0],[],true],
+    hub: [[-2.4,10.6,2.3],[7,9.6,-1],[],true],
+    balcony: [[3.2,10.6,-20],[-3,8.6,4],[],true],
+    dome: [[2,10.6,-9.5],[-1.4,16.2,2.6],[],true],
+    down: [[7,10.6,0.9],[-3,2,9],[],true],
+    up: [[-10.4,1.6,1.4],[2,9.4,-4],[],true],
+    sea: [[18,6.1,-4.6],[30,9.5,3],[],true],
+    // Head cameras near the apex of the three kinds of flights.
+    apexBalcony: [[-3.2,12.1,-15.6],[0,8,-2],[],true],
+    apexGallery: [pol(-45,13.2,9.4,-1),pol(-45,24,5),[],true],
+    apexAisle: [[16.8,8.6,-2.95],[21,6,1.5],[],true],
+    galleryFight: [[19.6,6.1,-8],[18.8,5.4,4], [[18.1,4.5,-4.6],[20,4.5,-3],[18.6,4.5,-1.4],[20.4,4.5,0],[18,4.5,1.4],[19.6,4.5,3],[18.6,4.5,5]],true],
+    bot: [[9.4,1.6,-2.6],[12.6,1,-0.4],[[12.6,0,-0.4]],true],
+    overview: [[15,16.4,15],[-2,1,-2],[],true],
+  },
 };
 // Optional package 7 inspection shots. Use the same meshes as the controller,
 // rotated towards the camera to reveal the bore and the underside of the grip.
@@ -258,7 +309,7 @@ try {
         items.sync({ pickups, time: 2 },1);
         glow.begin();
         discs.begin(2);
-        if (level.map.id === 'spire' || level.map.id === 'temple' || level.map.id === 'district') {
+        if (level.map.id === 'spire' || level.map.id === 'temple' || level.map.id === 'district' || level.map.id === 'archive') {
           const pads = new JumpPadViews(particles,new EventBus());
           pads.sync({ map: level.map, pads: createPadStates(level.map) },1);
           pads.update(2);

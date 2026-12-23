@@ -110,7 +110,7 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
     const na = nor.array as Float32Array;
     const ca = col.array as Float32Array;
     let tint = paint.get(geo);
-    if (tint === undefined && (map.id === 'foundry' || map.id === 'reactor' || map.id === 'spire' || map.id === 'temple' || map.id === 'district')) {
+    if (tint === undefined && (map.id === 'foundry' || map.id === 'reactor' || map.id === 'spire' || map.id === 'temple' || map.id === 'district' || map.id === 'archive')) {
       tint = ca.some(c => c !== 1) ? ca.slice() : null;
       paint.set(geo, tint);
     }

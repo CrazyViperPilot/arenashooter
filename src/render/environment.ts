@@ -16,7 +16,7 @@ export type EnvQuality = 'performance' | 'balanced' | 'quality';
 
 /** Subset of `Theme` (render/themes.ts) needed here; `Theme` is structurally assignable to it. */
 export interface EnvironmentParams {
-  sky: { horizon: number; top?: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean };
+  sky: { horizon: number; top?: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean };
   fog: { color: number; near: number; far: number };
   hemi: { sky: number; ground: number; intensity: number };
   sun: { color: number; intensity: number; dir: Vec3T };
@@ -109,7 +109,7 @@ export class Environment {
     this.fog.near = p.fog.near;
     this.fog.far = p.fog.far;
     this.bg.setHex(p.sky.horizon);
-    this.sky.apply({ top: p.sky.top ?? p.sky.horizon, horizon: p.sky.horizon, bottom: p.sky.bottom, stars: p.sky.stars, dome: p.sky.dome, glow: p.sky.glow, planet: p.sky.planet, city: p.sky.city });
+    this.sky.apply({ top: p.sky.top ?? p.sky.horizon, horizon: p.sky.horizon, bottom: p.sky.bottom, stars: p.sky.stars, dome: p.sky.dome, glow: p.sky.glow, planet: p.sky.planet, city: p.sky.city, sea: p.sky.sea });
     this.scene.environmentIntensity = p.envIntensity ?? DEFAULT_ENV_INTENSITY;
     return p.exposure;
   }

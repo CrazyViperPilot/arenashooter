@@ -6,6 +6,7 @@
 import { foundryDetails } from './foundryDetails';
 import { spireDetails } from './spireDetails';
 import { templeDetails } from './templeDetails';
+import { archiveDetails } from './archiveDetails';
 import { districtDetails } from './districtDetails';
 import { reactorDetails } from './reactorDetails';
 import type { Face } from './steelwork';
@@ -474,8 +475,9 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
     if (map.id === 'reactor') reactorDetails(detailWriter(slots), cellSize < 2);
     if (map.id === 'temple') templeDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'district') districtDetails(map, detailWriter(slots), cellSize < 2);
-    // The district brings its own pedestals: the same three discs without their hidden faces.
-    if (map.id !== 'district') for (const spot of map.pickups) addPedestal(slots, spot);
+    if (map.id === 'archive') archiveDetails(map, detailWriter(slots), cellSize < 2);
+    // District and archive bring their own pedestals: the same three discs without their hidden faces.
+    if (map.id !== 'district' && map.id !== 'archive') for (const spot of map.pickups) addPedestal(slots, spot);
   } finally {
     cellSize = MAX_CELL;
     solidWorld = null;

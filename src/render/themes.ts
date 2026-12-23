@@ -4,7 +4,7 @@
 import type { SurfaceKind, ThemeId, Vec3T } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
 
-export type TexturePattern = 'alloy' | 'ashlar' | 'asphalt' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid' | 'wood';
+export type TexturePattern = 'alloy' | 'ashlar' | 'asphalt' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid' | 'wood' | 'books';
 /** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring, wet neon, caustics. */
 export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon' | 'sea';
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
@@ -195,27 +195,28 @@ const district: Theme = {
 /** SUNKEN ARCHIVE: pale stone, warm dark wood and brass under the deep sea; ultramarine from outside, reading lamps inside. */
 const archive: Theme = {
   id: 'archive',
-  sky: { top: 0x3f7fd8, horizon: 0x1b4690, bottom: 0x071634, stars: false, dome: true, glow: 0.4, sea: true },
+  sky: { top: 0x3270cc, horizon: 0x143a80, bottom: 0x06122c, stars: false, dome: true, glow: 0.4, sea: true },
   fog: { color: 0x2f4d8c, near: 14, far: 88 },
   hemi: { sky: 0xe4e8ff, ground: 0xb7a58c, intensity: 0.6 },
   sun: { color: 0xc4d6ff, intensity: 0.85, dir: [-0.3, -1, 0.36] },
-  bake: { base: [0.66, 0.7, 0.86], ao: 0.66, reach: 15, shade: 0.6, spread: 0.2, gain: 1.5 },
+  bake: { base: [0.5, 0.56, 0.74], ao: 0.66, reach: 15, shade: 0.6, spread: 0.2, gain: 1.75 },
   accent: 0x3f6fff, secondary: 0xffb562, padColor: 0x3f6fff,
   exposure: 1.05,
   envIntensity: 0.32,
   anim: 'sea',
   surfaces: { ...SURFACES, dark: 'concrete', hazard: 'concrete' },
   materials: {
-    floor: { color: 0x9a948a, roughness: 0.72, metalness: 0.02, pattern: 'tiles' },
-    grate: { color: 0x8a7a58, roughness: 0.55, metalness: 0.45, pattern: 'grate' },
+    floor: { color: 0x827e78, roughness: 0.72, metalness: 0.02, pattern: 'tiles' },
+    // Books: neutral cloth with the grain of their spines, coloured per vertex.
+      grate: { color: 0x8c8c8c, roughness: 0.8, metalness: 0.0, pattern: 'books' },
     wall: { color: 0xb0a894, roughness: 0.85, metalness: 0.0, pattern: 'ashlar' },
-    metal: { color: 0xb08a4c, roughness: 0.4, metalness: 0.6, pattern: 'alloy' },
+    metal: { color: 0xb08a4c, roughness: 0.36, metalness: 0.62, pattern: 'plain' },
     dark: { color: 0x8a5f42, roughness: 0.62, metalness: 0.02, pattern: 'wood' },
     // Neutral base: warm lamps, dim water and the globe take their colour from the vertices.
     trim: { color: 0xffd3a0, roughness: 0.5, metalness: 0.0, emissive: 0xffd3a0, emissiveIntensity: 0.7, pattern: 'plain' },
     accent: { color: 0x3f6fff, roughness: 0.5, metalness: 0.0, emissive: 0x3f6fff, emissiveIntensity: 1.0, pattern: 'plain' },
-    hazard: { color: 0x8c8c8c, roughness: 0.8, metalness: 0.0, pattern: 'plain' },
-    // Not a pad: water, sea silhouettes and dark panes, see `splitGlow` in builders/archiveDetails.ts.
+    hazard: { color: 0x686868, roughness: 0.8, metalness: 0.0, pattern: 'plain' },
+    // Not a pad: water, sea silhouettes and dark panes, see `tide`, `abyss` and `shoal` in builders/steelwork.ts.
     pad: { color: 0x9fb2e0, roughness: 0.5, metalness: 0.0, emissive: 0x9fb2e0, emissiveIntensity: 0.2, pattern: 'plain' },
   },
 };

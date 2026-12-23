@@ -6,6 +6,7 @@
 // y = right - chamfer, z = right. Rows: 0 = top, 1 = top + chamfer, 2 = middle - chamfer, 3 = middle, 4 = middle + chamfer,
 // 5 = bottom - chamfer, 6 = baseline. '*' closes a stroke, a single point is a dot.
 
+import { ACCENT_LOWER, ACCENT_LOWER_ROW, ACCENT_ROW, ACCENT_UPPER } from './typeAccents';
 import { EXTRA_SOURCE, LOWER_ROW, LOWER_SOURCE } from './typeLower';
 
 const DIGIT = 0.62;
@@ -73,7 +74,7 @@ const SOURCE: Readonly<Record<string, readonly [number, string]>> = {
 interface Stroke { readonly pts: Float32Array; readonly closed: boolean } // pts: x share, x chamfers, y share, y chamfers
 interface Glyph { readonly w: number; readonly strokes: readonly Stroke[] }
 
-const COLUMN: Readonly<Record<string, readonly [number, number]>> = { a: [0, 0], b: [0, 1], m: [0.5, 0], y: [1, -1], z: [1, 0] };
+const COLUMN: Readonly<Record<string, readonly [number, number]>> = { a: [0, 0], b: [0, 1], m: [0.5, 0], y: [1, -1], z: [1, 0], c: [0.2, 0], x: [0.8, 0] }; // c, x: pairs of dots
 const ROW: readonly (readonly [number, number])[] = [[0, 0], [0, 1], [0.5, -1], [0.5, 0], [0.5, 1], [1, -1], [1, 0]];
 
 function parse(w: number, src: string, rows = ROW): Glyph {
@@ -81,7 +82,7 @@ function parse(w: number, src: string, rows = ROW): Glyph {
     w,
     strokes: src.split('|').map((s) => {
       const closed = s.endsWith('*');
-      const pts = (closed ? s.slice(0, -1) : s).split(' ').flatMap((p) => [...COLUMN[p[0]!]!, ...rows[Number(p[1])]!]);
+      const pts = (closed ? s.slice(0, -1) : s).split(' ').flatMap((p) => [...COLUMN[p[0]!]!, ...rows[Number(p.slice(1))]!]);
       return { pts: new Float32Array(pts), closed };
     }),
   };
@@ -90,6 +91,8 @@ function parse(w: number, src: string, rows = ROW): Glyph {
 const GLYPHS: ReadonlyMap<string, Glyph> = new Map([
   ...Object.entries({ ...SOURCE, ...EXTRA_SOURCE }).map(([k, v]) => [k, parse(v[0], v[1])] as const),
   ...Object.entries(LOWER_SOURCE).map(([k, v]) => [k, parse(v[0], v[1], LOWER_ROW)] as const), // drawn with `mixed` only
+  ...Object.entries(ACCENT_UPPER).map(([k, v]) => [k, parse(v[0], v[1], [...ROW, ...ACCENT_ROW])] as const),
+  ...Object.entries(ACCENT_LOWER).map(([k, v]) => [k, parse(v[0], v[1], [...LOWER_ROW, ...ACCENT_LOWER_ROW])] as const),
 ]);
 
 /** True when the typeface has its own glyph for every character (after upper-casing). */

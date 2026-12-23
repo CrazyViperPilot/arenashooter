@@ -1,7 +1,8 @@
 // Generates the announcer voice clips (ARCHITECTURE §10.4).
-// Usage: node scripts/gen-announcer.mjs [--force]
+// Usage: node scripts/gen-announcer.mjs [--force] [--lang=en|de|pl]   (all languages without --lang)
+// Afterwards `node scripts/announcer-gains.mjs` measures the clips and names the trims (gainDb) that differ.
 // Requires espeak-ng and ffmpeg (with libopus) on PATH; ffprobe is used for the summary.
-// Line ids and texts are read from src/config/announcer.ts so there is one source of truth.
+// Line ids and texts are read from src/config/announcer.ts and announcerLocales.ts so there is one source of truth.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,12 +10,18 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const configPath = join(root, 'src', 'config', 'announcer.ts');
-const outDir = join(root, 'public', 'audio', 'announcer');
+const configDir = join(root, 'src', 'config');
+const clipDir = join(root, 'public', 'audio', 'announcer');
 const force = process.argv.includes('--force');
+const only = process.argv.find((a) => a.startsWith('--lang='))?.slice(7);
 
 // espeak-ng voice and speed: English US male voice, slower (145 wpm, default 175) and lower pitch (30, default 50).
-const ESPEAK_ARGS = ['-v', 'en-us+m3', '-s', '145', '-p', '30'];
+// The other languages use the same speaker variant; Polish is a little faster, its lines have more syllables.
+const ESPEAK_ARGS = {
+  en: ['-v', 'en-us+m3', '-s', '145', '-p', '30'],
+  de: ['-v', 'de+m3', '-s', '145', '-p', '30'],
+  pl: ['-v', 'pl+m3', '-s', '185', '-p', '30'],
+};
 // Filter chain: pitch down ~0.9 via asetrate, band-limit to a radio/metal feel,
 // slight 2.5 kHz metallic peak, light compression, arena slap echo, trim silence, loudness normalise.
 const FILTERS = [
@@ -41,12 +48,14 @@ function run(cmd, args) {
   return r.stdout;
 }
 
-function readLines() {
-  const src = readFileSync(configPath, 'utf8');
-  const re = /^\s{2}([a-z0-9_]+): \{ text: '([^']*)', priority: \d+, file: /gm;
+function readLines(lang) {
+  const path = join(configDir, lang === 'en' ? 'announcer.ts' : 'announcerLocales.ts');
+  let src = readFileSync(path, 'utf8');
+  if (lang !== 'en') src = src.split(new RegExp(`^  ${lang}: \\{$`, 'm'))[1]?.split(/^  \},$/m)[0] ?? '';
+  const re = lang === 'en' ? /^\s{2}([a-z0-9_]+): \{ text: '([^']*)', priority: \d+, file: /gm : /^\s{4}([a-z0-9_]+): \{ text: '([^']*)', gainDb: /gm;
   const lines = [];
   for (const m of src.matchAll(re)) lines.push({ id: m[1], text: m[2] });
-  if (lines.length === 0) throw new Error(`no announcer lines parsed from ${configPath}`);
+  if (lines.length === 0) throw new Error(`no announcer lines for ${lang} parsed from ${path}`);
   return lines;
 }
 
@@ -55,10 +64,10 @@ function durationOf(file) {
   return Number(out.trim());
 }
 
-function generate({ id, text }, tmp) {
+function generate({ id, text }, lang, outDir, tmp) {
   const wav = join(tmp, `${id}.wav`);
   const ogg = join(outDir, `${id}.ogg`);
-  run('espeak-ng', [...ESPEAK_ARGS, '-w', wav, text]);
+  run('espeak-ng', [...ESPEAK_ARGS[lang], '-w', wav, text]);
   run('ffmpeg', [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-i', wav,
@@ -70,9 +79,10 @@ function generate({ id, text }, tmp) {
   return ogg;
 }
 
-function main() {
+function main(lang) {
+  const outDir = lang === 'en' ? clipDir : join(clipDir, lang);
   mkdirSync(outDir, { recursive: true });
-  const lines = readLines();
+  const lines = readLines(lang);
   const tmp = mkdtempSync(join(tmpdir(), 'announcer-'));
   const rows = [];
   let total = 0;
@@ -83,7 +93,7 @@ function main() {
       if (existsSync(ogg) && !force) {
         status = 'skipped';
       } else {
-        generate(l, tmp);
+        generate(l, lang, outDir, tmp);
       }
       const bytes = statSync(ogg).size;
       total += bytes;
@@ -97,7 +107,7 @@ function main() {
   for (const r of rows) {
     console.log(`${pad(r.id, 16)}${pad(r.status, 11)}${pad(r.dur.toFixed(2) + ' s', 10)}${r.bytes}`);
   }
-  console.log(`total: ${rows.length} clips, ${(total / 1024).toFixed(1)} KB`);
+  console.log(`${lang}: ${rows.length} clips, ${(total / 1024).toFixed(1)} KB`);
 }
 
-main();
+for (const lang of Object.keys(ESPEAK_ARGS)) if (only === undefined || only === lang) main(lang);

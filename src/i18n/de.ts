@@ -8,7 +8,7 @@ export const DE = {
   'START MATCH': 'MATCH STARTEN',
   'BOTS': 'BOTS',
   'M': 'M',
-  'JUMP PADS': 'SPRUNGFELDER',
+  'JUMP PADS': 'SPRUNGPADS',
   '{n} bot|{n} bots': '{n} Bot|{n} Bots',
   '{n} frag|{n} frags': '{n} Abschuss|{n} Abschüsse',
   '{n} min': '{n} Min.',
@@ -72,10 +72,10 @@ export const DE = {
   'Neon streets, wet roofs.': 'Neonstraßen, nasse Dächer.',
   'Book canyons under the sea.': 'Bücherschluchten im Meer.',
   'A broken freighter at dusk.': 'Frachterwrack im Abendrot.',
-  'Greybox test arena: ramp, stairs, steps, a pillar, a tower and two jump pads.': 'Graue Testarena: Rampe, Treppe, Stufen, Säule, Turm und zwei Sprungfelder.',
-  'Smelting hall: a slag pit under a high bridge, a catwalk ring, ramps and jump pads.': 'Schmelzhalle: Schlackegrube unter hoher Brücke, Laufstege ringsum, Rampen und Sprungfelder.',
+  'Greybox test arena: ramp, stairs, steps, a pillar, a tower and two jump pads.': 'Graue Testarena: Rampe, Treppe, Stufen, Säule, Turm und zwei Sprungpads.',
+  'Smelting hall: a slag pit under a high bridge, a catwalk ring, ramps and jump pads.': 'Schmelzhalle: Schlackegrube unter hoher Brücke, Laufstege ringsum, Rampen und Sprungpads.',
   'Octagonal reactor hall: a coolant trench around a glowing core, a balcony ring and a core cap reached by bridge-ramps or jump pads.':
-    'Achteckige Reaktorhalle: Kühlgraben um einen glühenden Kern, Balkonring und Kerndach, erreichbar über Rampen und Sprungfelder.',
+    'Achteckige Reaktorhalle: Kühlgraben um einen glühenden Kern, Balkonring und Kerndach, erreichbar über Rampen und Sprungpads.',
   'Floating platforms over the void: four islands, a central spire with the rocket launcher and a rail perch above it. Mind the edge.':
     'Schwebende Inseln über dem Abgrund: ein Turm mit dem Raketenwerfer, darüber der Platz für die Railgun. Achte auf den Rand.',
   'Wind temple turned power station: four rooms, tall corridors and twelve updrafts.': 'Windtempel, der zum Kraftwerk wurde: vier Räume, hohe Gänge und zwölf Aufwinde.',
@@ -83,7 +83,7 @@ export const DE = {
   'Round library under a dome in the deep sea: canyons of shelves, a flooded reading room and bridges over a brass globe.':
     'Runde Bibliothek unter einer Kuppel in der Tiefsee: Regalschluchten, ein gefluteter Lesesaal, Brücken über einem Globus.',
   'Desert canyon at sunset: a freighter broken in two, a trading post in its wreck, rope bridges and a torn, pulsing engine.':
-    'Wüstenschlucht bei Sonnenuntergang: ein zerbrochener Frachter, ein Handelsposten im Wrack, Seilbrücken, ein pulsierender Antrieb.',
+    'Wüstenschlucht bei Sonnenuntergang: zerbrochener Frachter, Handelsposten im Wrack, Seilbrücken und ein pulsierender Antrieb.',
 
   // Match rules
   'Deathmatch, everyone for themselves.': 'Deathmatch, jeder gegen jeden.',
@@ -280,7 +280,7 @@ export const DE = {
   'Falling into the void costs a frag. If somebody hit you just before, they get one.': 'Ein Sturz in den Abgrund kostet einen Abschuss. Wer dich kurz davor traf, bekommt einen.',
   'You are protected for a moment after a respawn, until you fire your first shot.': 'Nach der Rückkehr bist du kurz geschützt, bis zu deinem ersten Schuss.',
   'A tie at the end of time leads into overtime: the next lead wins, after {min} minutes it is a draw.': 'Gleichstand führt in die Verlängerung: Die nächste Führung siegt, nach {min} Minuten ist es unentschieden.',
-  'Jump pads always throw you along the same curve. Aim at the landing point of others.': 'Sprungfelder werfen immer in derselben Kurve. Ziele auf den Landepunkt der anderen.',
+  'Jump pads always throw you along the same curve. Aim at the landing point of others.': 'Sprungpads werfen immer in derselben Kurve. Ziele auf den Landepunkt der anderen.',
   'Hold B or Y on your weapon hand to open the weapon wheel. A squeeze goes back to the last weapon.': 'Halte B oder Y an der Waffenhand für das Waffenrad. Der Griff holt die letzte Waffe zurück.',
   'If turning feels unpleasant, use snap turning and a stronger vignette under VR comfort.': 'Ist das Drehen unangenehm? Unter VR-Komfort helfen Stufen und eine starke Randabdunklung.',
   'Keys 1 to 5 draw a weapon directly, Q goes back to the last one.': 'Die Tasten 1 bis 5 ziehen eine Waffe direkt, Q holt die letzte zurück.',
@@ -294,7 +294,7 @@ export const DE = {
   '{name} WINS': '{name} GEWINNT',
   'NO WINNER': 'KEIN SIEGER',
   'THE ARENA IS YOURS': 'DIE ARENA GEHÖRT DIR',
-  'Still level after two minutes of overtime.': 'Auch nach zwei Minuten Verlängerung gleichauf.',
+  'Still level after two minutes of overtime.': 'Auch nach der Verlängerung gleichauf.',
   'Decided by the next frag in overtime.': 'In der Verlängerung entschieden.',
   'Frag limit of {n} reached.': 'Limit von {n} Abschüssen erreicht.',
   'Time is up.': 'Die Zeit ist um.',
@@ -310,6 +310,7 @@ export const DE = {
   // Scoreboard
   'SCOREBOARD': 'PUNKTESTAND',
   'PILOT': 'PILOT',
+  'YOU': 'DU',
   'FRAGS': 'ABSCHÜSSE',
   'DEATHS': 'TODE',
   '+/-': '+/-',
@@ -342,10 +343,10 @@ export const DE = {
   'ELIMINATED BY {name} ({cause})': 'ERLEDIGT VON {name} ({cause})',
   'VOID': 'ABGRUND',
   'HAZARD': 'GEFAHR',
-  'fell into the void': 'stürzte ab',
-  'died': 'ist gestorben',
-  'self-destructed': 'sprengte sich',
-  'was killed': 'wurde getötet',
+  'fell into the void': 'abgestürzt',
+  'died': 'gestorben',
+  'self-destructed': 'selbst gesprengt',
+  'was killed': 'getötet',
   'CLICK TO CAPTURE MOUSE': 'KLICKEN, UM DIE MAUS ZU FANGEN',
 
   // Notice in the headset

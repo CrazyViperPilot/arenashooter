@@ -1,4 +1,5 @@
 // URL parameters (ARCHITECTURE §4.19). Pure parsing; callers pass `location.search`.
+import { LANGUAGES, type Language } from '../config/language';
 import { DIFFICULTY_IDS, MAP_IDS, type DifficultyId, type MapId } from '../core/types';
 
 export interface Params {
@@ -15,6 +16,8 @@ export interface Params {
   nav: boolean;
   god: boolean;
   debug: boolean;
+  /** Language for this visit, before the stored one. */
+  lang: Language | null;
 }
 
 function flag(p: URLSearchParams, key: string): boolean {
@@ -48,5 +51,6 @@ export function parseParams(search: string): Params {
     nav: flag(p, 'nav'),
     god: flag(p, 'god'),
     debug: flag(p, 'debug'),
+    lang: oneOf(p.get('lang'), LANGUAGES),
   };
 }

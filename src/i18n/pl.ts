@@ -25,7 +25,7 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
   'WebGL 2 is unavailable. In Chrome, open chrome://settings/system, enable graphics acceleration and restart Chrome. Check WebGL2 under chrome://gpu if the problem persists.':
     'WebGL 2 jest niedostępny. W Chrome otwórz chrome://settings/system, włącz akcelerację grafiki i uruchom Chrome ponownie. Jeśli to nie pomoże, sprawdź WebGL2 w chrome://gpu.',
   'Game startup failed. {reason}': 'Nie udało się uruchomić gry. {reason}',
-  'Reload': 'Odśwież',
+  'Reload': 'Wczytaj ponownie',
 
   // Title screen
   'DEATHMATCH AGAINST BOTS': 'DEATHMATCH PRZECIW BOTOM',
@@ -311,6 +311,7 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
   // Scoreboard
   'SCOREBOARD': 'TABELA WYNIKÓW',
   'PILOT': 'PILOT',
+  'YOU': 'TY',
   'FRAGS': 'ELIMINACJE',
   'DEATHS': 'ŚMIERCI',
   '+/-': '+/-',
@@ -339,14 +340,14 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
   '{n} MINUTE REMAINING|{n} MINUTES REMAINING': 'ZOSTAŁA {n} MINUTA|ZOSTAŁY {n} MINUTY|ZOSTAŁO {n} MINUT',
   '{n} SECONDS': 'ZOSTAŁO {n} SEKUND',
   'YOU WIN': 'WYGRYWASZ',
-  'ELIMINATED {name}': '{name} WYELIMINOWANY',
+  'ELIMINATED {name}': 'ELIMINACJA: {name}',
   'ELIMINATED BY {name} ({cause})': 'ELIMINUJE CIĘ {name} ({cause})',
   'VOID': 'OTCHŁAŃ',
   'HAZARD': 'PUŁAPKA',
-  'fell into the void': 'spada w otchłań',
-  'died': 'ginie',
+  'fell into the void': 'upadek w otchłań',
+  'died': 'śmierć',
   'self-destructed': 'samozniszczenie',
-  'was killed': 'ginie',
+  'was killed': 'śmierć',
   'CLICK TO CAPTURE MOUSE': 'KLIKNIJ, ABY PRZEJĄĆ MYSZ',
 
   // Notice in the headset

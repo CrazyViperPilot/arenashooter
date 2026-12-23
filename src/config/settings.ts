@@ -1,11 +1,13 @@
 // Persistent user settings (ARCHITECTURE §4.15).
 import { validateMatchConfig, DEFAULT_MATCH, type MatchConfig } from './match';
 import type { Hand } from '../core/types';
+import { isLanguage, LANGUAGES, type Language } from './language';
 
 export type JumpButton = 'primary' | 'offhandTrigger' | 'dominantGrip';
 
 export interface Settings {
   version: 1;
+  language: Language; // texts and announcer; default 'en', a first start takes the browser's language (loadSettings)
   dominantHand: Hand; // default 'right'
   // VR only: jump button ('primary' = A/X, 'offhandTrigger' = off-hand index trigger, 'dominantGrip' = dominant grip, swapping quick-switch to A/X).
   jumpButton: JumpButton; // default 'primary'
@@ -51,6 +53,7 @@ export interface KeyValueStore {
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   version: 1,
+  language: 'en',
   dominantHand: 'right',
   jumpButton: 'primary',
   turnMode: 'snap',
@@ -99,6 +102,7 @@ export function validateSettings(raw: unknown): Settings {
   const r: Record<string, unknown> = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   return {
     version: 1,
+    language: oneOf(r.language, LANGUAGES, d.language),
     dominantHand: oneOf(r.dominantHand, ['left', 'right'] as const, d.dominantHand),
     jumpButton: oneOf(r.jumpButton, ['primary', 'offhandTrigger', 'dominantGrip'] as const, d.jumpButton),
     turnMode: oneOf(r.turnMode, ['snap', 'smooth'] as const, d.turnMode),
@@ -157,8 +161,10 @@ function writeJson(store: KeyValueStore | null, key: string, value: unknown): vo
   }
 }
 
-export function loadSettings(store: KeyValueStore | null): Settings {
-  return validateSettings(readJson(store, SETTINGS_KEY));
+/** Stored settings; without a stored language (first start, or settings from before there was one) `language` counts. */
+export function loadSettings(store: KeyValueStore | null, language: Language = DEFAULT_SETTINGS.language): Settings {
+  const raw = readJson(store, SETTINGS_KEY), s = validateSettings(raw);
+  return isLanguage((raw as { language?: unknown } | null | undefined)?.language) ? s : { ...s, language };
 }
 
 export function saveSettings(s: Settings, store: KeyValueStore | null): void {

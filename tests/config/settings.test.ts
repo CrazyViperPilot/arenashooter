@@ -66,10 +66,24 @@ describe('settings', () => {
   });
 });
 
+describe('language of a first start', () => {
+  const stored = (o: object): KeyValueStore => memStore({ [SETTINGS_KEY]: JSON.stringify(o) });
+  it('settings without a language take the given one and keep the rest', () => {
+    expect(loadSettings(memStore(), 'pl').language).toBe('pl');
+    expect(loadSettings(null, 'de').language).toBe('de');
+    expect(loadSettings(stored({ seated: true }), 'de')).toMatchObject({ language: 'de', seated: true });
+    expect(loadSettings(stored({ language: 'fr' }), 'de').language).toBe('de');
+  });
+  it('a stored language wins', () => {
+    expect(loadSettings(stored({ language: 'pl' }), 'de').language).toBe('pl');
+    expect(loadSettings(stored({ language: 'en' }), 'de').language).toBe('en');
+  });
+});
+
 describe('settings persistence (T5.3)', () => {
   /** A non-default value for EVERY key: a new setting without an entry here fails the first test. */
   const ALT: Record<string, unknown> = {
-    dominantHand: 'left', jumpButton: 'offhandTrigger', turnMode: 'smooth', snapAngleDeg: 90, snapBlink: false, smoothTurnDegPerSec: 75,
+    language: 'pl', dominantHand: 'left', jumpButton: 'offhandTrigger', turnMode: 'smooth', snapAngleDeg: 90, snapBlink: false, smoothTurnDegPerSec: 75,
     moveDirection: 'head', vignette: 'high', seated: true, heightOffset: 0.35, knockback: 'full', reticle: 'dotBeam',
     autoSwitch: 'never', quality: 'quality', refreshRate: 90, masterVolume: 0.3, sfxVolume: 0.4, announcerVolume: 0.5,
     ambienceVolume: 0.1, subtitles: false, botPalette: 'colorblind', haptics: 0.25, mouseSensitivity: 3.5, invertY: true, showStats: true, christmas: true,

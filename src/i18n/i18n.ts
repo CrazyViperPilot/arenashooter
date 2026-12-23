@@ -49,3 +49,9 @@ export function tr(text: string, params?: MessageParams): string {
 export function t(text: MessageKey, params?: MessageParams): string {
   return tr(text, params);
 }
+
+/** A number with fixed decimals; German and Polish write a comma. */
+export function decimal(v: number, digits: number): string {
+  const s = v.toFixed(digits);
+  return current === 'en' ? s : s.replace('.', ',');
+}

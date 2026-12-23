@@ -192,7 +192,7 @@ export class ReticleGeometry {
     this.geometry.setDrawRange(0, this.used);
   }
 
-  /** Largest radius (rad) of the given weapon's ticks; tests compare it with the spread. */
+  /** Smallest radius (rad) of the given weapon's ticks; tests compare it with the spread. */
   innerRadius(id: WeaponId): number {
     const p = this.geometry.getAttribute('position'), [start, count] = this.weapons[id][0];
     let r = Infinity;

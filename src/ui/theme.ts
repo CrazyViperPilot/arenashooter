@@ -9,7 +9,6 @@ export function font(px: number, bold = true, mono = false): string {
 }
 
 export const UI_COLORS = {
-  bg: 'rgba(8,12,20,0.78)',
   bgSolid: '#080c14',
   panel: '#101a2a',
   panelLight: '#1a2a42',
@@ -21,29 +20,15 @@ export const UI_COLORS = {
   hover: '#2a4a6a',
   press: '#3ef0ff',
   disabled: '#4a5666',
-  health: '#4dff88',
-  healthLow: '#ff4040',
-  armor: '#4aa8ff',
-  ammo: '#ffd23e',
   danger: '#ff3a3a',
   warn: '#ffa630',
   good: '#4dff88',
 } as const;
 
-/** Standard canvas sizes (px) per panel kind (§4.18). */
+/** Menu canvas size (px); the HUD panels keep their sizes next to their drawing code (ui/hud, Scoreboard, WeaponWheel). */
 export const PANEL_SIZES = {
   menu: { w: 1024, h: 768, widthM: 1.6 },
-  hud: { w: 512, h: 256, widthM: 0.14 },
-  killFeed: { w: 1024, h: 256, widthM: 0.9 },
-  announce: { w: 1024, h: 256, widthM: 0.9 },
-  wheel: { w: 512, h: 512, widthM: 0.25 },
-  scoreboard: { w: 1024, h: 768, widthM: 1.2 },
 } as const;
-
-/** Health colour: green above 50, amber above 25, red below. */
-export function healthColor(health: number): string {
-  return health > 50 ? UI_COLORS.health : health > 25 ? UI_COLORS.warn : UI_COLORS.healthLow;
-}
 
 /** '#rrggbb' from a 0xRRGGBB number. */
 export function hexCss(c: number): string {

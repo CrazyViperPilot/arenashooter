@@ -1,7 +1,15 @@
 // Scoreboard panel (ARCHITECTURE §6.7: 1.5 m in front of the head, world-locked while held). Rows are rebuilt from actors
 // each sync() into pooled objects; the canvas redraws only when a displayed value changed (10 Hz cap from Panel).
+import { drawIcon } from './hud/icons';
+import { gapText, ordinal } from './hud/model';
+import { blade, bladePath } from './hud/shapes';
+import { createHudStyle, HUD_COLORS, LEAN, rgba, type HudStyle } from './hud/tokens';
+import { drawText, fitText, textWidth } from './hud/type';
 import { Panel } from './Panel';
-import { PANEL_SIZES, UI_COLORS, font, formatClock, hexCss } from './theme';
+import { formatClock, hexCss } from './theme';
+
+/** Canvas of the scoreboard and the results screen. */
+export const SCORE_SIZE = { w: 1200, h: 800, widthM: 1.25 } as const;
 
 export interface ScoreRow {
   id: number;
@@ -11,16 +19,21 @@ export interface ScoreRow {
   frags: number;
   deaths: number;
   accuracy: number; // whole percent 0..100
+  damage: number; // damage dealt, whole points
+  spree: number; // frags since the last death
   isPlayer: boolean;
   rank: number; // 1-based, ties share rank
 }
 
-export interface ScoreActor { id: number; name: string; color: number; kind: string; frags: number; deaths: number; shotsFired: number; shotsHit: number }
+export interface ScoreActor {
+  id: number; name: string; color: number; kind: string; frags: number; deaths: number; shotsFired: number; shotsHit: number;
+  damageDealt?: number; spree?: number;
+}
 
-export interface ScoreHeader { title: string; fragLimit: number; clock: number }
+export interface ScoreHeader { title: string; fragLimit: number; clock: number; overtime?: boolean }
 
 function blankRow(): ScoreRow {
-  return { id: 0, name: '', color: 0xffffff, kind: '', frags: 0, deaths: 0, accuracy: 0, isPlayer: false, rank: 0 };
+  return { id: 0, name: '', color: 0xffffff, kind: '', frags: 0, deaths: 0, accuracy: 0, damage: 0, spree: 0, isPlayer: false, rank: 0 };
 }
 
 export function accuracyPercent(fired: number, hit: number): number {
@@ -43,8 +56,9 @@ export function buildScoreRows(actors: readonly ScoreActor[], playerId: number, 
     const r = out[n++]!;
     r.id = a.id; r.name = a.name; r.color = a.color; r.kind = a.kind; r.frags = a.frags; r.deaths = a.deaths;
     r.accuracy = accuracyPercent(a.shotsFired, a.shotsHit); r.isPlayer = a.id === playerId; r.rank = 0;
+    r.damage = Math.round(a.damageDealt ?? 0); r.spree = a.spree ?? 0;
   }
-  // insertion sort over the first n pooled rows (n <= 8, no allocation)
+  // insertion sort over the first n pooled rows (n <= MAX_ACTORS, no allocation)
   for (let i = 1; i < n; i++) {
     for (let j = i; j > 0 && compareRows(out[j - 1]!, out[j]!) > 0; j--) {
       const t = out[j - 1]!; out[j - 1] = out[j]!; out[j] = t;
@@ -64,7 +78,7 @@ export function rowsEqual(a: readonly ScoreRow[], an: number, b: readonly ScoreR
   for (let i = 0; i < an; i++) {
     const x = a[i]!; const y = b[i]!;
     if (x.id !== y.id || x.frags !== y.frags || x.deaths !== y.deaths || x.accuracy !== y.accuracy || x.rank !== y.rank
-      || x.name !== y.name || x.isPlayer !== y.isPlayer) return false;
+      || x.name !== y.name || x.isPlayer !== y.isPlayer || x.damage !== y.damage || x.spree !== y.spree) return false;
   }
   return true;
 }
@@ -75,55 +89,103 @@ export function copyRows(from: readonly ScoreRow[], n: number, to: ScoreRow[]): 
     const f = from[i]!; const t = to[i]!;
     t.id = f.id; t.name = f.name; t.color = f.color; t.kind = f.kind; t.frags = f.frags; t.deaths = f.deaths;
     t.accuracy = f.accuracy; t.isPlayer = f.isPlayer; t.rank = f.rank;
+    t.damage = f.damage; t.spree = f.spree;
   }
 }
 
-/** Shared table renderer (also used by ResultsScreen). Columns: rank, colour chip + name, frags, deaths, accuracy. */
-export function drawScoreTable(ctx: CanvasRenderingContext2D, rows: readonly ScoreRow[], n: number, x: number, y: number, w: number, rowH: number): void {
-  const colRank = x + 20;
-  const colName = x + 110;
-  const colFrags = x + w - 400;
-  const colDeaths = x + w - 250;
-  const colAcc = x + w - 30;
-  const fs = Math.min(46, rowH * 0.62);
-  ctx.textBaseline = 'middle';
-  ctx.font = font(30);
-  ctx.fillStyle = UI_COLORS.textDim;
-  ctx.textAlign = 'left'; ctx.fillText('#', colRank, y + rowH * 0.5);
-  ctx.fillText('PILOT', colName, y + rowH * 0.5);
-  ctx.textAlign = 'right';
-  ctx.fillText('FRAGS', colFrags + 70, y + rowH * 0.5);
-  ctx.fillText('DEATHS', colDeaths + 80, y + rowH * 0.5);
-  ctx.fillText('ACC', colAcc, y + rowH * 0.5);
-  for (let i = 0; i < n; i++) {
-    const r = rows[i]!;
-    const ry = y + rowH * (i + 1);
-    if (r.isPlayer) {
-      ctx.fillStyle = 'rgba(62,240,255,0.22)';
-      ctx.fillRect(x, ry, w, rowH - 4);
-      ctx.strokeStyle = UI_COLORS.accent; ctx.lineWidth = 3;
-      ctx.strokeRect(x + 1.5, ry + 1.5, w - 3, rowH - 7);
-    } else if ((i & 1) === 0) {
-      ctx.fillStyle = 'rgba(255,255,255,0.05)';
-      ctx.fillRect(x, ry, w, rowH - 4);
-    }
-    const cy = ry + (rowH - 4) / 2;
-    ctx.font = font(fs, true, true);
-    ctx.fillStyle = r.rank === 1 ? UI_COLORS.ammo : UI_COLORS.text;
-    ctx.textAlign = 'left'; ctx.fillText(String(r.rank), colRank, cy);
-    ctx.fillStyle = hexCss(r.color);
-    ctx.fillRect(colName - 4, cy - fs * 0.4, 12, fs * 0.8);
-    ctx.fillStyle = r.isPlayer ? UI_COLORS.accent : UI_COLORS.text;
-    ctx.font = font(fs);
-    ctx.fillText(r.name, colName + 20, cy);
-    ctx.font = font(fs, true, true);
-    ctx.fillStyle = UI_COLORS.text;
-    ctx.textAlign = 'right';
-    ctx.fillText(String(r.frags), colFrags + 70, cy);
-    ctx.fillStyle = UI_COLORS.textDim;
-    ctx.fillText(String(r.deaths), colDeaths + 80, cy);
-    ctx.fillText(`${r.accuracy}%`, colAcc, cy);
+/** Place as text; shared places carry a sign: "=2". */
+export function rankLabel(rows: readonly ScoreRow[], n: number, i: number): string {
+  const r = rows[i]!;
+  const tied = (i > 0 && rows[i - 1]!.rank === r.rank) || (i + 1 < n && rows[i + 1]!.rank === r.rank);
+  return tied ? `=${r.rank}` : String(r.rank);
+}
+
+/** Footer line: own place and the distance that matters; without an own row the leader's margin. */
+export function standingLine(rows: readonly ScoreRow[], n: number, fragLimit: number): string {
+  if (n === 0) return '';
+  const lead = rows[0]!;
+  let me: ScoreRow | null = null;
+  for (let i = 0; i < n; i++) if (rows[i]!.isPlayer) me = rows[i]!;
+  const plural = (v: number): string => `${v} FRAG${v === 1 ? '' : 'S'}`;
+  const toWin = fragLimit > 0 ? ` - ${plural(Math.max(0, fragLimit - (me ?? lead).frags))} TO WIN` : '';
+  if (n === 1) return toWin.slice(3);
+  if (me === null) {
+    const gap = lead.frags - rows[1]!.frags;
+    return gap === 0 ? `TIED FOR THE LEAD${toWin}` : `${lead.name} LEADS BY ${gap}${toWin}`;
   }
+  if (me === lead || me.frags === lead.frags) {
+    const other = me === lead ? rows[1]! : lead, gap = me.frags - other.frags;
+    return gap === 0 ? `LEVEL WITH ${other.name}${toWin}` : `${gap} AHEAD OF ${other.name}${toWin}`;
+  }
+  return `${ordinal(me.rank)} - ${lead.frags - me.frags} BEHIND ${lead.name}${toWin}`;
+}
+
+// Right-aligned columns: label and distance of the right edge from the table's right edge, at the full width of 1140 px.
+const COLUMNS = [
+  { label: 'FRAGS', right: 592 }, { label: 'DEATHS', right: 466 }, { label: '+/-', right: 380 },
+  { label: 'DAMAGE', right: 240 }, { label: 'HIT %', right: 134 }, { label: 'STREAK', right: 14 },
+] as const;
+
+/** Shared table renderer (also used by ResultsScreen). `y` is the top of the header line, which is 34 px high. */
+export function drawScoreTable(ctx: CanvasRenderingContext2D, style: HudStyle, rows: readonly ScoreRow[], n: number, x: number, y: number, w: number, rowH: number): void {
+  const nameX = x + 128, cap = Math.min(24, rowH * 0.44);
+  drawText(ctx, 'PILOT', nameX, y + 20, 17, HUD_COLORS.inkDim);
+  for (const c of COLUMNS) drawText(ctx, c.label, x + w - c.right, y + 20, 17, HUD_COLORS.inkDim, { align: 'right' });
+  const top = y + 34, h = rowH - 6;
+  for (let i = 0; i < n; i++) {
+    const r = rows[i]!, ry = top + rowH * i, base = ry + h / 2 + cap / 2;
+    const tw = w - LEAN * h;
+    if (r.isPlayer) {
+      bladePath(ctx, x, ry, tw, h, { notch: 12 });
+      ctx.fillStyle = rgba(HUD_COLORS.self, 0.24);
+      ctx.fill();
+      blade(ctx, x, ry, 14, h, HUD_COLORS.self);
+      blade(ctx, x, ry + h - 3, tw, 3, HUD_COLORS.self);
+    } else {
+      bladePath(ctx, x, ry, tw, h, { notch: 12 });
+      ctx.fillStyle = rgba('#8fa6c8', i % 2 === 0 ? 0.13 : 0.07);
+      ctx.fill();
+    }
+    const ink = HUD_COLORS.ink, dim = style.plateAlpha > 0.9 ? HUD_COLORS.ink : HUD_COLORS.inkDim;
+    drawText(ctx, rankLabel(rows, n, i), x + 76, base, cap, r.rank === 1 ? HUD_COLORS.warn : dim, { lean: LEAN, align: 'right', weight: 0.17 });
+    blade(ctx, x + 96, ry + h * 0.2, 9, h * 0.6, hexCss(r.color));
+    const nameW = w - COLUMNS[0].right - 128 - 84;
+    drawText(ctx, fitText(r.name, cap * 0.92, nameW), nameX, base, cap * 0.92, r.isPlayer ? HUD_COLORS.self : ink, { weight: 0.155 });
+    const diff = r.frags - r.deaths;
+    const cell = (k: number, t: string, color: string, size = cap): void => {
+      drawText(ctx, t, x + w - COLUMNS[k]!.right, base, size, color, { align: 'right', lean: LEAN, weight: 0.16 });
+    };
+    cell(0, String(r.frags), ink, cap * 1.16);
+    cell(1, String(r.deaths), dim);
+    cell(2, gapText(diff), diff < 0 ? HUD_COLORS.warn : dim);
+    cell(3, String(r.damage), dim);
+    cell(4, String(r.accuracy), dim);
+    cell(5, r.spree > 0 ? String(r.spree) : '-', dim);
+    if (r.spree >= 3) drawIcon(ctx, 'streak', x + w - COLUMNS[5].right - textWidth(String(r.spree), cap) - cap - 8, base - cap, cap, HUD_COLORS.warn);
+  }
+}
+
+/** Background, lit corner blade and title line shared by scoreboard and results. */
+export function drawScoreFrame(ctx: CanvasRenderingContext2D, style: HudStyle, alpha: number, accent: string, H: number = SCORE_SIZE.h): void {
+  const W = SCORE_SIZE.w;
+  ctx.fillStyle = rgba(HUD_COLORS.plate, Math.max(alpha, style.plateAlpha));
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(W - 60, 0);
+  ctx.lineTo(W, 60);
+  ctx.lineTo(W, H);
+  ctx.lineTo(60, H);
+  ctx.lineTo(0, H - 60);
+  ctx.closePath();
+  ctx.fill();
+  blade(ctx, -14, 0, 320, 8, accent, { lean: 0.9 });
+}
+
+const TABLE_TOP = 112;
+
+/** Row height that fits `n` rows into `space` px. */
+export function rowHeight(n: number, space: number): number {
+  return Math.min(62, space / Math.max(1, n));
 }
 
 export class Scoreboard extends Panel {
@@ -133,8 +195,8 @@ export class Scoreboard extends Panel {
   private readonly count = { n: 0 };
   private header: ScoreHeader = { title: '', fragLimit: 0, clock: -1 };
 
-  constructor() {
-    const s = PANEL_SIZES.scoreboard;
+  constructor(private readonly style: HudStyle = createHudStyle()) {
+    const s = SCORE_SIZE;
     super({ widthPx: s.w, heightPx: s.h, widthM: s.widthM, maxHz: 5, transparent: true, mipmaps: true });
     this.mesh.name = 'scoreboard';
     this.mesh.visible = false;
@@ -146,8 +208,8 @@ export class Scoreboard extends Panel {
     let changed = !rowsEqual(this.rows, n, this.shown, this.shownCount);
     if (changed) { copyRows(this.rows, n, this.shown); this.shownCount = n; }
     const h = this.header;
-    if (h.title !== header.title || h.fragLimit !== header.fragLimit || h.clock !== header.clock) {
-      h.title = header.title; h.fragLimit = header.fragLimit; h.clock = header.clock;
+    if (h.title !== header.title || h.fragLimit !== header.fragLimit || h.clock !== header.clock || h.overtime !== header.overtime) {
+      h.title = header.title; h.fragLimit = header.fragLimit; h.clock = header.clock; h.overtime = header.overtime;
       changed = true;
     }
     if (changed) this.markDirty();
@@ -158,22 +220,23 @@ export class Scoreboard extends Panel {
   }
 
   protected draw(ctx: CanvasRenderingContext2D): void {
-    const W = this.widthPx; const H = this.heightPx;
-    ctx.fillStyle = UI_COLORS.bg;
-    ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = UI_COLORS.border; ctx.lineWidth = 6;
-    ctx.strokeRect(3, 3, W - 6, H - 6);
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    ctx.font = font(52);
-    ctx.fillStyle = UI_COLORS.accent;
-    ctx.fillText(this.header.title || 'SCOREBOARD', 40, 60);
-    ctx.textAlign = 'right';
-    ctx.font = font(40, true, true);
-    ctx.fillStyle = UI_COLORS.text;
-    const lim = this.header.fragLimit > 0 ? `FIRST TO ${this.header.fragLimit}   ` : '';
-    ctx.fillText(`${lim}${this.header.clock >= 0 ? formatClock(this.header.clock) : ''}`, W - 40, 60);
-    const rowH = Math.min(78, (H - 150) / Math.max(1, this.shownCount + 1));
-    drawScoreTable(ctx, this.shown, Math.max(0, this.shownCount), 30, 110, W - 60, rowH);
+    const W = SCORE_SIZE.w, h = this.header, n = Math.max(0, this.shownCount);
+    const rowH = rowHeight(n, SCORE_SIZE.h - TABLE_TOP - 34 - 70), H = TABLE_TOP + 34 + rowH * n + 70;
+    ctx.translate(0, Math.round((SCORE_SIZE.h - H) / 2)); // only as tall as the number of players needs
+    drawScoreFrame(ctx, this.style, 0.88, h.overtime === true ? HUD_COLORS.danger : HUD_COLORS.self, H);
+    drawText(ctx, h.title || 'SCOREBOARD', 40, 80, 38, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
+    let right = W - 66;
+    if (h.clock >= 0) {
+      right -= drawText(ctx, formatClock(h.clock), right, 80, 38, h.overtime === true ? HUD_COLORS.danger : HUD_COLORS.ink, { lean: LEAN, weight: 0.18, align: 'right' }) + 44;
+    }
+    if (h.overtime === true) {
+      drawText(ctx, 'SUDDEN DEATH', right, 77, 22, HUD_COLORS.danger, { lean: LEAN, align: 'right', weight: 0.17 });
+    } else if (h.fragLimit > 0) {
+      right -= drawText(ctx, String(h.fragLimit), right, 80, 38, HUD_COLORS.ink, { lean: LEAN, weight: 0.18, align: 'right' }) + 14;
+      drawIcon(ctx, 'target', right - 32, 45, 32, HUD_COLORS.inkDim);
+    }
+    drawScoreTable(ctx, this.style, this.shown, n, 34, TABLE_TOP, W - 60, rowH);
+    const line = standingLine(this.shown, n, h.overtime === true ? 0 : h.fragLimit);
+    drawText(ctx, fitText(line, 20, W - 140), 84, H - 28, 20, HUD_COLORS.ink, { lean: LEAN, weight: 0.16 });
   }
 }

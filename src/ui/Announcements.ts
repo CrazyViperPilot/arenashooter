@@ -1,48 +1,27 @@
-// Announcement panel (ARCHITECTURE §6.7: near-field panel at 2.0 m, below the kill feed). One big line + one small
-// subtitle line, each with its own lifetime and fade. Redraws only when text or the quantized fade step changes.
-import type { AnnouncerLineId } from '../config/announcer';
+// Short match events (ARCHITECTURE §6.7): one headline and one ticker line below it, each a priority queue
+// (hud/messages.ts), so messages never overlap. Redraws only when a text or a quantized fade step changes.
+import { ANNOUNCER_LINES, type AnnouncerLineId } from '../config/announcer';
+import type { DamageCause } from '../core/types';
+import { drawIcon } from './hud/icons';
+import { HUD_SIZES } from './hud/layout';
+import { MESSAGE_FADE, MessageLane, messageMeta, type MessageTone } from './hud/messages';
+import { blade, plate } from './hud/shapes';
+import { createHudStyle, HUD_COLORS, LEAN, type HudStyle } from './hud/tokens';
+import { drawText, fitText, textWidth } from './hud/type';
+import { causeGlyph } from './KillFeed';
 import { Panel } from './Panel';
-import { PANEL_SIZES, UI_COLORS, font } from './theme';
 
 export type AnnounceStyle = 'big' | 'small';
-export const ANNOUNCE_FADE = 0.35;
+export const ANNOUNCE_FADE = MESSAGE_FADE;
 
 export interface AnnounceSpec { text: string; style: AnnounceStyle; seconds: number }
 
-/** Alpha 0..1: pops in over 0.1 s, fades during the last ANNOUNCE_FADE seconds. */
-export function announceAlpha(elapsed: number, total: number): number {
-  const left = total - elapsed;
-  if (left <= 0) return 0;
-  const inA = Math.min(1, elapsed / 0.1);
-  const outA = Math.min(1, left / ANNOUNCE_FADE);
-  return Math.min(inA, outA);
-}
-
-/** Slot state, pure and testable. `step` is the alpha quantized to tenths (redraw trigger). */
-export class AnnounceSlot {
-  text = '';
-  total = 0;
-  elapsed = 0;
-  step = 0;
-  show(text: string, seconds: number): void { this.text = text; this.total = seconds; this.elapsed = 0; }
-  /** Returns true when text visibility or alpha step changed. */
-  tick(dt: number): boolean {
-    if (this.total <= 0) return false;
-    this.elapsed += dt;
-    if (this.elapsed >= this.total) { this.text = ''; this.total = 0; this.elapsed = 0; const c = this.step !== 0; this.step = 0; return c; }
-    const s = Math.round(announceAlpha(this.elapsed, this.total) * 10);
-    const c = s !== this.step; this.step = s; return c;
-  }
-  get active(): boolean { return this.total > 0; }
-  alpha(): number { return this.total > 0 ? announceAlpha(this.elapsed, this.total) : 0; }
-}
-
 /**
  * Announcer lines that have NO on-screen text of their own (every other line is covered by `announcementFor`: countdown,
- * first blood, multi kills, sprees, lead, frags / time warnings, match end). `Settings.subtitles` shows exactly these as a
+ * first blood, multi kills, sprees, lead, frags / time warnings, sudden death, match end). `Settings.subtitles` shows exactly these as a
  * small line when the announcer starts them, so a muted or hard-of-hearing player misses no information.
  */
-export const SUBTITLE_ONLY: ReadonlySet<AnnouncerLineId> = new Set<AnnouncerLineId>(['sudden_death', 'prepare', 'respawn_ready']);
+export const SUBTITLE_ONLY: ReadonlySet<AnnouncerLineId> = new Set<AnnouncerLineId>(['prepare', 'respawn_ready']);
 export const SUBTITLE_SECONDS = 2.5;
 
 /** Subtitle for an announcer line that just started (null when subtitles are off or the line has on-screen text already). */
@@ -50,7 +29,9 @@ export function subtitleFor(id: AnnouncerLineId, text: string, enabled: boolean)
   return enabled && SUBTITLE_ONLY.has(id) ? { text, style: 'small', seconds: SUBTITLE_SECONDS } : null;
 }
 
-const MULTI = ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'ULTRA KILL', 'MONSTER KILL'];
+// The bonus lines on screen are the ones the announcer speaks (config/announcer.ts).
+const line = (id: AnnouncerLineId): string => ANNOUNCER_LINES[id].text.toUpperCase();
+const MULTI: readonly AnnouncerLineId[] = ['double_kill', 'double_kill', 'double_kill', 'triple_kill', 'quad_kill', 'massacre'];
 
 /** Map a sim event to an announcement (null = nothing to show). `nameOf` resolves actor names; `playerId` is the local player. */
 export function announcementFor(
@@ -70,12 +51,12 @@ export function announcementFor(
     case 'multiKill': {
       if (e['actor'] !== playerId) return null;
       const c = Math.max(2, Math.min(5, e['count'] as number));
-      return { text: MULTI[c]!, style: 'big', seconds: 2.0 };
+      return { text: line(MULTI[c]!), style: 'big', seconds: 2.0 };
     }
     case 'spree': {
       if (e['actor'] !== playerId) return null;
       const c = e['count'] as number;
-      return { text: c >= 15 ? 'UNSTOPPABLE' : c >= 10 ? 'RAMPAGE' : 'KILLING SPREE', style: 'big', seconds: 2.4 };
+      return { text: line(c >= 15 ? 'streak_15' : c >= 10 ? 'streak_10' : 'streak_5'), style: 'big', seconds: 2.4 };
     }
     case 'leadChange': {
       if (e['tied'] === true) return { text: 'TIED FOR THE LEAD', style: 'small', seconds: 2.5 };
@@ -90,6 +71,8 @@ export function announcementFor(
       const s = e['secondsLeft'] as number;
       return { text: s >= 60 ? `${s / 60} MINUTE${s === 60 ? '' : 'S'} REMAINING` : `${s} SECONDS`, style: 'small', seconds: 2.5 };
     }
+    case 'matchPhase':
+      return e['phase'] === 'overtime' ? { text: line('sudden_death'), style: 'big', seconds: 2.6 } : null;
     case 'matchEnd': {
       if (e['draw'] === true) return { text: 'DRAW', style: 'big', seconds: 4 };
       const id = e['winner'] as number;
@@ -100,59 +83,98 @@ export function announcementFor(
   }
 }
 
-export class Announcements extends Panel {
-  readonly big = new AnnounceSlot();
-  readonly small = new AnnounceSlot();
+/** Ticker line for a kill the local player is part of: confirmation for the shooter, information for the victim. */
+export function killMessage(e: { type: string; [k: string]: unknown }, nameOf: (id: number) => string, playerId: number): AnnounceSpec | null {
+  if (e.type !== 'kill') return null;
+  const killer = e['killer'] as number, victim = e['victim'] as number;
+  if (killer === playerId && victim !== playerId) return { text: `ELIMINATED ${nameOf(victim)}`, style: 'small', seconds: 1.4 };
+  if (victim === playerId && killer !== playerId && killer >= 0) return { text: `ELIMINATED BY ${nameOf(killer)} (${causeGlyph(e['cause'] as DamageCause)})`, style: 'small', seconds: 2.6 };
+  return null;
+}
 
-  constructor() {
-    const s = PANEL_SIZES.announce;
-    super({ widthPx: s.w, heightPx: s.h, widthM: s.widthM, maxHz: 20, transparent: true });
+const TONE: Readonly<Record<MessageTone, string>> = {
+  neutral: HUD_COLORS.ink, self: HUD_COLORS.self, warn: HUD_COLORS.warn, danger: HUD_COLORS.danger,
+};
+
+export class Announcements extends Panel {
+  readonly big = new MessageLane();
+  readonly small = new MessageLane();
+  private readonly ss: number;
+
+  constructor(private readonly style: HudStyle = createHudStyle(), ss = 1) {
+    const s = HUD_SIZES.announce;
+    super({ widthPx: s.w * ss, heightPx: s.h * ss, widthM: s.w / 1000, maxHz: 20, transparent: true });
+    this.ss = ss;
     this.mesh.name = 'announcements';
   }
 
+  /** Something is on screen (the panel costs no draw call while empty). */
+  get active(): boolean {
+    return this.big.active || this.small.active;
+  }
+
   show(text: string, style: AnnounceStyle, seconds: number): void {
-    (style === 'big' ? this.big : this.small).show(text, seconds);
+    (style === 'big' ? this.big : this.small).push(text, seconds);
     this.markDirty();
   }
 
-  /** Convenience: route a sim event through `announcementFor`. */
+  /** Routes a sim event through `announcementFor` / `killMessage` into its lane. */
   onEvent(e: { type: string; [k: string]: unknown }, nameOf: (id: number) => string, playerId: number): void {
-    const a = announcementFor(e, nameOf, playerId);
-    if (a !== null) this.show(a.text, a.style, a.seconds);
+    const a = announcementFor(e, nameOf, playerId) ?? killMessage(e, nameOf, playerId);
+    if (a === null) return;
+    // The countdown, sudden death and the result stand alone: nothing from before stays next to them.
+    if (e.type === 'countdown' || e.type === 'matchPhase' || e.type === 'matchEnd') this.small.clear();
+    (a.style === 'big' ? this.big : this.small).push(a.text, a.seconds, messageMeta(e, playerId));
+    this.markDirty();
   }
 
-  clear(): void { this.big.show('', 0); this.small.show('', 0); this.markDirty(); }
+  clear(): void {
+    this.big.clear();
+    this.small.clear();
+    this.markDirty();
+  }
 
   override update(dt: number): boolean {
-    const a = this.big.tick(dt);
-    const b = this.small.tick(dt);
+    const a = this.big.tick(dt), b = this.small.tick(dt);
     if (a || b) this.markDirty();
     return super.update(dt);
   }
 
   protected draw(ctx: CanvasRenderingContext2D): void {
-    const W = this.widthPx;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    if (this.big.active) {
-      ctx.globalAlpha = this.big.alpha();
-      const t = this.big.text;
-      const px = t.length <= 2 ? 190 : t.length > 14 ? 96 : 120;
-      ctx.font = font(px);
-      ctx.lineWidth = 14; ctx.strokeStyle = 'rgba(8,12,20,0.95)';
-      ctx.strokeText(t, W / 2, 100);
-      ctx.fillStyle = UI_COLORS.accent;
-      ctx.fillText(t, W / 2, 100);
-    }
-    if (this.small.active) {
-      ctx.globalAlpha = this.small.alpha();
-      ctx.font = font(56);
-      ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(8,12,20,0.95)';
-      ctx.strokeText(this.small.text, W / 2, 205);
-      ctx.fillStyle = UI_COLORS.text;
-      ctx.fillText(this.small.text, W / 2, 205);
-    }
+    ctx.scale(this.ss, this.ss);
+    if (this.big.active) this.drawHeadline(ctx);
+    if (this.small.active) this.drawTicker(ctx);
     ctx.globalAlpha = 1;
+  }
+
+  private drawHeadline(ctx: CanvasRenderingContext2D): void {
+    const W = HUD_SIZES.announce.w, m = this.big.current, color = TONE[m.tone];
+    ctx.globalAlpha = this.big.alpha();
+    if (m.text.length === 1) { // countdown digit: a solid blade, readable from the corner of the eye
+      const w = 104, h = 100;
+      blade(ctx, (W - w - LEAN * h) / 2, 4, w, h, color, { notch: 20 });
+      drawText(ctx, m.text, W / 2 - 3, 87, 66, HUD_COLORS.inkDark, { lean: LEAN, weight: 0.19, align: 'center' });
+      return;
+    }
+    const icon = m.icon === null ? 0 : 58, room = W - 80 - icon * 2;
+    const cap = Math.min(60, (60 * room) / textWidth(m.text, 60, 0.17));
+    const tw = textWidth(m.text, cap, 0.17), base = 82, x = (W - tw) / 2;
+    if (m.icon !== null) {
+      drawIcon(ctx, m.icon, x - 62, base - cap / 2 - 21, 42, color, 5);
+      drawIcon(ctx, m.icon, x + tw + 20 + LEAN * cap, base - cap / 2 - 21, 42, color, 5);
+    }
+    drawText(ctx, m.text, x, base, cap, color, { lean: LEAN, weight: 0.19, track: 0.17, outline: this.style.outline });
+  }
+
+  private drawTicker(ctx: CanvasRenderingContext2D): void {
+    const W = HUD_SIZES.announce.w, m = this.small.current, color = TONE[m.tone];
+    ctx.globalAlpha = this.small.alpha();
+    const cap = 23, h = 48, y = 122, tab = m.icon === null ? 8 : 46;
+    const text = fitText(m.text, cap, W - 200), tw = textWidth(text, cap);
+    const w = tab + 22 + tw + 26, x = (W - w - LEAN * h) / 2;
+    plate(ctx, this.style, x, y, w, h, 'none', { notch: 12 });
+    blade(ctx, x, y, tab, h, color);
+    if (m.icon !== null) drawIcon(ctx, m.icon, x + LEAN * h * 0.5 + (tab - 26) / 2, y + (h - 26) / 2, 26, HUD_COLORS.inkDark);
+    drawText(ctx, text, x + tab + 20 + LEAN * 12, y + h - 13, cap, HUD_COLORS.ink, { lean: LEAN, weight: 0.16 });
   }
 }

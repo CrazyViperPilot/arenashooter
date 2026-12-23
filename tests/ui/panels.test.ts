@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KILLFEED_LIFETIME, KILLFEED_MAX, KillFeedModel, causeGlyph, killPhrase } from '../../src/ui/KillFeed';
-import { AnnounceSlot, announceAlpha, announcementFor } from '../../src/ui/Announcements';
+import { announcementFor } from '../../src/ui/Announcements';
+import { messageAlpha, MessageLane } from '../../src/ui/hud/messages';
 import { accuracyPercent, buildScoreRows, type ScoreActor, type ScoreRow } from '../../src/ui/Scoreboard';
 import { resultsBanner } from '../../src/ui/ResultsScreen';
 
@@ -44,15 +45,15 @@ describe('announcements', () => {
     expect(announcementFor({ type: 'matchEnd', winner: 0, draw: false }, n, 0)!.text).toBe('YOU WIN');
     expect(announcementFor({ type: 'jump' }, n, 0)).toBeNull();
   });
-  it('slot lifetime and fade', () => {
-    const s = new AnnounceSlot();
-    s.show('X', 1);
+  it('lane lifetime and fade', () => {
+    const s = new MessageLane();
+    s.push('X', 1);
     expect(s.active).toBe(true);
     let t = 0;
     while (s.active && t < 5) { s.tick(0.05); t += 0.05; }
     expect(t).toBeCloseTo(1, 1);
-    expect(announceAlpha(0.5, 1)).toBe(1);
-    expect(announceAlpha(0.95, 1)).toBeLessThan(0.2);
+    expect(messageAlpha(0.5, 1)).toBe(1);
+    expect(messageAlpha(0.95, 1)).toBeLessThan(0.2);
   });
 });
 

@@ -17,6 +17,7 @@ const ON_SCREEN: Partial<Record<AnnouncerLineId, { type: string; [k: string]: un
   lead_taken: { type: 'leadChange', leader: P, tied: false }, lead_tied: { type: 'leadChange', tied: true }, lead_lost: { type: 'leadChange', leader: 3, tied: false },
   frags_3: { type: 'fragsLeft', frags: 3 }, frags_2: { type: 'fragsLeft', frags: 2 }, frags_1: { type: 'fragsLeft', frags: 1 },
   time_5min: { type: 'timeWarning', secondsLeft: 300 }, time_1min: { type: 'timeWarning', secondsLeft: 60 }, time_10s: { type: 'timeWarning', secondsLeft: 10 },
+  sudden_death: { type: 'matchPhase', phase: 'overtime' },
   victory: { type: 'matchEnd', winner: P, draw: false }, defeat: { type: 'matchEnd', winner: 3, draw: false }, draw: { type: 'matchEnd', winner: -1, draw: true },
 };
 

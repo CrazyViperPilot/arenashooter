@@ -1,8 +1,12 @@
 // Kill feed (ARCHITECTURE §6.7: near-field panel at 2.0 m above the announcements). Last 5 entries, 6 s lifetime.
 import { WEAPONS } from '../config/weapons';
 import type { DamageCause } from '../core/types';
+import { drawIcon, drawWeapon, WEAPON_ICON_RATIO } from './hud/icons';
+import { HUD_SIZES } from './hud/layout';
+import { blade, plate } from './hud/shapes';
+import { createHudStyle, HUD_COLORS, LEAN, weaponTint, type HudStyle } from './hud/tokens';
+import { drawText, fitText, textWidth } from './hud/type';
 import { Panel } from './Panel';
-import { PANEL_SIZES, UI_COLORS, font, hexCss } from './theme';
 
 export const KILLFEED_MAX = 5;
 export const KILLFEED_LIFETIME = 6;
@@ -86,15 +90,24 @@ export class KillFeedModel {
   clear(): void { this.count = 0; this.lastAlphaStep = 0; }
 }
 
+const ROW_H = HUD_SIZES.feed.h / KILLFEED_MAX;
+const CAP = 14;
+const NAME_MAX = 190;
+
 interface Named { id: number; name: string }
 
 export class KillFeed extends Panel {
   readonly model = new KillFeedModel();
 
-  constructor() {
-    const s = PANEL_SIZES.killFeed;
-    super({ widthPx: s.w, heightPx: s.h, widthM: s.widthM, maxHz: 10, transparent: true });
+  constructor(private readonly style: HudStyle = createHudStyle(), private readonly ss = 1) {
+    const s = HUD_SIZES.feed;
+    super({ widthPx: s.w * ss, heightPx: s.h * ss, widthM: s.w / 1000, maxHz: 10, transparent: true });
     this.mesh.name = 'killFeed';
+  }
+
+  /** Something is on screen (the panel costs no draw call while empty). */
+  get active(): boolean {
+    return this.model.count > 0;
   }
 
   push(killer: string, killerIsPlayer: boolean, victim: string, victimIsPlayer: boolean, cause: DamageCause, suicide: boolean): void {
@@ -121,54 +134,30 @@ export class KillFeed extends Panel {
   }
 
   protected draw(ctx: CanvasRenderingContext2D): void {
-    const m = this.model;
-    const rowH = this.heightPx / KILLFEED_MAX;
-    const fs = 38;
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    for (let i = 0; i < m.count; i++) {
-      const e = m.entries[i]!;
-      const yy = rowH * i + rowH / 2;
-      const a = fadeAlpha(e.age);
-      ctx.globalAlpha = a;
-      const phrase = killPhrase(e);
-      const text1 = e.suicide || phrase !== null ? e.victim : e.killer;
-      const col1 = (e.suicide || phrase !== null ? e.victimIsPlayer : e.killerIsPlayer) ? UI_COLORS.accent : UI_COLORS.text;
-      ctx.font = font(fs);
-      const w1 = ctx.measureText(text1).width;
-      const glyph = causeGlyph(e.cause);
-      ctx.font = font(26);
-      const gw = ctx.measureText(glyph).width + 28;
-      let tail = phrase !== null ? ` ${phrase}` : e.victim;
-      ctx.font = font(fs);
-      const w3 = ctx.measureText(tail).width;
-      const total = w1 + (phrase !== null && e.cause === 'void' ? 0 : gw + 24) + w3 + 24;
-      const x0 = this.widthPx - total - 20;
-      ctx.fillStyle = 'rgba(8,12,20,0.78)';
-      ctx.fillRect(x0 - 12, yy - rowH / 2 + 3, total + 24, rowH - 6);
-      if (e.killerIsPlayer || e.victimIsPlayer) {
-        ctx.strokeStyle = UI_COLORS.accent; ctx.lineWidth = 3;
-        ctx.strokeRect(x0 - 12, yy - rowH / 2 + 3, total + 24, rowH - 6);
-      }
-      let x = x0;
-      ctx.textAlign = 'left';
-      ctx.fillStyle = col1; ctx.font = font(fs);
-      ctx.fillText(text1, x, yy); x += w1 + 12;
-      if (!(phrase !== null && e.cause === 'void')) {
-        const c = hexCss(causeColor(e.cause));
-        ctx.fillStyle = c;
-        ctx.fillRect(x, yy - 20, gw, 40);
-        ctx.fillStyle = UI_COLORS.bgSolid; ctx.font = font(26);
-        ctx.textAlign = 'center';
-        ctx.fillText(glyph, x + gw / 2, yy + 1);
-        ctx.textAlign = 'left';
-        x += gw + 12;
-      }
-      ctx.font = font(fs);
-      ctx.fillStyle = phrase !== null ? UI_COLORS.textDim : e.victimIsPlayer ? UI_COLORS.accent : UI_COLORS.text;
-      if (phrase !== null) tail = tail.trimStart();
-      ctx.fillText(tail, x, yy);
-    }
+    ctx.scale(this.ss, this.ss);
+    for (let i = 0; i < this.model.count; i++) this.drawEntry(ctx, this.model.entries[i]!, i * ROW_H);
     ctx.globalAlpha = 1;
+  }
+
+  /** Killer, weapon silhouette (pointing at the victim), victim. Own kills: lit tab; own deaths: filled plate. */
+  private drawEntry(ctx: CanvasRenderingContext2D, e: KillEntry, y: number): void {
+    const phrase = killPhrase(e), h = ROW_H - 5, base = y + h - 11, right = HUD_SIZES.feed.w - LEAN * h - 4;
+    const single = phrase !== null, icon = e.cause === 'void' ? 'void' : e.cause === 'world' ? 'hazard' : null;
+    const first = fitText(single ? e.victim : e.killer, CAP, NAME_MAX), last = fitText(single ? phrase : e.victim, CAP, NAME_MAX);
+    const w1 = textWidth(first, CAP), w2 = textWidth(last, CAP), iw = icon === null ? 54 : 24;
+    const w = 24 + w1 + 14 + iw + 14 + w2 + 16, x = right - w;
+    const ownKill = e.killerIsPlayer && !e.victimIsPlayer && !single, ownDeath = e.victimIsPlayer;
+    ctx.globalAlpha = fadeAlpha(e.age);
+    if (ownDeath) blade(ctx, x, y, w, h, HUD_COLORS.danger, { notch: 10 });
+    else plate(ctx, this.style, x, y, w, h, 'none', { notch: 10 });
+    if (ownKill) blade(ctx, x, y, 12, h, HUD_COLORS.self);
+    const dark = HUD_COLORS.inkDark;
+    let cx = x + 24 + LEAN * 10;
+    drawText(ctx, first, cx, base, CAP, ownDeath ? dark : ownKill ? HUD_COLORS.self : HUD_COLORS.ink, { weight: 0.16 });
+    cx += w1 + 14;
+    if (e.cause === 'void' || e.cause === 'world') drawIcon(ctx, icon ?? 'hazard', cx, y + (h - 22) / 2, 22, ownDeath ? dark : HUD_COLORS.warn);
+    else drawWeapon(ctx, e.cause, cx, y + (h - iw * WEAPON_ICON_RATIO) / 2, iw, ownDeath ? dark : weaponTint(causeColor(e.cause)));
+    cx += iw + 14;
+    drawText(ctx, last, cx, base, CAP, ownDeath ? dark : single ? HUD_COLORS.inkDim : HUD_COLORS.ink, { weight: 0.16 });
   }
 }

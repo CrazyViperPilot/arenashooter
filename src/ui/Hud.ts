@@ -1,232 +1,171 @@
-// Wrist HUD (ARCHITECTURE §6.7): health/armor bars + numbers, ammo, frags/rank, timer. Canvas panel, redrawn only
-// when a displayed value changes and at most 10 Hz. Look-to-expand scales/brightens the mesh (no redraw).
+// Player HUD (ARCHITECTURE §6.7): owns the shared state (vitals, weapon, match) and its two presentations.
+// Desktop: three camera panels (vitals lower left, weapon lower right, match header top centre), sized from the screen height.
+// XR: one wrist panel on the off hand; ammunition is on the weapon (hud/gunPlate.ts). Panels redraw only on change.
 import { Vector3, type Object3D } from 'three';
-import { MAX_HEALTH } from '../config/constants';
-import { WEAPONS } from '../config/weapons';
 import { damp, smoothstep } from '../core/math';
-import type { WeaponId } from '../core/types';
 import type { World } from '../sim/World';
-import { Panel } from './Panel';
-import { PANEL_SIZES, UI_COLORS, font, formatClock, healthColor, hexCss } from './theme';
-import { drawBar } from './widgets';
+import { MatchPanel, MatchState } from './hud/header';
+import { createLayout, layoutDesktop, placeRect, type DesktopLayout } from './hud/layout';
+import { createHudStyle, type HudStyle } from './hud/tokens';
+import { VitalsPanel, VitalsState } from './hud/vitals';
+import { WeaponPanel, WeaponState } from './hud/weapon';
+import { WristPanel } from './hud/wrist';
 
-export const HUD_MAX_HZ = 10;
-/** Head forward · panel normal below which the HUD starts / finishes expanding. */
+/** Head forward · panel normal below which the wrist HUD starts / finishes expanding. */
 export const HUD_LOOK_START = -0.7;
 export const HUD_LOOK_FULL = -0.9;
 export const HUD_EXPAND_SCALE = 1.4;
-export const HUD_DESKTOP_SCALE = 1.9;
-const DIM_OPACITY = 0.7;
-
-export interface HudSnapshot {
-  alive: boolean;
-  health: number; // rounded
-  armor: number; // rounded
-  weapon: WeaponId;
-  mag: number;
-  reserve: number;
-  magSize: number; // 0 = no magazine
-  reloading: boolean;
-  frags: number;
-  rank: number; // 1-based, 0 = unknown
-  players: number;
-  fragLimit: number;
-  clock: number; // whole seconds (remaining with a time limit, else elapsed)
-  countdown: boolean;
-}
-
-export function createHudSnapshot(): HudSnapshot {
-  return { alive: false, health: 0, armor: 0, weapon: 'pulse', mag: 0, reserve: 0, magSize: 0, reloading: false, frags: 0, rank: 0, players: 0, fragLimit: 0, clock: 0, countdown: false };
-}
-
-export function hudSnapshotEqual(a: HudSnapshot, b: HudSnapshot): boolean {
-  return a.alive === b.alive && a.health === b.health && a.armor === b.armor && a.weapon === b.weapon && a.mag === b.mag
-    && a.reserve === b.reserve && a.magSize === b.magSize && a.reloading === b.reloading && a.frags === b.frags
-    && a.rank === b.rank && a.players === b.players && a.fragLimit === b.fragLimit && a.clock === b.clock && a.countdown === b.countdown;
-}
-
-export function copyHudSnapshot(from: HudSnapshot, to: HudSnapshot): void {
-  to.alive = from.alive; to.health = from.health; to.armor = from.armor; to.weapon = from.weapon; to.mag = from.mag;
-  to.reserve = from.reserve; to.magSize = from.magSize; to.reloading = from.reloading; to.frags = from.frags;
-  to.rank = from.rank; to.players = from.players; to.fragLimit = from.fragLimit; to.clock = from.clock; to.countdown = from.countdown;
-}
-
-interface RankActor { id: number; kind: string; frags: number; deaths: number }
-
-/** 1-based rank by the same ordering as `standings` (frags desc, deaths asc, id asc); dummies excluded. No allocation. */
-export function computeRank(actors: readonly RankActor[], id: number, out: { rank: number; players: number }): void {
-  let rank = 1;
-  let players = 0;
-  let me: RankActor | undefined;
-  for (let i = 0; i < actors.length; i++) {
-    const a = actors[i]!;
-    if (a.kind === 'dummy') continue;
-    players++;
-    if (a.id === id) me = a;
-  }
-  if (me === undefined) {
-    out.rank = 0;
-    out.players = players;
-    return;
-  }
-  for (let i = 0; i < actors.length; i++) {
-    const a = actors[i]!;
-    if (a.kind === 'dummy' || a.id === id) continue;
-    if (a.frags > me.frags || (a.frags === me.frags && (a.deaths < me.deaths || (a.deaths === me.deaths && a.id < id)))) rank++;
-  }
-  out.rank = rank;
-  out.players = players;
-}
+const DIM_OPACITY = 0.8;
+const HUD_ORDER = 20;
 
 /** 0..1 expansion from head-forward · panel-normal (smooth, with hysteresis-free smoothstep band). */
 export function lookExpansion(dot: number): number {
   return smoothstep(HUD_LOOK_START, HUD_LOOK_FULL, dot);
 }
 
-/** Fill `out` from the world. Allocation-free. */
-export function readHudSnapshot(world: World, ownerId: number, out: HudSnapshot, scratch: { rank: number; players: number }): void {
-  const a = world.actors[ownerId];
-  if (a === undefined) return;
-  const slot = a.weapons[a.weapon];
-  out.alive = a.alive;
-  out.health = a.alive ? Math.max(0, Math.round(a.health)) : 0;
-  out.armor = a.alive ? Math.max(0, Math.round(a.armor)) : 0;
-  out.weapon = a.weapon;
-  out.mag = slot.mag;
-  out.reserve = slot.reserve;
-  out.magSize = WEAPONS[a.weapon].magSize;
-  out.reloading = a.weaponPhase === 'reloading';
-  out.frags = a.frags;
-  computeRank(world.actors, ownerId, scratch);
-  out.rank = scratch.rank;
-  out.players = scratch.players;
-  out.fragLimit = world.config.fragLimit;
-  const m = world.match;
-  out.countdown = m.phase === 'countdown';
-  const limit = world.config.timeLimitMin * 60;
-  out.clock = limit > 0 ? Math.max(0, Math.ceil(limit - m.playTime)) : Math.floor(m.playTime);
+/** Canvas px per design px (1080 lines): sharp on common screens without oversized uploads. */
+export function hudResolution(screenHeightPx: number): number {
+  return screenHeightPx > 1500 ? 2 : 1.5;
 }
 
-export class Hud extends Panel {
-  private readonly snap = createHudSnapshot();
-  private readonly shown = createHudSnapshot();
-  private readonly scratch = { rank: 0, players: 0 };
+export class Hud {
+  readonly vitals = new VitalsState();
+  readonly weapon = new WeaponState();
+  readonly match = new MatchState();
+  readonly layout: DesktopLayout = createLayout();
+  private readonly vitalsPanel: VitalsPanel;
+  private readonly weaponPanel: WeaponPanel;
+  private readonly matchPanel: MatchPanel;
+  private readonly wrist: WristPanel;
   private readonly normal = new Vector3();
-  private readonly headFwd = new Vector3();
   private expand = 0;
-  private baseScale = 1;
-  private desktop = false;
-  private first = true;
+  private scale = 1;
+  private desktop = true;
+  private player = true;
+  private visible = true;
+  private fov = 0;
+  private aspect = 0;
 
-  constructor() {
-    super({ widthPx: PANEL_SIZES.hud.w, heightPx: PANEL_SIZES.hud.h, widthM: PANEL_SIZES.hud.widthM, maxHz: HUD_MAX_HZ });
-    this.mesh.name = 'hud';
-    this.mesh.renderOrder = 20;
-    this.material.opacity = DIM_OPACITY;
+  constructor(readonly style: HudStyle = createHudStyle(), ss = 1.5) {
+    this.vitalsPanel = new VitalsPanel(this.vitals, style, ss);
+    this.weaponPanel = new WeaponPanel(this.weapon, style, ss);
+    this.matchPanel = new MatchPanel(this.match, style, ss);
+    this.wrist = new WristPanel(this.vitals, this.match, style);
+    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel]) {
+      p.mesh.renderOrder = HUD_ORDER;
+      // 1 m in front of the eye, which can be 0.3 m from a wall: ignoring depth is safe on a mono screen.
+      p.setDepthTest(false);
+    }
+    this.wrist.mesh.renderOrder = HUD_ORDER;
+    this.wrist.setOpacity(DIM_OPACITY);
   }
 
-  /** XR: attach to the off-hand grip (grip space: +Y out of the back of the hand, +Z toward the wrist). */
+  /** XR: the wrist panel goes to the off-hand grip (grip space: +Y out of the back of the hand, +Z toward the wrist). */
   attachToGrip(grip: Object3D): void {
-    this.mesh.removeFromParent();
+    this.detach();
     this.desktop = false;
-    this.baseScale = 1;
-    this.mesh.position.set(0, 0.045, 0.07);
-    this.mesh.rotation.set(-Math.PI / 2 + 0.35, 0, 0);
-    this.material.depthTest = true; // world-space wrist panel: occluded normally (stereo-correct)
-    grip.add(this.mesh);
+    const m = this.wrist.mesh;
+    m.position.set(0, 0.045, 0.07);
+    m.rotation.set(-Math.PI / 2 + 0.35, 0, 0);
+    grip.add(m); // depth-tested world-space panel: occluded normally, stereo-correct
+    this.expand = 0;
+    this.applyLook();
+    this.invalidate();
   }
 
-  /** Desktop: bottom-left of the view, always fully expanded. */
   attachToCamera(camera: Object3D): void {
-    this.mesh.removeFromParent();
+    this.detach();
     this.desktop = true;
-    this.baseScale = HUD_DESKTOP_SCALE;
-    this.mesh.position.set(-0.51, -0.28, -0.5);
-    this.mesh.rotation.set(0, 0, 0);
-    this.expand = 1;
-    // Head-locked 0.5 m in front of the eye: the eye can be 0.3 m from a wall (hull half width), so without this the
-    // wall would cut through the HUD. Desktop only (mono), so ignoring depth is safe.
-    this.material.depthTest = false;
-    camera.add(this.mesh);
-    this.applyLook();
+    camera.add(this.vitalsPanel.mesh, this.weaponPanel.mesh, this.matchPanel.mesh);
+    this.fov = 0; // place again
+    this.invalidate();
+  }
+
+  private detach(): void {
+    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel, this.wrist]) p.mesh.removeFromParent();
   }
 
   setVisible(v: boolean): void {
-    this.mesh.visible = v;
+    this.visible = v;
+    this.applyVisibility();
+  }
+
+  private applyVisibility(): void {
+    const own = this.visible && this.player;
+    this.vitalsPanel.mesh.visible = own;
+    this.weaponPanel.mesh.visible = own;
+    this.wrist.mesh.visible = own;
+    this.matchPanel.mesh.visible = this.visible; // spectators keep the standing: leader against runner-up
+  }
+
+  /** `Settings.hudScale`; the style object is changed by the caller. Redraws everything once. */
+  applyStyle(hudScale: number): void {
+    this.scale = hudScale;
+    this.fov = 0;
+    this.applyLook();
+    this.invalidate();
+  }
+
+  private invalidate(): void {
+    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel, this.wrist]) p.markDirty();
+  }
+
+  /** Desktop: positions for the current field of view and aspect. Returns true when the layout changed. */
+  placeDesktop(fovDeg: number, aspect: number): boolean {
+    if (fovDeg === this.fov && aspect === this.aspect) return false;
+    this.fov = fovDeg;
+    this.aspect = aspect;
+    const l = this.layout;
+    layoutDesktop(aspect, this.scale, l);
+    placeRect(this.vitalsPanel.mesh, 'vitals', l, fovDeg);
+    placeRect(this.weaponPanel.mesh, 'weapon', l, fovDeg);
+    placeRect(this.matchPanel.mesh, 'match', l, fovDeg);
+    return true;
   }
 
   /**
-   * Once per render frame. `headWorldForward` is the unit head forward vector in world space (XR only; pass null
-   * on desktop). Reads the world, flags a redraw only when a displayed value changed, runs the 10 Hz gate.
+   * Once per render frame. `ownerId` is the local actor (-1 for spectators); `headWorldForward` the unit head forward vector in
+   * world space (XR only; null on desktop). Reads the world, flags redraws only for changed values, runs the redraw gates.
    */
   sync(dt: number, world: World, ownerId: number, headWorldForward: Vector3 | null): void {
-    readHudSnapshot(world, ownerId, this.snap, this.scratch);
-    if (this.first || !hudSnapshotEqual(this.snap, this.shown)) {
-      this.first = false;
-      copyHudSnapshot(this.snap, this.shown);
-      this.markDirty();
+    const a = ownerId >= 0 ? world.actors[ownerId] : undefined;
+    if ((a !== undefined) !== this.player) {
+      this.player = a !== undefined;
+      this.applyVisibility();
     }
-    if (!this.desktop && headWorldForward !== null && this.mesh.visible) {
-      this.mesh.getWorldDirection(this.normal);
-      this.headFwd.copy(headWorldForward);
-      const target = lookExpansion(this.headFwd.dot(this.normal));
-      this.expand = damp(this.expand, target, 14, dt);
+    const reduced = this.style.reducedMotion;
+    let vitals = this.vitals.tick(dt, reduced), weapon = this.weapon.tick(dt);
+    if (a !== undefined) {
+      vitals = this.vitals.sync(a, world.time) || vitals;
+      weapon = this.weapon.sync(a) || weapon;
     }
-    this.applyLook();
-    super.update(dt);
+    const match = this.match.sync(world, ownerId);
+    if (this.desktop) {
+      if (vitals) this.vitalsPanel.markDirty();
+      if (weapon) this.weaponPanel.markDirty();
+      if (match) this.matchPanel.markDirty();
+      if (this.vitalsPanel.mesh.visible) this.vitalsPanel.update(dt);
+      if (this.weaponPanel.mesh.visible) this.weaponPanel.update(dt);
+      if (this.matchPanel.mesh.visible) this.matchPanel.update(dt);
+      return;
+    }
+    if (vitals || match) this.wrist.markDirty();
+    if (!this.wrist.mesh.visible) return;
+    if (headWorldForward !== null) {
+      this.wrist.mesh.getWorldDirection(this.normal);
+      this.expand = damp(this.expand, lookExpansion(headWorldForward.dot(this.normal)), 14, dt);
+      this.applyLook();
+    }
+    this.wrist.update(dt);
   }
 
   private applyLook(): void {
-    const e = this.expand;
-    const s = this.baseScale * (this.desktop ? 1 : 1 + (HUD_EXPAND_SCALE - 1) * e);
-    this.mesh.scale.set(s, s, s);
-    this.material.opacity = this.desktop ? 0.9 : DIM_OPACITY + (1 - DIM_OPACITY) * e;
+    const s = this.scale * (1 + (HUD_EXPAND_SCALE - 1) * this.expand);
+    this.wrist.mesh.scale.set(s, s, s);
+    this.wrist.setOpacity(DIM_OPACITY + (1 - DIM_OPACITY) * this.expand);
   }
 
-  protected draw(ctx: CanvasRenderingContext2D): void {
-    const s = this.shown;
-    const W = this.widthPx;
-    const H = this.heightPx;
-    ctx.fillStyle = UI_COLORS.bg;
-    ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = UI_COLORS.accentDim;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(2, 2, W - 4, H - 4);
-    ctx.textBaseline = 'middle';
-
-    // Left column: health + armor
-    ctx.textAlign = 'left';
-    ctx.fillStyle = healthColor(s.health);
-    ctx.font = font(84, true, true);
-    ctx.fillText(String(s.health), 20, 50);
-    drawBar(ctx, 20, 96, 220, 16, s.health / MAX_HEALTH, healthColor(s.health));
-    ctx.fillStyle = UI_COLORS.armor;
-    ctx.font = font(52, true, true);
-    ctx.fillText(String(s.armor), 20, 142);
-    drawBar(ctx, 20, 174, 220, 12, s.armor / MAX_HEALTH, UI_COLORS.armor);
-
-    // Right column: weapon + ammo
-    const wd = WEAPONS[s.weapon];
-    ctx.textAlign = 'right';
-    ctx.fillStyle = hexCss(wd.color);
-    ctx.font = font(34);
-    ctx.fillText(wd.shortName, W - 20, 30);
-    const empty = s.magSize > 0 ? s.mag === 0 && s.reserve === 0 : s.reserve === 0;
-    ctx.fillStyle = empty ? UI_COLORS.danger : UI_COLORS.ammo;
-    ctx.font = font(88, true, true);
-    ctx.fillText(s.magSize > 0 ? String(s.mag) : String(s.reserve), W - 20, 100);
-    ctx.font = font(40, true, true);
-    ctx.fillStyle = UI_COLORS.textDim;
-    ctx.fillText(s.reloading ? 'RELOAD' : s.magSize > 0 ? `/ ${s.reserve}` : 'AMMO', W - 20, 160);
-
-    // Bottom strip: frags / rank / clock
-    ctx.fillStyle = UI_COLORS.text;
-    ctx.font = font(36, true, true);
-    ctx.textAlign = 'left';
-    const frags = s.fragLimit > 0 ? `${s.frags}/${s.fragLimit}` : String(s.frags);
-    ctx.fillText(`F ${frags}`, 20, 226);
-    ctx.textAlign = 'right';
-    const rank = s.rank > 0 && s.players > 1 ? `#${s.rank}/${s.players}  ` : '';
-    ctx.fillText(`${rank}${s.countdown ? '--:--' : formatClock(s.clock)}`, W - 20, 226);
+  dispose(): void {
+    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel, this.wrist]) p.dispose();
   }
 }

@@ -69,6 +69,11 @@ export abstract class Panel {
     this.dirty = true;
   }
 
+  /** Head-locked desktop panels ignore the scene depth; world-space panels keep it. */
+  setDepthTest(on: boolean): void {
+    this.material.depthTest = on;
+  }
+
   /** Redraw via draw() if dirty and allowed by maxHz. Returns true when it redrew. */
   update(dt: number): boolean {
     if (!this.gate.tick(dt, this.dirty)) return false;

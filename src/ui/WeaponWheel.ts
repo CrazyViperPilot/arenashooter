@@ -1,11 +1,21 @@
-// Radial weapon wheel (ARCHITECTURE §6.7): 5 sectors per WEAPON_ORDER, highlight from the dominant stick via
+// Radial weapon wheel (ARCHITECTURE §6.7): five separate tiles around an open centre, one per WEAPON_ORDER sector, highlight from the dominant stick via
 // wheelSectorFromStick, selection is confirmed by XRInput on stick release (InputActions.selectWeapon).
 import { Vector3, type Object3D } from 'three';
 import { WEAPONS } from '../config/weapons';
 import { WEAPON_ORDER, type WeaponId } from '../core/types';
 import { wheelSectorFromStick } from '../input/wheel';
+import { drawIcon, drawWeapon, WEAPON_ICON_RATIO } from './hud/icons';
+import { ammoState } from './hud/model';
+import { blade, bladePath, segmentBar } from './hud/shapes';
+import { createHudStyle, HUD_COLORS, LEAN, rgba, weaponTint, type HudStyle } from './hud/tokens';
+import { drawText } from './hud/type';
 import { Panel } from './Panel';
-import { PANEL_SIZES, UI_COLORS, font, hexCss } from './theme';
+
+export const WHEEL_SIZE = { w: 512, h: 460, widthM: 0.21 } as const;
+/** Tile size and ring radii in canvas px: neighbouring tiles never touch, the centre stays free. */
+const TILE = { w: 146, h: 96, rx: 168, ry: 162 } as const;
+/** XR: distance from the hand towards the head; close to the hand, so the wheel stays below the line of sight. */
+const HAND_OFFSET = 0.12;
 
 export const WHEEL_MAX_HZ = 30;
 const WHEEL_COUNT = WEAPON_ORDER.length;
@@ -30,6 +40,7 @@ export class WeaponWheel extends Panel {
   private current: WeaponId = 'pulse';
   private readonly owned: boolean[] = [false, false, false, false, false];
   private readonly ammo: number[] = [0, 0, 0, 0, 0];
+  private readonly low: boolean[] = [false, false, false, false, false];
   private shownSector = -2;
   private shownCurrent: WeaponId | null = null;
   private readonly shownOwned: boolean[] = [false, false, false, false, false];
@@ -38,8 +49,8 @@ export class WeaponWheel extends Panel {
   private baseScale = 1;
   private readonly dir = new Vector3();
 
-  constructor() {
-    super({ widthPx: PANEL_SIZES.wheel.w, heightPx: PANEL_SIZES.wheel.h, widthM: PANEL_SIZES.wheel.widthM, maxHz: WHEEL_MAX_HZ });
+  constructor(private readonly style: HudStyle = createHudStyle()) {
+    super({ widthPx: WHEEL_SIZE.w, heightPx: WHEEL_SIZE.h, widthM: WHEEL_SIZE.widthM, maxHz: WHEEL_MAX_HZ });
     this.mesh.name = 'weaponWheel';
     this.mesh.renderOrder = 30;
     this.mesh.visible = false;
@@ -77,7 +88,7 @@ export class WeaponWheel extends Panel {
   /**
    * Once per render frame. `held` = InputActions.wheelHeld; stick x right / y up = InputActions.wheelStick.
    * XR: pass the dominant controller world position as `anchor` and the head world position as `head`: the wheel
-   * floats 0.2 m from the hand toward the head and faces it. Desktop (attachToCamera): pass null for both.
+   * floats HAND_OFFSET from the hand toward the head and faces it. Desktop (attachToCamera): pass null for both.
    */
   sync(dt: number, held: boolean, stickX: number, stickY: number, actor: WheelActor | undefined, anchor: Vector3 | null, head: Vector3 | null): void {
     if (held !== this.held) {
@@ -92,6 +103,7 @@ export class WeaponWheel extends Panel {
         const slot = actor.weapons[WEAPON_ORDER[i]!];
         this.owned[i] = slot.owned;
         this.ammo[i] = wheelAmmo(slot);
+        this.low[i] = ammoState(WEAPON_ORDER[i]!, slot.mag, slot.reserve) === 'low';
       }
     }
     this.sector = wheelSectorFromStick(stickX, stickY, WHEEL_COUNT);
@@ -99,7 +111,7 @@ export class WeaponWheel extends Panel {
     if (anchor !== null && head !== null) {
       this.dir.copy(head).sub(anchor);
       const len = this.dir.length();
-      if (len > 1e-4) this.dir.multiplyScalar(0.2 / len);
+      if (len > 1e-4) this.dir.multiplyScalar(HAND_OFFSET / len);
       this.mesh.position.copy(anchor).add(this.dir);
       this.mesh.position.y += 0.03;
       this.mesh.lookAt(head);
@@ -122,49 +134,54 @@ export class WeaponWheel extends Panel {
       this.shownOwned[i] = this.owned[i]!;
       this.shownAmmo[i] = this.ammo[i]!;
     }
-    const cx = this.widthPx / 2;
-    const cy = this.heightPx / 2;
-    const R = 246;
-    const r = 66;
-    const step = (Math.PI * 2) / WHEEL_COUNT;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    const cx = WHEEL_SIZE.w / 2, cy = WHEEL_SIZE.h / 2 + 18;
     for (let i = 0; i < WHEEL_COUNT; i++) {
-      const id = WEAPON_ORDER[i]!;
-      const def = WEAPONS[id];
-      const owned = this.owned[i]!;
-      const hot = i === this.sector;
-      const isCurrent = id === this.current;
-      const c = -Math.PI / 2 + i * step;
-      const a0 = c - step / 2 + 0.03;
-      const a1 = c + step / 2 - 0.03;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R, a0, a1);
-      ctx.arc(cx, cy, r, a1, a0, true);
-      ctx.closePath();
-      ctx.fillStyle = hot ? (owned ? hexCss(def.color) : UI_COLORS.hover) : owned ? 'rgba(12,20,34,0.88)' : 'rgba(12,20,34,0.55)';
-      ctx.fill();
-      ctx.lineWidth = isCurrent ? 8 : 3;
-      ctx.strokeStyle = isCurrent ? UI_COLORS.text : owned ? hexCss(def.color) : UI_COLORS.disabled;
-      ctx.stroke();
-      const lr = (R + r) / 2 + 6;
-      const lx = cx + Math.cos(c) * lr;
-      const ly = cy + Math.sin(c) * lr;
-      const ammo = this.ammo[i]!;
-      ctx.fillStyle = hot && owned ? UI_COLORS.bgSolid : owned ? UI_COLORS.text : UI_COLORS.disabled;
-      ctx.font = font(34);
-      ctx.fillText(def.shortName, lx, ly - 18);
-      ctx.font = font(48, true, true);
-      ctx.fillStyle = !owned ? UI_COLORS.disabled : ammo === 0 ? UI_COLORS.danger : hot ? UI_COLORS.bgSolid : UI_COLORS.ammo;
-      ctx.fillText(owned ? String(ammo) : '-', lx, ly + 26);
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / WHEEL_COUNT;
+      this.drawTile(ctx, i, cx + Math.cos(a) * TILE.rx, cy + Math.sin(a) * TILE.ry);
     }
-    // hub
-    ctx.beginPath();
-    ctx.arc(cx, cy, r - 10, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(8,12,20,0.9)';
+    if (this.sector >= 0) { // pointer from the open centre towards the selected tile
+      const a = (this.sector * Math.PI * 2) / WHEEL_COUNT;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(a);
+      drawIcon(ctx, 'up', -15, -62, 30, HUD_COLORS.ink, 4);
+      ctx.restore();
+    }
+  }
+
+  /** One weapon. Selected: larger and filled; in the hand: white foot line; empty: struck through; missing: outline only. */
+  private drawTile(ctx: CanvasRenderingContext2D, i: number, cx: number, cy: number): void {
+    const id = WEAPON_ORDER[i]!, def = WEAPONS[id], tint = weaponTint(def.color);
+    const owned = this.owned[i]!, ammo = this.ammo[i]!, hot = i === this.sector, k = hot ? 1.1 : 1;
+    const w = TILE.w * k, h = TILE.h * k, x = cx - (w + LEAN * h) / 2, y = cy - h / 2;
+    if (!owned) {
+      bladePath(ctx, x, y, w, h, { notch: 14 });
+      ctx.fillStyle = rgba(HUD_COLORS.plate, 0.45);
+      ctx.fill();
+      blade(ctx, x, y + h - 4, w, 4, hot ? HUD_COLORS.ink : HUD_COLORS.track);
+      drawWeapon(ctx, id, cx - 40, cy - 40 * WEAPON_ICON_RATIO, 80, HUD_COLORS.track);
+      return;
+    }
+    bladePath(ctx, x, y, w, h, { notch: 14 });
+    ctx.fillStyle = hot ? tint : rgba(HUD_COLORS.plate, Math.max(0.82, this.style.plateAlpha));
     ctx.fill();
-    ctx.fillStyle = UI_COLORS.textDim;
-    ctx.font = font(30);
-    ctx.fillText(String(WEAPONS[this.current].slot), cx, cy);
+    const iw = 92 * k, ink = hot ? HUD_COLORS.inkDark : ammo === 0 ? HUD_COLORS.inkDim : tint;
+    drawWeapon(ctx, id, cx - iw / 2 + 5, y + 10 * k, iw, ink);
+    const low = this.low[i]!, base = y + h - 14 * k;
+    const numColor = hot ? HUD_COLORS.inkDark : ammo === 0 ? HUD_COLORS.danger : low ? HUD_COLORS.warn : HUD_COLORS.ink;
+    const tw = drawText(ctx, String(ammo), x + 18 * k, base, 24 * k, numColor, { lean: LEAN, weight: 0.18 });
+    if (ammo > 0) {
+      const bx = x + 18 * k + Math.max(tw, 46 * k) + 12;
+      segmentBar(ctx, bx, base - 10 * k, x + w - 12 - bx, 10 * k, 5, ammo, def.maxAmmo, numColor, { gap: 3, offColor: hot ? rgba(HUD_COLORS.inkDark, 0.4) : undefined });
+      if (low) drawIcon(ctx, 'down', x + w - 26 * k, base - 28 * k, 13 * k, numColor);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(x + 14, y + h * 0.6);
+      ctx.lineTo(x + w + LEAN * h - 18, y + 12);
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = hot ? HUD_COLORS.inkDark : HUD_COLORS.danger;
+      ctx.stroke();
+    }
+    if (id === this.current) blade(ctx, x - 2, y + h + 5, w, 7, HUD_COLORS.ink);
   }
 }

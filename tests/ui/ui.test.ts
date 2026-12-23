@@ -3,7 +3,9 @@ import { Vector3 } from 'three';
 import { WEAPON_ORDER } from '../../src/core/types';
 import { RedrawGate } from '../../src/ui/Panel';
 import { hitWidget, sliderValueAt, uvToPx, fraction, stepperHalves } from '../../src/ui/widgets';
-import { computeRank, copyHudSnapshot, createHudSnapshot, hudSnapshotEqual, lookExpansion } from '../../src/ui/Hud';
+import { lookExpansion } from '../../src/ui/Hud';
+import { createStanding, readStanding } from '../../src/ui/hud/model';
+import { VitalsState } from '../../src/ui/hud/vitals';
 import { indicatorAlpha, indicatorSegment } from '../../src/ui/HitIndicators';
 import { wheelWeaponAt, wheelAmmo } from '../../src/ui/WeaponWheel';
 import { markerStrength } from '../../src/render/Reticle';
@@ -56,28 +58,30 @@ describe('widgets', () => {
 });
 
 describe('hud logic', () => {
-  it('snapshot change detection', () => {
-    const a = createHudSnapshot();
-    const b = createHudSnapshot();
-    expect(hudSnapshotEqual(a, b)).toBe(true);
-    b.health = 99;
-    expect(hudSnapshotEqual(a, b)).toBe(false);
-    copyHudSnapshot(b, a);
-    expect(hudSnapshotEqual(a, b)).toBe(true);
+  it('change detection: a redraw only when a displayed value changed', () => {
+    const v = new VitalsState();
+    const a = { alive: true, health: 100, armor: 0, respawnAt: 0, deathTime: 0 };
+    expect(v.sync(a, 0)).toBe(true); // first picture
+    expect(v.sync(a, 1)).toBe(false);
+    a.health = 99.6; // still shown as 100
+    expect(v.sync(a, 2)).toBe(false);
+    a.health = 99;
+    expect(v.sync(a, 3)).toBe(true);
+    expect(v.sync(a, 4)).toBe(false);
   });
   it('rank ignores dummies and uses standings ordering', () => {
     const actors = [
-      { id: 0, kind: 'player', frags: 3, deaths: 1 },
-      { id: 1, kind: 'bot', frags: 5, deaths: 0 },
-      { id: 2, kind: 'bot', frags: 3, deaths: 0 },
-      { id: 3, kind: 'dummy', frags: 99, deaths: 0 },
+      { id: 0, name: 'a', color: 0, kind: 'player', frags: 3, deaths: 1 },
+      { id: 1, name: 'b', color: 0, kind: 'bot', frags: 5, deaths: 0 },
+      { id: 2, name: 'c', color: 0, kind: 'bot', frags: 3, deaths: 0 },
+      { id: 3, name: 'd', color: 0, kind: 'dummy', frags: 99, deaths: 0 },
     ];
-    const out = { rank: 0, players: 0 };
-    computeRank(actors, 0, out);
-    expect(out).toEqual({ rank: 3, players: 3 });
-    computeRank(actors, 1, out);
+    const out = createStanding();
+    readStanding(actors, 0, out);
+    expect(out).toMatchObject({ rank: 3, players: 3 });
+    readStanding(actors, 1, out);
     expect(out.rank).toBe(1);
-    computeRank(actors, 42, out);
+    readStanding(actors, 42, out);
     expect(out.rank).toBe(0);
   });
   it('look expansion is 0 away, 1 when looking at the panel', () => {

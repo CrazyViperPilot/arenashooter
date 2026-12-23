@@ -18,9 +18,11 @@ import type { EventBus } from '../../core/events';
 import { clamp, damp } from '../../core/math';
 import type { WeaponId } from '../../core/types';
 import { WEAPON_ORDER } from '../../core/types';
-import type { WeaponPhase } from '../../sim/Actor';
+import type { Actor, WeaponPhase } from '../../sim/Actor';
 import type { GameEvent } from '../../sim/events';
 import type { World } from '../../sim/World';
+import { copyGunPlate, createGunPlateState, drawGunPlate, GUN_PLATE, gunPlateEqual } from '../../ui/hud/gunPlate';
+import { actionStep, isCritical } from '../../ui/hud/model';
 import { buildViewmodel, WEAPON_DISPLAY, WEAPON_MUZZLE, type ViewmodelModel } from './weaponModels';
 
 // XR: the model's barrel runs exactly along the controller target ray (so tracers/aim agree): rotation is only the
@@ -57,14 +59,12 @@ export class Viewmodel {
   private desktop = true;
   private readonly unsub: () => void;
   private fireTime = 1e9; // seconds since the player's last shot (pump / charge animation)
-  // ammo plate (CanvasTexture 128x64, redrawn only when the shown numbers change)
+  // ammo plate (CanvasTexture, redrawn only when the shown state changes; drawing: ui/hud/gunPlate.ts)
   private readonly display: Mesh | null = null;
   private readonly displayCtx: CanvasRenderingContext2D | null = null;
   private readonly displayTex: CanvasTexture | null = null;
-  private dispMag = -2;
-  private dispReserve = -2;
-  private dispReload = false;
-  private dispWeapon: WeaponId | null = null;
+  private readonly plate = createGunPlateState();
+  private readonly plateShown = createGunPlateState();
 
   constructor(bus: EventBus<GameEvent>) {
     this.root.name = 'viewmodel';
@@ -83,8 +83,8 @@ export class Viewmodel {
     });
     if (typeof document !== 'undefined') {
       const canvas = document.createElement('canvas');
-      canvas.width = 128;
-      canvas.height = 64;
+      canvas.width = GUN_PLATE.w;
+      canvas.height = GUN_PLATE.h;
       const ctx = canvas.getContext('2d');
       if (ctx) {
         this.displayCtx = ctx;
@@ -126,6 +126,11 @@ export class Viewmodel {
     this.root.visible = v && this.alive;
   }
 
+  /** The ammo plate steps aside while the weapon wheel, which shows all ammunition, floats at the same place. */
+  setDisplayVisible(v: boolean): void {
+    if (this.display !== null) this.display.visible = v;
+  }
+
   private applyOffset(): void {
     const o = this.desktop ? DESKTOP_OFFSET : XR_OFFSET;
     this.root.position.set(o[0], o[1] + this.muzzleDrop(), o[2]);
@@ -145,41 +150,20 @@ export class Viewmodel {
     this.display.rotation.x = d.rx;
   }
 
-  /** Redraw the ammo plate if (and only if) the numbers / weapon / reload state changed. */
-  private syncDisplay(mag: number, reserve: number, reloading: boolean): void {
-    const ctx = this.displayCtx;
-    if (!ctx || !this.displayTex) return;
-    if (mag === this.dispMag && reserve === this.dispReserve && reloading === this.dispReload && this.dispWeapon === this.shown) return;
-    this.dispMag = mag;
-    this.dispReserve = reserve;
-    this.dispReload = reloading;
-    this.dispWeapon = this.shown;
-    const def = WEAPONS[this.shown];
-    const col = '#' + def.color.toString(16).padStart(6, '0');
-    ctx.clearRect(0, 0, 128, 64);
-    ctx.fillStyle = 'rgba(8,12,18,0.78)';
-    ctx.fillRect(0, 0, 128, 64);
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(1.5, 1.5, 125, 61);
-    ctx.fillStyle = col;
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'center';
-    if (reloading) {
-      ctx.font = 'bold 26px sans-serif';
-      ctx.fillText('RELOAD', 64, 32);
-    } else if (def.magSize > 0) {
-      ctx.font = 'bold 40px sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(String(mag), 10, 34);
-      ctx.font = 'bold 22px sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText('/' + reserve, 120, 42);
-    } else {
-      ctx.font = 'bold 44px sans-serif';
-      ctx.fillStyle = reserve > 0 ? col : '#ff5050';
-      ctx.fillText(String(reserve), 64, 34);
-    }
+  /** Redraw the ammo plate if (and only if) something it shows changed. */
+  private syncDisplay(a: Actor): void {
+    if (this.displayCtx === null || this.displayTex === null) return;
+    const p = this.plate, slot = a.weapons[this.shown];
+    p.weapon = this.shown;
+    p.mag = slot.mag;
+    p.reserve = slot.reserve;
+    p.reloading = a.weaponPhase === 'reloading' && a.weapon === this.shown;
+    p.step = p.reloading ? actionStep(a.weaponPhase, a.weaponTimer, a.weapon, GUN_PLATE.steps) : -1;
+    p.compact = this.desktop;
+    p.critical = !this.desktop && isCritical(a.health);
+    if (gunPlateEqual(p, this.plateShown)) return;
+    copyGunPlate(p, this.plateShown);
+    drawGunPlate(this.displayCtx, p);
     this.displayTex.needsUpdate = true;
   }
 
@@ -200,8 +184,7 @@ export class Viewmodel {
     }
     if (a.weaponPhase !== 'lowering' && a.weapon !== this.shown) this.show(a.weapon);
     this.root.visible = this.visibleWanted && this.alive;
-    const slot = a.weapons[this.shown];
-    this.syncDisplay(slot.mag, slot.reserve, a.weaponPhase === 'reloading');
+    this.syncDisplay(a);
   }
 
   private show(id: WeaponId): void {

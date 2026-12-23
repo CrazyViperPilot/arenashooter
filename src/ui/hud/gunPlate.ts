@@ -1,6 +1,8 @@
 // Ammunition plate on the weapon (canvas drawing; the mesh belongs to render/viewmodels/Viewmodel.ts).
 // VR: the only ammo display, with large digits. Desktop: the numbers are in the corner panel, so the plate only carries the
 // magazine gauge and the state symbol and repeats no digits.
+import type { Language } from '../../config/language';
+import { getLanguage, t } from '../../i18n/i18n';
 import { WEAPONS } from '../../config/weapons';
 import type { WeaponId } from '../../core/types';
 import { drawIcon, drawWeapon } from './icons';
@@ -22,20 +24,22 @@ export interface GunPlateState {
   compact: boolean;
   /** VR: health is critical (the wrist panel is out of view while aiming). */
   critical: boolean;
+  /** Part of the state, so the words on the plate follow a change. */
+  language: Language;
 }
 
 export function createGunPlateState(): GunPlateState {
-  return { weapon: 'pulse', mag: -1, reserve: -1, reloading: false, step: -1, compact: false, critical: false };
+  return { weapon: 'pulse', mag: -1, reserve: -1, reloading: false, step: -1, compact: false, critical: false, language: getLanguage() };
 }
 
 export function gunPlateEqual(a: GunPlateState, b: GunPlateState): boolean {
   return a.weapon === b.weapon && a.mag === b.mag && a.reserve === b.reserve && a.reloading === b.reloading && a.step === b.step
-    && a.compact === b.compact && a.critical === b.critical;
+    && a.compact === b.compact && a.critical === b.critical && a.language === b.language;
 }
 
 export function copyGunPlate(from: GunPlateState, to: GunPlateState): void {
   to.weapon = from.weapon; to.mag = from.mag; to.reserve = from.reserve; to.reloading = from.reloading;
-  to.step = from.step; to.compact = from.compact; to.critical = from.critical;
+  to.step = from.step; to.compact = from.compact; to.critical = from.critical; to.language = from.language;
 }
 
 export function drawGunPlate(ctx: CanvasRenderingContext2D, s: GunPlateState): void {
@@ -82,13 +86,13 @@ export function drawGunPlate(ctx: CanvasRenderingContext2D, s: GunPlateState): v
   }
 
   if (empty) {
-    drawText(ctx, 'EMPTY', W / 2 + 4, 82, 42, HUD_COLORS.inkDark, { lean: LEAN, weight: 0.19, align: 'center' });
+    drawText(ctx, t('EMPTY'), W / 2 + 4, 82, 42, HUD_COLORS.inkDark, { lean: LEAN, weight: 0.19, align: 'center' });
     if (s.critical) criticalTab(ctx, W, HUD_COLORS.inkDark, HUD_COLORS.danger);
     return;
   }
   const ink = low ? HUD_COLORS.warn : HUD_COLORS.ink, base = 86;
   if (s.reloading) {
-    drawText(ctx, 'RELOAD', 26, base - 12, 40, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
+    drawText(ctx, t('RELOAD'), 26, base - 12, 40, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
   } else {
     drawText(ctx, String(loaded), 26, base, 66, ink, { lean: LEAN, weight: 0.18 });
     if (def.magSize > 0) drawText(ctx, String(s.reserve), W - 20, base, 34, s.reserve === 0 ? HUD_COLORS.warn : HUD_COLORS.inkDim, { lean: LEAN, align: 'right' });

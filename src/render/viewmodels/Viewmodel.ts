@@ -21,6 +21,7 @@ import { WEAPON_ORDER } from '../../core/types';
 import type { Actor, WeaponPhase } from '../../sim/Actor';
 import type { GameEvent } from '../../sim/events';
 import type { World } from '../../sim/World';
+import { getLanguage } from '../../i18n/i18n';
 import { copyGunPlate, createGunPlateState, drawGunPlate, GUN_PLATE, gunPlateEqual } from '../../ui/hud/gunPlate';
 import { actionStep, isCritical } from '../../ui/hud/model';
 import { buildViewmodel, WEAPON_DISPLAY, WEAPON_MUZZLE, type ViewmodelModel } from './weaponModels';
@@ -161,6 +162,7 @@ export class Viewmodel {
     p.step = p.reloading ? actionStep(a.weaponPhase, a.weaponTimer, a.weapon, GUN_PLATE.steps) : -1;
     p.compact = this.desktop;
     p.critical = !this.desktop && isCritical(a.health);
+    p.language = getLanguage();
     if (gunPlateEqual(p, this.plateShown)) return;
     copyGunPlate(p, this.plateShown);
     drawGunPlate(this.displayCtx, p);

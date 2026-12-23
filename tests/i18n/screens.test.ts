@@ -1,0 +1,257 @@
+// Every screen in every language, measured with the game's own typeface: a cut, too small, overflowing or overlapping text
+// fails here. Also the language switch itself: on every menu, and usable without reading a word.
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { BOT_ROSTER } from '../../src/config/botNames';
+import { LANGUAGES, type Language } from '../../src/config/language';
+import { DEFAULT_MATCH, type MatchConfig } from '../../src/config/match';
+import { DEFAULT_SETTINGS, type Settings } from '../../src/config/settings';
+import { DIFFICULTY_IDS, MOVE_SPEED_IDS, WEAPON_ORDER } from '../../src/core/types';
+import { setLanguage, t } from '../../src/i18n/i18n';
+import { MENU_MAPS } from '../../src/maps/registry';
+import { announcementFor, killMessage } from '../../src/ui/Announcements';
+import { createGunPlateState, drawGunPlate } from '../../src/ui/hud/gunPlate';
+import { HUD_SIZES } from '../../src/ui/hud/layout';
+import { fitText, textWidth } from '../../src/ui/hud/type';
+import { killPhrase } from '../../src/ui/KillFeed';
+import { LOAD_STEPS, LoadingScreen } from '../../src/ui/LoadingScreen';
+import { MainMenu, type MainMenuCallbacks } from '../../src/ui/MainMenu';
+import { limitsText, opponentsText } from '../../src/ui/MatchSetup';
+import { MENU, MIN_CAP, MIN_TARGET, type MenuScreen } from '../../src/ui/menu/kit';
+import { TIPS } from '../../src/ui/menu/tips';
+import type { Panel } from '../../src/ui/Panel';
+import { PAUSE_FRAME, PauseMenu } from '../../src/ui/PauseMenu';
+import { decisionText, ResultsScreen } from '../../src/ui/ResultsScreen';
+import { Scoreboard, SCORE_SIZE, standingLine } from '../../src/ui/Scoreboard';
+import { SETTINGS_TABS, SettingsMenu } from '../../src/ui/SettingsMenu';
+import { ctxStub, documentStub } from '../ui/canvasStub';
+
+interface Drawn { text: string; x0: number; x1: number; y: number; size: number }
+const drawn: Drawn[] = [];
+vi.mock('../../src/ui/hud/type', async (load) => {
+  const real = await load<typeof import('../../src/ui/hud/type')>();
+  return {
+    ...real,
+    drawText: (ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string, o: import('../../src/ui/hud/type').TypeOptions = {}): number => {
+      const w = real.textWidth(text, size, o.track, o.mixed);
+      const x0 = o.align === 'right' ? x - w : o.align === 'center' ? x - w / 2 : x;
+      drawn.push({ text, x0, x1: x0 + w, y, size });
+      return real.drawText(ctx, text, x, y, size, color, o);
+    },
+  };
+});
+
+beforeAll(() => vi.stubGlobal('document', documentStub));
+afterAll(() => vi.unstubAllGlobals());
+afterEach(() => setLanguage('en'));
+
+function texts(panel: Panel): Drawn[] {
+  drawn.length = 0;
+  panel.refresh();
+  panel.update(0);
+  return [...drawn];
+}
+
+function check(list: readonly Drawn[], what: string, box: { x: number; w: number }, minSize: number): void {
+  for (const a of list) {
+    expect(a.text.endsWith('..'), `${what}: "${a.text}" is cut`).toBe(false);
+    expect(a.text, what).not.toMatch(/[{}|]|undefined|NaN/);
+    expect(a.size, `${what}: "${a.text}"`).toBeGreaterThanOrEqual(minSize);
+    expect(a.x0, `${what}: "${a.text}"`).toBeGreaterThanOrEqual(box.x);
+    expect(a.x1, `${what}: "${a.text}"`).toBeLessThanOrEqual(box.x + box.w);
+  }
+  for (let i = 0; i < list.length; i++) for (let k = i + 1; k < list.length; k++) {
+    const a = list[i]!, b = list[k]!;
+    const apart = a.x1 <= b.x0 || b.x1 <= a.x0 || a.y <= b.y - b.size || b.y <= a.y - a.size;
+    expect(apart, `${what}: "${a.text}" runs into "${b.text}"`).toBe(true);
+  }
+}
+const readable = (panel: Panel, what: string, box: { x: number; w: number } = { x: 0, w: MENU.w }): void => {
+  const list = texts(panel);
+  expect(list.length, what).toBeGreaterThan(3);
+  check(list, what, box, MIN_CAP);
+};
+
+const cbs: MainMenuCallbacks = { onStart: () => {}, onSettings: () => {}, onOpen: () => {}, onClose: () => {}, onExit: () => {}, onSettingsChanged: () => {} };
+const WIDE: Partial<MatchConfig> = { botCount: 10, fragLimit: 30, timeLimitMin: 15 };
+/** Widest name of a bot. */
+const NAME = BOT_ROSTER.map((b) => b.name.toUpperCase()).reduce((a, b) => (textWidth(b, 20) > textWidth(a, 20) ? b : a));
+
+describe.each(LANGUAGES)('%s', (language: Language) => {
+  const inLanguage = (name: string, fn: () => void): void => it(name, () => { setLanguage(language); fn(); });
+
+  inLanguage('home, arenas and rules', () => {
+    for (const mapId of MENU_MAPS) for (const difficulty of DIFFICULTY_IDS) {
+      const menu = new MainMenu(cbs, { ...DEFAULT_MATCH, ...WIDE, difficulty, mapId }, DEFAULT_SETTINGS);
+      menu.setVr(difficulty === 'easy');
+      readable(menu, `home ${mapId}`);
+      readable(menu.arenas, `arenas ${mapId}`);
+      for (const moveSpeed of MOVE_SPEED_IDS) {
+        menu.config = { ...menu.config, moveSpeed, fragLimit: moveSpeed === 'fast' ? 0 : 30, timeLimitMin: moveSpeed === 'comfort' ? 0 : 15 };
+        menu.settings = { ...DEFAULT_SETTINGS, knockback: moveSpeed === 'fast' ? 'full' : moveSpeed === 'comfort' ? 'off' : 'reduced' };
+        readable(menu.rules, `rules ${mapId}`);
+      }
+    }
+  });
+
+  inLanguage('settings', () => {
+    const variants: Settings[] = [
+      { ...DEFAULT_SETTINGS },
+      { ...DEFAULT_SETTINGS, dominantHand: 'left', turnMode: 'smooth', moveDirection: 'head', quality: 'performance', knockback: 'full', reticle: 'off' },
+      { ...DEFAULT_SETTINGS, moveDirection: 'headFixed', quality: 'quality', knockback: 'off', heightOffset: -0.5 },
+    ];
+    for (const s of variants) {
+      const menu = new SettingsMenu({ onSettingsChanged: () => {}, onClose: () => {} }, { ...s, language });
+      for (const tab of SETTINGS_TABS) {
+        menu.setTab(tab);
+        readable(menu, `settings ${tab}`);
+      }
+      menu.setTab('comfort');
+      menu.onClick('a:calibrate');
+      menu.onClick('reset');
+      readable(menu, 'settings, reset armed');
+      menu.onClick('reset');
+      readable(menu, 'settings, reset done');
+      menu.setHeadHeight(1.2);
+      menu.onClick('a:calibrate');
+      readable(menu, 'settings, calibrating');
+      menu.tick(4);
+      readable(menu, 'settings, calibrated');
+    }
+  });
+
+  inLanguage('pause', () => {
+    const menu = new PauseMenu({ onResume: () => {}, onSettings: () => {}, onRestart: () => {}, onQuit: () => {} });
+    const c = { ...DEFAULT_MATCH, ...WIDE }, frags = t('{n} frag|{n} frags', { n: 12 });
+    for (const difficulty of DIFFICULTY_IDS) for (const clockLabel of [t('OVERTIME LEFT'), t('TIME PLAYED'), t('TIME LEFT')]) {
+      menu.setInfo({
+        mapId: 'reactor', opponents: opponentsText({ ...c, difficulty }), limits: limitsText(c), place: t('{place} OF {players}', { place: language === 'en' ? '10TH' : '10.', players: 11 }),
+        score: t('{frags}, {gap} behind {name}', { frags, gap: 17, name: NAME }), clockLabel, clock: '14:59',
+      });
+      readable(menu, 'pause', PAUSE_FRAME);
+    }
+    for (const id of ['restart', 'quit']) {
+      menu.onClick(id);
+      readable(menu, `pause, confirm ${id}`, PAUSE_FRAME);
+    }
+  });
+
+  inLanguage('results', () => {
+    for (const n of [2, 11]) for (const difficulty of DIFFICULTY_IDS) {
+      const actors = Array.from({ length: n }, (_, i) => ({ id: i, name: NAME, color: 0xffffff, kind: i === 0 ? 'player' : 'bot', frags: 30 - i, deaths: 28, shotsFired: 100, shotsHit: 40, damageDealt: 12345 }));
+      const screen = new ResultsScreen(), summary = { arena: 'SUNKEN ARCHIVE', opponents: opponentsText({ botCount: 10, difficulty }) };
+      for (const [player, winner, draw, overtime] of [[0, 0, false, false], [0, 1, false, true], [0, -1, true, true], [-1, 1, false, false]] as const) {
+        screen.setResults(actors, player, winner, draw, { ...summary, overtime, decision: decisionText(draw, overtime, winner === 1 ? 3 : 30, 30) });
+        readable(screen, `results ${player} ${winner} ${n}`);
+      }
+    }
+  });
+
+  inLanguage('loading', () => {
+    const screen = new LoadingScreen(null), c = { ...DEFAULT_MATCH, ...WIDE, difficulty: 'nightmare' } as const;
+    for (const mapId of MENU_MAPS) for (const vr of [false, true]) for (let seed = 0; seed < TIPS.length + 2; seed++) {
+      screen.begin(mapId, `${opponentsText(c)}, ${limitsText(c)}`, vr, seed);
+      readable(screen, `loading ${mapId} ${seed}`);
+    }
+    for (const step of LOAD_STEPS) {
+      screen.step(step);
+      readable(screen, step);
+    }
+  });
+
+  inLanguage('scoreboard', () => {
+    const board = new Scoreboard(), actors = Array.from({ length: 11 }, (_, i) => ({ id: i, name: NAME, color: 0xffffff, kind: 'bot', frags: 30 - i, deaths: 28, shotsFired: 100, shotsHit: 40, damageDealt: 12345, spree: 12 }));
+    for (const overtime of [false, true]) for (const playerId of [-1, 0, 1, 10]) {
+      board.sync(actors, playerId, { title: '', fragLimit: 30, clock: 899, overtime });
+      check(texts(board), 'scoreboard', { x: 0, w: SCORE_SIZE.w }, MIN_CAP);
+    }
+    const row = (id: number, frags: number, isPlayer: boolean): Parameters<typeof standingLine>[0][number] => ({ id, name: NAME, color: 0, kind: '', frags, deaths: 0, accuracy: 0, damage: 0, spree: 0, isPlayer, rank: id });
+    const line = standingLine([row(1, 12, false), row(10, 0, true)], 2, 30);
+    expect(fitText(line, 20, SCORE_SIZE.w - 140)).toBe(line);
+  });
+
+  inLanguage('messages during a match', () => {
+    const name = (): string => NAME, room = HUD_SIZES.announce.w;
+    const events = [
+      { type: 'countdown', seconds: 0 }, { type: 'firstBlood', actor: 0 }, { type: 'firstBlood', actor: 1 },
+      ...[2, 3, 4, 5].map((count) => ({ type: 'multiKill', actor: 0, count })), ...[5, 10, 15].map((count) => ({ type: 'spree', actor: 0, count })),
+      { type: 'leadChange', tied: true }, { type: 'leadChange', leader: 0 }, { type: 'leadChange', leader: 1 },
+      ...[1, 2, 3].map((frags) => ({ type: 'fragsLeft', frags })), ...[300, 60, 10].map((secondsLeft) => ({ type: 'timeWarning', secondsLeft })),
+      { type: 'matchPhase', phase: 'overtime' }, { type: 'matchEnd', draw: true }, { type: 'matchEnd', winner: 0 }, { type: 'matchEnd', winner: 1 },
+      ...[...WEAPON_ORDER, 'world' as const].flatMap((cause) => [{ type: 'kill', killer: 0, victim: 1, cause }, { type: 'kill', killer: 1, victim: 0, cause }]),
+    ];
+    for (const e of events) {
+      const a = announcementFor(e, name, 0) ?? killMessage(e, name, 0);
+      expect(a, JSON.stringify(e)).not.toBeNull();
+      expect(a!.text).not.toMatch(/[{}|]|undefined/);
+      if (a!.style === 'small') expect(textWidth(a!.text, 23), a!.text).toBeLessThanOrEqual(room - 190);
+      else expect(textWidth(a!.text, 36, 0.17), a!.text).toBeLessThanOrEqual(room - 196); // headlines shrink, but not below 36 px
+    }
+    expect(textWidth(t('CLICK TO CAPTURE MOUSE'), 23)).toBeLessThanOrEqual(room - 190);
+    for (const phrase of [killPhrase({ cause: 'void', suicide: false }), killPhrase({ cause: 'world', suicide: true }), killPhrase({ cause: 'rocket', suicide: true }), killPhrase({ cause: 'world', suicide: false })]) {
+      expect(textWidth(phrase!, 14), phrase!).toBeLessThanOrEqual(190);
+    }
+  });
+
+  inLanguage('displays', () => {
+    drawn.length = 0;
+    drawGunPlate(ctxStub, { ...createGunPlateState(), weapon: 'pulse', mag: 0, reserve: 0, reloading: false });
+    drawGunPlate(ctxStub, { ...createGunPlateState(), weapon: 'pulse', mag: 3, reserve: 40, reloading: true, step: 2 });
+    for (const d of drawn) {
+      expect(d.x0, d.text).toBeGreaterThanOrEqual(16);
+      expect(d.x1, d.text).toBeLessThanOrEqual(256 - 16);
+    }
+    expect(textWidth(t('EMPTY'), 32), 'corner display').toBeLessThanOrEqual(172 - 30);
+    expect(textWidth(t('RELOAD'), 20), 'corner display').toBeLessThanOrEqual(236 - 30 - 13 - textWidth('000', 22) - 26);
+    // respawn block: 400 px wide, the texts start behind the symbol and the seconds
+    expect(textWidth(t('RESPAWN'), 20)).toBeLessThanOrEqual(400 - 151 - 24);
+    for (const k of ['PRESS FIRE', 'WAIT'] as const) expect(textWidth(t(k), 16)).toBeLessThanOrEqual(400 - 151 - 24);
+    expect(textWidth(t('SUDDEN DEATH'), 18)).toBeLessThanOrEqual(HUD_SIZES.match.w - 20);
+  });
+});
+
+describe('language switch', () => {
+  const screens = (): [string, MenuScreen][] => {
+    const home = new MainMenu(cbs), settings = new SettingsMenu({ onSettingsChanged: () => {}, onClose: () => {} }, DEFAULT_SETTINGS);
+    const pause = new PauseMenu({ onResume: () => {}, onSettings: () => {}, onRestart: () => {}, onQuit: () => {} });
+    return [['home', home], ['arenas', home.arenas], ['rules', home.rules], ['settings', settings], ['pause', pause], ['results', new ResultsScreen()]];
+  };
+
+  it('is on every menu, one click per language, within reach of the pointer', () => {
+    for (const [name, screen] of screens()) {
+      const picked: Language[] = [];
+      screen.onLanguage = (l) => picked.push(l);
+      for (const l of LANGUAGES) {
+        const w = screen.widgetList.find((v) => v.id === `lang:${l}`)!;
+        expect(w, `${name} ${l}`).toBeDefined();
+        expect(Math.min(w.w, w.h), name).toBeGreaterThanOrEqual(MIN_TARGET);
+        expect(screen.catches(w.x + w.w / 2, w.y + w.h / 2), name).toBe(true);
+        for (const o of screen.widgetList) if (o !== w) expect(o.x + o.w <= w.x || w.x + w.w <= o.x || o.y + o.h <= w.y || w.y + w.h <= o.y, `${name}: ${o.id} and ${w.id}`).toBe(true);
+        (screen as unknown as { onClick(id: string): void }).onClick(w.id);
+      }
+      expect(picked, name).toEqual([...LANGUAGES]);
+    }
+  });
+
+  it('writes every language under its own name, whatever the current one is', () => {
+    for (const l of LANGUAGES) {
+      setLanguage(l);
+      expect(texts(new MainMenu(cbs)).map((d) => d.text)).toEqual(expect.arrayContaining(['English', 'Deutsch', 'Polski']));
+    }
+  });
+
+  it('resetting the settings keeps the language', () => {
+    const seen: Settings[] = [];
+    const menu = new SettingsMenu({ onSettingsChanged: (s) => seen.push(s), onClose: () => {} }, { ...DEFAULT_SETTINGS, language: 'pl', invertY: true });
+    menu.onClick('reset');
+    menu.onClick('reset');
+    expect(seen).toEqual([{ ...DEFAULT_SETTINGS, language: 'pl' }]);
+  });
+
+  it('is a setting as well', () => {
+    const seen: Settings[] = [];
+    const menu = new SettingsMenu({ onSettingsChanged: (s) => seen.push(s), onClose: () => {} }, DEFAULT_SETTINGS);
+    menu.setTab('access');
+    menu.onClick('s:language:de');
+    expect(seen[0]?.language).toBe('de');
+  });
+});

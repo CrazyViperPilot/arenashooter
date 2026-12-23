@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Announcer, announcerLineFor, type AnnouncerPlayer } from '../../src/audio/Announcer';
+import { Announcer, announcerLineFor, WebAudioAnnouncerPlayer, type AnnouncerPlayer } from '../../src/audio/Announcer';
 import { ANNOUNCER_LINES, ANNOUNCER_LINE_IDS, type AnnouncerLineId } from '../../src/config/announcer';
+import { announcerVoice } from '../../src/config/announcerLocales';
+import type { Language } from '../../src/config/language';
 import type { GameEvent } from '../../src/sim/events';
 
 function setup() {
@@ -210,5 +212,43 @@ describe('clips', () => {
       expect(names, id).toContain(`${id}.ogg`);
       expect(ANNOUNCER_LINES[id].file).toBe(`audio/announcer/${id}.ogg`);
     }
+  });
+});
+
+describe('languages', () => {
+  it('subtitles follow the language of the voice', () => {
+    let language: Language = 'de', now = 0;
+    const shown: string[] = [];
+    const a = new Announcer({ play: (_id, end) => end(), stop: () => {} }, { clock: () => now, language: () => language, onSubtitle: (s) => shown.push(s) });
+    a.enqueue('victory');
+    language = 'pl';
+    now = 10;
+    a.enqueue('victory');
+    expect(shown).toEqual([announcerVoice('de', 'victory').text, announcerVoice('pl', 'victory').text]);
+  });
+
+  it('a change of language loads the other clips once, and only those are played', async () => {
+    const urls: string[] = [];
+    const node = { connect: () => {}, disconnect: () => {}, gain: { value: 1 } };
+    const ctx = {
+      currentTime: 0, createGain: () => node, decodeAudioData: () => Promise.resolve({} as AudioBuffer),
+      createBufferSource: () => ({ ...node, buffer: null, onended: null, start: () => {}, stop: () => {} }),
+    } as unknown as AudioContext;
+    const fetchFn = (url: string): Promise<{ ok: boolean; arrayBuffer(): Promise<ArrayBuffer> }> => {
+      urls.push(url);
+      return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(1)) });
+    };
+    const p = new WebAudioAnnouncerPlayer(ctx, node as unknown as AudioNode, { baseUrl: '/', fetchFn, speech: null, language: 'de' });
+    await p.preload();
+    expect(urls).toHaveLength(ANNOUNCER_LINE_IDS.length);
+    expect(urls.every((u) => u.startsWith('/audio/announcer/de/'))).toBe(true);
+    urls.length = 0;
+    p.setLanguage('de');
+    expect(urls).toEqual([]);
+    p.setLanguage('pl');
+    p.play('victory', () => {});
+    await p.preload();
+    expect(urls).toHaveLength(ANNOUNCER_LINE_IDS.length);
+    expect(urls).toContain('/audio/announcer/pl/victory.ogg');
   });
 });

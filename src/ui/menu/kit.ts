@@ -8,6 +8,7 @@ import { HUD_COLORS, LEAN, rgba } from '../hud/tokens';
 import { drawText, fitText, textWidth, type TypeOptions } from '../hud/type';
 import type { UiScreen } from '../UiManager';
 import type { Widget } from '../widgets';
+import type { Language } from '../../config/language';
 import { drawEmblem } from './brand';
 import { drawMenuIcon, type MenuIconId } from './icons';
 
@@ -98,11 +99,19 @@ export function menuFrame(ctx: CanvasRenderingContext2D, x: number, y: number, w
   ctx.restore();
 }
 
+/** Left edge of the language switch in the title row (menu/languages.ts); titles and notes end before it. */
+export const TITLE_END = 940;
+
 /** Title row inside a frame: symbol, title, and the emblem at the far end. */
 export function menuTitle(ctx: CanvasRenderingContext2D, icon: MenuIconId, title: string, note = '', accent: string = C.self): void {
   drawMenuIcon(ctx, icon, PAD + 4, 34, 48, accent);
   const w = drawText(ctx, title, PAD + 72, 76, 36, C.ink, { lean: LEAN, weight: 0.19 });
-  if (note !== '') drawText(ctx, note, PAD + 72 + w + 34, 75, 17, C.inkDim, BODY);
+  if (note !== '') {
+    const x = PAD + 72 + w + 34;
+    let size = 17;
+    while (size > MIN_CAP && textWidth(note, size, BODY.track, true) > TITLE_END - x) size -= 0.5;
+    body(ctx, note, x, 75, size, TITLE_END - x, C.inkDim, 1);
+  }
   drawEmblem(ctx, MENU.w - PAD - 96, 30, 56, rgba(C.ink, 0.85));
   ctx.fillStyle = C.line;
   ctx.fillRect(PAD, 108, MENU.w - PAD * 2, 2);
@@ -264,6 +273,8 @@ export interface MenuScreenOptions { name: string; surface?: PanelSurface; dista
 /** A menu on the shared menu canvas. */
 export abstract class MenuScreen extends Panel implements UiScreen {
   readonly distance: number | undefined;
+  /** A cell of the language switch was clicked. The App sets it for every menu. */
+  onLanguage: (language: Language) => void = () => {};
 
   constructor(o: MenuScreenOptions) {
     super({ widthPx: MENU.w, heightPx: MENU.h, widthM: MENU.widthM, maxHz: 30, transparent: true, mipmaps: true, surface: o.surface });

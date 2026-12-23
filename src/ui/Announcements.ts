@@ -1,7 +1,9 @@
 // Short match events (ARCHITECTURE §6.7): one headline and one ticker line below it, each a priority queue
 // (hud/messages.ts), so messages never overlap. Redraws only when a text or a quantized fade step changes.
-import { ANNOUNCER_LINES, type AnnouncerLineId } from '../config/announcer';
+import type { AnnouncerLineId } from '../config/announcer';
+import { announcerVoice } from '../config/announcerLocales';
 import type { DamageCause } from '../core/types';
+import { getLanguage, t } from '../i18n/i18n';
 import { drawIcon } from './hud/icons';
 import { HUD_SIZES } from './hud/layout';
 import { MESSAGE_FADE, MessageLane, messageMeta, type MessageTone } from './hud/messages';
@@ -29,8 +31,8 @@ export function subtitleFor(id: AnnouncerLineId, text: string, enabled: boolean)
   return enabled && SUBTITLE_ONLY.has(id) ? { text, style: 'small', seconds: SUBTITLE_SECONDS } : null;
 }
 
-// The bonus lines on screen are the ones the announcer speaks (config/announcer.ts).
-const line = (id: AnnouncerLineId): string => ANNOUNCER_LINES[id].text.toUpperCase();
+// The bonus lines on screen are the ones the announcer speaks (config/announcer.ts, announcerLocales.ts).
+const line = (id: AnnouncerLineId): string => announcerVoice(getLanguage(), id).text.toUpperCase();
 const MULTI: readonly AnnouncerLineId[] = ['double_kill', 'double_kill', 'double_kill', 'triple_kill', 'quad_kill', 'massacre'];
 
 /** Map a sim event to an announcement (null = nothing to show). `nameOf` resolves actor names; `playerId` is the local player. */
@@ -42,11 +44,11 @@ export function announcementFor(
   switch (e.type) {
     case 'countdown': {
       const s = e['seconds'] as number;
-      return s > 0 ? { text: String(s), style: 'big', seconds: 0.9 } : { text: 'FIGHT!', style: 'big', seconds: 1.5 };
+      return s > 0 ? { text: String(s), style: 'big', seconds: 0.9 } : { text: t('FIGHT!'), style: 'big', seconds: 1.5 };
     }
     case 'firstBlood': {
       const id = e['actor'] as number;
-      return id === playerId ? { text: 'FIRST BLOOD', style: 'big', seconds: 2.2 } : { text: `FIRST BLOOD: ${nameOf(id)}`, style: 'small', seconds: 2.5 };
+      return id === playerId ? { text: line('first_blood'), style: 'big', seconds: 2.2 } : { text: t('FIRST BLOOD: {name}', { name: nameOf(id) }), style: 'small', seconds: 2.5 };
     }
     case 'multiKill': {
       if (e['actor'] !== playerId) return null;
@@ -59,24 +61,24 @@ export function announcementFor(
       return { text: line(c >= 15 ? 'streak_15' : c >= 10 ? 'streak_10' : 'streak_5'), style: 'big', seconds: 2.4 };
     }
     case 'leadChange': {
-      if (e['tied'] === true) return { text: 'TIED FOR THE LEAD', style: 'small', seconds: 2.5 };
+      if (e['tied'] === true) return { text: t('TIED FOR THE LEAD'), style: 'small', seconds: 2.5 };
       const id = e['leader'] as number;
-      return { text: id === playerId ? 'YOU TAKE THE LEAD' : `${nameOf(id)} TAKES THE LEAD`, style: 'small', seconds: 2.5 };
+      return { text: id === playerId ? t('YOU TAKE THE LEAD') : t('{name} TAKES THE LEAD', { name: nameOf(id) }), style: 'small', seconds: 2.5 };
     }
     case 'fragsLeft': {
       const f = e['frags'] as number;
-      return { text: `${f} FRAG${f === 1 ? '' : 'S'} LEFT`, style: 'small', seconds: 2.5 };
+      return { text: t('{n} FRAG LEFT|{n} FRAGS LEFT', { n: f }), style: 'small', seconds: 2.5 };
     }
     case 'timeWarning': {
       const s = e['secondsLeft'] as number;
-      return { text: s >= 60 ? `${s / 60} MINUTE${s === 60 ? '' : 'S'} REMAINING` : `${s} SECONDS`, style: 'small', seconds: 2.5 };
+      return { text: s >= 60 ? t('{n} MINUTE REMAINING|{n} MINUTES REMAINING', { n: s / 60 }) : t('{n} SECONDS', { n: s }), style: 'small', seconds: 2.5 };
     }
     case 'matchPhase':
       return e['phase'] === 'overtime' ? { text: line('sudden_death'), style: 'big', seconds: 2.6 } : null;
     case 'matchEnd': {
-      if (e['draw'] === true) return { text: 'DRAW', style: 'big', seconds: 4 };
+      if (e['draw'] === true) return { text: t('DRAW'), style: 'big', seconds: 4 };
       const id = e['winner'] as number;
-      return { text: id === playerId ? 'YOU WIN' : `${nameOf(id)} WINS`, style: 'big', seconds: 4 };
+      return { text: id === playerId ? t('YOU WIN') : t('{name} WINS', { name: nameOf(id) }), style: 'big', seconds: 4 };
     }
     default:
       return null;
@@ -87,8 +89,8 @@ export function announcementFor(
 export function killMessage(e: { type: string; [k: string]: unknown }, nameOf: (id: number) => string, playerId: number): AnnounceSpec | null {
   if (e.type !== 'kill') return null;
   const killer = e['killer'] as number, victim = e['victim'] as number;
-  if (killer === playerId && victim !== playerId) return { text: `ELIMINATED ${nameOf(victim)}`, style: 'small', seconds: 1.4 };
-  if (victim === playerId && killer !== playerId && killer >= 0) return { text: `ELIMINATED BY ${nameOf(killer)} (${causeGlyph(e['cause'] as DamageCause)})`, style: 'small', seconds: 2.6 };
+  if (killer === playerId && victim !== playerId) return { text: t('ELIMINATED {name}', { name: nameOf(victim) }), style: 'small', seconds: 1.4 };
+  if (victim === playerId && killer !== playerId && killer >= 0) return { text: t('ELIMINATED BY {name} ({cause})', { name: nameOf(killer), cause: causeGlyph(e['cause'] as DamageCause) }), style: 'small', seconds: 2.6 };
   return null;
 }
 
@@ -170,7 +172,7 @@ export class Announcements extends Panel {
     const W = HUD_SIZES.announce.w, m = this.small.current, color = TONE[m.tone];
     ctx.globalAlpha = this.small.alpha();
     const cap = 23, h = 48, y = 122, tab = m.icon === null ? 8 : 46;
-    const text = fitText(m.text, cap, W - 200), tw = textWidth(text, cap);
+    const text = fitText(m.text, cap, W - 190), tw = textWidth(text, cap);
     const w = tab + 22 + tw + 26, x = (W - w - LEAN * h) / 2;
     plate(ctx, this.style, x, y, w, h, 'none', { notch: 12 });
     blade(ctx, x, y, tab, h, color);

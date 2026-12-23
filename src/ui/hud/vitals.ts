@@ -1,4 +1,5 @@
 // Health and armour: shared state (reactions) and drawing, used by the desktop corner panel and the VR wrist panel.
+import { t } from '../../i18n/i18n';
 import { MAX_HEALTH, OVERHEAL_CAP, PLAYER_RESPAWN_MIN } from '../../config/constants';
 import type { Actor } from '../../sim/Actor';
 import { Panel } from '../Panel';
@@ -157,8 +158,8 @@ function drawDown(ctx: CanvasRenderingContext2D, style: HudStyle, s: VitalsState
   const x = l.x + 22 * k + l.icon + 22 * k;
   drawText(ctx, String(s.respawn), x, base, l.healthCap, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
   const tx = x + l.healthCap * 0.62 + 24 * k;
-  drawText(ctx, 'RESPAWN', tx + LEAN * 30 * k, base - 30 * k, 20 * k, HUD_COLORS.ink, { lean: LEAN });
-  drawText(ctx, s.ready ? 'PRESS FIRE' : 'WAIT', tx, base, 16 * k, s.ready ? HUD_COLORS.self : HUD_COLORS.inkDim, { lean: LEAN });
+  drawText(ctx, t('RESPAWN'), tx + LEAN * 30 * k, base - 30 * k, 20 * k, HUD_COLORS.ink, { lean: LEAN });
+  drawText(ctx, t(s.ready ? 'PRESS FIRE' : 'WAIT'), tx, base, 16 * k, s.ready ? HUD_COLORS.self : HUD_COLORS.inkDim, { lean: LEAN });
 }
 
 /** Desktop: lower left corner. */

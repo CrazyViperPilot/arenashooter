@@ -3,6 +3,7 @@ import { MAX_BOTS } from '../config/constants';
 import { DEFAULT_MATCH, FRAG_LIMIT_OPTIONS, TIME_LIMIT_OPTIONS, validateMatchConfig, type MatchConfig } from '../config/match';
 import { validateSettings, type Settings } from '../config/settings';
 import { DIFFICULTY_IDS, MOVE_SPEED_IDS, type DifficultyId, type MoveSpeedId } from '../core/types';
+import { t, type MessageKey } from '../i18n/i18n';
 import { stepClamped, stepOption } from './UiManager';
 
 /** What the match setup screens share: the current choice and the ways to change it. */
@@ -19,9 +20,9 @@ export interface MatchDraft {
 export type RuleKey = 'bots' | 'difficulty' | 'frag' | 'time' | 'speed' | 'knockback';
 export const RULE_KEYS: readonly RuleKey[] = ['bots', 'difficulty', 'frag', 'time', 'speed', 'knockback'];
 
-export const DIFFICULTY_LABEL: Readonly<Record<DifficultyId, string>> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', nightmare: 'Nightmare' };
-export const MOVE_SPEED_LABEL: Readonly<Record<MoveSpeedId, string>> = { comfort: 'Comfort', standard: 'Standard', fast: 'Fast' };
-export const KNOCKBACK_LABEL: Readonly<Record<Settings['knockback'], string>> = { off: 'Off', reduced: 'Reduced', full: 'Full' };
+export const DIFFICULTY_LABEL: Readonly<Record<DifficultyId, MessageKey>> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', nightmare: 'Nightmare' };
+export const MOVE_SPEED_LABEL: Readonly<Record<MoveSpeedId, MessageKey>> = { comfort: 'Comfort', standard: 'Standard', fast: 'Fast' };
+export const KNOCKBACK_LABEL: Readonly<Record<Settings['knockback'], MessageKey>> = { off: 'Off', reduced: 'Reduced', full: 'Full' };
 export const KNOCKBACK_ORDER: readonly Settings['knockback'][] = ['off', 'reduced', 'full'];
 
 /** `Settings.knockback` → `MatchConfig.playerKnockbackScale`. */
@@ -59,6 +60,7 @@ export function stepMatchRow(c: MatchConfig, row: RuleKey, dir: 1 | -1, debug: b
   }
 }
 
+/** `text` is English; the screen translates it. */
 export interface RuleOption { value: string; text: string }
 
 /** Every value a row offers, in the order shown. */
@@ -99,43 +101,41 @@ export function setRule(row: RuleKey, value: string, c: MatchConfig, s: Settings
   }
 }
 
-export const RULE_LABEL: Readonly<Record<RuleKey, string>> = {
+export const RULE_LABEL: Readonly<Record<RuleKey, MessageKey>> = {
   bots: 'Bots', difficulty: 'Difficulty', frag: 'Frag limit', time: 'Time limit', speed: 'Move speed', knockback: 'Knockback',
 };
 
-const DIFFICULTY_NOTE: Readonly<Record<DifficultyId, string>> = {
+const DIFFICULTY_NOTE: Readonly<Record<DifficultyId, MessageKey>> = {
   easy: 'Slow to react, wide of the mark.', medium: 'Fair aim, takes its time.', hard: 'Quick, times the big items.', nightmare: 'Reacts at once, rarely misses.',
 };
-const SPEED_NOTE: Readonly<Record<MoveSpeedId, string>> = {
+const SPEED_NOTE: Readonly<Record<MoveSpeedId, MessageKey>> = {
   comfort: '3.5 m/s for everyone.', standard: '5 m/s for everyone.', fast: '6.5 m/s for everyone.',
 };
-const KNOCKBACK_NOTE: Readonly<Record<Settings['knockback'], string>> = {
+const KNOCKBACK_NOTE: Readonly<Record<Settings['knockback'], MessageKey>> = {
   off: 'Hits never push you.', reduced: 'Half the push, easier in VR.', full: 'Full push, rocket jumps.',
 };
 
-/** One line on what the current value of a row means. */
-export function ruleNote(row: RuleKey, c: MatchConfig, s: Settings, recommended: string): string {
+/** One line on what the current value of a row means. `bots` is the range the arena is made for, e.g. "3-6". */
+export function ruleNote(row: RuleKey, c: MatchConfig, s: Settings, bots: string): string {
   switch (row) {
-    case 'bots': return `This arena plays best with ${recommended}.`;
-    case 'difficulty': return DIFFICULTY_NOTE[c.difficulty];
-    case 'frag': return c.fragLimit === 0 ? 'Only the clock ends the match.' : `First to ${c.fragLimit} frags wins.`;
-    case 'time': return c.timeLimitMin === 0 ? 'Only frags end the match.' : `${c.timeLimitMin} minutes, a tie goes on.`;
-    case 'speed': return SPEED_NOTE[c.moveSpeed];
-    case 'knockback': return KNOCKBACK_NOTE[s.knockback];
+    case 'bots': return t('This arena plays best with {bots} bots.', { bots });
+    case 'difficulty': return t(DIFFICULTY_NOTE[c.difficulty]);
+    case 'frag': return c.fragLimit === 0 ? t('Only the clock ends the match.') : t('First to {n} frags wins.', { n: c.fragLimit });
+    case 'time': return c.timeLimitMin === 0 ? t('Only frags end the match.') : t('{n} minutes, a tie goes on.', { n: c.timeLimitMin });
+    case 'speed': return t(SPEED_NOTE[c.moveSpeed]);
+    case 'knockback': return t(KNOCKBACK_NOTE[s.knockback]);
   }
 }
 
-const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
-
 /** "15 frags or 10 min" */
 export function limitsText(c: Pick<MatchConfig, 'fragLimit' | 'timeLimitMin'>): string {
-  const f = c.fragLimit > 0 ? plural(c.fragLimit, 'frag') : '', t = c.timeLimitMin > 0 ? `${c.timeLimitMin} min` : '';
-  return f !== '' && t !== '' ? `${f} or ${t}` : f + t;
+  const f = c.fragLimit > 0 ? t('{n} frag|{n} frags', { n: c.fragLimit }) : '', time = c.timeLimitMin > 0 ? t('{n} min', { n: c.timeLimitMin }) : '';
+  return f !== '' && time !== '' ? t('{frags} or {time}', { frags: f, time }) : f + time;
 }
 
 /** "4 bots - Medium" */
 export function opponentsText(c: Pick<MatchConfig, 'botCount' | 'difficulty'>): string {
-  return `${plural(c.botCount, 'bot')} - ${DIFFICULTY_LABEL[c.difficulty]}`;
+  return `${t('{n} bot|{n} bots', { n: c.botCount })} - ${t(DIFFICULTY_LABEL[c.difficulty])}`;
 }
 
 /** The config handed to a new match: validated, knockback scale from Settings, practice dummies on proto in debug. */

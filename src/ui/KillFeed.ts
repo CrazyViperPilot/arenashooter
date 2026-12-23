@@ -1,6 +1,7 @@
 // Kill feed (ARCHITECTURE §6.7: near-field panel at 2.0 m above the announcements). Last 5 entries, 6 s lifetime.
 import { WEAPONS } from '../config/weapons';
 import type { DamageCause } from '../core/types';
+import { t } from '../i18n/i18n';
 import { drawIcon, drawWeapon, WEAPON_ICON_RATIO } from './hud/icons';
 import { HUD_SIZES } from './hud/layout';
 import { blade, plate } from './hud/shapes';
@@ -33,16 +34,16 @@ export function causeColor(cause: DamageCause): number {
 
 /** Short glyph label for a cause. */
 export function causeGlyph(cause: DamageCause): string {
-  if (cause === 'void') return 'VOID';
-  if (cause === 'world') return 'HAZARD';
+  if (cause === 'void') return t('VOID');
+  if (cause === 'world') return t('HAZARD');
   return WEAPONS[cause].shortName;
 }
 
 /** Text of the verb phrase for entries without a normal killer/victim shape. */
 export function killPhrase(e: Pick<KillEntry, 'cause' | 'suicide'>): string | null {
-  if (e.cause === 'void') return 'fell into the void';
-  if (e.suicide) return e.cause === 'world' ? 'died' : 'self-destructed';
-  if (e.cause === 'world') return 'was killed';
+  if (e.cause === 'void') return t('fell into the void');
+  if (e.suicide) return t(e.cause === 'world' ? 'died' : 'self-destructed');
+  if (e.cause === 'world') return t('was killed');
   return null;
 }
 
@@ -141,11 +142,12 @@ export class KillFeed extends Panel {
     ctx.globalAlpha = 1;
   }
 
-  /** Killer, weapon silhouette (pointing at the victim), victim. Own kills: lit tab; own deaths: filled plate. */
+  /** Killer, weapon silhouette (pointing at the victim), victim; the player is "you" in the current language. Own kills: lit tab; own deaths: filled plate. */
   private drawEntry(ctx: CanvasRenderingContext2D, e: KillEntry, y: number): void {
     const phrase = killPhrase(e), h = ROW_H - 5, base = y + h - 11, right = HUD_SIZES.feed.w - LEAN * h - 4;
     const single = phrase !== null, icon = e.cause === 'void' ? 'void' : e.cause === 'world' ? 'hazard' : null;
-    const first = fitText(single ? e.victim : e.killer, CAP, NAME_MAX), last = fitText(single ? phrase : e.victim, CAP, NAME_MAX);
+    const victim = e.victimIsPlayer ? t('YOU') : e.victim, killer = e.killerIsPlayer ? t('YOU') : e.killer;
+    const first = fitText(single ? victim : killer, CAP, NAME_MAX), last = fitText(single ? phrase : victim, CAP, NAME_MAX);
     const w1 = textWidth(first, CAP), w2 = textWidth(last, CAP), iw = icon === null ? 54 : 24;
     const w = 24 + w1 + 14 + iw + 14 + w2 + 16, x = right - w;
     const ownKill = e.killerIsPlayer && !e.victimIsPlayer && !single, ownDeath = e.victimIsPlayer;

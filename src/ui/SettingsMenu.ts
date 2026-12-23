@@ -1,8 +1,11 @@
 // Settings menu (docs/menu-lobby): every `Settings` field in six groups, each with one line on what it does, seated height
 // calibration and "applies later" notes. Emits `onSettingsChanged` with a fresh validated object on every change.
+import { LANGUAGE_NAME, LANGUAGES } from '../config/language';
 import { defaultSettings, validateSettings, type Settings } from '../config/settings';
+import { decimal, t, tr, type MessageKey } from '../i18n/i18n';
 import type { MenuIconId } from './menu/icons';
 import { body, button, label, MENU, MENU_COLORS, menuFrame, MenuScreen, menuTitle, option, PAD, slider, sliderTrack } from './menu/kit';
+import { drawLanguages, languageOf, titleLanguages } from './menu/languages';
 import type { PanelSurface } from './Panel';
 import { rgba } from './hud/tokens';
 import { stepOption } from './UiManager';
@@ -16,21 +19,22 @@ export interface SettingsMenuCallbacks {
 
 export type SettingsTab = 'graphics' | 'audio' | 'controls' | 'comfort' | 'gameplay' | 'access';
 export const SETTINGS_TABS: readonly SettingsTab[] = ['graphics', 'audio', 'controls', 'comfort', 'gameplay', 'access'];
-const TAB: Readonly<Record<SettingsTab, { label: string; icon: MenuIconId }>> = {
+const TAB: Readonly<Record<SettingsTab, { label: MessageKey; icon: MenuIconId }>> = {
   graphics: { label: 'GRAPHICS', icon: 'graphics' }, audio: { label: 'AUDIO', icon: 'audio' }, controls: { label: 'CONTROLS', icon: 'controls' },
   comfort: { label: 'VR COMFORT', icon: 'comfort' }, gameplay: { label: 'GAMEPLAY', icon: 'gameplay' }, access: { label: 'ACCESSIBILITY', icon: 'access' },
 };
 
 type SettingKey = Exclude<keyof Settings, 'version'>;
 export interface ChoiceOption { value: string | number; text: string }
+/** All texts are English here; the screen translates them. */
 interface RowText {
-  label: string;
+  label: MessageKey;
   /** What it does, in plain words. */
-  note: string;
+  note: MessageKey;
   enabledWhen?: (s: Settings) => boolean;
 }
 export type SettingRow = RowText & (
-  | { kind: 'choice'; key: SettingKey; options: readonly ChoiceOption[]; format?: (v: string | number, s: Settings) => string; noteOf?: (s: Settings) => string }
+  | { kind: 'choice'; key: SettingKey; options: readonly ChoiceOption[]; format?: (v: string | number, s: Settings) => string; noteOf?: (s: Settings) => MessageKey }
   | { kind: 'slider'; key: SettingKey; min: number; max: number; step: number; format: (v: number) => string }
   | { kind: 'toggle'; key: SettingKey }
   | { kind: 'action'; id: 'calibrate' });
@@ -38,18 +42,18 @@ export type SettingRow = RowText & (
 const pct = (v: number): string => `${Math.round(v * 100)}%`;
 const opts = (...pairs: (readonly [string | number, string])[]): ChoiceOption[] => pairs.map(([value, text]) => ({ value, text }));
 
-const JUMP_LABEL_RIGHT: Readonly<Record<Settings['jumpButton'], string>> = { primary: 'A button', offhandTrigger: 'Left trigger', dominantGrip: 'Right grip' };
-const JUMP_LABEL_LEFT: Readonly<Record<Settings['jumpButton'], string>> = { primary: 'X button', offhandTrigger: 'Right trigger', dominantGrip: 'Left grip' };
-const QUALITY_NOTE: Readonly<Record<Settings['quality'], string>> = {
+const JUMP_LABEL_RIGHT: Readonly<Record<Settings['jumpButton'], MessageKey>> = { primary: 'A button', offhandTrigger: 'Left trigger', dominantGrip: 'Right grip' };
+const JUMP_LABEL_LEFT: Readonly<Record<Settings['jumpButton'], MessageKey>> = { primary: 'X button', offhandTrigger: 'Right trigger', dominantGrip: 'Left grip' };
+const QUALITY_NOTE: Readonly<Record<Settings['quality'], MessageKey>> = {
   performance: 'Simple light, coarser baking. For 90 Hz or a warm headset.',
   balanced: 'Full materials and reflections. Made for Quest 3 at 72 Hz.',
   quality: 'Sharper headset picture, shots light the arena. For a fast PC.',
 };
-const TURN_NOTE: Readonly<Record<Settings['turnMode'], string>> = { snap: 'The stick turns you in steps.', smooth: 'The stick turns you evenly.' };
-const MOVE_NOTE: Readonly<Record<Settings['moveDirection'], string>> = {
-  stick: 'Forward is where the turn stick points you.', head: 'Forward is where you look, and it turns you.', headFixed: 'Forward is where you look, without turning.',
+const TURN_NOTE: Readonly<Record<Settings['turnMode'], MessageKey>> = { snap: 'The stick turns you in steps.', smooth: 'The stick turns you evenly.' };
+const MOVE_NOTE: Readonly<Record<Settings['moveDirection'], MessageKey>> = {
+  stick: 'VR: forward is where the turn stick points you.', head: 'VR: forward is where you look, and it turns you.', headFixed: 'VR: forward is where you look, without turning.',
 };
-const KNOCKBACK_NOTE: Readonly<Record<Settings['knockback'], string>> = {
+const KNOCKBACK_NOTE: Readonly<Record<Settings['knockback'], MessageKey>> = {
   off: 'Hits and blasts never push you.', reduced: 'Half the push. Easier on the stomach in VR.', full: 'Full push. Needed for high rocket jumps.',
 };
 
@@ -76,11 +80,11 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
       format: (v, s) => (s.dominantHand === 'left' ? JUMP_LABEL_LEFT : JUMP_LABEL_RIGHT)[v as Settings['jumpButton']] ?? String(v),
     },
     {
-      kind: 'choice', key: 'moveDirection', label: 'Move direction', note: MOVE_NOTE.stick, noteOf: (s) => `VR: ${MOVE_NOTE[s.moveDirection].toLowerCase()}`,
+      kind: 'choice', key: 'moveDirection', label: 'Move direction', note: MOVE_NOTE.stick, noteOf: (s) => MOVE_NOTE[s.moveDirection],
       options: opts(['stick', 'Stick'], ['head', 'Gaze + turn'], ['headFixed', 'Gaze']),
     },
     { kind: 'slider', key: 'haptics', label: 'Haptics', note: 'How strongly the controllers shake.', min: 0, max: 1, step: 0.05, format: pct },
-    { kind: 'slider', key: 'mouseSensitivity', label: 'Mouse speed', note: 'Desktop: how far a mouse movement turns the view.', min: 0.1, max: 5, step: 0.1, format: (v) => v.toFixed(1) },
+    { kind: 'slider', key: 'mouseSensitivity', label: 'Mouse speed', note: 'Desktop: how far a mouse movement turns the view.', min: 0.1, max: 5, step: 0.1, format: (v) => decimal(v, 1) },
     { kind: 'toggle', key: 'invertY', label: 'Invert Y', note: 'Desktop: mouse forward looks down.' },
   ],
   comfort: [
@@ -89,11 +93,11 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
     { kind: 'toggle', key: 'snapBlink', label: 'Snap blink', note: 'Darkens the edges for each step.', enabledWhen: (s) => s.turnMode === 'snap' },
     {
       kind: 'slider', key: 'smoothTurnDegPerSec', label: 'Turn speed', note: 'Smooth turning and turning by gaze.', min: 60, max: 180, step: 10,
-      format: (v) => `${Math.round(v)} deg/s`, enabledWhen: (s) => s.turnMode === 'smooth' || s.moveDirection === 'head',
+      format: (v) => t('{n} deg/s', { n: Math.round(v) }), enabledWhen: (s) => s.turnMode === 'smooth' || s.moveDirection === 'head',
     },
     { kind: 'choice', key: 'vignette', label: 'Vignette', note: 'Darkens the edges while you move.', options: opts(['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']) },
     { kind: 'toggle', key: 'seated', label: 'Seated play', note: 'Raises you to standing height.' },
-    { kind: 'slider', key: 'heightOffset', label: 'Height offset', note: 'Added to your real eye height.', min: -0.5, max: 1, step: 0.05, format: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)} m` },
+    { kind: 'slider', key: 'heightOffset', label: 'Height offset', note: 'Added to your real eye height.', min: -0.5, max: 1, step: 0.05, format: (v) => `${v >= 0 ? '+' : ''}${decimal(v, 2)} m` },
     { kind: 'action', id: 'calibrate', label: 'Seated height', note: 'Sit upright and look ahead for 3 s.' },
   ],
   gameplay: [
@@ -107,6 +111,10 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
     { kind: 'toggle', key: 'christmas', label: 'Christmas mode', note: 'Santa hats, snowballs and music.' },
   ],
   access: [
+    {
+      kind: 'choice', key: 'language', label: 'Language', note: 'All texts and the announcer. Also at the top of every menu.',
+      options: LANGUAGES.map((l) => ({ value: l, text: LANGUAGE_NAME[l] })),
+    },
     { kind: 'toggle', key: 'subtitles', label: 'Subtitles', note: 'Shows what the announcer says.' },
     { kind: 'choice', key: 'botPalette', label: 'Bot colours', note: 'Matched to each arena, or safe with colour blindness.', options: opts(['standard', 'Standard'], ['colorblind', 'Colour-blind']) },
     { kind: 'slider', key: 'hudScale', label: 'HUD size', note: 'Displays, wrist panel and messages.', min: 0.8, max: 1.3, step: 0.05, format: pct },
@@ -116,7 +124,7 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
 };
 
 /** Reminder in the foot row of a group. */
-const TAB_NOTE: Readonly<Record<SettingsTab, string>> = {
+const TAB_NOTE: Readonly<Record<SettingsTab, MessageKey | ''>> = {
   graphics: 'A match keeps its quality until the next one starts.',
   audio: '',
   controls: '',
@@ -210,6 +218,7 @@ export class SettingsMenu extends MenuScreen {
 
   /** Sync after settings changed elsewhere (rules screen, loaded from storage). */
   setSettings(s: Settings): void {
+    if (s.language !== this.settings.language) this.status = '';
     this.settings = s;
     this.disarmReset();
     this.rebuildWidgets();
@@ -269,7 +278,7 @@ export class SettingsMenu extends MenuScreen {
   }
 
   private countdownText(): string {
-    return `Sit upright and look straight ahead... ${Math.ceil(this.calLeft)}`;
+    return t('Sit upright and look straight ahead... {n}', { n: Math.ceil(this.calLeft) });
   }
 
   private disarmReset(): void {
@@ -288,7 +297,7 @@ export class SettingsMenu extends MenuScreen {
       const list = cells.length > 0 ? cells.map((c) => c.widget) : [control];
       ws.push(...(this.rowEnabled(row) ? list : list.map((w) => ({ ...w, enabled: false }))));
     }
-    ws.push(this.layout.back, this.layout.reset);
+    ws.push(this.layout.back, this.layout.reset, ...titleLanguages());
     this.widgets = ws;
   }
 
@@ -329,6 +338,11 @@ export class SettingsMenu extends MenuScreen {
   }
 
   onClick(widget: string): void {
+    const language = languageOf(widget);
+    if (language !== null) {
+      this.onLanguage(language);
+      return;
+    }
     if (widget === 'back') {
       this.onBack();
       return;
@@ -337,8 +351,8 @@ export class SettingsMenu extends MenuScreen {
       if (this.resetLeft > 0) {
         this.resetLeft = 0;
         this.calLeft = 0;
-        this.status = 'All settings reset to defaults.';
-        this.commit(defaultSettings());
+        this.status = t('All settings reset to defaults.');
+        this.commit({ ...defaultSettings(), language: this.settings.language }); // never leave the player with a menu they cannot read
       } else {
         this.resetLeft = RESET_CONFIRM_SECONDS;
         this.markDirty();
@@ -372,7 +386,7 @@ export class SettingsMenu extends MenuScreen {
   /** Starts the countdown; the head height is averaged over it (a lean or a glance at the panel does not skew it). */
   private calibrate(): void {
     if (this.headY === null) {
-      this.status = 'Head height unknown: put the headset on and try again.';
+      this.status = t('Head height unknown: put the headset on and try again.');
       this.markDirty();
       return;
     }
@@ -387,7 +401,7 @@ export class SettingsMenu extends MenuScreen {
     const mean = this.calCount > 0 ? this.calSum / this.calCount : this.headY;
     if (mean === null) return;
     const offset = calibratedHeightOffset(mean);
-    this.status = `Seated mode on, height offset ${offset >= 0 ? '+' : ''}${offset.toFixed(2)} m.`;
+    this.status = t('Seated mode on, height offset {offset} m.', { offset: `${offset >= 0 ? '+' : ''}${decimal(offset, 2)}` });
     this.commit(validateSettings({ ...this.settings, seated: true, heightOffset: offset }));
   }
 
@@ -398,16 +412,17 @@ export class SettingsMenu extends MenuScreen {
   protected draw(ctx: CanvasRenderingContext2D): void {
     const C = MENU_COLORS;
     menuFrame(ctx, 0, 0, MENU.w, MENU.h);
-    menuTitle(ctx, 'settings', 'SETTINGS', 'Saved at once on this device.');
-    for (const t of this.layout.tabs) {
-      const id = t.id.slice(4) as SettingsTab;
-      button(ctx, t, { label: TAB[id].label, icon: TAB[id].icon, kind: id === this.tab ? 'primary' : 'quiet', size: 22 }, this.look(t.id));
+    menuTitle(ctx, 'settings', t('SETTINGS'), t('Saved at once on this device.'));
+    drawLanguages(ctx, this.widgets, 'code', (id) => this.look(id));
+    for (const w of this.layout.tabs) {
+      const id = w.id.slice(4) as SettingsTab;
+      button(ctx, w, { label: t(TAB[id].label), icon: TAB[id].icon, kind: id === this.tab ? 'primary' : 'quiet', size: 22 }, this.look(w.id));
     }
     this.layout.slots.forEach((slot, i) => this.drawRow(ctx, slot, i));
     const armed = this.resetLeft > 0;
-    button(ctx, this.layout.back, { label: 'BACK', icon: 'back', kind: 'quiet', size: 26 }, this.look('back'));
-    button(ctx, this.layout.reset, { label: armed ? 'REALLY RESET ALL?' : 'RESET DEFAULTS', icon: 'reset', kind: armed ? 'danger' : 'quiet', size: 22 }, this.look('reset'));
-    const text = this.status !== '' ? this.status : TAB_NOTE[this.tab];
+    button(ctx, this.layout.back, { label: t('BACK'), icon: 'back', kind: 'quiet', size: 26 }, this.look('back'));
+    button(ctx, this.layout.reset, { label: t(armed ? 'REALLY RESET ALL?' : 'RESET DEFAULTS'), icon: 'reset', kind: armed ? 'danger' : 'quiet', size: 22 }, this.look('reset'));
+    const text = this.status !== '' ? this.status : tr(TAB_NOTE[this.tab]);
     if (text !== '') body(ctx, text, 744, 808, 17, MENU.w - PAD - 760, this.status !== '' ? C.health : C.inkDim, 2);
   }
 
@@ -418,18 +433,18 @@ export class SettingsMenu extends MenuScreen {
       ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
     }
     const lines = rect.h > 84 ? 2 : 1, top = rect.y + (rect.h - (lines === 2 ? 76 : 52)) / 2;
-    label(ctx, row.label, rect.x + 20, top + 23, 22, room, on ? C.ink : rgba(C.inkDim, 0.6), { weight: 0.18 });
+    label(ctx, t(row.label), rect.x + 20, top + 23, 22, room, on ? C.ink : rgba(C.inkDim, 0.6), { weight: 0.18 });
     const note = row.kind === 'choice' && row.noteOf !== undefined ? row.noteOf(this.settings) : row.note;
-    body(ctx, note, rect.x + 18, top + 50, 15, room, on ? C.inkDim : rgba(C.inkDim, 0.55), lines);
+    body(ctx, t(note), rect.x + 18, top + 50, 15, room, on ? C.inkDim : rgba(C.inkDim, 0.55), lines);
     if (row.kind === 'slider') {
       const v = this.settings[row.key] as number;
       slider(ctx, on ? control : { ...control, enabled: false }, fraction(v, row.min, row.max), row.format(v), this.look(slot.id));
     } else if (row.kind === 'action') {
-      button(ctx, control, { label: this.calLeft > 0 ? `HOLD STILL ${Math.ceil(this.calLeft)}` : 'CALIBRATE', icon: 'comfort', size: 22, center: true }, this.look(slot.id));
+      button(ctx, control, { label: this.calLeft > 0 ? t('HOLD STILL {s}', { s: Math.ceil(this.calLeft) }) : t('CALIBRATE'), icon: 'comfort', size: 22, center: true }, this.look(slot.id));
     } else {
       for (const c of cells) {
         const text = row.kind === 'choice' && row.format !== undefined ? row.format(c.value as string | number, this.settings) : c.text;
-        option(ctx, on ? c.widget : { ...c.widget, enabled: false }, text, this.isChosen(row.key, c.value), this.look(c.widget.id), 19);
+        option(ctx, on ? c.widget : { ...c.widget, enabled: false }, tr(text), this.isChosen(row.key, c.value), this.look(c.widget.id), 19);
       }
     }
   }

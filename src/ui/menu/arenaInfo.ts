@@ -1,9 +1,10 @@
 // What the menus tell about an arena: taglines for the cards, facts read from the map data. Pure, Node-safe.
 import type { MapId } from '../../core/types';
+import type { MessageKey } from '../../i18n/i18n';
 import { MAPS, MENU_MAPS } from '../../maps/registry';
 
 /** One line for an arena card. */
-export const TAGLINES: Readonly<Record<MapId, string>> = {
+export const TAGLINES: Readonly<Record<MapId, MessageKey>> = {
   proto: 'Greybox test arena.',
   foundry: 'Molten slag, heavy steel.',
   reactor: 'Fusion core, cold trench.',

@@ -1,11 +1,13 @@
 // Arena selection (docs/menu-lobby): one card per arena with a picture from the game, name and tagline; the last cell of the
 // grid tells more about the chosen one. A click selects, START MATCH plays.
 import type { MapId } from '../core/types';
+import { t, tr } from '../i18n/i18n';
 import { MAPS } from '../maps/registry';
 import { opponentsText, type MatchDraft } from './MatchSetup';
 import { arenaFacts, ARENA_COLOR, menuMaps, TAGLINES } from './menu/arenaInfo';
 import { drawMenuIcon } from './menu/icons';
 import { body, button, caption, fact, label, MENU, MENU_COLORS, menuFrame, MenuScreen, menuTitle, PAD, type Look } from './menu/kit';
+import { drawLanguages, languageOf, titleLanguages } from './menu/languages';
 import { drawPreview, type ArenaPreviews } from './menu/previews';
 import type { PanelSurface } from './Panel';
 import { blade } from './hud/shapes';
@@ -37,7 +39,7 @@ export class ArenaSelect extends MenuScreen {
     super({ name: 'ui.arenaSelect', surface });
     this.layout = arenaSelectLayout(draft.debug);
     const { cards, back, start, proto } = this.layout;
-    this.widgets = [...cards, ...(proto === null ? [] : [proto]), back, start];
+    this.widgets = [...cards, ...(proto === null ? [] : [proto]), back, start, ...titleLanguages()];
   }
 
   get focusStart(): string {
@@ -49,7 +51,9 @@ export class ArenaSelect extends MenuScreen {
   }
 
   onClick(widget: string): void {
-    if (widget === 'back') this.onBack();
+    const language = languageOf(widget);
+    if (language !== null) this.onLanguage(language);
+    else if (widget === 'back') this.onBack();
     else if (widget === 'start') this.draft.start();
     else if (widget.startsWith('map:')) {
       const mapId = widget.slice(4) as MapId, { config, settings } = this.draft;
@@ -60,12 +64,13 @@ export class ArenaSelect extends MenuScreen {
   protected draw(ctx: CanvasRenderingContext2D): void {
     const { cards, info, back, start, proto } = this.layout, now = this.draft.config.mapId;
     menuFrame(ctx, 0, 0, MENU.w, MENU.h);
-    menuTitle(ctx, 'arena', 'SELECT ARENA', 'Every picture is a view from inside the arena.');
+    menuTitle(ctx, 'arena', t('SELECT ARENA'), t('Every picture is a view from inside the arena.'));
+    drawLanguages(ctx, this.widgets, 'code', (id) => this.look(id));
     for (const c of cards) this.drawCard(ctx, c, c.mapId, c.mapId === now, this.look(c.id));
     this.drawInfo(ctx, info, now);
-    button(ctx, back, { label: 'BACK', icon: 'back', kind: 'quiet', size: 26 }, this.look('back'));
-    if (proto !== null) button(ctx, proto, { label: 'GREYBOX', icon: now === 'proto' ? 'check' : 'arena', size: 24 }, this.look(proto.id));
-    button(ctx, start, { label: 'START MATCH', icon: 'play', kind: 'primary', size: 32, sub: `${MAPS[now].name} - ${opponentsText(this.draft.config)}` }, this.look('start'));
+    button(ctx, back, { label: t('BACK'), icon: 'back', kind: 'quiet', size: 26 }, this.look('back'));
+    if (proto !== null) button(ctx, proto, { label: t('GREYBOX'), icon: now === 'proto' ? 'check' : 'arena', size: 24 }, this.look(proto.id));
+    button(ctx, start, { label: t('START MATCH'), icon: 'play', kind: 'primary', size: 32, sub: `${MAPS[now].name} - ${opponentsText(this.draft.config)}` }, this.look('start'));
   }
 
   private drawCard(ctx: CanvasRenderingContext2D, w: Widget, id: MapId, on: boolean, look: Look): void {
@@ -100,7 +105,7 @@ export class ArenaSelect extends MenuScreen {
       drawMenuIcon(ctx, 'check', x + cw - 53, y + IMAGE_H - 33, 26, C.inkDark);
     }
     label(ctx, MAPS[id].name, x + 22, y + IMAGE_H + 42, 24, cw - 40, ink, { weight: 0.18 });
-    body(ctx, TAGLINES[id], x + (on ? 26 : 22), y + IMAGE_H + 70, 15, cw - 36, dim, 1);
+    body(ctx, t(TAGLINES[id]), x + (on ? 26 : 22), y + IMAGE_H + 70, 15, cw - 36, dim, 1);
     if (look.hover || look.focus) {
       outline(look.focus ? 5 : 3);
       ctx.lineWidth = look.focus ? 5 : 2;
@@ -113,12 +118,12 @@ export class ArenaSelect extends MenuScreen {
     const C = MENU_COLORS, f = arenaFacts(id), x = w.x + 22;
     ctx.fillStyle = ARENA_COLOR[id];
     ctx.fillRect(w.x, w.y, 6, w.h);
-    caption(ctx, 'YOUR CHOICE', x, w.y + 22);
+    caption(ctx, t('YOUR CHOICE'), x, w.y + 22);
     label(ctx, MAPS[id].name, x, w.y + 62, 26, w.w - 30, C.ink, { weight: 0.18 });
-    body(ctx, MAPS[id].description, x, w.y + 94, 15, w.w - 24, C.inkDim, 5);
+    body(ctx, tr(MAPS[id].description), x, w.y + 94, 15, w.w - 24, C.inkDim, 5);
     const y = w.y + w.h - 4;
-    fact(ctx, 'bots', f.bots, 'BOTS', x, y - 34, 19);
-    fact(ctx, 'pads', String(f.pads), 'JUMP PADS', x + 148, y - 34, 19);
-    fact(ctx, 'size', f.size, 'M', x, y, 19);
+    const used = fact(ctx, 'bots', f.bots, t('BOTS'), x, y - 34, 19);
+    fact(ctx, 'size', f.size, t('M'), x + Math.max(136, used + 16), y - 34, 19);
+    fact(ctx, 'pads', String(f.pads), t('JUMP PADS'), x, y, 19);
   }
 }

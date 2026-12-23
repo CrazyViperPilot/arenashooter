@@ -1,4 +1,5 @@
 // Match information that is always on screen: clock, own place and score, the opponent that matters, gap and frag limit.
+import { t } from '../../i18n/i18n';
 import type { World } from '../../sim/World';
 import { Panel } from '../Panel';
 import { formatClock, hexCss } from '../theme';
@@ -122,7 +123,7 @@ export class MatchPanel extends Panel {
       drawText(ctx, String(fragLimit), tx + tw + 34, ty + 9, 14, HUD_COLORS.ink, { outline: st.outline * 2 });
       if (player && s.rival.id >= 0) this.drawGap(ctx, s.gap, tx - 14, ty + 10);
     } else if (clock.mode === 'overtime') {
-      drawText(ctx, 'SUDDEN DEATH', cx, ty + 16, 18, HUD_COLORS.danger, { lean: LEAN, align: 'center', weight: 0.18, outline: st.outline * 1.3 });
+      drawText(ctx, t('SUDDEN DEATH'), cx, ty + 16, 18, HUD_COLORS.danger, { lean: LEAN, align: 'center', weight: 0.18, outline: st.outline * 1.3 });
     } else if (player && s.rival.id >= 0) {
       this.drawGap(ctx, s.gap, cx + 20, ty + 10);
     }

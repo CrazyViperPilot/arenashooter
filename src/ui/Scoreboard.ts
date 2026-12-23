@@ -1,5 +1,6 @@
 // Scoreboard panel (ARCHITECTURE §6.7: 1.5 m in front of the head, world-locked while held). Rows are rebuilt from actors
 // each sync() into pooled objects; the canvas redraws only when a displayed value changed (10 Hz cap from Panel).
+import { t, type MessageKey } from '../i18n/i18n';
 import { drawIcon } from './hud/icons';
 import { gapText, ordinal } from './hud/model';
 import { blade, bladePath } from './hud/shapes';
@@ -61,7 +62,7 @@ export function buildScoreRows(actors: readonly ScoreActor[], playerId: number, 
   // insertion sort over the first n pooled rows (n <= MAX_ACTORS, no allocation)
   for (let i = 1; i < n; i++) {
     for (let j = i; j > 0 && compareRows(out[j - 1]!, out[j]!) > 0; j--) {
-      const t = out[j - 1]!; out[j - 1] = out[j]!; out[j] = t;
+      const r = out[j - 1]!; out[j - 1] = out[j]!; out[j] = r;
     }
   }
   for (let i = 0; i < n; i++) {
@@ -106,31 +107,30 @@ export function standingLine(rows: readonly ScoreRow[], n: number, fragLimit: nu
   const lead = rows[0]!;
   let me: ScoreRow | null = null;
   for (let i = 0; i < n; i++) if (rows[i]!.isPlayer) me = rows[i]!;
-  const plural = (v: number): string => `${v} FRAG${v === 1 ? '' : 'S'}`;
-  const toWin = fragLimit > 0 ? ` - ${plural(Math.max(0, fragLimit - (me ?? lead).frags))} TO WIN` : '';
+  const toWin = fragLimit > 0 ? ` - ${t('{n} FRAG TO WIN|{n} FRAGS TO WIN', { n: Math.max(0, fragLimit - (me ?? lead).frags) })}` : '';
   if (n === 1) return toWin.slice(3);
   if (me === null) {
     const gap = lead.frags - rows[1]!.frags;
-    return gap === 0 ? `TIED FOR THE LEAD${toWin}` : `${lead.name} LEADS BY ${gap}${toWin}`;
+    return (gap === 0 ? t('TIED FOR THE LEAD') : t('{name} LEADS BY {gap}', { name: lead.name, gap })) + toWin;
   }
   if (me === lead || me.frags === lead.frags) {
-    const other = me === lead ? rows[1]! : lead, gap = me.frags - other.frags;
-    return gap === 0 ? `LEVEL WITH ${other.name}${toWin}` : `${gap} AHEAD OF ${other.name}${toWin}`;
+    const other = me === lead ? rows[1]! : lead, gap = me.frags - other.frags, name = other.name;
+    return (gap === 0 ? t('LEVEL WITH {name}', { name }) : t('{gap} AHEAD OF {name}', { gap, name })) + toWin;
   }
-  return `${ordinal(me.rank)} - ${lead.frags - me.frags} BEHIND ${lead.name}${toWin}`;
+  return `${ordinal(me.rank)} - ${t('{gap} BEHIND {name}', { gap: lead.frags - me.frags, name: lead.name })}${toWin}`;
 }
 
 // Right-aligned columns: label and distance of the right edge from the table's right edge, at the full width of 1140 px.
 const COLUMNS = [
   { label: 'FRAGS', right: 592 }, { label: 'DEATHS', right: 466 }, { label: '+/-', right: 380 },
   { label: 'DAMAGE', right: 240 }, { label: 'HIT %', right: 134 }, { label: 'STREAK', right: 14 },
-] as const;
+] as const satisfies readonly { label: MessageKey; right: number }[];
 
 /** Shared table renderer (also used by ResultsScreen). `y` is the top of the header line, which is 34 px high. */
 export function drawScoreTable(ctx: CanvasRenderingContext2D, style: HudStyle, rows: readonly ScoreRow[], n: number, x: number, y: number, w: number, rowH: number): void {
   const nameX = x + 128, cap = Math.min(24, rowH * 0.44);
-  drawText(ctx, 'PILOT', nameX, y + 20, 17, HUD_COLORS.inkDim);
-  for (const c of COLUMNS) drawText(ctx, c.label, x + w - c.right, y + 20, 17, HUD_COLORS.inkDim, { align: 'right' });
+  drawText(ctx, t('PILOT'), nameX, y + 20, 17, HUD_COLORS.inkDim);
+  for (const c of COLUMNS) drawText(ctx, t(c.label), x + w - c.right, y + 20, 17, HUD_COLORS.inkDim, { align: 'right' });
   const top = y + 34, h = rowH - 6;
   for (let i = 0; i < n; i++) {
     const r = rows[i]!, ry = top + rowH * i, base = ry + h / 2 + cap / 2;
@@ -150,10 +150,10 @@ export function drawScoreTable(ctx: CanvasRenderingContext2D, style: HudStyle, r
     drawText(ctx, rankLabel(rows, n, i), x + 76, base, cap, r.rank === 1 ? HUD_COLORS.warn : dim, { lean: LEAN, align: 'right', weight: 0.17 });
     blade(ctx, x + 96, ry + h * 0.2, 9, h * 0.6, hexCss(r.color));
     const nameW = w - COLUMNS[0].right - 128 - 84;
-    drawText(ctx, fitText(r.name, cap * 0.92, nameW), nameX, base, cap * 0.92, r.isPlayer ? HUD_COLORS.self : ink, { weight: 0.155 });
+    drawText(ctx, fitText(r.isPlayer ? t('YOU') : r.name, cap * 0.92, nameW), nameX, base, cap * 0.92, r.isPlayer ? HUD_COLORS.self : ink, { weight: 0.155 });
     const diff = r.frags - r.deaths;
-    const cell = (k: number, t: string, color: string, size = cap): void => {
-      drawText(ctx, t, x + w - COLUMNS[k]!.right, base, size, color, { align: 'right', lean: LEAN, weight: 0.16 });
+    const cell = (k: number, text: string, color: string, size = cap): void => {
+      drawText(ctx, text, x + w - COLUMNS[k]!.right, base, size, color, { align: 'right', lean: LEAN, weight: 0.16 });
     };
     cell(0, String(r.frags), ink, cap * 1.16);
     cell(1, String(r.deaths), dim);
@@ -224,13 +224,13 @@ export class Scoreboard extends Panel {
     const rowH = rowHeight(n, SCORE_SIZE.h - TABLE_TOP - 34 - 70), H = TABLE_TOP + 34 + rowH * n + 70;
     ctx.translate(0, Math.round((SCORE_SIZE.h - H) / 2)); // only as tall as the number of players needs
     drawScoreFrame(ctx, this.style, 0.88, h.overtime === true ? HUD_COLORS.danger : HUD_COLORS.self, H);
-    drawText(ctx, h.title || 'SCOREBOARD', 40, 80, 38, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
+    drawText(ctx, h.title || t('SCOREBOARD'), 40, 80, 38, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
     let right = W - 66;
     if (h.clock >= 0) {
       right -= drawText(ctx, formatClock(h.clock), right, 80, 38, h.overtime === true ? HUD_COLORS.danger : HUD_COLORS.ink, { lean: LEAN, weight: 0.18, align: 'right' }) + 44;
     }
     if (h.overtime === true) {
-      drawText(ctx, 'SUDDEN DEATH', right, 77, 22, HUD_COLORS.danger, { lean: LEAN, align: 'right', weight: 0.17 });
+      drawText(ctx, t('SUDDEN DEATH'), right, 77, 22, HUD_COLORS.danger, { lean: LEAN, align: 'right', weight: 0.17 });
     } else if (h.fragLimit > 0) {
       right -= drawText(ctx, String(h.fragLimit), right, 80, 38, HUD_COLORS.ink, { lean: LEAN, weight: 0.18, align: 'right' }) + 14;
       drawIcon(ctx, 'target', right - 32, 45, 32, HUD_COLORS.inkDim);

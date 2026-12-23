@@ -1,12 +1,14 @@
 // Pause menu (docs/menu-lobby): Resume, Settings, Restart, Back to the lobby on the left, the state of the match on the right.
 // Restart and leaving need a second click within 3 s (accidental trigger pulls must not throw away a match).
 import type { MapId } from '../core/types';
+import { t, type MessageKey } from '../i18n/i18n';
 import { MAPS } from '../maps/registry';
 import { blade } from './hud/shapes';
 import { rgba } from './hud/tokens';
 import { drawText } from './hud/type';
 import type { MenuIconId } from './menu/icons';
 import { body, button, caption, label, MENU_COLORS, menuFrame, MenuScreen } from './menu/kit';
+import { drawLanguages, languageOf, languageWidgets } from './menu/languages';
 import { drawPreview, type ArenaPreviews } from './menu/previews';
 import type { PanelSurface } from './Panel';
 import type { Widget } from './widgets';
@@ -37,21 +39,22 @@ export const CONFIRM_SECONDS = 3;
 export const PAUSE_FRAME = { x: 130, y: 116, w: 1180, h: 668 } as const;
 
 export type PauseButton = 'resume' | 'settings' | 'restart' | 'quit';
-const LABEL: Readonly<Record<PauseButton, { text: string; icon: MenuIconId; confirm?: string }>> = {
+const LABEL: Readonly<Record<PauseButton, { text: MessageKey; icon: MenuIconId; confirm?: MessageKey }>> = {
   resume: { text: 'RESUME', icon: 'play' }, settings: { text: 'SETTINGS', icon: 'settings' },
   restart: { text: 'RESTART MATCH', icon: 'restart', confirm: 'REALLY RESTART?' }, quit: { text: 'BACK TO LOBBY', icon: 'lobby', confirm: 'REALLY LEAVE?' },
 };
 const ORDER: readonly PauseButton[] = ['resume', 'settings', 'restart', 'quit'];
 const HEIGHT: Readonly<Record<PauseButton, number>> = { resume: 124, settings: 96, restart: 96, quit: 96 };
 
-/** Button rectangles in canvas px. */
+/** Button rectangles in canvas px, then the language switch beside the title. */
 export function pauseLayout(): Widget[] {
   let y = PAUSE_FRAME.y + 134;
-  return ORDER.map((id) => {
+  const buttons = ORDER.map((id) => {
     const w: Widget = { id, x: PAUSE_FRAME.x + 34, y, w: 540, h: HEIGHT[id] };
     y += HEIGHT[id] + 16;
     return w;
   });
+  return [...buttons, ...languageWidgets('name', PAUSE_FRAME.x + PAUSE_FRAME.w - 34, PAUSE_FRAME.y + 34)];
 }
 
 export class PauseMenu extends MenuScreen {
@@ -102,8 +105,9 @@ export class PauseMenu extends MenuScreen {
   }
 
   onClick(widget: string): void {
-    const id = widget as PauseButton;
-    if (id === 'resume') {
+    const id = widget as PauseButton, language = languageOf(widget);
+    if (language !== null) this.onLanguage(language);
+    else if (id === 'resume') {
       this.disarm();
       this.cb.onResume();
     } else if (id === 'settings') {
@@ -127,10 +131,12 @@ export class PauseMenu extends MenuScreen {
     menuFrame(ctx, f.x, f.y, f.w, f.h);
     blade(ctx, f.x + 40, f.y + 44, 14, 44, C.self);
     blade(ctx, f.x + 64, f.y + 44, 14, 44, C.self);
-    drawText(ctx, 'PAUSED', f.x + 112, f.y + 88, 44, C.ink, { lean: 0.2126, weight: 0.19 });
+    drawText(ctx, t('PAUSED'), f.x + 112, f.y + 88, 44, C.ink, { lean: 0.2126, weight: 0.19 });
+    drawLanguages(ctx, this.widgets, 'name', (id) => this.look(id));
     for (const w of this.widgets) {
+      if (languageOf(w.id) !== null) continue;
       const id = w.id as PauseButton, confirm = this.armed === id, l = LABEL[id];
-      button(ctx, w, { label: confirm ? l.confirm! : l.text, icon: l.icon, kind: confirm ? 'danger' : id === 'resume' ? 'primary' : 'normal', size: id === 'resume' ? 36 : 27 }, this.look(id));
+      button(ctx, w, { label: t(confirm ? l.confirm! : l.text), icon: l.icon, kind: confirm ? 'danger' : id === 'resume' ? 'primary' : 'normal', size: id === 'resume' ? 36 : 27 }, this.look(id));
     }
     if (this.info !== null) this.drawInfo(ctx, this.info);
   }
@@ -162,7 +168,7 @@ export class PauseMenu extends MenuScreen {
     y += 38;
     const right = i.place === '' ? x : x + w * 0.55;
     if (i.place !== '') {
-      caption(ctx, 'YOUR PLACE', x + 2, y);
+      caption(ctx, t('YOUR PLACE'), x + 2, y);
       label(ctx, i.place, x + 2, y + 54, 36, w * 0.52, C.ink, { weight: 0.19 });
       body(ctx, i.score, x + 2, y + 94, 17, w, C.ink, 1);
     }

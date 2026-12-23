@@ -2,6 +2,7 @@
 // shows finished steps only; it never moves by time, and nothing waits for it.
 import { Vector3, type Object3D, type PerspectiveCamera, type PlaneGeometry } from 'three';
 import type { MapId } from '../core/types';
+import { t, tr, type MessageKey } from '../i18n/i18n';
 import { MAPS } from '../maps/registry';
 import { blade } from './hud/shapes';
 import { LEAN, rgba } from './hud/tokens';
@@ -18,7 +19,7 @@ import { DESKTOP_FIT } from './UiManager';
 /** The real steps of `App.loadMatch`, in order. */
 export const LOAD_STEPS = ['clear', 'paths', 'arena', 'fighters', 'shaders'] as const;
 export type LoadStep = (typeof LOAD_STEPS)[number];
-const STEP_TEXT: Readonly<Record<LoadStep, string>> = {
+const STEP_TEXT: Readonly<Record<LoadStep, MessageKey>> = {
   clear: 'Making room', paths: 'Walls and paths for the bots', arena: 'Building and lighting the arena',
   fighters: 'Fighters, weapons and effects', shaders: 'Materials and textures',
 };
@@ -138,14 +139,14 @@ export class LoadingScreen extends MenuScreen {
     drawEmblem(ctx, W - 178, 40, 72);
     const x = PAD + 30, top = 604;
     label(ctx, MAPS[id].name, x, top, 62, 900, C.ink, { weight: 0.2, outline: 0.05 });
-    body(ctx, MAPS[id].description, x - 8, top + 44, 18, 830, C.ink, 2);
+    body(ctx, tr(MAPS[id].description), x - 8, top + 44, 18, 830, C.ink, 2);
     let fx = x - 20;
-    fx += fact(ctx, 'bots', f.bots, 'BOTS', fx, top + 128, 20) + 30;
-    fx += fact(ctx, 'size', f.size, 'M', fx, top + 128, 20) + 30;
-    fact(ctx, 'pads', String(f.pads), 'JUMP PADS', fx, top + 128, 20);
+    fx += fact(ctx, 'bots', f.bots, t('BOTS'), fx, top + 128, 20) + 30;
+    fx += fact(ctx, 'size', f.size, t('M'), fx, top + 128, 20) + 30;
+    fact(ctx, 'pads', String(f.pads), t('JUMP PADS'), fx, top + 128, 20);
 
     const tx = 960, tw = W - tx - PAD - 10;
-    caption(ctx, 'TIP', tx, top + 8, C.warn);
+    caption(ctx, t('TIP'), tx, top + 8, C.warn);
     body(ctx, this.tip, tx, top + 44, 18, tw, C.ink, 4);
 
     const n = LOAD_STEPS.length, at = LOAD_STEPS.indexOf(this.current), by = 806, bh = 22, bx = x + 26, bw = W - bx - PAD - 30, gap = 8, cell = (bw - gap * (n - 1)) / n;
@@ -159,7 +160,7 @@ export class LoadingScreen extends MenuScreen {
         blade(ctx, cx, by + bh - 4, cell, 4, C.ink);
       }
     }
-    label(ctx, STEP_TEXT[this.current], bx - 8, by + 58, 18, 700, C.ink, { weight: 0.165 });
+    label(ctx, t(STEP_TEXT[this.current]), bx - 8, by + 58, 18, 700, C.ink, { weight: 0.165 });
     drawText(ctx, `${at + 1} / ${n}`, W - PAD - 36, by + 58, 18, C.inkDim, { lean: LEAN, align: 'right', weight: 0.165 });
     label(ctx, this.line, W - PAD - 150, by + 58, 16, 520, C.inkDim, { align: 'right', weight: 0.155 });
   }

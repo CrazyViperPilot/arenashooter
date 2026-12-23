@@ -1,4 +1,5 @@
 // HUD state logic (pure, Node-safe): what the panels show and which short reactions run. Panels only draw this.
+import { getLanguage } from '../../i18n/i18n';
 import { MAX_HEALTH, OVERTIME_MAX } from '../../config/constants';
 import { WEAPONS } from '../../config/weapons';
 import { WEAPON_ORDER, type WeaponId } from '../../core/types';
@@ -178,8 +179,9 @@ export function readStanding(actors: readonly StandingActor[], ownId: number, ou
   out.gap = me === null || best === null ? 0 : me.frags - best.frags;
 }
 
-/** 1ST, 2ND, 3RD, 4TH ... 11TH. */
+/** Place in capitals: 1ST, 2ND, 3RD, 4TH ... 11TH; German and Polish write 1., 2., 3. */
 export function ordinal(n: number): string {
+  if (getLanguage() !== 'en') return `${n}.`;
   const t = n % 100;
   return `${n}${t >= 11 && t <= 13 ? 'TH' : n % 10 === 1 ? 'ST' : n % 10 === 2 ? 'ND' : n % 10 === 3 ? 'RD' : 'TH'}`;
 }

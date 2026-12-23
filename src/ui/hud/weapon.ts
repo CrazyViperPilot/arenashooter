@@ -1,4 +1,5 @@
 // Weapon and ammunition: state of the own weapon and the desktop panel (ammo, reserve, reload, weapon rack).
+import { t } from '../../i18n/i18n';
 import { WEAPONS } from '../../config/weapons';
 import { WEAPON_ORDER, type WeaponId } from '../../core/types';
 import type { Actor } from '../../sim/Actor';
@@ -93,7 +94,7 @@ export class WeaponPanel extends Panel {
     const right = RIGHT, x = right - pw, top = PLATE.bottom - PLATE.h;
     if (s.state === 'empty') {
       blade(ctx, x, top, pw, PLATE.h, HUD_COLORS.danger, { notch: 16, notchAt: 'bl' });
-      drawText(ctx, 'EMPTY', right - 22 + LEAN * 30, PLATE.bottom - 32, 32, HUD_COLORS.inkDark, { lean: LEAN, weight: 0.19, align: 'right' });
+      drawText(ctx, t('EMPTY'), right - 22 + LEAN * 30, PLATE.bottom - 32, 32, HUD_COLORS.inkDark, { lean: LEAN, weight: 0.19, align: 'right' });
       if (s.dry.level > 0) blade(ctx, x + 16, PLATE.bottom - 9, pw - 16, 9, HUD_COLORS.ink); // trigger pulled in vain
       return;
     }
@@ -122,7 +123,7 @@ export class WeaponPanel extends Panel {
       end -= 26;
     }
     if (s.reloading) {
-      drawText(ctx, 'RELOAD', end, base - 6, 20, HUD_COLORS.ink, { lean: LEAN, align: 'right', weight: 0.18 });
+      drawText(ctx, t('RELOAD'), end, base - 6, 20, HUD_COLORS.ink, { lean: LEAN, align: 'right', weight: 0.18 });
       return;
     }
     const w = drawText(ctx, String(s.loaded), end, base, 50, ink, { lean: LEAN, align: 'right', weight: 0.18 });

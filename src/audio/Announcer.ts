@@ -5,6 +5,8 @@ import {
   ANNOUNCER_CUT_FADE_S, ANNOUNCER_FALLBACK_PITCH, ANNOUNCER_FALLBACK_RATE, ANNOUNCER_LINES, ANNOUNCER_LINE_IDS,
   ANNOUNCER_MAX_AGE_S, ANNOUNCER_MAX_LOAD_S, ANNOUNCER_MAX_QUEUE, ANNOUNCER_MIN_GAP_S, type AnnouncerLineId,
 } from '../config/announcer';
+import { announcerFile, announcerVoice } from '../config/announcerLocales';
+import type { Language } from '../config/language';
 import type { GameEvent } from '../sim/events';
 
 export interface AnnouncerPlayer {
@@ -21,6 +23,8 @@ export interface AnnouncerOptions {
   minGap?: number;
   maxAge?: number;
   maxQueue?: number;
+  /** Language of the subtitles, matching the player's voice. */
+  language?: () => Language;
   /** Safety: force-finish a line whose player never reported the end (seconds). */
   maxPlay?: number;
 }
@@ -63,6 +67,7 @@ export class Announcer {
   private readonly maxAge: number;
   private readonly maxQueue: number;
   private readonly maxPlay: number;
+  private readonly language: () => Language;
   private readonly queue: QueueEntry[] = [];
   private seq = 0;
   private token = 0;
@@ -80,6 +85,7 @@ export class Announcer {
     this.maxAge = opts.maxAge ?? ANNOUNCER_MAX_AGE_S;
     this.maxQueue = opts.maxQueue ?? ANNOUNCER_MAX_QUEUE;
     this.maxPlay = opts.maxPlay ?? 6;
+    this.language = opts.language ?? ((): Language => 'en');
     this.onSubtitle = opts.onSubtitle ?? null;
   }
 
@@ -177,7 +183,7 @@ export class Announcer {
     this.playStart = now;
     this.lastStart = now;
     const tok = ++this.token;
-    this.onSubtitle?.(ANNOUNCER_LINES[next.id].text, next.id);
+    this.onSubtitle?.(announcerVoice(this.language(), next.id).text, next.id);
     this.player.play(next.id, () => {
       if (tok !== this.token) return; // stale end callback
       this.playing = null;
@@ -197,10 +203,13 @@ export interface WebAudioPlayerOptions {
   speech?: SpeechSynthesis | null;
   /** Volume 0..1 of that fallback. It does not pass through the audio graph, so it has to be told; 0 = silent. */
   speechVolume?: () => number;
+  language?: Language;
 }
 
 export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
+  /** Clips of the current language. */
   private readonly buffers = new Map<AnnouncerLineId, Promise<AudioBuffer | null>>();
+  private language: Language;
   private readonly baseUrl: string;
   private readonly fetchFn: NonNullable<WebAudioPlayerOptions['fetchFn']>;
   private readonly speech: SpeechSynthesis | null;
@@ -219,6 +228,7 @@ export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
     this.fetchFn = opts.fetchFn ?? ((u) => fetch(u));
     this.speech = opts.speech !== undefined ? opts.speech : (typeof speechSynthesis !== 'undefined' ? speechSynthesis : null);
     this.speechVolume = opts.speechVolume ?? ((): number => 1);
+    this.language = opts.language ?? 'en';
     this.input = presence(ctx, destination);
   }
 
@@ -227,10 +237,18 @@ export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
     return Promise.all(ANNOUNCER_LINE_IDS.map((id) => this.load(id))).then(() => undefined);
   }
 
+  /** Changes the voice: the clips of the old language go, those of the new one load at once. A running line ends normally. */
+  setLanguage(language: Language): void {
+    if (language === this.language) return;
+    this.language = language;
+    this.buffers.clear();
+    void this.preload();
+  }
+
   play(id: AnnouncerLineId, onEnded: () => void): void {
     const tok = ++this.token;
     this.stopSource();
-    const asked = this.ctx.currentTime;
+    const asked = this.ctx.currentTime, gainDb = announcerVoice(this.language, id).gainDb;
     void this.load(id).then((buf) => {
       if (tok !== this.token) return; // stopped or superseded while loading
       if (this.ctx.currentTime - asked > ANNOUNCER_MAX_LOAD_S) { onEnded(); return; }
@@ -238,7 +256,7 @@ export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       const level = this.ctx.createGain();
-      level.gain.value = Math.pow(10, ANNOUNCER_LINES[id].gainDb / 20);
+      level.gain.value = Math.pow(10, gainDb / 20);
       src.connect(level);
       level.connect(this.input);
       let done = false;
@@ -277,7 +295,7 @@ export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
   private load(id: AnnouncerLineId): Promise<AudioBuffer | null> {
     let p = this.buffers.get(id);
     if (p === undefined) {
-      const url = this.baseUrl + ANNOUNCER_LINES[id].file;
+      const url = this.baseUrl + announcerFile(this.language, id);
       p = this.fetchFn(url)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP error for ${url}`))))
         .then((ab) => this.ctx.decodeAudioData(ab))
@@ -291,7 +309,8 @@ export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
     const sp = this.speech;
     const volume = Math.min(1, Math.max(0, this.speechVolume()));
     if (sp === null || typeof SpeechSynthesisUtterance === 'undefined' || volume <= 0) { onEnded(); return; }
-    const u = new SpeechSynthesisUtterance(ANNOUNCER_LINES[id].text);
+    const u = new SpeechSynthesisUtterance(announcerVoice(this.language, id).text);
+    u.lang = this.language;
     u.volume = volume;
     u.rate = ANNOUNCER_FALLBACK_RATE;
     u.pitch = ANNOUNCER_FALLBACK_PITCH;

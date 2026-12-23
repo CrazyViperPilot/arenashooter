@@ -73,7 +73,7 @@ export class Hud {
     grip.add(m); // depth-tested world-space panel: occluded normally, stereo-correct
     this.expand = 0;
     this.applyLook();
-    this.invalidate();
+    this.redraw();
   }
 
   attachToCamera(camera: Object3D): void {
@@ -81,7 +81,7 @@ export class Hud {
     this.desktop = true;
     camera.add(this.vitalsPanel.mesh, this.weaponPanel.mesh, this.matchPanel.mesh);
     this.fov = 0; // place again
-    this.invalidate();
+    this.redraw();
   }
 
   private detach(): void {
@@ -106,10 +106,10 @@ export class Hud {
     this.scale = hudScale;
     this.fov = 0;
     this.applyLook();
-    this.invalidate();
+    this.redraw();
   }
 
-  private invalidate(): void {
+  redraw(): void {
     for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel, this.wrist]) p.markDirty();
   }
 

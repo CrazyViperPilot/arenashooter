@@ -2,7 +2,7 @@
 //   node scripts/final-audit/capture.mjs <label> [--root=<checkout>] [--maps=a,b] [--quality=balanced,...] [--groups=spawn,centre,...] [--size=960x540]
 // Clock, seeds and cameras are fixed: two runs of the same build give the same pictures, so before and after can be compared.
 // Output: test-results/final-audit/<label>/<arena>-<quality>-<view>.jpg and stats.json. Needs a build of the checkout.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { ARENAS, installFrozenClock, list, QUALITIES, value, withGame } from './lib.mjs';
 import { installGlProbe } from './glProbe.mjs';
 import { auditViews } from './views.mjs';
@@ -118,4 +118,6 @@ await withGame({ root, port: Number(value('port', 4231)), width: W, height: H, s
     console.log(`${map} ${quality}: ${stats.length} pictures, draw calls ${Math.max(...stats.map((s) => s.drawCalls))}, triangles ${Math.max(...stats.map((s) => s.triangles))}`);
   }
 });
-writeFileSync(`${dir}/stats.json`, JSON.stringify(rows));
+// Runs that share a label (one per arena, side by side) add to the same file.
+const file = `${dir}/stats.json`, old = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+writeFileSync(file, JSON.stringify([...old.filter((o) => !rows.some((r) => r.map === o.map && r.quality === o.quality && o.stats.every((v) => r.stats.some((x) => x.name === v.name)))), ...rows]));

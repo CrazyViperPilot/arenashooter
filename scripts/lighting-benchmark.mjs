@@ -9,7 +9,7 @@ if (!process.argv[2]) throw Error('Usage: node scripts/lighting-benchmark.mjs <r
 // Layout-only verification also compares nav and lights. Package 3's
 // timing mode still permits intentional lighting changes.
 const layoutOnly = process.argv.includes('--check-layout');
-const ids = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive'];
+const ids = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'];
 const profiles = ['performance', 'balanced', 'quality'];
 const versions = [];
 

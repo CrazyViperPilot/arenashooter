@@ -341,7 +341,7 @@ function engine(w: Frame): void {
     if (y + (r + out) * Math.sin(a) < 7.6) continue; // above the heads on the ledge
     const p = (t: number, k: number, c: number): Point => [k * Math.cos(t), k * Math.sin(t), c], back = -1.5;
     const A = p(a - wide * 0.8, r - 0.05, up), B = p(a + wide * 0.7, r - 0.05, up * 0.8), C = p(a + wide * 0.5, r + out, back), E = p(a - wide * 0.6, r + out * 0.9, back);
-    const lit: Point = [1.1, 1.9, 2.3], dark: Point = [0.5, 0.7, 0.9];
+    const lit: Point = [0.86, 1.05, 1.25], dark: Point = [0.42, 0.46, 0.55];
     g.emit('wall', dark, [E, C, B, A], [dark, dark, lit, lit]);
     for (const [q, s] of [[E, A], [B, C]] as const) g.emit('wall', dark, [q, s, [s[0], s[1], back], [q[0], q[1], back]], [lit, dark, dark, dark]);
     g.emit('wall', dark, [A, B, [B[0], B[1], back], [A[0], A[1], back]], [lit, lit, dark, dark]);

@@ -38,7 +38,8 @@ const palette = {
   basalt: ['hazard', [0.3, 0.3, 0.31]],
   water: ['hazard', [0.3, 0.72, 0.98]],
   // Rain district: coated cladding, wet asphalt paint, cloth and wood on the neutral hazard slot, acid neon on the accent slot,
-  // every other tube, screen and window on the pale trim slot. Glow slots are not baked: these are the final brightnesses.
+  // every other tube, screen and window on the pale trim slot. Glow slots are not baked: these are the final brightnesses,
+  // which `splitGlow` (districtDetails.ts) brings into the vertex colour range.
   clad: ['wall', [1, 1, 1]],
   cladDeep: ['wall', [0.5, 0.56, 0.7]],
   cladPale: ['wall', [1.6, 1.6, 1.56]],
@@ -70,7 +71,7 @@ const palette = {
   carpetPale: ['dark', [2.3, 0.8, 1.5]],
   neon: ['accent', [1, 1, 1]],
   neonDim: ['accent', [0.34, 0.36, 0.5]],
-  neonHot: ['accent', [1.3, 1.2, 4]],
+  neonHot: ['accent', [1.3, 1.2, 2.5]],
   tubeCyan: ['trim', [0.12, 1.05, 1.95]],
   tubeCyanDim: ['trim', [0.05, 0.32, 0.62]],
   tubeCoral: ['trim', [1.8, 0.36, 0.3]],

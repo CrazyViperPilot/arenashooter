@@ -265,18 +265,18 @@ export function dropEdge(f: Frame, w: number, posts = true): void {
 // --- wet ground ---------------------------------------------------------------------------------------------------------
 /**
  * Puddle with the still mirror image of the lights above it: a flat dark patch, and on it long streaks in the colours of the
- * nearest signs that fade out at both ends. Painted by vertex colours on the unlit slot, no reflection pass. The streaks run
+ * nearest signs that fade out at both ends. Painted by vertex colours on the dim unlit slot, no reflection pass. The streaks run
  * along local z, the way a reflection stretches towards somebody walking down the street.
  */
 export function puddle(f: Frame, x: number, z: number, rx: number, rz: number, lights: readonly Point[], seed: number): void {
   const n = f.fine ? 16 : 9;
-  const put = (pts: Point[], tints: Point[]): void => f.emit('trim', [1, 1, 1], pts.map((p) => f.at(...p)), tints);
+  const put = (pts: Point[], tints: Point[]): void => f.emit('pad', [0.1, 0.1, 0.1], pts.map((p) => f.at(...p)), tints);
   const reach = (a: number): number => 1 + 0.13 * Math.sin(a * 2 + seed) + 0.09 * Math.sin(a * 3 + seed * 2.3);
   const at = (i: number): Point => {
     const a = (i * 2 * Math.PI) / n;
     return [x + rx * reach(a) * Math.cos(a), 0.009, z + rz * reach(a) * Math.sin(a)];
   };
-  const night: Point = [0.016, 0.026, 0.06], rim: Point = [0.05, 0.062, 0.1];
+  const night: Point = [0.03, 0.037, 0.1], rim: Point = [0.036, 0.052, 0.14];
   for (let i = 0; i < n; i++) put([[x, 0.009, z], at(i + 1), at(i)], [night, rim, rim]);
   /** Colour of the plain water at a point, so that the streaks melt into it. */
   const still = (px: number, pz: number): Point => {

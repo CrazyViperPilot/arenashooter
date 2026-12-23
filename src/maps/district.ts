@@ -158,8 +158,8 @@ const streetProps: Prim[] = [
 export const TUNNEL = { half: 1.6, mouth: 5, end: 10.3, hallX: 3, hallZ: 3.5 } as const;
 const M = TUNNEL;
 const ground: Prim[] = [
-  box([-OUT, -0.4, -OUT], [OUT, 0, -M.half], 'floor', { roomFace: '+y', cell: 1.25 }),
-  box([-OUT, -0.4, M.half], [OUT, 0, OUT], 'floor', { roomFace: '+y', cell: 1.25 }),
+  box([-OUT, -0.4, -OUT], [OUT, 0, -M.half], 'floor', { roomFace: '+y', cell: 1.3 }),
+  box([-OUT, -0.4, M.half], [OUT, 0, OUT], 'floor', { roomFace: '+y', cell: 1.3 }),
   box([-M.mouth, -0.4, -M.half], [M.mouth, 0, M.half], 'floor', { roomFace: '+y' }),
 ];
 const eastHalf: Prim[] = [

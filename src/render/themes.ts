@@ -184,10 +184,11 @@ const district: Theme = {
     metal: { color: 0x7284a0, roughness: 0.42, metalness: 0.5, pattern: 'alloy' },
     dark: { color: 0x36435e, roughness: 0.56, metalness: 0.4, pattern: 'alloy' },
     // A pale base: warm windows, cyan, coral and violet neon come from the vertex colours.
-    trim: { color: 0xfff0dc, roughness: 0.5, metalness: 0.0, emissive: 0xfff0dc, emissiveIntensity: 0.8, pattern: 'plain' },
+    trim: { color: 0xdac5d8, roughness: 0.5, metalness: 0.0, emissive: 0xdac5d8, emissiveIntensity: 0.5, pattern: 'plain' },
     accent: { color: 0xe6ff2a, roughness: 0.5, metalness: 0.0, emissive: 0xe6ff2a, emissiveIntensity: 0.95, pattern: 'plain' },
     hazard: { color: 0x8c8c8c, roughness: 0.6, metalness: 0.0, pattern: 'plain' },
-    pad: { color: 0xe6ff2a, roughness: 0.5, metalness: 0.0, emissive: 0xe6ff2a, emissiveIntensity: 1.0, pattern: 'plain' },
+    // Not a pad: dark windows, screens and still water, see `splitGlow` in builders/districtDetails.ts.
+    pad: { color: 0xaaa6d0, roughness: 0.5, metalness: 0.0, emissive: 0xaaa6d0, emissiveIntensity: 0.2, pattern: 'plain' },
   },
 };
 

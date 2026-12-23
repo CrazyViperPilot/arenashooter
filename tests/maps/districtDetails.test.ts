@@ -4,7 +4,7 @@ import { HULL_HALF_WIDTH, HULL_HEIGHT, PLAYER_EYE_MAX } from '../../src/config/c
 import { DEFAULT_MATCH, validateMatchConfig } from '../../src/config/match';
 import { generateNavGraph } from '../../src/ai/navgraph/generate';
 import { buildColliders } from '../../src/maps/builders/colliders';
-import { districtDetails } from '../../src/maps/builders/districtDetails';
+import { DIM, districtDetails, GLOW } from '../../src/maps/builders/districtDetails';
 import { buildMapGeometry, buildSolidWorld, countTriangles } from '../../src/maps/builders/geometry';
 import { district } from '../../src/maps/district';
 import { CollisionWorld } from '../../src/sim/collision/CollisionWorld';
@@ -21,7 +21,8 @@ function parts(fine: boolean): Part[] {
     const v = points.map((p) => new Vector3(...p));
     // Perceived brightness of what the face emits, averaged over its corners.
     const luma = (t: readonly number[]): number => 0.21 * t[0]! + 0.72 * t[1]! + 0.07 * t[2]!;
-    const all = tints ?? [tint];
+    const base = slot === 'trim' ? GLOW : slot === 'pad' ? DIM : null; // back to palette values
+    const all = (tints ?? [tint]).map((t) => (base ? t.map((c, i) => c * base[i]!) : t));
     out.push({ slot, tint: all.reduce((a, t) => a + luma(t), 0) / all.length, box: new Box3().setFromPoints(v), tris: v.slice(2).map((c, i) => new Triangle(v[0], v[i + 1], c)) });
   }, fine);
   return out;
@@ -96,7 +97,7 @@ it('moves only the hologram fish: it lives alone inside the animated volume, who
   // Same volume as `levelSpin` in materials.ts. Glow slots only, the other materials never move.
   let faces = 0;
   for (const p of fine) {
-    if (p.slot !== 'trim' && p.slot !== 'accent') continue;
+    if (p.slot !== 'trim' && p.slot !== 'accent' && p.slot !== 'pad') continue;
     const v = p.tris.flatMap((t) => [t.a, t.b, t.c]);
     const inside = v.filter((q) => q.y >= 12.6 && q.x * q.x + q.z * q.z <= 64).length;
     if (inside === 0) continue;
@@ -111,7 +112,7 @@ it('keeps bright signs above the heads: nothing glaring stands upright at body h
   // Upright glowing faces between knee and eye level within three metres of a place where somebody stands.
   const nodes = generateNavGraph(district, col).nodes;
   for (const p of fine) {
-    if (p.slot !== 'trim' && p.slot !== 'accent') continue;
+    if (p.slot !== 'trim' && p.slot !== 'accent' && p.slot !== 'pad') continue;
     const s = p.box.getSize(new Vector3()), c = p.box.getCenter(new Vector3());
     if (p.tint <= 0.62 || s.y < 0.25 || Math.max(s.x, s.z) < 0.25) continue;
     const near = nodes.find((n) => c.y > n.pos.y + 0.4 && c.y < n.pos.y + 1.7 && Math.hypot(c.x - n.pos.x, c.z - n.pos.z) < 3);

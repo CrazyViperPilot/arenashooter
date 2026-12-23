@@ -6,7 +6,7 @@ import { alleyProps, alleys, fronts, road, stall, streetLights, underpass, van }
 import { billboards, drops, fish, monorail, neighbours, pad, roof, roofCables } from './districtRoofs';
 import { flightGuard, guard } from './districtParts';
 import { room } from './districtRooms';
-import { Frame, type Face } from './steelwork';
+import { Frame, type Face, type Point } from './steelwork';
 import { place, spin } from './templeParts';
 
 /** Railings stand exactly on the invisible clips along the deck edges. */
@@ -20,7 +20,34 @@ function railings(g: Frame, map: MapDef): void {
   }
 }
 
-export function districtDetails(map: MapDef, emit: Face, fine: boolean): void {
+/**
+ * Brightness range of the two unlit slots, relative to the palette values (steelwork.ts): vertex colours stay within 0.3-2.5
+ * like in every arena, so tubes and lamps use `trim` and dark windows, screens and water the otherwise unused `pad` slot
+ * with a dim, bluish base colour. `THEMES.district` holds the matching base colours.
+ */
+export const GLOW: Point = [0.44, 0.4, 0.6];
+export const DIM: Point = [0.1, 0.11, 0.22];
+
+/**
+ * Sorts glowing faces by brightness into the two slots; `pad` faces are dim ones whatever they carry (water, whose streaks
+ * must not change slot half way). Too bright colours are scaled down as a whole, so that the hue stays. The fish (above
+ * y 12.5) moves in the shader of `trim`.
+ */
+function splitGlow(emit: Face): Face {
+  return (slot, tint, points, tints) => {
+    if (slot !== 'trim' && slot !== 'pad') return emit(slot, tint, points, tints);
+    const dim = slot === 'pad' || points[0]![1] < 12.5 && (tints ?? [tint]).every((t) => t.every((v, i) => v <= DIM[i]! * 2.5));
+    const base = dim ? DIM : GLOW;
+    const scale = (t: Point): Point => {
+      const over = Math.max(1, ...t.map((v, i) => v / (base[i]! * 2.5)));
+      return t.map((v, i) => Math.max(0.3, v / (base[i]! * over))) as Point;
+    };
+    emit(dim ? 'pad' : 'trim', scale(tint), points, tints?.map(scale));
+  };
+}
+
+export function districtDetails(map: MapDef, emitAll: Face, fine: boolean): void {
+  const emit = splitGlow(emitAll);
   const world = new Frame(emit, [0, 0, 0], 0, fine);
   for (let k = 0; k < 4; k++) {
     const g = spin(world, k);

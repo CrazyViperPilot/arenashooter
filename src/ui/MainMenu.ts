@@ -140,14 +140,14 @@ export function blurbLines(measure: (s: string) => number, text: string, maxW: n
   return lines;
 }
 
-/** Card text for cards too narrow for any whole clause of the description (four arenas, five with the test arena). */
+/** Card text for cards too narrow for any whole clause of the description (five arenas, six with the test arena). */
 const CARD_TAGLINES: Record<MapId, string> = {
   proto: 'Greybox test arena.',
-  foundry: 'Slag pit under a high bridge.',
-  reactor: 'Coolant trench around a glowing core.',
-  spire: 'Islands and a spire over the void.',
-  temple: 'Wind temple with twelve updrafts.',
-  district: 'Neon streets, rooms and roofs.',
+  foundry: 'Slag pit and high bridge.',
+  reactor: 'Coolant and a glowing core.',
+  spire: 'Islands over the void.',
+  temple: 'Temple with twelve updrafts.',
+  district: 'Neon street and wet roofs.',
 };
 
 /** Lines of one arena card: the description, shortened at a clause, or the tagline where that would cut a clause. */

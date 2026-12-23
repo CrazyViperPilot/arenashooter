@@ -480,11 +480,25 @@ export function getReliefTexture(pattern: TexturePattern, wide: boolean): DataTe
   if (!t) {
     // Reuse the already generated albedo at upload precision.
     const color = wide ? getWideTexture(pattern) : getTexture(pattern);
+    const twin = cache.get(pattern + ':relief' + (wide ? '' : ':wide'));
+    if (twin) { // same pixels at another scale: share the source instead of uploading it twice
+      t = twin.clone();
+      t.name = key;
+      t.repeat.copy(color.repeat);
+      cache.set(key, t);
+      return t;
+    }
     const { data, width: full } = color.image;
     // Joints are wide and soft: half the resolution keeps the masonry inside the shared texture budget.
-    const step = pattern === 'ashlar' ? 2 : 1;
+    // Damp asphalt is softer still, averaged so that the grit does not turn into noise.
+    const step = pattern === 'asphalt' ? 4 : pattern === 'ashlar' ? 2 : 1;
     const width = full / step;
     const pixels = Float32Array.from({ length: width * width }, (_, i) => data![(Math.floor(i / width) * full + (i % width)) * step * 4]! / 255);
+    if (pattern === 'asphalt') for (let i = 0; i < pixels.length; i++) {
+      let sum = 0;
+      for (let k = 0; k < step * step; k++) sum += data![((Math.floor(i / width) * step + Math.floor(k / step)) * full + (i % width) * step + (k % step)) * 4]!;
+      pixels[i] = sum / (255 * step * step);
+    }
     t = new DataTexture(generateRelief(pixels, width, pattern === 'asphalt'), width, width);
     t.name = key;
     t.wrapS = t.wrapT = RepeatWrapping;

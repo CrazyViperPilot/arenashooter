@@ -1,0 +1,638 @@
+{
+ "note": "Desktop Chromium with software renderer, one eye unless stated. No headset.",
+ "arenas": {
+  "SLAGWORKS": {
+   "performance": {
+    "before": {
+     "draws": 32,
+     "tris": 52754,
+     "programs": 22,
+     "shaded": 2.09,
+     "sky": 0.0
+    },
+    "after": {
+     "draws": 32,
+     "tris": 52094,
+     "programs": 22,
+     "shaded": 2.09,
+     "sky": 0.0
+    }
+   },
+   "balanced": {
+    "before": {
+     "draws": 30.7,
+     "tris": 73558,
+     "programs": 22.0,
+     "uniforms": 48.0,
+     "uploads": 37.3,
+     "texUploads": 1.1,
+     "uploadKB": 38.2,
+     "compiles": 0,
+     "shaded": 2.07,
+     "sky": 0.0,
+     "stereo": {
+      "drawCalls": 64,
+      "triangles": 143328,
+      "draws": 60.5,
+      "programs": 50,
+      "textures": 38,
+      "uniforms": 175,
+      "vaos": 72,
+      "uploads": 38,
+      "uploadBytes": 60237.33,
+      "texUploads": 1.33,
+      "compiles": 0,
+      "other": 67
+     }
+    },
+    "after": {
+     "draws": 30.7,
+     "tris": 72898,
+     "programs": 22.0,
+     "uniforms": 48.5,
+     "uploads": 37.2,
+     "texUploads": 1.1,
+     "uploadKB": 38.0,
+     "compiles": 0,
+     "shaded": 2.07,
+     "sky": 0.0,
+     "stereo": {
+      "drawCalls": 64,
+      "triangles": 141940,
+      "draws": 60.5,
+      "programs": 50,
+      "textures": 38,
+      "uniforms": 177,
+      "vaos": 72,
+      "uploads": 38,
+      "uploadBytes": 60029.33,
+      "texUploads": 1.33,
+      "compiles": 0,
+      "other": 67
+     }
+    }
+   },
+   "quality": {
+    "before": {
+     "draws": 32,
+     "tris": 73558,
+     "programs": 22
+    },
+    "after": {
+     "draws": 32,
+     "tris": 72898,
+     "programs": 22
+    }
+   }
+  },
+  "CRYO REACTOR": {
+   "performance": {
+    "before": {
+     "draws": 33,
+     "tris": 54762,
+     "programs": 22,
+     "shaded": 2.56,
+     "sky": 0.0
+    },
+    "after": {
+     "draws": 33,
+     "tris": 53882,
+     "programs": 22,
+     "shaded": 2.56,
+     "sky": 0.0
+    }
+   },
+   "balanced": {
+    "before": {
+     "draws": 31.7,
+     "tris": 77452,
+     "programs": 21.0,
+     "uniforms": 45.6,
+     "uploads": 38.0,
+     "texUploads": 1.2,
+     "uploadKB": 38.4,
+     "compiles": 0,
+     "shaded": 2.56,
+     "sky": 0.0,
+     "stereo": {
+      "drawCalls": 66,
+      "triangles": 149880,
+      "draws": 64,
+      "programs": 48,
+      "textures": 34,
+      "uniforms": 169,
+      "vaos": 70,
+      "uploads": 38.33,
+      "uploadBytes": 57586.67,
+      "texUploads": 1.5,
+      "compiles": 0,
+      "other": 61
+     }
+    },
+    "after": {
+     "draws": 31.7,
+     "tris": 76572,
+     "programs": 21.0,
+     "uniforms": 46.1,
+     "uploads": 38.0,
+     "texUploads": 1.2,
+     "uploadKB": 38.4,
+     "compiles": 0,
+     "shaded": 2.56,
+     "sky": 0.0,
+     "stereo": {
+      "drawCalls": 66,
+      "triangles": 148116,
+      "draws": 64,
+      "programs": 48,
+      "textures": 34,
+      "uniforms": 171,
+      "vaos": 70,
+      "uploads": 38.33,
+      "uploadBytes": 57586.67,
+      "texUploads": 1.5,
+      "compiles": 0,
+      "other": 61
+     }
+    }
+   },
+   "quality": {
+    "before": {
+     "draws": 33,
+     "tris": 77452,
+     "programs": 22
+    },
+    "after": {
+     "draws": 33,
+     "tris": 76572,
+     "programs": 22
+    }
+   }
+  },
+  "VOID SPIRE": {
+   "performance": {
+    "before": {
+     "draws": 35,
+     "tris": 50090,
+     "programs": 22,
+     "shaded": 2.53,
+     "sky": 1.0
+    },
+    "after": {
+     "draws": 35,
+     "tris": 50090,
+     "programs": 22,
+     "shaded": 1.98,
+     "sky": 0.45
+    }
+   },
+   "balanced": {
+    "before": {
+     "draws": 32.7,
+     "tris": 59990,
+     "programs": 22.1,
+     "uniforms": 48.1,
+     "uploads": 38.2,
+     "texUploads": 1.2,
+     "uploadKB": 42.2,
+     "compiles": 0,
+     "shaded": 2.54,
+     "sky": 1.0,
+     "stereo": {
+      "drawCalls": 72,
+      "triangles": 113560,
+      "draws": 70,
+      "programs": 52,
+      "textures": 38,
+      "uniforms": 176,
+      "vaos": 74,
+      "uploads": 40,
+      "uploadBytes": 64898.67,
+      "texUploads": 1.5,
+      "compiles": 0,
+      "other": 83
+     }
+    },
+    "after": {
+     "draws": 32.7,
+     "tris": 59990,
+     "programs": 22.1,
+     "uniforms": 48.6,
+     "uploads": 38.2,
+     "texUploads": 1.2,
+     "uploadKB": 42.2,
+     "compiles": 0,
+     "shaded": 1.99,
+     "sky": 0.45,
+     "stereo": {
+      "drawCalls": 72,
+      "triangles": 113572,
+      "draws": 70,
+      "programs": 52,
+      "textures": 38,
+      "uniforms": 178,
+      "vaos": 74,
+      "uploads": 40,
+      "uploadBytes": 65234.67,
+      "texUploads": 1.5,
+      "compiles": 0,
+      "other": 75
+     }
+    }
+   },
+   "quality": {
+    "before": {
+     "draws": 35,
+     "tris": 59990,
+     "programs": 22
+    },
+    "after": {
+     "draws": 35,
+     "tris": 59990,
+     "programs": 22
+    }
+   }
+  },
+  "GALE TEMPLE": {
+   "performance": {
+    "before": {
+     "draws": 32,
+     "tris": 55892,
+     "programs": 22,
+     "shaded": 3.48,
+     "sky": 1.0
+    },
+    "after": {
+     "draws": 32,
+     "tris": 55232,
+     "programs": 22,
+     "shaded": 2.48,
+     "sky": 0.0
+    }
+   },
+   "balanced": {
+    "before": {
+     "draws": 30.8,
+     "tris": 75582,
+     "programs": 23.0,
+     "uniforms": 56.5,
+     "uploads": 36.1,
+     "texUploads": 1.1,
+     "uploadKB": 38.3,
+     "compiles": 0,
+     "shaded": 3.47,
+     "sky": 1.0,
+     "stereo": {
+      "drawCalls": 66,
+      "triangles": 142912,
+      "draws": 64,
+      "programs": 52,
+      "textures": 38,
+      "uniforms": 190,
+      "vaos": 74,
+      "uploads": 38,
+      "uploadBytes": 46036,
+      "texUploads": 1.5,
+      "compiles": 0,
+      "other": 79
+     }
+    },
+    "after": {
+     "draws": 30.8,
+     "tris": 74892,
+     "programs": 23.0,
+     "uniforms": 57.1,
+     "uploads": 36.1,
+     "texUploads": 1.1,
+     "uploadKB": 38.3,
+     "compiles": 0,
+     "shaded": 2.47,
+     "sky": 0.0,
+     "stereo": {
+      "drawCalls": 66,
+      "triangles": 141628,
+      "draws": 64,
+      "programs": 52,
+      "textures": 38,
+      "uniforms": 192,
+      "vaos": 74,
+      "uploads": 38,
+      "uploadBytes": 46222.67,
+      "texUploads": 1.5,
+      "compiles": 0,
+      "other": 71
+     }
+    }
+   },
+   "quality": {
+    "before": {
+     "draws": 32,
+     "tris": 75552,
+     "programs": 22
+    },
+    "after": {
+     "draws": 32,
+     "tris": 74892,
+     "programs": 22
+    }
+   }
+  },
+  "RAIN DISTRICT": {
+   "performance": {
+    "before": {
+     "draws": 36,
+     "tris": 51668,
+     "programs": 22,
+     "shaded": 3.29,
+     "sky": 1.0
+    },
+    "after": {
+     "draws": 36,
+     "tris": 51344,
+     "programs": 22,
+     "shaded": 2.37,
+     "sky": 0.07
+    }
+   },
+   "balanced": {
+    "before": {
+     "draws": 34.3,
+     "tris": 73482,
+     "programs": 24.0,
+     "uniforms": 50.8,
+     "uploads": 37.5,
+     "texUploads": 1.2,
+     "uploadKB": 42.5,
+     "compiles": 0,
+     "shaded": 3.33,
+     "sky": 1.0,
+     "stereo": {
+      "drawCalls": 72,
+      "triangles": 140272,
+      "draws": 70,
+      "programs": 54,
+      "textures": 40,
+      "uniforms": 184,
+      "vaos": 76,
+      "uploads": 38,
+      "uploadBytes": 55786.67,
+      "texUploads": 1.67,
+      "compiles": 0,
+      "other": 79
+     }
+    },
+    "after": {
+     "draws": 34.3,
+     "tris": 73152,
+     "programs": 24.0,
+     "uniforms": 51.3,
+     "uploads": 37.5,
+     "texUploads": 1.2,
+     "uploadKB": 42.7,
+     "compiles": 0,
+     "shaded": 2.4,
+     "sky": 0.07,
+     "stereo": {
+      "drawCalls": 72,
+      "triangles": 139620,
+      "draws": 70,
+      "programs": 54,
+      "textures": 40,
+      "uniforms": 186,
+      "vaos": 76,
+      "uploads": 38,
+      "uploadBytes": 55994.67,
+      "texUploads": 1.67,
+      "compiles": 0,
+      "other": 71
+     }
+    }
+   },
+   "quality": {
+    "before": {
+     "draws": 36,
+     "tris": 73470,
+     "programs": 22
+    },
+    "after": {
+     "draws": 36,
+     "tris": 73154,
+     "programs": 22
+    }
+   }
+  },
+  "SUNKEN ARCHIVE": {
+   "performance": {
+    "before": {
+     "draws": 37,
+     "tris": 53563,
+     "programs": 22,
+     "shaded": 3.04,
+     "sky": 1.0
+    },
+    "after": {
+     "draws": 37,
+     "tris": 53577,
+     "programs": 22,
+     "shaded": 2.12,
+     "sky": 0.07
+    }
+   },
+   "balanced": {
+    "before": {
+     "draws": 32.1,
+     "tris": 73556,
+     "programs": 24.1,
+     "uniforms": 52.7,
+     "uploads": 37.9,
+     "texUploads": 1.1,
+     "uploadKB": 41.9,
+     "compiles": 0,
+     "shaded": 3.07,
+     "sky": 1.0,
+     "stereo": {
+      "drawCalls": 70,
+      "triangles": 142188,
+      "draws": 68,
+      "programs": 56,
+      "textures": 40,
+      "uniforms": 192,
+      "vaos": 78,
+      "uploads": 40,
+      "uploadBytes": 46732,
+      "texUploads": 1.5,
+      "compiles": 0,
+      "other": 83
+     }
+    },
+    "after": {
+     "draws": 32.1,
+     "tris": 73556,
+     "programs": 24.1,
+     "uniforms": 53.2,
+     "uploads": 37.9,
+     "texUploads": 1.1,
+     "uploadKB": 42.2,
+     "compiles": 0,
+     "shaded": 2.14,
+     "sky": 0.07,
+     "stereo": {
+      "drawCalls": 70,
+      "triangles": 142196,
+      "draws": 68,
+      "programs": 56,
+      "textures": 40,
+      "uniforms": 194,
+      "vaos": 78,
+      "uploads": 40,
+      "uploadBytes": 46646.67,
+      "texUploads": 1.5,
+      "compiles": 0,
+      "other": 75
+     }
+    }
+   },
+   "quality": {
+    "before": {
+     "draws": 37,
+     "tris": 73556,
+     "programs": 22
+    },
+    "after": {
+     "draws": 37,
+     "tris": 73556,
+     "programs": 22
+    }
+   }
+  },
+  "LAST CARAVAN": {
+   "performance": {
+    "before": {
+     "draws": 37,
+     "tris": 40424,
+     "programs": 22,
+     "shaded": 3.09,
+     "sky": 1.0
+    },
+    "after": {
+     "draws": 37,
+     "tris": 40410,
+     "programs": 22,
+     "shaded": 2.25,
+     "sky": 0.16
+    }
+   },
+   "balanced": {
+    "before": {
+     "draws": 32.6,
+     "tris": 71645,
+     "programs": 23.1,
+     "uniforms": 45.3,
+     "uploads": 38.2,
+     "texUploads": 1.1,
+     "uploadKB": 42.0,
+     "compiles": 0,
+     "shaded": 3.07,
+     "sky": 1.0,
+     "stereo": {
+      "drawCalls": 68,
+      "triangles": 136738,
+      "draws": 67.83,
+      "programs": 54,
+      "textures": 38,
+      "uniforms": 174,
+      "vaos": 76,
+      "uploads": 40,
+      "uploadBytes": 67369.33,
+      "texUploads": 1.5,
+      "compiles": 0,
+      "other": 77
+     }
+    },
+    "after": {
+     "draws": 32.6,
+     "tris": 71645,
+     "programs": 23.1,
+     "uniforms": 45.7,
+     "uploads": 38.2,
+     "texUploads": 1.1,
+     "uploadKB": 42.1,
+     "compiles": 0,
+     "shaded": 2.23,
+     "sky": 0.16,
+     "stereo": {
+      "drawCalls": 68,
+      "triangles": 136774,
+      "draws": 67.83,
+      "programs": 54,
+      "textures": 38,
+      "uniforms": 176,
+      "vaos": 76,
+      "uploads": 40,
+      "uploadBytes": 67705.33,
+      "texUploads": 1.5,
+      "compiles": 0,
+      "other": 69
+     }
+    }
+   },
+   "quality": {
+    "before": {
+     "draws": 37,
+     "tris": 71645,
+     "programs": 22
+    },
+    "after": {
+     "draws": 37,
+     "tris": 71645,
+     "programs": 22
+    }
+   }
+  }
+ },
+ "softwareRendererMsPerFrame": {
+  "note": "Balanced, 4 views, 4 alternating runs of both builds on one idle machine. Not a Quest number.",
+  "reactor": {
+   "before": [
+    347.52,
+    363.98,
+    345.6,
+    349.2
+   ],
+   "after": [
+    355.73,
+    351.75,
+    355.92,
+    341.8
+   ]
+  },
+  "spire": {
+   "before": [
+    190.7,
+    175.9,
+    174.05,
+    174.2
+   ],
+   "after": [
+    161.1,
+    164.77,
+    158.95,
+    156.8
+   ]
+  },
+  "archive": {
+   "before": [
+    372.22,
+    331.23,
+    322.7,
+    330.88
+   ],
+   "after": [
+    270.82,
+    279.27,
+    260.55,
+    258.18
+   ]
+  }
+ }
+}

@@ -10,7 +10,7 @@ ARENAS = {'foundry': 'SLAGWORKS', 'reactor': 'CRYO REACTOR', 'spire': 'VOID SPIR
 # Same moments in every arena; a picture that shows a fix is added by name.
 VIEWS = [('spawn-01', 'Spawn 1'), ('spawn-03', 'Spawn 3'), ('centre-E', 'Zentrum'), ('platform-1', 'Plattform'), ('under-1', 'Unter Brücken'), ('flight-1', 'Jump-Pad-Flug'),
          ('bots-near', 'Bots nah'), ('bots-far', 'Bots fern'), ('weapon-rocket-fire', 'Hammerhead feuert'), ('critical', 'Kritische Gesundheit'), ('effects-all', 'Alle Effekte')]
-FIXES = [('foundry', 'platform-3', 'Sockel auf Treppe'), ('temple', 'platform-3', 'Flimmerndes Mauerwerk'), ('temple', 'item-weaponPlasma-2', 'Sockel auf Treppe'),
+FIXES = [('foundry', 'platform-3', 'Sockel auf Treppe'), ('temple', 'platform-3', 'Flimmerndes Mauerwerk'), ('reactor', 'flight-1', 'Sockel auf Rampen'),
          ('district', 'spawn-04', 'Pfütze über Markierung'), ('caravan', 'platform-3', 'Deckfläche am Rumpf'), ('caravan', 'centre-E', 'Deckfläche am Rumpf')]
 WEAPONS = [('foundry', 'pulse', 'Pulse'), ('reactor', 'shotgun', 'Breacher'), ('spire', 'plasma', 'Plasma'), ('temple', 'rocket', 'Hammerhead'), ('caravan', 'rail', 'Lancer')]
 img = out / 'img'
@@ -22,7 +22,7 @@ items = []
 def put(folder: str, name: str, side: str) -> str:
     target = img / f'{name}-{side}.jpg'
     if not target.exists():
-        Image.open(src / folder / f'{name}.jpg').convert('RGB').resize((960, 540), Image.LANCZOS).save(target, quality=76, optimize=True, progressive=True)
+        Image.open(src / folder / f'{name}.jpg').convert('RGB').resize((960, 540), Image.LANCZOS).save(target, quality=70, optimize=True, progressive=True)
     return f'img/{target.name}'
 
 def add(arena: str, quality: str, view: str, label: str, kind: str) -> None:

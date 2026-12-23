@@ -5,7 +5,7 @@ import { yawOf } from '../core/math';
 import { WEAPON_ORDER, type Hand } from '../core/types';
 import { createInputActions, resetFrameEdges, type InputActions, type TrackedPose } from '../input/InputActions';
 import { xrBindingsFor, XR_AXIS, XR_BUTTON } from '../input/bindings';
-import { GazeTurnState, handHeadingYaw } from '../input/gazeTurn';
+import { GAZE_TURN_SPEED, GazeTurnState, handHeadingYaw } from '../input/gazeTurn';
 import { FlickState, SnapTurnState, MOVE_DEADZONE, SMOOTH_TURN_DEADZONE, applyRadialDeadzone } from '../input/stick';
 import { wheelSectorFromStick } from '../input/wheel';
 
@@ -208,7 +208,7 @@ export class XRInput {
       a.head.valid ? this.lastHeadYaw : null,
       offRay && offRay.visible ? handHeadingYaw(offRay.quaternion) : null,
       a.move.y,
-      (s.smoothTurnDegPerSec * Math.PI) / 180,
+      (GAZE_TURN_SPEED * s.smoothTurnDegPerSec * Math.PI) / 180,
       dt,
     );
     if (s.moveDirection === 'head' && !a.wheelHeld) a.gazeTurnDelta = gazeTurn;

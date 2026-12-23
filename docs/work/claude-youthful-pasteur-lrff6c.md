@@ -24,5 +24,9 @@ Bei Move direction „Gaze“ dreht das Spiel den Spieler weich in die Blickrich
 ## Prüfungen
 Auf dem Stand von `79ee27e`: `npm run typecheck`, `npm test` (891 bestanden, 9 übersprungen wie vorher), `npm run build`, `npm run smoke` → bestanden. Menü in beiden Varianten gerendert und angesehen. Der Smoke-Test läuft ohne Headset und prüft die Drehung selbst nicht, das tun nur die Unit-Tests.
 
+Schnellere Fassung, auf `26f6487` (`main` mit GALE TEMPLE und RAIN DISTRICT): `npm run typecheck`, `npm test` (972 bestanden, 13 übersprungen), `npm run build`, `npm run smoke` (fünf Arenen) → bestanden.
+
 ## Offen
-Nicht auf einer Quest 3 getestet. Dort zu prüfen: Gefühl von Schwelle (20°), Tempo und Vignette, sowie ob Bewegungen der linken Hand beim Laufen ungewollt drehen (`src/input/gazeTurn.ts`).
+Der Eigentümer hat die erste Fassung am 2026-12-23 gespielt: Die Drehung zog zu sehr nach. Schwelle 20° → 15°, volles Tempo ab 40° statt 60°, 1,5-faches Turn speed, Einschwingen 0,05 s statt 0,1 s (Ziel bei 60°: 0,82 s → unter 0,5 s).
+
+Auf der Quest 3 noch zu prüfen: die schnellere Fassung, also Schwelle (15°), Tempo und Vignette, sowie ob Bewegungen der linken Hand beim Laufen ungewollt drehen (`src/input/gazeTurn.ts`).

@@ -39,7 +39,7 @@ npm run dev                         # https dev server with --host (open on the 
 
 ## 3. Current state (verified 2026-12-23 on branch `claude/relaxed-brown-mdtn66` = `main` at `ded5ce8` plus RAIN DISTRICT)
 
-- Typecheck and build pass; 971 unit tests pass (13 gated skipped).
+- Typecheck and build pass; 972 unit tests pass (13 gated skipped).
 - `npm run smoke` passes (3 bots, 90 s per arena): draw calls 23–26 (peak 27 / 25 / 26 / 26 / 27 on foundry / reactor / spire / temple / district), shader programs constant 24, no geometry / texture growth, no console or page errors.
 - `npm run test:lighting` passes (25 loads, 7 Nightmare bots, all presets): 30 / 34 / 31 / 31 / 33 draw calls, 68,842 / 74,000 / 56,078 / 70,726 / 70,112 triangles in Balanced and Quality (47,906 / 51,114 / 46,066 / 51,122 / 48,302 in Performance), texture payload up to 30.4 MB, no growth on reload.
 - `npm run smoke -- --firefight --perf` passes with no dropped particles; event counts equal `main` at `8b7f0e4`, so package 8 leaves the simulation alone. Long soak and balance sweep: last run for the bot fixes, see INTEGRATION_NOTES "Two pinned bots".

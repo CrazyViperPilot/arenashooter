@@ -107,8 +107,9 @@ describe('GazeTurnState', () => {
     }
   });
 
-  it('a look aside below the threshold never starts a turn', () => {
-    expect(run(settled(), 5, 18 * DEG, 0, 1)).toBe(0);
+  it('a look aside below the threshold never starts a turn, one just above it does', () => {
+    expect(run(settled(), 5, 14 * DEG, 0, 1)).toBe(0);
+    expect(run(settled(), 0.5, 17 * DEG, 0, 1)).toBeGreaterThan(5 * DEG);
   });
 
   it('starts softly and eases out when the stick is released', () => {

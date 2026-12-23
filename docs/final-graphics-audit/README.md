@@ -150,7 +150,7 @@ Einzelne, nicht abwechselnde Läufe schwanken um bis zu 16 % und taugen nicht zu
 - **Bild ohne Zeichnen:** 0,3 bis 0,6 ms im Mittel. Bots, Effekte, HUD und Audio zusammen.
 - **Müll:** Drei von vier geprüften Arenen kommen auf 1,4 bis 1,6 MB je Sekunde, vorher und nachher gleich (`alloc.mjs`). Der größte Teil sind Zahlen, die die Engine selbst als Objekte ablegt (Halos, Pads, Uniform-Vergleich in three), keine neuen Vektoren oder Matrizen je Bild. SLAGWORKS zeigte 3,7 MB, weil sie als erste gemessen wurde und die Klangbank im Hintergrund noch entstand. Ein Umbau brächte keinen belegten Gewinn und ist unterblieben.
 - **Shader und Texturen im Match:** keine Übersetzung, keine Programmabfrage, keine Mipmap-Erzeugung über 1.800 Bilder.
-- **Laden:** Die Trennung kostet je Arena etwa 20 bis 40 ms auf dem Desktop (erste Fassung: bis zu 160 ms), einmalig hinter dem Ladebildschirm. Auf der Quest ist mehr zu erwarten. Ladezeiten von 1 bis 5 s sind laut Projekt in Ordnung.
+- **Laden:** Die Trennung kostet je Arena etwa 10 bis 40 ms auf dem Desktop (erste Fassung: bis zu 160 ms), einmalig hinter dem Ladebildschirm. Auf der Quest ist mehr zu erwarten. Ladezeiten von 1 bis 5 s sind laut Projekt in Ordnung.
 
 ## 7 · Ressourcenlecks
 
@@ -225,7 +225,7 @@ Alle Läufe auf dem Endstand, sofern nicht anders vermerkt.
 
 Während paralleler Langzeitläufe lief `tests/render/lighting.test.ts` einmal in sein Zeitlimit von 15 s. Allein und in der ganzen Suite besteht er.
 
-**Erste Veröffentlichung gescheitert:** Der Testlauf auf GitHub nach der Integration (`5490a7f`) brach mit drei Zeitüberschreitungen ab: Bake von LAST CARAVAN 847 statt 800 ms, `drops buried faces` über 5 s, `lighting.test.ts` über 15 s. Der Rechner dort war in diesem Lauf bei allen Tests rund 1,9-mal so langsam wie im Lauf davor, auch bei unbeteiligten. Bake und Lichttest hätten dort auch im Ausgangsstand kaum bestanden. Am zweiten Fall hatte die Trennung einen Anteil: Sie verdoppelte lokal dessen Laufzeit. Sie ist jetzt drei- bis viermal so schnell. Die Geometrie ist bis auf 69 Eckpunkte in CRYO REACTOR und SUNKEN ARCHIVE (höchstens 3 mm) dieselbe, die Zahl der Überlappungen auch.
+**Erste Veröffentlichung gescheitert:** Der Testlauf auf GitHub nach der Integration (`5490a7f`) brach mit drei Zeitüberschreitungen ab: Bake von LAST CARAVAN 847 statt 800 ms, `drops buried faces` über 5 s, `lighting.test.ts` über 15 s. Der Rechner dort war in diesem Lauf bei allen Tests rund 1,9-mal so langsam wie im Lauf davor, auch bei unbeteiligten. Bake und Lichttest hätten dort auch im Ausgangsstand kaum bestanden. Am zweiten Fall hatte die Trennung einen Anteil: Sie verdoppelte lokal dessen Laufzeit. Sie ist jetzt rund dreimal so schnell. Die Geometrie ist bis auf 69 Eckpunkte in CRYO REACTOR und SUNKEN ARCHIVE (höchstens 3 mm) dieselbe, die Zahl der Überlappungen auch.
 
 ## 12 · Offene Punkte
 

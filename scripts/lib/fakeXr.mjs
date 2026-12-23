@@ -185,6 +185,12 @@ export function installFakeXr({ eyeWidth, eyeHeight }) {
     pose,
     /** Poses in the local-floor space: { head, left, right, leftRay, rightRay }, each `{ p, yaw, pitch, roll }`. */
     set(poses) { for (const k of Object.keys(poses)) state[k] = poses[k] === null ? null : pose(poses[k]); },
+    /** Puts both controllers away or back (the headset then has no input source at all). */
+    controllers(on) {
+      if (session === null) return;
+      session.inputSources = on ? sources : [];
+      session.dispatchEvent(Object.assign(new Event('inputsourceschange'), { added: on ? sources : [], removed: on ? [] : sources }));
+    },
     gamepad: (hand) => sources[hand === 'left' ? 0 : 1].gamepad,
     pump(time) {
       const s = session;

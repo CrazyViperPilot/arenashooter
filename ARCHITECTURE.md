@@ -231,7 +231,9 @@ src/
     environment.ts           Lights, fog, shared PMREM env map (from three's RoomEnvironment), per theme; exposure.
     Sky.ts                   Gradient sky dome ShaderMaterial (+ stars, nebula, ringed planet for spire, city skyline for the district, light shafts and surface for the archive, low sun and mesas for the caravan; no dome in the roofed arenas).
     LevelView.ts             Builds / disposes the arena meshes from MapDef + theme.
-    LobbyView.ts             Menu environment (small platform + sky).
+    LobbyView.ts             Ready room around the menus: display with the chosen arena, weapon rack, floor plan hologram.
+    lobby/                   Its construction, pure: kit (finishes, plates, bars), room, fittings, build (geometry + baked
+                             light), armory (the five weapons merged into two draw calls).
     BotViews.ts              Instanced robot parts, grip transforms and event routing.
     BotAnimation.ts          Per-actor gait, posture and combat response.
     BotLegIK.ts              Two-link solve and joint centres shared with the armour shader.
@@ -273,13 +275,19 @@ src/
     wheel.ts                 wheelSectorFromStick() (pure).
   ui/
     Panel.ts                 Canvas-texture panel base class (dirty flag, max redraw rate, widget hit test).
-    widgets.ts               Button / stepper / toggle / slider drawing + hit areas.
-    theme.ts                 UI colours, fonts, sizes.
+    widgets.ts               Widget rectangles: hit test, slider values (pure).
+    theme.ts                 Small text helpers (clock, colour to CSS).
     UiManager.ts             Screen stack, routes pointer rays to the active panels.
     Pointer.ts               Laser pointer visuals + ray-vs-panel intersection.
-    MainMenu.ts              Match setup screen.
-    SettingsMenu.ts          Comfort / controls / graphics / audio settings.
-    PauseMenu.ts             Resume / settings / restart / quit.
+    menu/                    Menu design kit: kit (plate, blade buttons, options, sliders, text), brand (emblem, word mark),
+                             icons, focus (keyboard navigation), arenaInfo, previews (public/previews), tips.
+    MainMenu.ts              Home: start, arena, rules, settings, leave; owns the match setup.
+    ArenaSelect.ts           Arena cards with pictures from the game.
+    MatchRules.ts            Bots, difficulty, limits, speed, knockback: every value directly selectable.
+    MatchSetup.ts            Options, steps and wording of the match setup (pure).
+    SettingsMenu.ts          Graphics / audio / controls / VR comfort / gameplay / accessibility.
+    LoadingScreen.ts         Arena picture, description, tip and the real steps of the load.
+    PauseMenu.ts             Resume / settings / restart / back to the lobby, state of the match.
     Hud.ts                   Player HUD: three screen panels (desktop) or one wrist panel (VR) over shared state.
     hud/                     Design system "shear & notch": tokens, type (stroke font), shapes, icons, layout;
                              state logic: model, messages; panels: vitals, weapon, header, wrist, gunPlate.
@@ -287,10 +295,10 @@ src/
     KillFeed.ts              Kill feed panel.
     Announcements.ts         Headline and ticker lane with priorities (countdown, lead, streaks, subtitles).
     Scoreboard.ts            Hold-to-show scoreboard.
-    ResultsScreen.ts         Match end: winner, table, Rematch / Menu.
+    ResultsScreen.ts         Match end: outcome, how it was decided, table, own summary, Rematch / Lobby.
     HitIndicators.ts         Damage direction crescents (light / heavy).
     minimap.ts               Top-down map thumbnail drawn from MapDef.
-    DesktopOverlay.ts        DOM overlay: "Enter VR", "Play on desktop", errors, pointer-lock hint.
+    DesktopOverlay.ts        Title screen (DOM): word mark, "Enter VR", "Play on desktop", controls, errors.
   audio/
     AudioEngine.ts           AudioContext, buses, listener, voice pool with priorities.
     GameAudio.ts             GameEvent → positioned SFX; footsteps; local player feedback sounds.
@@ -1085,7 +1093,7 @@ export abstract class Panel {
   dispose(): void;
 }
 ```
-Menu canvas: 1024×768, 1.6 m wide (`ui/theme.ts: PANEL_SIZES`); the pause menu is 1.2 m wide. HUD panels keep their sizes next to their drawing code: `ui/hud/layout.ts: HUD_SIZES` (design px on a 1080 px high screen, canvas 1.5×, 2× above 1500 lines), `WRIST_SIZE` 640×320 (0.14 m), `WHEEL_SIZE` 512×460 (0.21 m), `SCORE_SIZE`. Menus implement `UiScreen` (per-frame `tick`) and are pushed on `UiManager`; `ResultsScreen` is pushed as a bare panel and its callbacks are routed by `App`. Fonts: `system-ui, sans-serif` (bold for headings) and `ui-monospace, monospace` for numbers; no web fonts. The HUD draws its own stroke font (`ui/hud/type.ts`) and icons (`ui/hud/icons.ts`) as canvas paths. Texture: `colorSpace = SRGBColorSpace`, mipmaps on for menus, `anisotropy = 4`.
+Menus (home, arena, rules, settings, pause, results, loading) share **one** 1440×900 canvas and texture, 1.92 m wide (`ui/menu/kit.ts: MENU`, `createPanelSurface`): only one of them is up at a time, and a screen draws itself again when it is shown. Smallest capitals 15 px (20 mm, 0.6° at 1.9 m), smallest target 64 px (85 mm, 2.6°); both are tested for every screen. HUD panels keep their sizes next to their drawing code: `ui/hud/layout.ts: HUD_SIZES` (design px on a 1080 px high screen, canvas 1.5×, 2× above 1500 lines), `WRIST_SIZE` 640×320 (0.14 m), `WHEEL_SIZE` 512×460 (0.21 m), `SCORE_SIZE`. Menus extend `MenuScreen` (`UiScreen` with per-frame `tick`, `onClick`, `onAdjust`, `focusStart`, `pressDelay`) and are pushed on `UiManager`. HUD and menus draw their own stroke font (`ui/hud/type.ts`, lower case in `typeLower.ts`) and icons (`ui/hud/icons.ts`, `ui/menu/icons.ts`) as canvas paths; no web fonts. The system font remains for glyphs the font lacks and for DOM text. Texture: `colorSpace = SRGBColorSpace`, mipmaps on for menus, `anisotropy = 4`.
 
 ### 4.19 Debug hook — `debug/debugHook.ts`
 `scripts/smoke.mjs` waits for `window.__game.ready === true` and drives the API below. `GAME_VERSION` in the file is a debug label only (`'0.3.0-m3'`, not kept in step with the milestones). Shapes are abbreviated; see the file for the full types.
@@ -1112,6 +1120,7 @@ export interface GameDebugApi {
   recentEvents(n?: number): GameEvent[];                     // ring buffer of the last 512 events
   give(weapon), setGod(on), teleport(x, y, z), teleportActor(id, x, y, z), selectWeapon(w), setYaw(rad), setPitch(rad | null), holdSim(on), showWheel(stick | null), showScoreboard(on | null), spawnFx(), explodeAt(x, y, z, nx, ny, nz);
   getUi(), uiClick(widget), sceneInfo();                     // menu / flow driving for the desktop flow tests
+  uiPoint(widget), uiTracked(widget), uiFocus(), uiRoute(widget), getSettings(), getLoading();   // real mouse, laser and keyboard (menu-flow.mjs)
   setSettings(partial: Partial<Settings>): void;             // like a menu change (quality applies to the next match / the lobby)
   audioStats(), audioReady();
   sceneReport(), programReport();                            // diagnostics: matrix cost, compiled programs and their materials
@@ -1164,7 +1173,7 @@ requestAnimationFrame (renderer.setAnimationLoop; XR or desktop) → App.frame(t
 ### 5.1 App state machine (`app/App.ts`)
 ```
 boot ──(textures, SFX bank, lobby, precompile)──► menu     (lobby + main menu behind the DOM overlay; "Play on desktop" hides it, "Enter VR" starts XR)
-menu ──Start──► loading ──(colliders + nav graph (cached per map), session build, precompile, start, fade in; fader black)──► match
+menu ──Start──► loading ──(LoadingScreen over the black fader: drop the old session, colliders + nav graph (cached per map), LevelView, session build, precompile, start, fade in)──► match
 match ──pause (Y / Esc / session blur)──► match[paused] ──resume──► match | ──quit──► menu | ──restart──► loading
 match ──matchEnd event──► results (world frozen, still rendered) ──Rematch──► loading (same config, seed+1) | ──Menu──► menu
 ```
@@ -1245,7 +1254,8 @@ The left controller's ≡ button and the Meta button are reserved by the system 
 - Desktop: viewmodel attached to the camera, scale 0.45, offset `(0.17, −0.16, −0.22)`, 0.05 rad yaw inward; aim = camera forward.
 
 ### 6.7 Menus and HUD placement
-- **Menus**: world-space panels at scene root, 1.9 m in front of the head (desktop 1.52 m), 0.1 m below the eyes, placed when the screen opens, re-placed on "recenter" and after the head has been > 100° away for 3 s. Laser pointer from either controller; the hand whose trigger was pulled last becomes the active pointer. Ray-vs-panel is analytic (`rayPanelHit`, no `Raycaster`) against the panels of the active screen only. `UiManager` has `push / pop / replace / clear / back`; Pause (Y / Esc) calls `back()`.
+- **Menus** (`docs/menu-lobby`): world-space panels at scene root. VR: 1.9 m in front of the head, 0.1 m below the eyes, placed when the screen opens, re-placed on "recenter" and after the head has been > 100° away for 3 s. Desktop: square in the middle of the view in every frame, whatever the pitch, at the distance that fits the window. They draw over everything (no depth test) and the HUD hides behind them. Laser pointer from either controller; the hand whose trigger was pulled last becomes the active pointer. Ray-vs-panel is analytic (`rayPanelHit`, no `Raycaster`) against the panels of the active screen only. `UiManager` has `push / pop / replace / clear / back`; Pause (Y / Esc) calls `back()`.
+- **Menu input**: pointer, or arrows / WASD with Enter / Space (`ui/menu/focus.ts`: nearest widget ahead; left / right step a focused slider). A press counts on release over the same widget. After a change of screen presses are ignored for 0.25 s, on the results for 0.7 s (the player was firing a moment ago); restart, leaving a match and resetting the settings need a second press within 3 s.
 - **Design** (`docs/hud-redesign`): one system for desktop and VR. Every state differs by shape as well as by colour, nothing blinks permanently, panels redraw only on change.
 - **Wrist HUD** (VR) on the off-hand grip, inner side of the wrist, tilted toward the face (`HUD_TILT = 0.35`, must match `ControllerModels` dock): health, armour, match standing. It brightens and scales 1 → 1.4 when the user looks at it (head forward · panel normal between −0.7 and −0.9).
 - **Screen HUD** (desktop): camera children at 1 m, depth test off, placed by `ui/hud/layout.ts` from field of view, aspect and `hudScale`: vitals lower left, ammo and weapon rack lower right, match header top centre, messages below it, kill feed upper right. Panels never overlap (tested from 1:1 to 32:9 at 80–130 %); on ultrawide screens the HUD stays within a 2:1 area.
@@ -1263,7 +1273,8 @@ The left controller's ≡ button and the Meta button are reserved by the system 
 ### 6.9 Fader, session lifecycle, desktop parity
 - `xr/Fader.ts`: same quad technique, full opacity colour fade (black or dark red). Used for: loading (fade to black, build, fade in), respawn (`fader.respawn()`: 0.1 s to black / 0.25 s back), death (`fader.death()`: dark red 50 % in 0.6 s, hold 0.2 s, clears within 1 s total; the camera never moves on death), pause dim (40 %, `session.setPauseDim`). `toneMapped: false`, no allocation per fade.
 - **Session start**: apply refresh rate and foveation, place menu panels in front of the head, switch PlayerRig from desktop mode (camera reset to tracking control), resume `AudioContext`. **Session end**: pause the match, restore desktop camera (position (0, 1.6, 0), pitch 0), show the DOM overlay ("Resume in VR" / "Continue on desktop"). **`session.visibilityState !== 'visible'`** (system menu): pause and suspend / duck audio; resume needs an explicit "Resume" click. While an immersive session presents, `document.hidden` must not suspend audio (the Quest Browser may report it); the XR session's own `visibilityState` decides (`AudioEngine.setXrActive`, being finalised by the bug-bash task).
-- **Desktop parity**: the same App, menus (3D panels, mouse ray with the cursor unlocked), HUD (panels attached to the camera in desktop mode), sim and bots. Pointer lock on click in a match; losing pointer lock opens the pause menu. No screen shake or head bob anywhere. The DOM overlay is limited to: Enter VR (if `navigator.xr.isSessionSupported('immersive-vr')`), Play on desktop, error messages.
+- **Loading** (`ui/LoadingScreen.ts`): camera child on the desktop, world-placed in VR, over the black fader. Five steps (`clear, paths, arena, fighters, shaders`), each set right before its work starts; the bar shows finished steps only and never moves by time. `paths` is skipped when the arena's graph is still cached. No minimum duration.
+- **Desktop parity**: the same App, menus (3D panels, mouse ray with the cursor unlocked), HUD (panels attached to the camera in desktop mode), sim and bots. Pointer lock on click in a match; losing pointer lock opens the pause menu. No screen shake or head bob anywhere. The DOM is limited to the startup screen in `index.html` (word mark, status, reload after a failed script; no script needed for its looks) and the title screen: Enter VR (if `navigator.xr.isSessionSupported('immersive-vr')`), Play on desktop, controls, error messages.
 
 ---
 
@@ -1499,7 +1510,9 @@ A gravity forge above a ringed planet. North is −Z. The perimeter stands at y 
 
 ### 9.6 Proto (`proto`, theme `grey`) and lobby
 - `proto`: 30 × 30 m greybox (grid texture), bounds y −1..12, `killY` −6: floor, 4 walls (4 m), a pillar, a crate, a ramp (x 0..6) to a 3 m platform, stairs (8 steps) to a 2 m ledge, a 7 m tower, a 0.4 m and a 0.6 m step (step-up tests); 6 spawns, 2 dummy spots, 2 jump pads (to the 3 m platform and onto the tower), 14 pickups (one of every kind). Selectable in the menu only with `?debug=1`.
-- Lobby (`render/LobbyView.ts`, theme `lobby`): an 8 m round platform with emissive rim, starfield sky, title sign, slowly rotating holographic arena minimap (`ui/minimap.ts`); ~12 draw calls; no locomotion (turning only). Its programs (about 5) stay compiled during a match.
+- Lobby (`render/LobbyView.ts`, theme `lobby`, `docs/menu-lobby`): an octagonal ready room, 10.4 m across and 4.15 m high, with two window walls and a skylight onto a slow station ring. In front the 3.98 × 2.14 m display with the chosen arena, to the right the rack with the five weapon models, to the left the table with the floor plan (`ui/minimap.ts`), behind the gate with the word mark and six lockers. Turning only, no locomotion and no teleport; nothing moves the camera.
+  - Built by `render/lobby/*` from plates, bars and lathe parts into one geometry per level material slot and baked with the arenas' own `bakeMapColors` (`LOBBY_LIGHTING`, a `MapDef` with lights but no gameplay). It therefore uses the arenas' shader programs and none of its own; the `pad` slot has its own material that takes the colour of the chosen arena.
+  - Cost: at most 15 draw calls per frame on the desktop and 19 per eye in XR including the menu, 26,307 triangles, 11 programs. The geometry is limited to 20,000 triangles without the weapons (`tests/render/lobby.test.ts`).
 
 ### 9.7 Arena 4 — GALE TEMPLE (`temple`, theme `temple`)
 

@@ -2,7 +2,9 @@
 // (XRInput ignores hand sources). A tiny canvas panel; mounted on the camera, hidden unless needed.
 import type { Object3D } from 'three';
 import { Panel } from '../ui/Panel';
-import { UI_COLORS, font } from '../ui/theme';
+import { HUD_COLORS } from '../ui/hud/tokens';
+import { body, label, menuFrame } from '../ui/menu/kit';
+import { drawMenuIcon } from '../ui/menu/icons';
 
 export class ControllerNotice extends Panel {
   constructor() {
@@ -26,19 +28,10 @@ export class ControllerNotice extends Panel {
   }
 
   protected draw(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = 'rgba(8,12,20,0.92)';
-    ctx.fillRect(0, 0, this.widthPx, this.heightPx);
-    ctx.strokeStyle = UI_COLORS.warn;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, this.widthPx - 8, this.heightPx - 8);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = UI_COLORS.warn;
-    ctx.font = font(52);
-    ctx.fillText('USE YOUR CONTROLLERS', this.widthPx / 2, 80);
-    ctx.fillStyle = UI_COLORS.text;
-    ctx.font = font(32, false);
-    ctx.fillText('Hand tracking is not supported.', this.widthPx / 2, 150);
-    ctx.fillText('Pick up your Touch controllers.', this.widthPx / 2, 196);
+    const W = this.widthPx, H = this.heightPx;
+    menuFrame(ctx, 0, 0, W, H, HUD_COLORS.warn, 44);
+    drawMenuIcon(ctx, 'controls', 40, 74, 108, HUD_COLORS.warn);
+    label(ctx, 'USE YOUR CONTROLLERS', 184, 106, 32, W - 224, HUD_COLORS.warn);
+    body(ctx, 'Hand tracking is not supported. Pick up your Touch controllers.', 176, 156, 22, W - 226, HUD_COLORS.ink, 2);
   }
 }

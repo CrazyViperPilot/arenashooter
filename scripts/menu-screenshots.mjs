@@ -70,6 +70,13 @@ async function capture({ xr, only, settings, match, legacy, prefix }) {
     run(4);
   }
   const click = (w) => { if (!game.uiClick(w)) throw Error('No widget ' + w); run(12); };
+  if (xr && want('no-controllers')) {
+    window.__xrDevice.controllers(false);
+    run(300);
+    shot('no-controllers');
+    window.__xrDevice.controllers(true);
+    run(30);
+  }
   if (legacy) {
     shot('home');
     click('page');

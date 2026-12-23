@@ -365,6 +365,11 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Five visual passes, menu cards in two rows for five and six arenas. Record [captures, measurements and bot usage](docs/rain-district/README.md).
 - [ ] On Quest 3, check frame rate with seven bots, readability in the dark, neon against pickups, comfort of the drops, sign flicker at a distance, and the ambience.
 
+## Up to ten bots
+
+- [x] Raise the limit from seven to ten bots in every arena (`MAX_BOTS`): twelve spawns per arena, ten names, colours and stripe patterns, menu, tests, soak and budgets with ten bots. The owner reports that RAIN DISTRICT runs smoothly with seven bots.
+- [ ] On Quest 3, check sustained 72 Hz Balanced and 90 Hz Performance with ten bots in every arena.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

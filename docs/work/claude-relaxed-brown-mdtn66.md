@@ -50,7 +50,7 @@ Siehe `docs/rain-district/README.md`.
 # Folgeauftrag: bis zu zehn Bots
 
 - Branch: `claude/relaxed-brown-mdtn66` · Basis: `51949e2` · Datum: 2026-12-23
-- Status: in Arbeit
+- Status: bereit zur Integration
 
 ## Ziel
 Der Eigentümer möchte bis zu zehn statt sieben Bots, in allen Arenen. Standard bleibt vier. Empfehlung auf der Menükarte nur für RAIN DISTRICT und GALE TEMPLE anheben. Nicht Teil: Waffenwerte, KI-Verhalten, Items, Kollision. Der Eigentümer hat die Integration in `main` beauftragt.
@@ -61,3 +61,22 @@ Der Eigentümer möchte bis zu zehn statt sieben Bots, in allen Arenen. Standard
 
 ## Hinweis für `claude/modest-faraday-l1pttw` (SUNKEN ARCHIVE)
 Nach dem Merge braucht `archive` zwei weitere Bot-Farben je Palette (jetzt zehn) und mindestens zwölf Spawns. Typecheck und Tests melden beides.
+
+## Ergebnis und Hinweise für andere
+- `MAX_BOTS = 10` in `config/constants.ts`, `MAX_ACTORS` folgt daraus. Der Standard bleibt vier Bots. Empfehlung auf der Karte: GALE TEMPLE und RAIN DISTRICT 5–10, die drei offenen Arenen unverändert.
+- Jede Arena hat ein neues, um 180° gedrehtes Startpaar, also zwölf Startpunkte: SLAGWORKS (18 / 0 / −5), CRYO REACTOR (5 / 0 / −20), VOID SPIRE (7 / 3 / 10), GALE TEMPLE (20 / 4,5 / −12), RAIN DISTRICT (2 / 0 / −8,5). `validateMap` verlangt jetzt `MAX_ACTORS + 1`. Kollision, Items und Geometrie sind unverändert, die Navigation erhält je Startpunkt höchstens einen Knoten mehr.
+- VOID SPIRE: Der Platz neben der leichten Rüstung ist der einzige, der alle Regeln einhält, ohne ein Item zu verschieben.
+- GALE TEMPLE: Die Blickrichtung (35° neben der Mitte) bestimmt, wie oft Bots die Ring-Aufwinde nehmen. Gemessen über 32 Matches: seltenster Ring-Aufwind 39 statt 26 Starts.
+- Zwei Namen (Ferrule, Tarn), je Palette zwei Farben, zwei Streifenmuster. Beim Durchsehen getauscht: zwei Grüntöne in RAIN DISTRICT, ein fast schwarzer Bot in CRYO REACTOR (farbenblind).
+- KI-Budgets pro Tick sind unverändert, sie reichen für zehn Nightmare-Bots.
+
+## Prüfungen
+- `npm run typecheck`, `npm run build`, `npm test`: 982 bestanden, 13 übersprungen
+- Balance-Sweep: 3 bestanden
+- Soak mit zehn Bots: 60 Läufe zu 1200 s ohne festhängenden Bot, dazu 1800-s-Läufe je Arena. Mit sieben Bots schlägt ein Lauf an (RAIN DISTRICT, Seed 1, verkettet): Ein kämpfender Bot bleibt 4,52 s im Umkreis von 1 m, Grenze 4,5 s (HANDOFF §4.1, Fall 2).
+- `npm run smoke -- --firefight --perf` und `npm run test:lighting` mit zehn Bots: bestanden
+- Bilder angesehen: alle zehn Farben je Arena und Palette, erster Blick aller neuen Startpunkte, Menü, Punktetafel mit elf Zeilen
+
+## Offen
+- Bildrate mit zehn Bots auf der Quest 3
+- Bekannter Rundungsfehler in `sim/damage.ts` (Leben kurz über 200) trat in einem Soak-Lauf auf, bewusst nicht geändert

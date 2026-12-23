@@ -16,7 +16,7 @@ Conventions used below: units are **metres, seconds, radians** (degrees only whe
 ## 1. Overview, goals, non-goals
 
 ### 1.1 Product
-- Deathmatch vs. 1–7 bots on 3 original arenas (plus a greybox test map), difficulty Easy / Medium / Hard / Nightmare, frag limit and/or time limit, rematch.
+- Deathmatch vs. 1–10 bots on 5 original arenas (plus a greybox test map), difficulty Easy / Medium / Hard / Nightmare, frag limit and/or time limit, rematch.
 - 5 weapons (Pulse Rifle, Shotgun, Plasma Gun, Rocket Launcher, Railgun), pickups (health, mega health, 3 armor tiers, weapons, ammo) with respawn timers, jump pads, multi-level arenas.
 - Bots with nav-graph pathfinding, item seeking, strafing, skill-scaled aim.
 - VR comfort: snap/smooth turn (snap blink), comfort vignette, seated mode with height calibration, left-handed mode, selectable locomotion speed, reduced knockback by default, colour-blind bot palette.
@@ -304,7 +304,7 @@ scripts/
   gen-announcer.mjs          Offline announcer clip generation (espeak-ng + ffmpeg).
   screenshots.mjs            Headless per-arena screenshots (11 PNGs) for visual review.
   lighting-screenshots.mjs   Fixed cameras in the game renderer: arenas, weapons, pickups (label, preset, shot, map filters).
-  lighting-budget.mjs        `npm run test:lighting`: 15 loads with 7 bots, asserts draw calls, triangles, programs, texture bytes, no growth.
+  lighting-budget.mjs        `npm run test:lighting`: 25 loads with 10 bots, asserts draw calls, triangles, programs, texture bytes, no growth.
   lighting-benchmark.mjs     Compares with a reference checkout: layout equality (`--check-layout`) and build times.
   bot-screenshots.mjs        Fixed enemy poses.
   animation-screenshots.mjs  Fixed-step enemy animation sequences.
@@ -405,7 +405,8 @@ export const VOID_CREDIT_WINDOW = 4.0;         // void death credited to last at
 export const MULTIKILL_WINDOW = 3.0;
 export const COUNTDOWN_SECONDS = 3;
 export const OVERTIME_MAX = 120;               // sudden death cap, then draw
-export const MAX_ACTORS = 8;                   // player + 7 bots (dummies only in debug, count against this)
+export const MAX_BOTS = 10;                    // per match
+export const MAX_ACTORS = MAX_BOTS + 1;        // player + bots (dummies only in debug, count against this)
 export const MAX_PROJECTILES = 64;
 // AI budgets
 export const MAX_LOS_CHECKS_PER_TICK = 12;
@@ -830,7 +831,7 @@ export interface MapDef {
   bounds: { min: Vec3T; max: Vec3T };   // all geometry inside; grid extent
   killY: number;                        // below → 'void' death
   prims: Prim[];
-  spawns: SpawnDef[];                   // ≥ 8 (proto ≥ 4)
+  spawns: SpawnDef[];                   // ≥ MAX_ACTORS + 1 = 12 (proto ≥ 4)
   dummySpots?: SpawnDef[];              // debug target dummies (proto)
   pickups: PickupSpot[];
   jumpPads: JumpPadDef[];
@@ -847,7 +848,7 @@ Use `apex ≥ 1.5` when the landing is on a platform whose edge is crossed from 
 ### 4.13 Match — `config/match.ts`, `sim/match.ts`
 ```ts
 export interface MatchConfig {
-  mapId: MapId; botCount: number;          // 0..7 (menu: 1..7; 0 only for debug)
+  mapId: MapId; botCount: number;          // 0..MAX_BOTS (menu: 1..MAX_BOTS; 0 only for debug)
   difficulty: DifficultyId;
   fragLimit: number;                       // 0 = off
   timeLimitMin: number;                    // 0 = off; at least one limit non-zero
@@ -1407,11 +1408,11 @@ Industrial science fiction with a clear order of emphasis. Actors, effects and p
 - Playable footprint ≤ 44 × 44 m, 2–4 vertical levels, every level reachable by ≥ 2 routes, no dead ends deeper than 8 m.
 - Ramps ≤ 32° (rise/run ≤ 0.62), stairs visually 0.25 m steps (ramp collider), walkways ≥ 2.5 m wide, clearance ≥ 2.4 m above walkable surfaces.
 - Invisible clip brushes (`visible: false`, 1.1 m high) on catwalk edges where falling is not intended; visual railings are thin `collide: false` trim bars.
-- 8–10 spawns spread over levels, facing into the arena, ≥ 6 m from power items (mega, heavy armor), not within 8 m line of sight of another spawn.
+- At least 12 spawns (one per actor of a full match and one to spare, in pairs turned by 180°) spread over levels, facing into the arena, ≥ 6 m from power items (mega, heavy armor), not within 8 m line of sight of another spawn.
 - Item philosophy: power items (mega, heavy armor, rocket, rail) in exposed, high-value spots, ≥ 25 m path apart, forming a circuit; +25 health in pairs near spawn clusters and route junctions; armor shards in trails of 3–5 along the risky route to a power item; ammo next to its weapon plus one extra elsewhere; shotgun and plasma in tighter areas, rail on a long sightline.
 - 2–4 jump pads per arena with flat landing zones ≥ 3 × 3 m. The arenas built so far carry up to six. GALE TEMPLE has twelve by commission of the owner: its updrafts are the main transport. It stays at or below 10 m/s over the ground, keeps the discs beside the walking routes, and `JumpPadViews` caps the idle particles of any arena at the level of six pads. RAIN DISTRICT has four and adds marked edges as the fast way down.
 - Prefer 180° rotational symmetry (`rotate180()` helper) for fairness; deliberate asymmetry only for item variety.
-- `maps/validate.ts` checks (`validateMap(map, col?) → string[]`, unit-tested for every map): spawns and dummy spots free and grounded (≤ 0.2 m), pickups grounded (≤ 1.0 m), pads and targets grounded and each pad simulated with a real `World` (lands within 1.0 m horizontally / 0.5 m vertically within 4 s), all prims inside `bounds`, `killY < bounds.min.y`, ≥ 8 spawns (proto ≥ 4). Nav connectivity (§8.1) is checked per map in `tests/ai/navgraph.test.ts`.
+- `maps/validate.ts` checks (`validateMap(map, col?) → string[]`, unit-tested for every map): spawns and dummy spots free and grounded (≤ 0.2 m), pickups grounded (≤ 1.0 m), pads and targets grounded and each pad simulated with a real `World` (lands within 1.0 m horizontally / 0.5 m vertically within 4 s), all prims inside `bounds`, `killY < bounds.min.y`, ≥ 12 spawns (proto ≥ 4). Nav connectivity (§8.1) is checked per map in `tests/ai/navgraph.test.ts`.
 
 The arena sections below keep the original concept (layout sketch, palette idea). **As built** lines give the real numbers; the item lists were replaced by the T5.2 rule "every arena has at least three of each weapon pickup, 4–8 m from every spawn", with the central power-item set listed first in each `pickups` array (the map tests use the first of each kind for the "power items ≥ 6 m from spawns / rail ≥ 25 m from heavy armor" rules).
 
@@ -1435,7 +1436,7 @@ Enclosed smelting hall, 40 × 40 m (x, z ∈ [−20, 20]), walls 12 m, roof at 1
 ```
 - Levels: pit −2.5, floor 0, catwalk 3.5, bridge 7. Pit exits: stair flights inside the pit on its west and east sides (rising outward). Pit pads at ≈ (−3, −2.5, −4) and (3, −2.5, 4) launch onto the bridge (apex ≥ 1.5). Floor pads NE ≈ (12, 0, −12) and SW ≈ (−12, 0, 12) launch onto the catwalk corners. Ramps NW (along the west catwalk, rising north) and SE (rotated copy).
 - Items: Mega on the bridge centre (0, 7, 0) above the Rocket Launcher on the pit floor (0, −2.5, 0); Heavy Armor in the north catwalk alcove; Light Armor in the south alcove; Railgun on the west catwalk (long sightline over the hall); Plasma on the east catwalk; Shotgun on the floor among the crates (west); 6 health (2 per level), shards on both bridge stairs, ammo per §9.2.
-- **As built**: interior 40×40, roof 12, bounds x/z ±21, y −3.5..13, `killY` −8, 180° symmetric collision layout with four distinct wall assemblies; levels pit −2.5 (15×12), floor 0, catwalk ring 3.5, bridge 7 (E–W over the pit, Mega on it); NW / SE ramps floor → catwalk, stairs pit → floor and catwalk → bridge; invisible 1.1 m clips with steel rails and marked ends on catwalk / bridge edges, deliberate drop gaps. 4 pads (pit → bridge ×2, apex 3; floor → catwalk corners ×2, apex 2.5), 10 spawns (spawns 2 / 3 at (∓9.5, 0, ∓15) with a +23° yaw offset so the (∓9, ∓9) pillar is off-axis), 45 pickups, 27 bake lights, `nav.exclude` volumes on crate / canopy / roof tops, `recommendedBots` [3, 6], 55,558 static triangles in Balanced and Quality, 34,754 in Performance. [Package 4 comparisons and pad measurements](docs/slagworks/README.md). Package 7 narrows and dims the animated slag only within the two troughs, preserving the original flow rate and furnace modulation.
+- **As built**: interior 40×40, roof 12, bounds x/z ±21, y −3.5..13, `killY` −8, 180° symmetric collision layout with four distinct wall assemblies; levels pit −2.5 (15×12), floor 0, catwalk ring 3.5, bridge 7 (E–W over the pit, Mega on it); NW / SE ramps floor → catwalk, stairs pit → floor and catwalk → bridge; invisible 1.1 m clips with steel rails and marked ends on catwalk / bridge edges, deliberate drop gaps. 4 pads (pit → bridge ×2, apex 3; floor → catwalk corners ×2, apex 2.5), 12 spawns (spawns 2 / 3 at (∓9.5, 0, ∓15) with a +23° yaw offset so the (∓9, ∓9) pillar is off-axis), 45 pickups, 27 bake lights, `nav.exclude` volumes on crate / canopy / roof tops, `recommendedBots` [3, 6], 55,558 static triangles in Balanced and Quality, 34,754 in Performance. [Package 4 comparisons and pad measurements](docs/slagworks/README.md). Package 7 narrows and dims the animated slag only within the two troughs, preserving the original flow rate and furnace modulation.
 - Palette uses rust-brown deck plates, cool overhead work lamps and amber pools along the slag channels. Warm haze spans 9–64 m. The central floor is safe.
 
 ### 9.4 Arena 2 — CRYO REACTOR (`reactor`, theme `reactor`)
@@ -1456,7 +1457,7 @@ Octagonal reactor chamber, 44 × 44 m (x, z ∈ [−22, 22]), octagonal outer wa
 ```
 - Levels: trench −1.5, ground ring 0, mid ring 4, core cap 8. Four ground→mid ramps (one per side, parallel to the wall, 90° rotational pattern). Bridge-ramps from the north and south mid ring rise to the core cap (≈ 20°). Pads: ground east/west → core cap (apex ≥ 1.5); two trench pads on diagonals → mid ring. Trench exits at the NE and SW corners.
 - Items: Mega on the core cap; Heavy Armor in the west trench; Railgun on the north mid ring; Rocket Launcher on the south ground ring; Plasma on the east mid ring; Shotgun in the east trench; Light Armor at the far ends of the mid ring; 6 health; shards along the bridge-ramps.
-- **As built**: octagon ~43 m, roof 16, bounds x/z ±22, y −3..17, `killY` −8; levels trench −1.5 (ring around the core), ground 0, continuous balcony ring 4, core cap 8 (Mega); pinwheel ground → balcony ramps (28°), N / S bridge-ramps balcony → cap (20.9°), trench exit ramps NE / SW; balcony railings are invisible clips with glow bars. 4 pads (two ground → cap, two trench → balcony), 10 spawns, 43 pickups, 35 bake lights, `recommendedBots` [3, 5], 59,394 static triangles in Balanced and Quality, 36,708 in Performance, seven static draws. Its own grid-walk connectivity test (`tests/maps/reactor.test.ts`).
+- **As built**: octagon ~43 m, roof 16, bounds x/z ±22, y −3..17, `killY` −8; levels trench −1.5 (ring around the core), ground 0, continuous balcony ring 4, core cap 8 (Mega); pinwheel ground → balcony ramps (28°), N / S bridge-ramps balcony → cap (20.9°), trench exit ramps NE / SW; balcony railings are invisible clips with glow bars. 4 pads (two ground → cap, two trench → balcony), 12 spawns, 43 pickups, 35 bake lights, `recommendedBots` [3, 5], 59,394 static triangles in Balanced and Quality, 36,708 in Performance, seven static draws. Its own grid-walk connectivity test (`tests/maps/reactor.test.ts`).
 - The [fusion facility](docs/cryo-reactor/README.md) uses radial ceramic magnets, blue titanium, travelling cyan channels and amber locks. The west power array introduces violet. Cool fog spans 10–62 m.
 - The cylinder's optional `skinInset` reserves 26 cm for the magnetic cage on the visible surface and in the light bake. The 12-sided collision prism keeps its original 4.5 m radius. `reactorCore.ts`, `reactorSectors.ts` and `reactorDetails.ts` generate render-only faces in the same seven material streams. The existing level clock drives the core and the ceiling coils. The detail writer accepts optional per-vertex tints for the frost transitions on the four buffer tanks. Serial numbers follow the vessel facets. Each gallery has two painted access panels with a maximum offset of 24 mm.
 
@@ -1475,7 +1476,7 @@ A gravity forge above a ringed planet. North is −Z. The perimeter stands at y 
 ```
 
 - The static bounds are ±24 m in X/Z and −10 to +14 m in Y. Four 14 × 14 m islands at (±16.5, ±16.5) connect to four 7 × 7 m stations over eight 3.2 m wide bridges. The four 26.6° ramps rise to the mid decks at +3 m. Each island has two health pickups, a weapon pair, ammunition and cover. Light armor sits on the NW and SE mid decks.
-- Four pads launch from the mid decks to the 10 × 10 m platform at +6 m with a 2 m apex above target. The two 0.7 m radius pads there lead to the 5 × 5 m perch at +11 m with a 4 m apex above target. Player feet can reach +15 m in flight. There are 43 collision brushes, 10 spawns, 48 pickups, 17 bake lights, 394 generated nodes and 2,304 directed links. Drops use the generated graph. No clip brushes or manual links. Recommended bot count remains 3–6.
+- Four pads launch from the mid decks to the 10 × 10 m platform at +6 m with a 2 m apex above target. The two 0.7 m radius pads there lead to the 5 × 5 m perch at +11 m with a 4 m apex above target. Player feet can reach +15 m in flight. There are 43 collision brushes, 12 spawns, 48 pickups, 17 bake lights, 396 generated nodes and 2,330 directed links. Drops use the generated graph. No clip brushes or manual links. Recommended bot count remains 3–6.
 - Package 6 keeps the walkable surfaces in `spire.ts`. The rendering path adds the spindle, offset jaws and crown in `spireForge.ts`, the four distinct outer machines in `spireStations.ts` and the island assemblies, covers and routes in `spireDetails.ts`. Shared local frames and plate tools live in `steelwork.ts` and `spireParts.ts`. For recessed cladding, `BoxPrim.skinXZ` insets the liner for geometry, culling and AO. Collision uses the original box. Bridge tread materials retain the grate surface type for simulation.
 - The stationary sky uses violet fog from 12 to 79 m. The bake preserves vertex paint and adds purple light reflected from the spindle. Only the spindle carries a slow pulse in the shared level shader. Gold accents use the existing pad effects. No new lights, passes or textures.
 - Both geometry variants use seven static draws. Balanced and Quality use 40,838 triangles with 1 m lighting cells. Performance uses 30,938 with 2 m cells, fewer facets and simplified fittings. See [measurements, sightline comparison and flight tests](docs/void-spire/README.md) for the current package. The M5 measurements in §2.7 predate the graphics packages.
@@ -1496,7 +1497,7 @@ An old wind temple rebuilt as a turbine station. North is −Z. The only daylit 
 [SW]====S====[SE]    hall: wind column, two galleries, platform at 9 with Mega Health
 ```
 
-- Bounds ±22 m in X/Z and −1 to +17 m in Y, `killY` −8, 180° symmetric collision. Rooms are 12 × 12 m and 12 m high, corridors 5 m wide and 10.5 m high, the hall 15 × 15 m and 16 m high. There are 363 collision brushes, 10 spawns, 57 pickups, 12 pads, 66 bake lights and 401 generated nodes (`spacing` 2.5). Recommended bot count 4–7.
+- Bounds ±22 m in X/Z and −1 to +17 m in Y, `killY` −8, 180° symmetric collision. Rooms are 12 × 12 m and 12 m high, corridors 5 m wide and 10.5 m high, the hall 15 × 15 m and 16 m high. There are 363 collision brushes, 12 spawns, 57 pickups, 12 pads, 66 bake lights and 401 generated nodes (`spacing` 2.5). Recommended bot count 5–10.
 - Four staircases in the rooms lead to the gallery level, two in the E and W stubs to the platform. Every area is reachable without a pad. Four pads lift from the rooms to their galleries, four fly along a ring corridor to the next section (9.9 m/s), two rise from the hall to the platform, two pass through the N and S stubs to the hall galleries.
 - The roof openings admit light and view. Invisible clips close them for bodies, because blasts threw bots onto the roof. The bake ignores clips.
 - Item rule: bots keep waiting beside a weapon that was just taken unless another item nearby scores at least 0.35. Every weapon therefore has light armor within about 7 m of path or another weapon within about 10–16 m. Keep this when moving items, the long soak shows violations as pinned bots.
@@ -1515,7 +1516,7 @@ A city block above the clouds at night, just after the rain. North is −Z. Nigh
 [SW workshop] =S= [SE laundry]     gangways to the NE and SW roofs
 ```
 
-- Bounds ±22 m in X/Z and −4 to +18 m in Y, `killY` −12, 180° symmetric collision. One house with its share of street and alley is authored for the north-east and turned in quarter turns (`rotateQuarter`). What differs between the two pairs of houses is turned by 180°. There are 351 collision brushes, 10 spawns, 55 pickups, 4 pads, 64 bake lights and 400 generated nodes (`spacing` 3.3). Recommended bot count 4–7.
+- Bounds ±22 m in X/Z and −4 to +18 m in Y, `killY` −12, 180° symmetric collision. One house with its share of street and alley is authored for the north-east and turned in quarter turns (`rotateQuarter`). What differs between the two pairs of houses is turned by 180°. There are 351 collision brushes, 12 spawns, 55 pickups, 4 pads, 64 bake lights and 402 generated nodes (`spacing` 3.3). Recommended bot count 5–10.
 - Every house has stairs from the street into the room and a fire escape alley → room → roof, all at 32° or less. Every area is reachable without a pad or a drop. Two pads lift from the street onto the car, two from the alley to a roof.
 - **Marked edges**: gaps in the railings with acid yellow chevrons. The height is always harmless, because there is no fall damage. Bots use 170 drop links, 14 of them fixed in `nav.links` where the node grid misses an edge. Street props stay out of the landing zones: a market stall there pinned bots. Bots also cut corners by up to 0.6 m (`ARRIVE_RADIUS`), so gaps, doors beside stairs and props next to a lane need that much room (tested).
 - Facades 8.6 m high and invisible clips up to 18 m close the block. Nobody can fall into the clouds.

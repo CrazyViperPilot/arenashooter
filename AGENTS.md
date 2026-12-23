@@ -129,7 +129,7 @@ Eingabe (xr | input) → InputActions → ActorCommand ┐
 1. **Vorher:** reproduzierbare Aufnahmen aus dem tatsächlichen Spiel sichern, mit festen Kameras vom unveränderten Stand. Bei Bedarf Referenz-Checkout: `git worktree add --detach ../arena-reference origin/main`.
 2. **Umsetzen**, dann dieselben Ansichten neu rendern und **die Bilder selbst ansehen**.
 3. **Mindestens zwei echte Verbesserungsdurchläufe:** Schwächen benennen, beheben, neu rendern. Konzeptbilder sind kein Nachweis.
-4. Alle drei Qualitätsprofile, betroffene Arenen und die Lesbarkeit von sieben Bots prüfen. Nach Arena-Änderungen: `node scripts/lighting-benchmark.mjs ../arena-reference --check-layout`.
+4. Alle drei Qualitätsprofile, betroffene Arenen und die Lesbarkeit von zehn Bots prüfen. Nach Arena-Änderungen: `node scripts/lighting-benchmark.mjs ../arena-reference --check-layout`.
 5. **Bericht** in `docs/<paket>/README.md`: Vorher-Nachher-Bilder, Messwerte, Testergebnisse, Durchläufe, offene Punkte. Nur ausgewählte JPEGs committen, der Rest bleibt im ignorierten `test-results/`.
 
 Aufnahmen: `npm run screenshots` (Arenen), `screenshots:lighting` (feste Kameras, Waffen, Pickups), `screenshots:bots`, `screenshots:animations`, `node scripts/polish-match.mjs <label>` (echtes Match, vorher bauen). Eigene Kameras ergänzen statt vorhandene zu verändern.

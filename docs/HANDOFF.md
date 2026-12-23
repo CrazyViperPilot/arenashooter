@@ -32,17 +32,17 @@ npm run dev                         # https dev server with --host (open on the 
 
 - Playwright/Chromium are pre-installed in the cloud container; scripts find Playwright via `NODE_PATH=/opt/node22/lib/node_modules`. `vite preview` refuses a second instance for the same project — stop your own leftover previews before smoke/screenshots. If port 4173 or 4195 is held by someone else's server, the script talks to that build, so check that the port is free first.
 - Balance sweep (slow, gated): `BALANCE_SWEEP=1 npx vitest run tests/balance/sweep.test.ts --disableConsoleIntercept`.
-- Long soak (slow, gated, 10 x 1800 s: every arena continuous and chained): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`). The short soak always runs in `npm test`. Last run 2026-12-22, seeds 1-48: 285 of 288 runs clean (273 before the fixes for finished paths, barred walk links and drop links onto jump pads), see §4.1 for the rest (three old arenas). GALE TEMPLE, 2026-12-22: 32 extra runs of 1800 s on Hard and Nightmare, none pinned. RAIN DISTRICT, 2026-12-23: 40 runs on Nightmare (20 seeds between 1 and 69), none pinned. Chained runs of neighbouring seeds share matches (match seed = seed + 100 + match number).
+- Long soak (slow, gated, 10 x 1800 s: every arena continuous and chained): `SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept` (env `SOAK_SECONDS`, default 1800 per arena; `SOAK_SEED`; `SOAK_BOTS`, default 7, at most 10). The short soak always runs in `npm test`. Last run 2026-12-22, seeds 1-48: 285 of 288 runs clean (273 before the fixes for finished paths, barred walk links and drop links onto jump pads), see §4.1 for the rest (three old arenas). GALE TEMPLE, 2026-12-22: 32 extra runs of 1800 s on Hard and Nightmare, none pinned. RAIN DISTRICT, 2026-12-23: 40 runs on Nightmare (20 seeds between 1 and 69), none pinned. Ten bots, 2026-12-23: 60 runs of 1200 s (seeds 1–12, every arena), none pinned. Chained runs of neighbouring seeds share matches (match seed = seed + 100 + match number).
 - Deploy: GitHub Pages via `.github/workflows/static.yml` (typecheck + test → build → upload `dist`). Pushes to `main` deploy. Settings → Pages → Source must be "GitHub Actions": with "Deploy from a branch" a second run (`pages build and deployment`) publishes the raw sources and races the real build. URL most likely `https://crazyviperpilot.github.io/arenashooter/`.
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-23 on branch `claude/relaxed-brown-mdtn66` = `main` at `ded5ce8` plus RAIN DISTRICT)
+## 3. Current state (verified 2026-12-23 on `main` at `51949e2` plus up to ten bots)
 
-- Typecheck and build pass; 972 unit tests pass (13 gated skipped).
-- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 23–26 (peak 27 / 25 / 26 / 26 / 27 on foundry / reactor / spire / temple / district), shader programs constant 24, no geometry / texture growth, no console or page errors.
-- `npm run test:lighting` passes (25 loads, 7 Nightmare bots, all presets): 30 / 34 / 31 / 31 / 33 draw calls, 68,842 / 74,000 / 56,078 / 70,726 / 70,112 triangles in Balanced and Quality (47,906 / 51,114 / 46,066 / 51,122 / 48,302 in Performance), texture payload up to 30.4 MB, no growth on reload.
-- `npm run smoke -- --firefight --perf` passes with no dropped particles; event counts equal `main` at `8b7f0e4`, so package 8 leaves the simulation alone. Long soak and balance sweep: last run for the bot fixes, see INTEGRATION_NOTES "Two pinned bots".
+- Typecheck and build pass; 982 unit tests pass (13 gated skipped).
+- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 23–26 (peak 26 / 26 / 26 / 27 / 27 on foundry / reactor / spire / temple / district), shader programs constant 24, no geometry / texture growth, no console or page errors.
+- `npm run test:lighting` passes (25 loads, **10** Nightmare bots, all presets): 31 / 32 / 32 / 31 / 34 draw calls, 73,548 / 77,442 / 59,886 / 75,542 / 73,468 triangles in Balanced and Quality (52,744 / 54,752 / 49,986 / 55,858 / 51,662 in Performance), texture payload up to 30.4 MB, no growth on reload.
+- `npm run smoke -- --firefight --perf` (10 Nightmare bots) passes with no dropped particles (peak 402 additive / 56 alpha). Balance sweep passes. Frags per minute on Nightmare with 7 / 10 bots: about 36 / 60 in the three open arenas, 23 / 41 in GALE TEMPLE and RAIN DISTRICT.
 - **Remaining budget. Shared by all parallel branches: re-measure after merging `main`, update this table when you change it.**
 
   | Budget | Used | Left |
@@ -55,8 +55,8 @@ npm run dev                         # https dev server with --host (open on the 
   | Static triangles RAIN DISTRICT | 54,706 / 33,026 | 5,294 / 4,974 (**294** / 1,974 to the commissioned 55,000 / 35,000) |
   | Level textures of all arenas together (16.0 MB, `tests/render/lighting.test.ts`) | 15.90 MB | **0.10 MB**: a new pattern must replace or share one |
   | Weapon viewmodel triangles (1,500 each) | 1,304–1,496 | 4–196 |
-  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 35 peak, 75,488 peak, 30.3 MB | ample |
-  | Particles (512 additive / 64 alpha) | 460 / 54 with 7 Nightmare bots | `FxDirector.amount()` thins sparks above 300 |
+  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 35 peak, 77,442 peak (10 bots), 30.4 MB | ample |
+  | Particles (512 additive / 64 alpha) | 460 / 56 with 7 and 10 Nightmare bots | `FxDirector.amount()` thins sparks above 300 |
 
   Static and viewmodel figures come from the package 7 report, match peaks and particles from `docs/combat-fx/README.md`.
 - Features done: VR lobby/match setup (arena, bots, difficulty, frag/time limit), 5 weapons with weapon wheel and quick-switch, pickups with respawn timers, jump pads, bots (nav graph, patrol/chase/strafe/item goals, 4 difficulties), kill feed, scoreboard, results with rematch, desktop fallback controls, Quest Touch controls (smooth locomotion, snap/smooth turn, optional turning with the gaze, comfort vignette, snap blink, seated mode, left-handed, recenter), stylized PBR arenas with baked lighting, effects, synthesized spatial audio + announcer, quality presets, colour-blind bot palette, settings persistence, optional Christmas mode (`docs/christmas/README.md`: at most 2 more draw calls, no new shader program).
@@ -79,6 +79,7 @@ Remaining (all optional):
 - Explosion / panel / loudness values are guesses until a Quest session (the screenshots were looked at on desktop only).
 - GALE TEMPLE: 23 frags per minute on Nightmare against 37–41 elsewhere (rooms break the view), Easy bots leave two ring pads unused.
 - RAIN DISTRICT: 22 frags per minute on Nightmare, about as many as GALE TEMPLE. Easy bots hardly ever take the heavy armor in the underpass.
+- `tests/maps/temple.usage.test.ts` depends on chance: four matches rarely show all four ring updrafts (`main` before the spawns 11 and 12: 4 of 8 samples of four seeds, now 6 of 8). Any change to spawns or bots can turn it red; measure 32 seeds before looking for a cause.
 - Bots keep standing beside a weapon that was just taken while no other item nearby scores 0.35 (`seekItem` keeps its goal). GALE TEMPLE and RAIN DISTRICT avoid it with their item layout (ARCHITECTURE §9.7), the AI itself is unchanged.
 
 ### 4.2 T5.5 README — done

@@ -27,13 +27,13 @@ Right-handed is the default. Left-handed mirrors every hand (setting "dominant h
 | Scoreboard (hold) | X | A | Tab |
 | Pause menu | Y | B | Esc |
 | Respawn when dead | fire | fire | left mouse button |
-| Menu pointer | trigger of the pointing hand | same | mouse |
+| Menus | point and pull the trigger | same | mouse, or arrow keys (W A S D) and Enter |
 
 The Meta button and the left menu button belong to the system and are not used. Hand tracking is not supported; without controllers the game shows a "use your controllers" notice.
 
 ## Comfort options
 
-All in the settings menu (main menu or pause menu), saved in the browser (`localStorage`):
+All in the settings menu (main menu or pause menu) in six groups: Graphics, Audio, Controls, VR Comfort, Gameplay, Accessibility. Saved in the browser (`localStorage`):
 
 | Setting | Options (default) |
 |---|---|
@@ -50,11 +50,11 @@ All in the settings menu (main menu or pause menu), saved in the browser (`local
 | Move speed (per match) | comfort 3.5, standard 5.0, fast 6.5 m/s (standard) |
 | Reticle | on, on + beam (no beam yet), off (on) |
 | Reticle shape | per weapon, dot (per weapon) |
-| HUD size, HUD contrast (Graphics tab) | 80 to 130 %, standard or high (100 %, standard) |
-| Reduce motion in the HUD (Graphics tab) | on, off (off) |
+| HUD size, HUD contrast | 80 to 130 %, standard or high (100 %, standard) |
+| Reduce motion in HUD, menus and lobby | on, off (off) |
 | Auto-switch on pickup | never, better, always (better) |
 | Haptics | 0 to 1 (1) |
-| Christmas mode (Graphics tab) | on, off (off): Santa hats for the bots, snowballs from every weapon, Christmas songs (volume: ambience) |
+| Christmas mode | on, off (off): Santa hats for the bots, snowballs from every weapon, Christmas songs (volume: ambience) |
 | Bot colours | standard, colour-blind palette (standard) |
 | Subtitles for announcer lines | on, off (on) |
 | Quality | performance, balanced, quality (balanced) |

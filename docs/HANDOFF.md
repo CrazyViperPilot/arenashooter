@@ -8,11 +8,11 @@ Working rules for every agent, including parallel work, are in [`AGENTS.md`](../
 
 | What | Where | Status |
 |---|---|---|
-| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets, §4 interfaces, §9 art direction and arenas, §11 testing) | §6.6–6.7 cover the HUD, §9 graphics packages 1–8, GALE TEMPLE (§9.7), RAIN DISTRICT (§9.8), SUNKEN ARCHIVE (§9.9) and LAST CARAVAN (§9.10). §2.7 is the historical M5 measurement; current numbers are in §3 below. The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
-| Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.5 done, T5.R open. Graphics packages 1–9 done on the desktop. "Playtest notes" holds every review's findings. |
+| Architecture (binding design, budgets, interfaces) | `ARCHITECTURE.md` (§2 budgets, §4 interfaces, §9 art direction and arenas, §11 testing) | §6.6–6.7 cover the HUD and the menus, §9.6 the lobby, §9 graphics packages 1–8, GALE TEMPLE (§9.7), RAIN DISTRICT (§9.8), SUNKEN ARCHIVE (§9.9) and LAST CARAVAN (§9.10). §2.7 is the historical M5 measurement; current numbers are in §3 below. The code wins on conflicts; check the audio-in-XR, explosion-cap and loudness lines against the T5.4 entry in INTEGRATION_NOTES. |
+| Implementation plan, milestones, task ownership, review notes | `TASKS.md` | M1–M4 done, M5: T5.1–T5.5 done, T5.R open. Graphics packages 1–10 done on the desktop. "Playtest notes" holds every review's findings. |
 | Actual APIs and deviations per task | `docs/INTEGRATION_NOTES.md` | Per-task change log of M1–M5 (history). New work is logged in `docs/work/`. |
 | Work in progress and per-branch notes | `docs/work/` | One note per branch, see its README. |
-| Graphics package reports (before / after, measurements, reproduction) | `docs/enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish`, `combat-fx`, `gale-temple`, `rain-district`, `sunken-archive`, `last-caravan`, `hud-redesign` | Packages 1–8 in this order, then arenas 4 to 7, then package 9 (HUD). |
+| Graphics package reports (before / after, measurements, reproduction) | `docs/enemy-redesign`, `enemy-animation`, `lighting-materials`, `slagworks`, `cryo-reactor`, `void-spire`, `arena-polish`, `combat-fx`, `gale-temple`, `rain-district`, `sunken-archive`, `last-caravan`, `hud-redesign`, `menu-lobby` | Packages 1–8 in this order, then arenas 4 to 7, then package 9 (HUD) and 10 (menus, lobby, loading screen). |
 | This handoff | `docs/HANDOFF.md` | — |
 
 Code layout (details in ARCHITECTURE §3): `src/sim` (deterministic 60 Hz simulation, no DOM/random/time), `src/ai` (nav graph, A*, bot brains), `src/maps` (7 arenas + proto, builders, bake), `src/render` (renderer, level/bot/pickup views, effects, viewmodels), `src/xr`, `src/input`, `src/ui` (canvas-texture panels), `src/audio` (WebAudio engine, synthesized SFX, announcer), `src/app` (App, GameSession, AppAudio), `src/debug` (`window.__game` hook used by smoke/screenshot scripts), `src/config` (weapons, pickups, difficulty, settings, bot names/colours, announcer lines).
@@ -29,6 +29,9 @@ npm run smoke -- --firefight --perf # 8 shooters + perf scenario, more than 10 m
 npm run screenshots                 # 14 PNGs → test-results/screenshots/
 node scripts/hud-screenshots.mjs <label>   # every HUD state in all arenas, desktop and simulated XR (options in the file)
 node scripts/hud-uploads.mjs        # canvas texture uploads of the HUD in a scripted match
+node scripts/menu-screenshots.mjs <label>  # every state of menus, lobby and loading screen, desktop and simulated XR (options in the file)
+node scripts/menu-flow.mjs --device=mouse  # also keyboard, xr: full menu / match rounds with real input events, fails on a leak (about 1 min each)
+node scripts/arena-previews.mjs     # menu pictures of the arenas → public/previews; run it after an arena changed its looks
 npm run dev                         # https dev server with --host (open on the Quest via LAN IP)
 ```
 
@@ -39,17 +42,18 @@ npm run dev                         # https dev server with --host (open on the 
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-23 on `main` with LAST CARAVAN and the HUD of package 9, code at `71f6542`)
+## 3. Current state (verified 2026-12-23 on `claude/fervent-carson-yvwbxl` at `52701e5` with package 10, based on `main` at `0ea018b`)
 
-- Typecheck and build pass; 1,123 unit tests pass (17 gated skipped).
-- `npm run smoke` passes (3 bots, 90 s per arena): draw calls peak 26 / 25 / 26 / 26 / 27 / 29 / 27 (on foundry / reactor / spire / temple / district / archive / caravan), shader programs constant 24, no geometry / texture growth, no console or page errors.
-- `npm run test:lighting` passes (35 loads, **10** Nightmare bots, all presets): 32 / 33 / 35 / 32 / 36 / 37 / 37 draw calls, 73,558 / 77,452 / 59,990 / 75,552 / 73,480 / 73,556 / 71,645 triangles in Balanced and Quality (52,754 / 54,762 / 50,090 / 55,868 / 51,670 / 53,563 / 40,408 in Performance), texture payload up to 33.2 MB, no growth on reload.
-- `npm run smoke -- --firefight --perf` (10 Nightmare bots) passes with no dropped particles (peak 403 additive / 57 alpha). Balance sweep passes. Frags per minute on Nightmare with 7 / 10 bots: about 36 / 60 in the three open arenas, 23 / 41 in GALE TEMPLE and RAIN DISTRICT, 29 / 49 in SUNKEN ARCHIVE, 33 / 56 in LAST CARAVAN (long soak).
+- Typecheck and build pass; 1,159 unit tests pass (17 gated skipped).
+- `npm run smoke` passes (3 bots, 90 s per arena): draw calls peak 26 / 25 / 26 / 26 / 27 / 29 / 27 (on foundry / reactor / spire / temple / district / archive / caravan), shader programs constant 22, no geometry / texture growth, no console or page errors.
+- `npm run test:lighting` passes (35 loads, **10** Nightmare bots, all presets): 32 / 33 / 35 / 32 / 36 / 37 / 37 draw calls, 73,558 / 77,452 / 59,990 / 75,552 / 73,480 / 73,556 / 71,645 triangles in Balanced and Quality (52,754 / 54,762 / 50,090 / 55,868 / 51,670 / 53,563 / 40,408 in Performance), texture payload up to 33.4 MB, no growth on reload.
+- `node scripts/menu-flow.mjs` passes with mouse, keyboard and the simulated XR laser (14 matches each, 38 with `--rounds=9`): textures, geometries, programs, listeners and DOM nodes of the lobby do not change from round to round.
+- `npm run smoke -- --firefight --perf` (10 Nightmare bots) passes with no dropped particles (peak 416 additive / 56 alpha). Balance sweep passes. Frags per minute on Nightmare with 7 / 10 bots: about 36 / 60 in the three open arenas, 23 / 41 in GALE TEMPLE and RAIN DISTRICT, 29 / 49 in SUNKEN ARCHIVE, 33 / 56 in LAST CARAVAN (long soak).
 - **Remaining budget. Shared by all parallel branches: re-measure after merging `main`, update this table when you change it.**
 
   | Budget | Used | Left |
   |---|---|---|
-  | Shader programs (24) | 24 in Balanced and Quality, 23 in Performance | **0**: a new material variant must replace or share an existing program. Reticle, hit markers, damage crescents and beams share one: keep their material parameters identical |
+  | Shader programs (24) | at most 22 in every preset | 2 (the lobby has no program of its own any more): share an existing program where possible. Reticle, hit markers, damage crescents and beams share one: keep their material parameters identical |
   | Static triangles SLAGWORKS (60,000 / 38,000 Performance) | 55,558 / 34,754 | 4,442 / 3,246 |
   | Static triangles CRYO REACTOR | 59,394 / 36,708 | **606** / 1,292: replace or simplify, do not add |
   | Static triangles VOID SPIRE | 40,838 / 30,938 | 19,162 / 7,062 |
@@ -59,11 +63,11 @@ npm run dev                         # https dev server with --host (open on the 
   | Static triangles LAST CARAVAN | 51,235 / 20,084 | 8,765 / 17,916 (3,765 / 14,916 to the commissioned 55,000 / 35,000) |
   | Level textures of all arenas together (16.0 MB, `tests/render/lighting.test.ts`) | 15.99 MB | **0.01 MB**: a new pattern must replace or share one |
   | Weapon viewmodel triangles (1,500 each) | 1,304–1,496 | 4–196 |
-  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 37 peak, 77,452 peak (10 bots), 33.2 MB | ample |
+  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 37 peak, 77,452 peak (10 bots), 33.4 MB | ample |
   | Particles (512 additive / 64 alpha) | 460 / 56 with 7 and 10 Nightmare bots | `FxDirector.amount()` thins sparks above 300 |
 
   Static and viewmodel figures come from the package 7 report, match peaks and particles from `docs/combat-fx/README.md`.
-- Features done: VR lobby/match setup (arena, bots, difficulty, frag/time limit), 5 weapons with weapon wheel and quick-switch, pickups with respawn timers, jump pads, bots (nav graph, patrol/chase/strafe/item goals, 4 difficulties), kill feed, scoreboard, results with rematch, desktop fallback controls, Quest Touch controls (smooth locomotion, snap/smooth turn, optional turning with the gaze, comfort vignette, snap blink, seated mode, left-handed, recenter), stylized PBR arenas with baked lighting, effects, synthesized spatial audio + announcer, quality presets, colour-blind bot palette, settings persistence, optional Christmas mode (`docs/christmas/README.md`: at most 2 more draw calls, no new shader program).
+- Features done: ready room with menus (arena cards with pictures from the game, match rules, six groups of settings, keyboard operation), loading screen with real steps, 5 weapons with weapon wheel and quick-switch, pickups with respawn timers, jump pads, bots (nav graph, patrol/chase/strafe/item goals, 4 difficulties), kill feed, scoreboard, results with rematch, desktop fallback controls, Quest Touch controls (smooth locomotion, snap/smooth turn, optional turning with the gaze, comfort vignette, snap blink, seated mode, left-handed, recenter), stylized PBR arenas with baked lighting, effects, synthesized spatial audio + announcer, quality presets, colour-blind bot palette, settings persistence, optional Christmas mode (`docs/christmas/README.md`: at most 2 more draw calls, no new shader program).
 - **Nothing has been tested on a real Quest 3.** All "feel" values (aim offset, haptics, audio levels, vignette, explosion brightness, pulse damage) are numeric guesses.
 
 ## 4. Open work (in order)
@@ -75,7 +79,7 @@ Done (details in INTEGRATION_NOTES "T5.4", dated note in TASKS "Playtest notes")
 3. Loudness (death_bot 0.5, ricochet 0.3, jumppad 0.5).
 4. Audio in VR: `document.hidden` is ignored while an XR session presents (`AudioEngine.setXrActive`), test added.
 5. Wall panels: `wall` / `dark` slots repeat every 4 m (`getWideTexture`).
-6. Desktop flow sweep (compact, via `__game`, 3 presets x 5 cycles, rematch included): clean. The menu cards themselves are not scripted.
+6. Desktop flow sweep (compact, via `__game`, 3 presets x 5 cycles, rematch included): clean. The menus themselves are scripted since package 10 (`scripts/menu-flow.mjs`).
 Remaining (all optional):
 - `tests/balance/balance.test.ts`: easy "mega + heavy per minute" sits exactly on its limit (1.00) over seeds 11-13, so the next change of bot behaviour can turn it red by chance (mean over seeds 1-16: 1.17).
 - Bots pinned > 4.5 s: the reactor case (seed 1), the retreat / seekItem shuttle and the drop link beside a parapet are fixed (INTEGRATION_NOTES "Bot on the wrong level" and "Two pinned bots"). Finished paths that were never renewed and barred walk links are fixed too (`docs/work/claude-elegant-einstein-9fqdx1.md`, "Auftrag 2"). A drop link that ends on a jump pad no longer keeps a bot bouncing. Left over: (1) bots waiting beside an item that is about to respawn, held up by an obstacle (`pace`, foundry seeds 12 and 44); (2) engaged bots that strafe within 1 m on a narrow spot with the enemy in view, which the soak counts as pinned (spire seed 33, district seed 1 in chained matches: 4.52 s, limit 4.5 s, the same on `main` at `998fcff` and `655467c`); (3) stretches of 3-3.5 s in short tournaments: a *walk* link that ends on a jump pad (easy spire, seed 6) and a bot on a crate right above the target of its drop link (easy foundry, seed 16).
@@ -100,7 +104,8 @@ Collected in TASKS.md Playtest notes (M1–M4 "Pending (no headset)"). Short lis
 - Gun alignment with the controller (`XR_OFFSET[2]`, `GRIP_RAKE` in `src/render/viewmodels/`), reticle on target, haptics per weapon.
 - Floor height standing/seated, seated calibration, recenter with the Meta button, left-handed play and hand switch from the pause menu.
 - Snap/smooth turn, vignette levels, snap blink, explosion flash comfort.
-- HUD (package 9): wrist panel, ammo plate on the weapon and weapon wheel readable in motion, depth of reticle and message panels, damage crescents at 24°, kill feed at the upper right; menus with the laser pointer; pause via Y and via the Meta button; trigger held through the Resume click.
+- HUD (package 9): wrist panel, ammo plate on the weapon and weapon wheel readable in motion, depth of reticle and message panels, damage crescents at 24°, kill feed at the upper right; pause via Y and via the Meta button; trigger held through the Resume click.
+- Menus and lobby (package 10): small text through the lenses (smallest capitals 20 mm at 1.9 m), distance and size of the panel, laser on the option cells (85 mm), brightness of display and ceiling lamps, flicker of the lamp fins, hologram beside the menu, frame rate in the lobby, how the short stops of the loading screen feel.
 - Audio by ear (levels, HRTF direction, announcer over gunfire, ambience) and whether audio survives entering/leaving VR.
 - Feel of the balance: pulse rifle 4 damage (5 was tested: bots then over-use it on Nightmare), rocket 85 direct damage, weapons close to spawns.
 - Foveation / framebuffer scale / refresh rate per preset; pickups drawn in one call (needs `WEBGL_multi_draw`).

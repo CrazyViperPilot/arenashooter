@@ -1,0 +1,563 @@
+{
+ "note": "Chromium with software rendering. XR rows count both eyes, simulated device. No Quest 3 measurement.",
+ "reference": "0ea018b",
+ "checkedCommit": "52701e5",
+ "peakPerView": [
+  {
+   "state": "before",
+   "view": "1920x1080",
+   "where": "menus and lobby",
+   "shots": 7,
+   "drawCalls": 11,
+   "triangles": 5474,
+   "programs": 14,
+   "textures": 17
+  },
+  {
+   "state": "after",
+   "view": "1920x1080",
+   "where": "menus and lobby",
+   "shots": 20,
+   "drawCalls": 15,
+   "triangles": 26307,
+   "programs": 12,
+   "textures": 13
+  },
+  {
+   "state": "before",
+   "view": "1920x1080",
+   "where": "loading, pause, results",
+   "shots": 6,
+   "drawCalls": 30,
+   "triangles": 74580,
+   "programs": 24,
+   "textures": 31
+  },
+  {
+   "state": "after",
+   "view": "1920x1080",
+   "where": "pause, results",
+   "shots": 7,
+   "drawCalls": 27,
+   "triangles": 74572,
+   "programs": 22,
+   "textures": 26
+  },
+  {
+   "state": "before",
+   "view": "xr",
+   "where": "menus and lobby",
+   "shots": 12,
+   "drawCalls": 30,
+   "triangles": 12188,
+   "programs": 14,
+   "textures": 17
+  },
+  {
+   "state": "after",
+   "view": "xr",
+   "where": "menus and lobby",
+   "shots": 24,
+   "drawCalls": 38,
+   "triangles": 53920,
+   "programs": 12,
+   "textures": 13
+  },
+  {
+   "state": "before",
+   "view": "xr",
+   "where": "loading, pause, results",
+   "shots": 6,
+   "drawCalls": 64,
+   "triangles": 150392,
+   "programs": 24,
+   "textures": 29
+  },
+  {
+   "state": "after",
+   "view": "xr",
+   "where": "pause, results",
+   "shots": 7,
+   "drawCalls": 62,
+   "triangles": 150450,
+   "programs": 22,
+   "textures": 24
+  }
+ ],
+ "smoke": {
+  "bots": 3,
+  "seconds": 90,
+  "drawCallsPeak": {
+   "foundry": 26,
+   "reactor": 25,
+   "spire": 26,
+   "temple": 26,
+   "district": 27,
+   "archive": 29,
+   "caravan": 27
+  },
+  "triangles": {
+   "foundry": 65102,
+   "reactor": 68836,
+   "spire": 49930,
+   "temple": 64672,
+   "district": 64342,
+   "archive": 64910,
+   "caravan": 60987
+  },
+  "programs": 22
+ },
+ "lighting": {
+  "bots": 10,
+  "drawCallsMax": 37,
+  "trianglesMax": 77452,
+  "programsMax": 22,
+  "textureBytesMax": 33415411
+ },
+ "firefightPerf": {
+  "checkedCommit": "c2b4829",
+  "bots": 10,
+  "drawCallsPeak": {
+   "foundry": 30,
+   "reactor": 28,
+   "spire": 29,
+   "temple": 30,
+   "district": 31,
+   "archive": 32,
+   "caravan": 30
+  },
+  "particlesDropped": 0,
+  "programs": 22
+ },
+ "flowNineRoundsMouse": {
+  "matches": 38,
+  "lobby": {
+   "textures": 15,
+   "geometries": 29,
+   "programs": 12,
+   "listeners": 57,
+   "nodes": 165
+  },
+  "heapMB": [
+   12.37,
+   12.81,
+   13.15,
+   13.24,
+   13.34,
+   13.42,
+   13.54,
+   13.59,
+   13.65
+  ]
+ },
+ "flow": {
+  "mouse": {
+   "matches": 14,
+   "problems": [],
+   "rows": [
+    {
+     "round": 1,
+     "where": "match reactor",
+     "textures": 26,
+     "geometries": 55,
+     "programs": 22,
+     "listeners": 58,
+     "nodes": 174,
+     "heapMB": 12.03
+    },
+    {
+     "round": 1,
+     "where": "lobby after reactor",
+     "textures": 13,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 11.45
+    },
+    {
+     "round": 1,
+     "where": "match foundry",
+     "textures": 28,
+     "geometries": 56,
+     "programs": 22,
+     "listeners": 59,
+     "nodes": 174,
+     "heapMB": 13.17
+    },
+    {
+     "round": 1,
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 12.34
+    },
+    {
+     "round": 2,
+     "where": "match reactor",
+     "textures": 28,
+     "geometries": 55,
+     "programs": 22,
+     "listeners": 57,
+     "nodes": 174,
+     "heapMB": 13.66
+    },
+    {
+     "round": 2,
+     "where": "lobby after reactor",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 12.65
+    },
+    {
+     "round": 2,
+     "where": "match foundry",
+     "textures": 28,
+     "geometries": 56,
+     "programs": 22,
+     "listeners": 57,
+     "nodes": 174,
+     "heapMB": 13.84
+    },
+    {
+     "round": 2,
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 12.82
+    },
+    {
+     "round": 3,
+     "where": "match reactor",
+     "textures": 28,
+     "geometries": 55,
+     "programs": 22,
+     "listeners": 58,
+     "nodes": 174,
+     "heapMB": 14.14
+    },
+    {
+     "round": 3,
+     "where": "lobby after reactor",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 13.06
+    },
+    {
+     "round": 3,
+     "where": "match foundry",
+     "textures": 28,
+     "geometries": 56,
+     "programs": 22,
+     "listeners": 57,
+     "nodes": 174,
+     "heapMB": 14.32
+    },
+    {
+     "round": 3,
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 13.18
+    },
+    {
+     "round": "presets",
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 13.18
+    }
+   ]
+  },
+  "keyboard": {
+   "matches": 14,
+   "problems": [],
+   "rows": [
+    {
+     "round": 1,
+     "where": "match reactor",
+     "textures": 26,
+     "geometries": 55,
+     "programs": 22,
+     "listeners": 59,
+     "nodes": 174,
+     "heapMB": 11.99
+    },
+    {
+     "round": 1,
+     "where": "lobby after reactor",
+     "textures": 13,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 11.36
+    },
+    {
+     "round": 1,
+     "where": "match foundry",
+     "textures": 28,
+     "geometries": 56,
+     "programs": 22,
+     "listeners": 59,
+     "nodes": 174,
+     "heapMB": 13.08
+    },
+    {
+     "round": 1,
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 12.31
+    },
+    {
+     "round": 2,
+     "where": "match reactor",
+     "textures": 28,
+     "geometries": 55,
+     "programs": 22,
+     "listeners": 57,
+     "nodes": 174,
+     "heapMB": 13.61
+    },
+    {
+     "round": 2,
+     "where": "lobby after reactor",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 12.64
+    },
+    {
+     "round": 2,
+     "where": "match foundry",
+     "textures": 28,
+     "geometries": 56,
+     "programs": 22,
+     "listeners": 58,
+     "nodes": 174,
+     "heapMB": 13.81
+    },
+    {
+     "round": 2,
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 12.76
+    },
+    {
+     "round": 3,
+     "where": "match reactor",
+     "textures": 28,
+     "geometries": 55,
+     "programs": 22,
+     "listeners": 59,
+     "nodes": 174,
+     "heapMB": 14.06
+    },
+    {
+     "round": 3,
+     "where": "lobby after reactor",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 13.06
+    },
+    {
+     "round": 3,
+     "where": "match foundry",
+     "textures": 28,
+     "geometries": 56,
+     "programs": 22,
+     "listeners": 59,
+     "nodes": 174,
+     "heapMB": 14.3
+    },
+    {
+     "round": 3,
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 13.2
+    },
+    {
+     "round": "presets",
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 29,
+     "programs": 12,
+     "listeners": 57,
+     "nodes": 165,
+     "heapMB": 13.19
+    }
+   ]
+  },
+  "xr": {
+   "matches": 14,
+   "problems": [],
+   "rows": [
+    {
+     "round": 1,
+     "where": "match reactor",
+     "textures": 24,
+     "geometries": 59,
+     "programs": 22,
+     "listeners": 69,
+     "nodes": 174,
+     "heapMB": 12.16
+    },
+    {
+     "round": 1,
+     "where": "lobby after reactor",
+     "textures": 13,
+     "geometries": 34,
+     "programs": 12,
+     "listeners": 68,
+     "nodes": 165,
+     "heapMB": 11.62
+    },
+    {
+     "round": 1,
+     "where": "match foundry",
+     "textures": 26,
+     "geometries": 60,
+     "programs": 22,
+     "listeners": 69,
+     "nodes": 174,
+     "heapMB": 13.42
+    },
+    {
+     "round": 1,
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 34,
+     "programs": 12,
+     "listeners": 68,
+     "nodes": 165,
+     "heapMB": 12.57
+    },
+    {
+     "round": 2,
+     "where": "match reactor",
+     "textures": 26,
+     "geometries": 59,
+     "programs": 22,
+     "listeners": 69,
+     "nodes": 174,
+     "heapMB": 13.9
+    },
+    {
+     "round": 2,
+     "where": "lobby after reactor",
+     "textures": 15,
+     "geometries": 34,
+     "programs": 12,
+     "listeners": 68,
+     "nodes": 165,
+     "heapMB": 12.87
+    },
+    {
+     "round": 2,
+     "where": "match foundry",
+     "textures": 26,
+     "geometries": 60,
+     "programs": 22,
+     "listeners": 70,
+     "nodes": 174,
+     "heapMB": 14.1
+    },
+    {
+     "round": 2,
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 34,
+     "programs": 12,
+     "listeners": 68,
+     "nodes": 165,
+     "heapMB": 13.05
+    },
+    {
+     "round": 3,
+     "where": "match reactor",
+     "textures": 26,
+     "geometries": 59,
+     "programs": 22,
+     "listeners": 69,
+     "nodes": 174,
+     "heapMB": 14.36
+    },
+    {
+     "round": 3,
+     "where": "lobby after reactor",
+     "textures": 15,
+     "geometries": 34,
+     "programs": 12,
+     "listeners": 68,
+     "nodes": 165,
+     "heapMB": 13.27
+    },
+    {
+     "round": 3,
+     "where": "match foundry",
+     "textures": 26,
+     "geometries": 60,
+     "programs": 22,
+     "listeners": 69,
+     "nodes": 174,
+     "heapMB": 14.51
+    },
+    {
+     "round": 3,
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 34,
+     "programs": 12,
+     "listeners": 68,
+     "nodes": 165,
+     "heapMB": 13.37
+    },
+    {
+     "round": "presets",
+     "where": "lobby after foundry",
+     "textures": 15,
+     "geometries": 34,
+     "programs": 12,
+     "listeners": 68,
+     "nodes": 165,
+     "heapMB": 13.37
+    }
+   ]
+  }
+ }
+}

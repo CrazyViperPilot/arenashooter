@@ -262,6 +262,7 @@ src/
     XRSession.ts             XRSessionManager: support check, enter/exit, frame rate, foveation, visibility.
     PlayerRig.ts             Rig hierarchy (root / offset / camera), follows the player actor, tracking↔world.
     XRInput.ts               XRInputSource gamepads → InputActions (handedness, deadzones, snap turn, wheel).
+    wristBadge.ts            Emblem on the wrist dock while a menu is open (pure geometry).
     ControllerModels.ts      Procedural off-hand controller ("bracer wand" with wrist dock under the HUD) — no CDN models.
     Vignette.ts              Comfort vignette mesh + strength model.
     Fader.ts                 Full-view fade (black / red) for respawn, loading, pause.
@@ -1512,7 +1513,7 @@ A gravity forge above a ringed planet. North is −Z. The perimeter stands at y 
 - `proto`: 30 × 30 m greybox (grid texture), bounds y −1..12, `killY` −6: floor, 4 walls (4 m), a pillar, a crate, a ramp (x 0..6) to a 3 m platform, stairs (8 steps) to a 2 m ledge, a 7 m tower, a 0.4 m and a 0.6 m step (step-up tests); 6 spawns, 2 dummy spots, 2 jump pads (to the 3 m platform and onto the tower), 14 pickups (one of every kind). Selectable in the menu only with `?debug=1`.
 - Lobby (`render/LobbyView.ts`, theme `lobby`, `docs/menu-lobby`): an octagonal ready room, 10.4 m across and 4.15 m high, with two window walls and a skylight onto a slow station ring. In front the 3.98 × 2.14 m display with the chosen arena, to the right the rack with the five weapon models, to the left the table with the floor plan (`ui/minimap.ts`), behind the gate with the word mark and six lockers. Turning only, no locomotion and no teleport; nothing moves the camera.
   - Built by `render/lobby/*` from plates, bars and lathe parts into one geometry per level material slot and baked with the arenas' own `bakeMapColors` (`LOBBY_LIGHTING`, a `MapDef` with lights but no gameplay). It therefore uses the arenas' shader programs and none of its own; the `pad` slot has its own material that takes the colour of the chosen arena.
-  - Cost: at most 15 draw calls per frame on the desktop and 19 per eye in XR including the menu, 26,307 triangles, 11 programs. The geometry is limited to 20,000 triangles without the weapons (`tests/render/lobby.test.ts`).
+  - Cost: at most 15 draw calls per frame on the desktop and 19 per eye in XR including the menu, 26,307 triangles, 11 programs (12 after a match). The geometry is limited to 20,000 triangles without the weapons (`tests/render/lobby.test.ts`).
 
 ### 9.7 Arena 4 — GALE TEMPLE (`temple`, theme `temple`)
 

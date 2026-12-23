@@ -359,6 +359,15 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Two visual passes, checked in all seven arenas. Record [captures, measurements and test results](docs/hud-redesign/README.md).
 - [ ] On Quest 3, check legibility through the lenses, depth of reticle and panels, crescents at 24°, reading the weapon plate and the wrist in motion, and sustained 72 / 90 Hz.
 
+## Graphics package 10 — Main menu, lobby and presentation
+
+- [x] Word mark and emblem for the existing name, startup screen, title screen, home, arena selection with pictures from the game renderer, match rules, settings in six groups with explanations, pause and results in the HUD's design. No option lost, none invented.
+- [x] Lobby as an octagonal ready room with display, weapon rack, plan table and gate, baked with the arenas' light and without a shader program of its own (22 instead of 24 programs in a match).
+- [x] Loading screen that shows the real steps of the load, no minimum duration.
+- [x] Keyboard operation, press locks after a change of screen, desktop menus square in the view at any pitch, shared first place in a draw.
+- [x] Three visual passes, scripted rounds with mouse, keyboard and simulated XR laser without a leak. Record [captures, measurements and test results](docs/menu-lobby/README.md).
+- [ ] On Quest 3, check legibility and distance of the menus, laser accuracy, brightness of display and lamps, flicker of the lamp fins, and the frame rate in the lobby.
+
 ## Arena 4 — GALE TEMPLE
 
 - [x] Build the playable temple: four rooms, tall two-level corridors, central hall, twelve commissioned updrafts. Verify symmetry, pad-free access, flights, head clearance, navigation and bot usage with tests.

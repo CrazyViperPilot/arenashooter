@@ -62,9 +62,10 @@ export class WeaponState {
 }
 
 // Everything hangs on one slanted line at the right screen edge: ammunition below, the weapon rack as a narrow column above.
-// The column stays right of the weapon model, so neither covers the other.
+// The column stays right of the weapon model. Weapons without a magazine carry their stock gauge on the model itself, right where the
+// plate would repeat it, so their plate is narrow and shows the number only.
 const H = HUD_SIZES.weapon.h;
-const PLATE = { w: 236, wStock: 172, h: 94, bottom: H - 6 } as const;
+const PLATE = { w: 236, wStock: 116, wEmpty: 172, h: 94, bottom: H - 6 } as const;
 const SLOT = { h: 34, gap: 5, idle: 66, idleWide: 104, active: 120, activeWide: 246 } as const;
 const RIGHT = HUD_SIZES.weapon.w - 4 - LEAN * (H - 10);
 
@@ -88,7 +89,8 @@ export class WeaponPanel extends Panel {
 
   private drawAmmo(ctx: CanvasRenderingContext2D): void {
     const s = this.state, def = WEAPONS[s.weapon], tint = weaponTint(def.color);
-    const pw = def.magSize > 0 ? PLATE.w : PLATE.wStock, right = RIGHT, x = right - pw, top = PLATE.bottom - PLATE.h;
+    const stock = def.magSize <= 0, pw = !stock ? PLATE.w : s.state === 'empty' ? PLATE.wEmpty : PLATE.wStock;
+    const right = RIGHT, x = right - pw, top = PLATE.bottom - PLATE.h;
     if (s.state === 'empty') {
       blade(ctx, x, top, pw, PLATE.h, HUD_COLORS.danger, { notch: 16, notchAt: 'bl' });
       drawText(ctx, 'EMPTY', right - 22 + LEAN * 30, PLATE.bottom - 32, 32, HUD_COLORS.inkDark, { lean: LEAN, weight: 0.19, align: 'right' });
@@ -98,17 +100,22 @@ export class WeaponPanel extends Panel {
     plate(ctx, this.style, x, top, pw, PLATE.h, 'left', { notch: 16, notchAt: 'bl' });
     blade(ctx, right - 5, top, 5, PLATE.h, tint);
 
-    // gauge: magazine (or stock), the running reload, and the recharge of a slow weapon below it
+    // gauge: magazine or the running reload; a slow weapon without a magazine shows its recharge there
     const low = s.state === 'low', gx = x + 30, gw = pw - 30 - 18, gy = PLATE.bottom - 20;
-    const total = def.magSize > 0 ? def.magSize : def.maxAmmo;
-    if (s.reloading) segmentBar(ctx, gx, gy, gw, 9, ACTION_STEPS, s.step, ACTION_STEPS, HUD_COLORS.ink, { gap: 4 });
-    else segmentBar(ctx, gx, gy, gw, 9, ACTION_STEPS, s.loaded, total, low ? HUD_COLORS.warn : tint, { gap: 4 });
-    if (!s.reloading && s.step >= 0) blade(ctx, gx, gy + 12, (gw * s.step) / ACTION_STEPS, 3, HUD_COLORS.ink);
+    if (stock) {
+      const bw = low ? gw - 22 : gw;
+      if (low) drawIcon(ctx, 'down', gx + gw - 13, gy - 3, 15, HUD_COLORS.warn); // shape cue next to the colour
+      if (s.step >= 0) {
+        blade(ctx, gx, gy + 2, bw, 5, HUD_COLORS.track);
+        blade(ctx, gx, gy + 2, (bw * s.step) / ACTION_STEPS, 5, HUD_COLORS.ink);
+      }
+    } else if (s.reloading) segmentBar(ctx, gx, gy, gw, 9, ACTION_STEPS, s.step, ACTION_STEPS, HUD_COLORS.ink, { gap: 4 });
+    else segmentBar(ctx, gx, gy, gw, 9, ACTION_STEPS, s.loaded, def.magSize, low ? HUD_COLORS.warn : tint, { gap: 4 });
 
     // numbers
     const base = PLATE.bottom - 32, ink = low ? HUD_COLORS.warn : HUD_COLORS.ink;
     let end = right - 20 + LEAN * 32;
-    if (def.magSize > 0) {
+    if (!stock) {
       end -= Math.max(textWidth('000', 22), textWidth(String(s.reserve), 22));
       drawText(ctx, String(s.reserve), end, base, 22, s.reserve === 0 ? HUD_COLORS.warn : HUD_COLORS.inkDim, { lean: LEAN });
       blade(ctx, end - 16, base - 36, 4, 36, HUD_COLORS.track);
@@ -119,7 +126,7 @@ export class WeaponPanel extends Panel {
       return;
     }
     const w = drawText(ctx, String(s.loaded), end, base, 50, ink, { lean: LEAN, align: 'right', weight: 0.18 });
-    if (low) drawIcon(ctx, 'down', end - w - 24, base - 32, 15, HUD_COLORS.warn); // shape cue next to the colour
+    if (low && !stock) drawIcon(ctx, 'down', end - w - 24, base - 32, 15, HUD_COLORS.warn);
   }
 
   private drawRack(ctx: CanvasRenderingContext2D): void {

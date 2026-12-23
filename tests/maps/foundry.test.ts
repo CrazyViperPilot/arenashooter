@@ -70,8 +70,8 @@ describe('SLAGWORKS (foundry)', () => {
     expect(foundry.pickups.filter((p) => p.kind === 'armorShard' && p.pos[1] > 4 && Math.abs(p.pos[2]) < 1)).toHaveLength(6);
   });
 
-  it('has 10 well-spread spawns away from the power items', () => {
-    expect(foundry.spawns).toHaveLength(10);
+  it('has 12 well-spread spawns away from the power items', () => {
+    expect(foundry.spawns).toHaveLength(12);
     const levels = new Set(foundry.spawns.map((s) => s.pos[1]));
     expect(levels).toEqual(new Set([0, 3.5]));
     const power = [...at('mega'), ...at('armorHeavy'), at('weaponRocket')[0]!, at('weaponRail')[0]!]; // the central set (spawn-side weapons: tests/balance)

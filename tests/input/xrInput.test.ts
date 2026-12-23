@@ -345,6 +345,21 @@ describe('XRInput sources and pointer', () => {
       expect(lookLeft({ moveDirection: 'head', dominantHand: 'left' }).gaze).toBeGreaterThan(0.6);
     });
 
+    it('keeps up with a fast game: a target 60° aside is ahead again within 0.5 s at the default turn speed', () => {
+      const cam = { position: new Vector3(0, 1.6, 0), quaternion: new Quaternion() };
+      const { input, pads } = setup({ moveDirection: 'head' }, { getCamera: () => cam });
+      for (let i = 0; i < 72; i++) input.sample(null, 1 / 72);
+      pads.left.axes[3] = -1;
+      let head = (60 * Math.PI) / 180;
+      let t = 0;
+      while (head > (10 * Math.PI) / 180 && t < 3) {
+        cam.quaternion.setFromAxisAngle(new Vector3(0, 1, 0), head); // the head stays on the target
+        head -= input.sample(null, 1 / 72).gazeTurnDelta;
+        t += 1 / 72;
+      }
+      expect(t).toBeLessThan(0.5);
+    });
+
     it('follows the turn speed setting', () => {
       const slow = lookLeft({ moveDirection: 'head', smoothTurnDegPerSec: 60 }).gaze;
       expect(lookLeft({ moveDirection: 'head', smoothTurnDegPerSec: 180 }).gaze / slow).toBeCloseTo(3, 1);

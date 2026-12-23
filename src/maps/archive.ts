@@ -260,6 +260,7 @@ const spawns: SpawnDef[] = [
   ...pair([19.2, 0, 4.4]).map(spawnAt), // outer walk east and west
   ...pair([-0.6, 0, -19.3]).map(spawnAt), // behind the main stairs
   ...pair(polar(33.75, 19.4, 0, 0)).map(spawnAt), // outer walk north-east and south-west
+  ...pair(polar(-56.25, 16.6, 0, 0)).map(spawnAt), // between the shelves, south-east and north-west
 ];
 
 // --- pickups --------------------------------------------------------------------------------------------------------------
@@ -340,5 +341,5 @@ export const archive: MapDef = {
       ...[45, -45].flatMap((a) => tops(polar(a, 25.2, 0, GALLERY_Y + 0.95), 1.4)),
     ],
   },
-  recommendedBots: [4, 7],
+  recommendedBots: [5, 10],
 };

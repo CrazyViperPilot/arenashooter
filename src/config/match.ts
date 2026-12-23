@@ -1,5 +1,5 @@
 // Match configuration (ARCHITECTURE §4.13, config part). MatchState lives with sim/match.ts (T1.6).
-import { MAX_ACTORS } from './constants';
+import { MAX_ACTORS, MAX_BOTS } from './constants';
 import {
   DIFFICULTY_IDS, MAP_IDS, MOVE_SPEED_IDS,
   type ActorId, type DifficultyId, type MapId, type MatchPhase, type MoveSpeedId,
@@ -7,7 +7,7 @@ import {
 
 export interface MatchConfig {
   mapId: MapId;
-  botCount: number; // 0..7 (menu: 1..7; 0 only for debug)
+  botCount: number; // 0..MAX_BOTS (menu: 1..MAX_BOTS; 0 only for debug)
   difficulty: DifficultyId;
   fragLimit: number; // 0 = off
   timeLimitMin: number; // 0 = off; at least one limit non-zero
@@ -62,7 +62,7 @@ export function validateMatchConfig(c: Partial<MatchConfig>): MatchConfig {
   const d = DEFAULT_MATCH;
   const r = (c ?? {}) as Record<string, unknown>;
   const spectate = typeof r.spectate === 'boolean' ? r.spectate : d.spectate;
-  const botCount = num(r.botCount, d.botCount, 0, MAX_ACTORS - 1, true);
+  const botCount = num(r.botCount, d.botCount, 0, MAX_BOTS, true);
   const maxDummies = Math.max(0, MAX_ACTORS - botCount - (spectate ? 0 : 1));
   const out: MatchConfig = {
     mapId: oneOf(r.mapId, MAP_IDS, d.mapId),

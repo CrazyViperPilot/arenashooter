@@ -124,11 +124,13 @@ const prims: Prim[] = [...shell, ...coreAll, ...fourSides(eastSide), ...ground, 
 // ---- spawns ----------------------------------------------------------------------------------------------------------
 const spawnAt = (p: Vec3T): SpawnDef => ({ pos: p, yawDeg: faceCentre(p[0], p[2]) });
 const spawns: SpawnDef[] = [
-  // Ground ring (pinwheel, one per quadrant), balcony (one per side), two under the balcony.
+  // Ground ring (pinwheel, one per quadrant), balcony (one per side), four under the balcony.
   ...[0, 1, 2, 3].map((k) => spawnAt(rotPt([15, 0, -8.8], k))),
   ...[0, 1, 2, 3].map((k) => spawnAt(rotPt([19.5, DECK_Y, -15], k))),
   spawnAt([19.5, 0, 3]),
   spawnAt([-19.5, 0, -3]),
+  spawnAt([5, 0, -20]),
+  spawnAt([-5, 0, 20]),
 ];
 
 // ---- pickups ---------------------------------------------------------------------------------------------------------

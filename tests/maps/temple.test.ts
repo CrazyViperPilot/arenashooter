@@ -52,8 +52,8 @@ describe('GALE TEMPLE', () => {
     expect(temple.prims.map((p) => key(p, -1)).sort()).toEqual(temple.prims.map((p) => key(p, 1)).sort());
   });
 
-  it('has 10 spawns 8 m apart, 6 m from the power items, on two levels', () => {
-    expect(temple.spawns).toHaveLength(10);
+  it('has 12 spawns 8 m apart, 6 m from the power items, on two levels', () => {
+    expect(temple.spawns).toHaveLength(12);
     expect(new Set(temple.spawns.map((s) => s.pos[1])).size).toBe(2);
     const power = (['mega', 'armorHeavy', 'weaponRocket', 'weaponRail'] as const).map((k) => temple.pickups.find((p) => p.kind === k)!);
     temple.spawns.forEach((s, i) => {

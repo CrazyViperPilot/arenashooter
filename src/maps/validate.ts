@@ -1,7 +1,7 @@
 // Structural map checks (ARCHITECTURE §9.2), used by tests and ?debug. Returns human-readable problems; empty = valid.
 // Includes the simulated jump-pad landing check (a real World + moveActor + updateJumpPads).
 import { Vector3 } from 'three';
-import { HULL_HALF_WIDTH, HULL_HEIGHT, SIM_DT } from '../config/constants';
+import { HULL_HALF_WIDTH, HULL_HEIGHT, MAX_ACTORS, SIM_DT } from '../config/constants';
 import { DEFAULT_MATCH, validateMatchConfig } from '../config/match';
 import type { Vec3T } from '../core/types';
 import { CollisionWorld } from '../sim/collision/CollisionWorld';
@@ -14,6 +14,8 @@ import type { MapDef, Prim } from './MapDef';
 export const SPAWN_GROUND_TOLERANCE = 0.2; // spawns / dummy spots must be within this height of the floor
 export const PICKUP_GROUND_TOLERANCE = 1.0;
 export const PAD_LANDING_TOLERANCE = 1.0; // horizontal distance between simulated landing and the pad target
+/** One spawn per actor and one to spare, so nobody shares a spawn when a full match starts. */
+const MIN_SPAWNS = MAX_ACTORS + 1;
 const PAD_SIM_MAX_SECONDS = 4;
 const BOUNDS_EPS = 1e-6;
 const HALF = new Vector3(HULL_HALF_WIDTH, HULL_HEIGHT / 2, HULL_HALF_WIDTH);
@@ -83,7 +85,7 @@ export function validateMap(map: MapDef, col: CollisionWorld = new CollisionWorl
     }
   });
 
-  const minSpawns = map.id === 'proto' ? 4 : 8;
+  const minSpawns = map.id === 'proto' ? 4 : MIN_SPAWNS;
   if (map.spawns.length < minSpawns) out.push(`map has ${map.spawns.length} spawns, needs at least ${minSpawns}`);
   map.spawns.forEach((s, i) => checkSpot(col, s.pos, `spawn ${i}`, SPAWN_GROUND_TOLERANCE, out));
   (map.dummySpots ?? []).forEach((s, i) => checkSpot(col, s.pos, `dummy spot ${i}`, SPAWN_GROUND_TOLERANCE, out));

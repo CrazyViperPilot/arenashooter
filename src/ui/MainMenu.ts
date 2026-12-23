@@ -1,5 +1,6 @@
 // Main menu / match setup (ARCHITECTURE §6.7, TASKS T3.6): arena cards with top-down thumbnails, bots, difficulty, limits,
 // move speed, knockback and the two quickest comfort options, plus Start and Settings. Emits typed callbacks only.
+import { MAX_BOTS } from '../config/constants';
 import { DEFAULT_MATCH, FRAG_LIMIT_OPTIONS, TIME_LIMIT_OPTIONS, validateMatchConfig, type MatchConfig } from '../config/match';
 import { DEFAULT_SETTINGS, validateSettings, type Settings } from '../config/settings';
 import { DIFFICULTY_IDS, GAME_TITLE, MOVE_SPEED_IDS, type DifficultyId, type MapId, type MoveSpeedId } from '../core/types';
@@ -66,7 +67,7 @@ export function stepLimits(c: Pick<MatchConfig, 'fragLimit' | 'timeLimitMin'>, w
 /** Applies one stepper click to the match setup. Rows that belong to Settings return the config unchanged. */
 export function stepMatchRow(c: MatchConfig, row: MenuRowKey, dir: 1 | -1, debug: boolean): MatchConfig {
   switch (row) {
-    case 'bots': return { ...c, botCount: stepClamped(c.botCount, dir, debug ? 0 : 1, 7) };
+    case 'bots': return { ...c, botCount: stepClamped(c.botCount, dir, debug ? 0 : 1, MAX_BOTS) };
     case 'difficulty': return { ...c, difficulty: stepOption(DIFFICULTY_IDS, c.difficulty, dir) };
     case 'frag':
     case 'time': return { ...c, ...stepLimits(c, row, dir) };

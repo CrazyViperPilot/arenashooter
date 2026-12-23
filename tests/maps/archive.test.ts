@@ -59,8 +59,8 @@ describe('SUNKEN ARCHIVE', () => {
     expect(fix(spots(archive.spawns, -1))).toEqual(fix(spots(archive.spawns, 1)));
   });
 
-  it('has 10 spawns 8 m apart, 6 m from the power items, on two levels, each with a weapon near', () => {
-    expect(archive.spawns).toHaveLength(10);
+  it('has 12 spawns 8 m apart, 6 m from the power items, on two levels, each with a weapon near', () => {
+    expect(archive.spawns).toHaveLength(12);
     expect(new Set(archive.spawns.map((s) => s.pos[1])).size).toBe(2);
     const power = (['mega', 'armorHeavy'] as const).map((k) => archive.pickups.find((p) => p.kind === k)!);
     archive.spawns.forEach((s, i) => {

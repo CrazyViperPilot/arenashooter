@@ -37,8 +37,8 @@ describe('VOID SPIRE', () => {
     }
   });
 
-  it('has 10 spawns on three levels, 8 m apart, 6 m from power items, none close to a void edge', () => {
-    expect(spire.spawns).toHaveLength(10);
+  it('has 12 spawns on three levels, 8 m apart, 6 m from power items, none close to a void edge', () => {
+    expect(spire.spawns).toHaveLength(12);
     expect(new Set(spire.spawns.map((s) => s.pos[1])).size).toBeGreaterThanOrEqual(2);
     for (let i = 0; i < spire.spawns.length; i++) {
       for (let j = i + 1; j < spire.spawns.length; j++) {

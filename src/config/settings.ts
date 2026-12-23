@@ -12,7 +12,7 @@ export interface Settings {
   turnMode: 'snap' | 'smooth'; // default 'snap'
   snapAngleDeg: 30 | 45 | 60 | 90; // default 45
   snapBlink: boolean; // brief edge darkening on snap turns, default true
-  smoothTurnDegPerSec: number; // 60..180, default 120; also the fastest turn with the gaze (moveDirection 'head')
+  smoothTurnDegPerSec: number; // 60..180, default 120; also scales turning with the gaze (moveDirection 'head')
   // VR only: forward of the move stick is the body heading turned with the turn stick ('stick'), the gaze, which also
   // turns the player while running forward ('head'), or the gaze without turning ('headFixed').
   moveDirection: 'stick' | 'head' | 'headFixed'; // default 'stick'

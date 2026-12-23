@@ -62,8 +62,8 @@ describe('RAIN DISTRICT', () => {
     expect(district.prims.map((p) => key(p, -1)).sort()).toEqual(district.prims.map((p) => key(p, 1)).sort());
   });
 
-  it('has 10 spawns 8 m apart, 6 m from the power items, on three levels', () => {
-    expect(district.spawns).toHaveLength(10);
+  it('has 12 spawns 8 m apart, 6 m from the power items, on three levels', () => {
+    expect(district.spawns).toHaveLength(12);
     expect(new Set(district.spawns.map((s) => s.pos[1])).size).toBe(3);
     const power = (['mega', 'armorHeavy'] as const).map((k) => district.pickups.find((p) => p.kind === k)!);
     district.spawns.forEach((s, i) => {

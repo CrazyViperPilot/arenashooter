@@ -6,13 +6,15 @@ import { Vector3, type Quaternion } from 'three';
 import { angleDiff, wrapAngle, yawOf } from '../core/math';
 
 /** Head-to-body angle (rad) that starts a turn; smaller looks aside and hand motion while aiming never do. */
-export const GAZE_TURN_START = (20 * Math.PI) / 180;
-/** A running turn goes on down to this angle (rad). Ending it at the start angle would leave the neck twisted by 20°. */
+export const GAZE_TURN_START = (15 * Math.PI) / 180;
+/** A running turn goes on down to this angle (rad). Ending it at the start angle would leave the neck twisted by 15°. */
 export const GAZE_TURN_STOP = (5 * Math.PI) / 180;
 /** Head-to-body angle (rad) that reaches the full turn rate. */
-export const GAZE_TURN_FULL = (60 * Math.PI) / 180;
+export const GAZE_TURN_FULL = (40 * Math.PI) / 180;
+/** Fastest turn with the gaze relative to the turn speed setting: at 1 the view trails behind a quick look. */
+export const GAZE_TURN_SPEED = 1.5;
 /** Easing time constant of the turn rate (s). */
-const RATE_TAU = 0.1;
+const RATE_TAU = 0.05;
 /**
  * Learning how the controller rests relative to the body (time constants in s): from looking roughly ahead, slower from
  * looking aside, and not at all from a turn, which would shift the middle with every curve. Only a turn longer than

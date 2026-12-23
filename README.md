@@ -4,7 +4,7 @@ Private hobby project, just for me: a fast single-player VR arena shooter (death
 
 - 6 arenas: SLAGWORKS, CRYO REACTOR, VOID SPIRE, GALE TEMPLE, RAIN DISTRICT, SUNKEN ARCHIVE (plus a greybox `proto` map, debug only).
 - 5 weapons: Pulse Rifle, Breacher Shotgun, Ion Plasma Gun, Hammerhead Rocket Launcher, Lancer Railgun.
-- 1 to 7 bots, 4 difficulties (Easy, Medium, Hard, Nightmare), frag limit and/or time limit, rematch.
+- 1 to 10 bots, 4 difficulties (Easy, Medium, Hard, Nightmare), frag limit and/or time limit, rematch.
 - Pickups with respawn timers, jump pads, multi-level maps.
 
 Status: everything is implemented and passes the desktop tests, but nothing has been tried on a real Quest 3 yet. All "feel" values (aim offset, haptics, loudness, vignette) are guesses until then. See `docs/HANDOFF.md` for the current state and open work.

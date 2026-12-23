@@ -28,9 +28,8 @@ describe('CRYO REACTOR', () => {
     expect(tris).toBeLessThanOrEqual(60000);
   });
 
-  it('has 8-10 spawns on several levels, facing the arena', () => {
-    expect(reactor.spawns.length).toBeGreaterThanOrEqual(8);
-    expect(reactor.spawns.length).toBeLessThanOrEqual(10);
+  it('has 12 spawns on several levels, facing the arena', () => {
+    expect(reactor.spawns).toHaveLength(12);
     expect(new Set(reactor.spawns.map((s) => s.pos[1])).size).toBeGreaterThanOrEqual(2);
     for (const s of reactor.spawns) {
       const yaw = (s.yawDeg * Math.PI) / 180;

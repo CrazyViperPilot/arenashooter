@@ -215,6 +215,7 @@ const spawns: SpawnDef[] = [
   ...[0, 2].map((k) => spawnAt(quarterTurn([19.6, 0, 0], k))), // street ends
   ...[0, 1, 2, 3].map((k) => spawnAt(quarterTurn([12.2, ROOM_Y, -13.6], k))), // rooms
   ...[1, 3].map((k) => spawnAt(quarterTurn([15.2, ROOF_Y, -6.3], k))), // roofs
+  ...[0, 2].map((k) => spawnAt(quarterTurn([2, 0, -8.5], k))), // street, beside the pads to the car
 ];
 
 // --- pickups ----------------------------------------------------------------------------------------------------------
@@ -326,5 +327,5 @@ export const district: MapDef = {
     links: [...flights, ...falls],
     exclude: [...props.map(topsOf), { min: [-OUT, FACADE_TOP - 0.2, -OUT], max: [OUT, SKY, OUT] }],
   },
-  recommendedBots: [4, 7],
+  recommendedBots: [5, 10],
 };

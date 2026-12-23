@@ -193,6 +193,9 @@ const shots = {
     rowsNW: [pol(146.25,9.4,1.6),pol(146.25,20,1.9),[],true],
     rowsBack: [pol(56.25,20,1.6),pol(56.25,6,2.6),[],true],
     ...Object.fromEntries([11, 33.75, 56.25, 79, -11, -33.75, -56.25, -79].map((d) => ['aisle' + (d > 0 ? 'N' : 'S') + Math.abs(Math.round(d)), [pol(d, 9.4, 1.6), pol(d, 17, 1.2), aisle(d), true]])),
+    // A full match in one aisle and around the reading room: every identity colour against wood, stone and water.
+    tenAisle: [pol(-33.75,7.6,1.9),pol(-33.75,16,0.9), [[18.6,-0.5],[18.4,1.5],[16.4,0.6],[16.2,-1.2],[14.6,-0.35],[14.4,1.45],[12.8,-1.15],[12.6,0.55],[10.8,-0.55],[10.6,1.2]].map(([r,t]) => pol(-33.75,r,0,t)),true],
+    tenHub: [[9.6,1.6,-5.6],[-3,0.4,2], [[7.6,0,-1.9],[8.8,0,0.6],[4.4,-2,-2],[2.2,-2,2.8],[3.8,-2,0.6],[-2.2,-2,-3.4],[-4.2,-2,2.4],[0.2,-2,5],[-8.8,0,-1.6],[-8.6,0,3]],true],
     tops: [pol(22.5,11.2,4.6),pol(56,14,3.2),[],true],
     galleryEast: [[18.4,6.1,8.2],[19.4,6.6,-6],[],true],
     galleryNorth: [[-7.8,6.1,-18.2],[6,7.2,-20.4],[],true],
@@ -335,7 +338,7 @@ try {
         resources.push({ dispose: () => root.removeFromParent() });
       }
       const beams = new Beams(gr.scene,cam);
-      if (positions.length === 7) {
+      if (positions.length >= 7) {
         for (const i of [1,4]) {
           const [x,y,z] = positions[i];
           beams.spawn(x,y+1.25,z,eye[0]+(i-2),eye[1]-0.3,eye[2],{

@@ -78,6 +78,11 @@ function buildSpawns(): SpawnDef[] {
     const [x, z] = at(s, [6.2, 11.4]);
     out.push({ pos: [x, MID_Y, z], yawDeg: yawToCentre(x, z) });
   }
+  // Two on the other mid decks, between the pad and the light armor: the only spot there 2.5 m from every edge.
+  for (const s of [[1, 1], [-1, -1]] as Pt[]) {
+    const [x, z] = at(s, [7, 10]);
+    out.push({ pos: [x, MID_Y, z], yawDeg: yawToCentre(x, z) });
+  }
   return out;
 }
 
@@ -119,7 +124,7 @@ function buildPickups(): PickupSpot[] {
     // Armor shard trail across the bridge towards the mega / heavy armor landing.
     for (const x of [5, 6.5, 8]) addQ('armorShard', s, [x, LAND_C]);
   }
-  // Mid decks: light armor + ammo on one diagonal, spawns + ammo on the other.
+  // Mid decks: ammo on all four, light armor on one diagonal.
   for (const s of [[1, 1], [-1, -1]] as Pt[]) addQ('armorLight', s, [6.5, 11.5], MID_Y);
   addQ('ammoCells', [1, 1], [8.3, 7.3], MID_Y);
   addQ('ammoShells', [-1, -1], [8.3, 7.3], MID_Y);

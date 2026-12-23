@@ -37,12 +37,12 @@ npm run dev                         # https dev server with --host (open on the 
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?nav=1`, `?mute=1`, `?autotest=1` (starts directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-23 on `main` at `51949e2` plus up to ten bots)
+## 3. Current state (verified 2026-12-23 on `main` at `998fcff` plus SUNKEN ARCHIVE)
 
-- Typecheck and build pass; 982 unit tests pass (13 gated skipped).
-- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 23–26 (peak 26 / 26 / 26 / 27 / 27 on foundry / reactor / spire / temple / district), shader programs constant 24, no geometry / texture growth, no console or page errors.
-- `npm run test:lighting` passes (25 loads, **10** Nightmare bots, all presets): 31 / 32 / 32 / 31 / 34 draw calls, 73,548 / 77,442 / 59,886 / 75,542 / 73,468 triangles in Balanced and Quality (52,744 / 54,752 / 49,986 / 55,858 / 51,662 in Performance), texture payload up to 30.4 MB, no growth on reload.
-- `npm run smoke -- --firefight --perf` (10 Nightmare bots) passes with no dropped particles (peak 402 additive / 56 alpha). Balance sweep passes. Frags per minute on Nightmare with 7 / 10 bots: about 36 / 60 in the three open arenas, 23 / 41 in GALE TEMPLE and RAIN DISTRICT.
+- Typecheck and build pass; 1,030 unit tests pass (15 gated skipped).
+- `npm run smoke` passes (3 bots, 90 s per arena): draw calls 23–26 (peak 26 / 26 / 26 / 27 / 27 / 28 on foundry / reactor / spire / temple / district / archive), shader programs constant 24, no geometry / texture growth, no console or page errors.
+- `npm run test:lighting` passes (30 loads, **10** Nightmare bots, all presets): 31 / 32 / 32 / 31 / 34 / 36 draw calls, 73,548 / 77,442 / 59,886 / 75,542 / 73,470 / 73,466 triangles in Balanced and Quality (52,744 / 54,752 / 49,986 / 55,858 / 51,660 / 53,473 in Performance), texture payload up to 30.5 MB, no growth on reload.
+- `npm run smoke -- --firefight --perf` (10 Nightmare bots) passes with no dropped particles (peak 402 additive / 56 alpha). Balance sweep passes. Frags per minute on Nightmare with 7 / 10 bots: about 36 / 60 in the three open arenas, 23 / 41 in GALE TEMPLE and RAIN DISTRICT, 29 / 49 in SUNKEN ARCHIVE (long soak).
 - **Remaining budget. Shared by all parallel branches: re-measure after merging `main`, update this table when you change it.**
 
   | Budget | Used | Left |
@@ -54,9 +54,9 @@ npm run dev                         # https dev server with --host (open on the 
   | Static triangles GALE TEMPLE | 54,412 / 34,958 | 5,588 / 3,042 (588 / **42** to the commissioned 55,000 / 35,000) |
   | Static triangles RAIN DISTRICT | 54,706 / 33,026 | 5,294 / 4,974 (**294** / 1,974 to the commissioned 55,000 / 35,000) |
   | Static triangles SUNKEN ARCHIVE | 54,554 / 34,759 | 5,446 / 3,241 (446 / **241** to the commissioned 55,000 / 35,000) |
-  | Level textures of all arenas together (16.0 MB, `tests/render/lighting.test.ts`) | 15.90 MB | **0.10 MB**: a new pattern must replace or share one |
+  | Level textures of all arenas together (16.0 MB, `tests/render/lighting.test.ts`) | 15.99 MB | **0.01 MB**: a new pattern must replace or share one |
   | Weapon viewmodel triangles (1,500 each) | 1,304–1,496 | 4–196 |
-  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 35 peak, 77,442 peak (10 bots), 30.4 MB | ample |
+  | Draw calls in a match (80), triangles (150,000), texture payload (48 MB) | 36 peak, 77,442 peak (10 bots), 30.5 MB | ample |
   | Particles (512 additive / 64 alpha) | 460 / 56 with 7 and 10 Nightmare bots | `FxDirector.amount()` thins sparks above 300 |
 
   Static and viewmodel figures come from the package 7 report, match peaks and particles from `docs/combat-fx/README.md`.
@@ -75,12 +75,12 @@ Done (details in INTEGRATION_NOTES "T5.4", dated note in TASKS "Playtest notes")
 6. Desktop flow sweep (compact, via `__game`, 3 presets x 5 cycles, rematch included): clean. The menu cards themselves are not scripted.
 Remaining (all optional):
 - `tests/balance/balance.test.ts`: easy "mega + heavy per minute" sits exactly on its limit (1.00) over seeds 11-13, so the next change of bot behaviour can turn it red by chance (mean over seeds 1-16: 1.17).
-- Bots pinned > 4.5 s: the reactor case (seed 1), the retreat / seekItem shuttle and the drop link beside a parapet are fixed (INTEGRATION_NOTES "Bot on the wrong level" and "Two pinned bots"). Finished paths that were never renewed and barred walk links are fixed too (`docs/work/claude-elegant-einstein-9fqdx1.md`, "Auftrag 2"). A drop link that ends on a jump pad no longer keeps a bot bouncing. Left over: (1) bots waiting beside an item that is about to respawn, held up by an obstacle (`pace`, foundry seeds 12 and 44); (2) engaged bots that strafe within 1 m on a narrow spot with the enemy in view, which the soak counts as pinned (spire seed 33); (3) stretches of 3-3.5 s in short tournaments: a *walk* link that ends on a jump pad (easy spire, seed 6) and a bot on a crate right above the target of its drop link (easy foundry, seed 16).
+- Bots pinned > 4.5 s: the reactor case (seed 1), the retreat / seekItem shuttle and the drop link beside a parapet are fixed (INTEGRATION_NOTES "Bot on the wrong level" and "Two pinned bots"). Finished paths that were never renewed and barred walk links are fixed too (`docs/work/claude-elegant-einstein-9fqdx1.md`, "Auftrag 2"). A drop link that ends on a jump pad no longer keeps a bot bouncing. Left over: (1) bots waiting beside an item that is about to respawn, held up by an obstacle (`pace`, foundry seeds 12 and 44); (2) engaged bots that strafe within 1 m on a narrow spot with the enemy in view, which the soak counts as pinned (spire seed 33, district seed 1 in chained matches: 4.52 s, limit 4.5 s, the same on `main` at `998fcff`); (3) stretches of 3-3.5 s in short tournaments: a *walk* link that ends on a jump pad (easy spire, seed 6) and a bot on a crate right above the target of its drop link (easy foundry, seed 16).
 - `sim/damage.ts`: a hit below 1 damage heals an armored actor by up to almost 1 (armor share rounded up); same section.
 - Explosion / panel / loudness values are guesses until a Quest session (the screenshots were looked at on desktop only).
 - GALE TEMPLE: 23 frags per minute on Nightmare against 37–41 elsewhere (rooms break the view), Easy bots leave two ring pads unused.
 - RAIN DISTRICT: 22 frags per minute on Nightmare, about as many as GALE TEMPLE. Easy bots hardly ever take the heavy armor in the underpass.
-- SUNKEN ARCHIVE: @FRAG frags per minute on Nightmare. The two pads out of the reading room and the two in the aisles are used far less than the two to the balconies.
+- SUNKEN ARCHIVE: 28 frags per minute on Nightmare. The two pads out of the reading room are used least at every difficulty (about once in two minutes each).
 - `tests/maps/temple.usage.test.ts` depends on chance: four matches rarely show all four ring updrafts (`main` before the spawns 11 and 12: 4 of 8 samples of four seeds, now 6 of 8). Any change to spawns or bots can turn it red; measure 32 seeds before looking for a cause.
 - Bots keep standing beside a weapon that was just taken while no other item nearby scores 0.35 (`seekItem` keeps its goal). GALE TEMPLE, RAIN DISTRICT and SUNKEN ARCHIVE avoid it with their item layout (ARCHITECTURE §9.7), the AI itself is unchanged.
 

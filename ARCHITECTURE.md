@@ -1543,13 +1543,13 @@ A round library under a dome in the deep sea. North is −Z. Dark oak, brass and
         S  balcony 9 · stairs 0 → 4.5
 ```
 
-- Bounds ±22 m for the hall, 180° symmetric collision. Everything is authored for one half in polar coordinates (`polar(angle, r, t, y)`) and turned by 180°. There are 322 collision brushes, 12 spawns, 57 pickups, 6 pads, 67 bake lights and 387 generated nodes. Recommended bot count 5–10.
+- Bounds ±22 m for the hall, 180° symmetric collision. Everything is authored for one half in polar coordinates (`polar(angle, r, t, y)`) and turned by 180°. There are 322 collision brushes, 12 spawns, 57 pickups, 6 pads, 67 bake lights and 389 generated nodes. Recommended bot count 5–10.
 - Every level is reachable without a pad: two stairs into the reading room, four to the gallery, four short ones from the gallery to the shelf tops, two from the gallery to the bridges. Every point of the stacks has at least two ways on, every study two doors (tested).
 - **Shelf tops**: the rows in NE and SW are 3 m high, joined by planks and without railings. They are a short cut between two sides of the gallery in full view of it. The rows in SE and NW are 3.6 m high and closed.
 - **Pads**: two lift from the main floor to the balconies at 9 m, two from the reading room to the gallery, two from the aisles E and W to the gallery. No lamp or bracket hangs in the 2.12 m of head room of any flight, also when a body enters the pad at its rim (tested).
 - The studies stand outside the octagon behind the diagonal walls (up to 25.7 m from the middle), inside the 44 × 44 m square.
 - `bare` prims: `archive.ts` holds everything that collides, `archiveDetails.ts` draws the surfaces, so nothing is drawn twice below shelves and panelling. All joinery stands `PROUD` (0.1 m) in front of its solid, otherwise the bake rays start inside it and the wood turns black.
-- **Dark wood against actors**: light stone floors, lamps on the ends of the rows, book spines in muted colours and bot palettes without brown, blue and gold. All eight aisles were checked with ten bots in all presets.
+- **Dark wood against actors**: light stone floors, lamps on the ends of the rows, book spines in muted colours and bot palettes without brown, blue and gold. All eight aisles were checked with seven bots in all presets, one aisle and the bridge cross with ten.
 - The water is an opaque dark face with painted caustics on the `pad` slot, 1.4 cm above the floor of the reading room, without any effect on movement. The dome is open between opaque ribs to the sky shader. There is no transparent glass.
 - The whales are moved by position in the vertex stage of the glow program: above y 6.5 and beyond 30 m from the axis on the `pad` slot. Nothing else that glows may enter that volume (tested).
 - Nine static draws. Balanced and Quality use 54,554 triangles, Performance 34,759. The commissioned targets are 55,000 and 35,000. See the [report](docs/sunken-archive/README.md) for captures, bot usage and open points.

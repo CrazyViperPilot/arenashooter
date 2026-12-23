@@ -15,18 +15,18 @@ interface HapticGamepad {
 
 export type GamepadLookup = (hand: Hand) => Gamepad | null;
 
-/** Per-weapon fire feel. `weak` = share of the dual-rumble fallback driven by the weak (high-frequency) motor. */
+/** First pulse of each weapon; what follows it (second barrel, pump, motor, coils) is in GameHaptics.ts. `weak` = share of the dual-rumble fallback driven by the weak (high-frequency) motor. */
 export interface FirePattern {
   readonly intensity: number;
   readonly ms: number;
   readonly weak: number;
 }
 export const FIRE_PATTERNS: Readonly<Record<WeaponId, FirePattern>> = {
-  pulse: { intensity: 0.15, ms: 18, weak: 1 }, // light tick
-  shotgun: { intensity: 1.0, ms: 70, weak: 0 }, // heavy thump
-  plasma: { intensity: 0.3, ms: 45, weak: 1 }, // buzz
-  rocket: { intensity: 0.8, ms: 110, weak: 0.2 }, // kick
-  rail: { intensity: 1.0, ms: 22, weak: 0.5 }, // sharp crack
+  pulse: { intensity: 0.17, ms: 14, weak: 1 }, // light tick, eleven a second
+  shotgun: { intensity: 0.95, ms: 38, weak: 0 }, // first barrel
+  plasma: { intensity: 0.3, ms: 24, weak: 1 }, // sizzle; at ten a second the motor rests three quarters of the time
+  rocket: { intensity: 0.9, ms: 55, weak: 0.2 }, // tube
+  rail: { intensity: 1.0, ms: 24, weak: 0.5 }, // sharp crack
 };
 export const RAIL_READY_TICK: FirePattern = { intensity: 0.35, ms: 12, weak: 1 };
 export const WHEEL_DETENT: FirePattern = { intensity: 0.2, ms: 8, weak: 1 };

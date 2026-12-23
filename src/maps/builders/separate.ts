@@ -109,21 +109,35 @@ function layer(faces: Flat[]): number {
     }
   });
   if (!any) return 0;
-  faces.sort((a, b) => ranks.get(a)! - ranks.get(b)! || root(b).whole - root(a).whole || b.area - a.area);
-  const need = new Float64Array(faces.length);
+  const order = new Map<Flat, number>();
+  for (const f of faces) if (!order.has(root(f))) order.set(root(f), order.size);
+  faces.sort((a, b) => ranks.get(a)! - ranks.get(b)! || root(b).whole - root(a).whole || order.get(root(a))! - order.get(root(b))! || b.area - a.area);
+  const under: Flat[][] = faces.map(() => []);
+  neighbours(faces, (f, o, i) => { if (f.d - o.d < STEP + MAX_LIFT && touch(f, o, EDGE)) under[i]!.push(o); });
   let moved = 0;
-  neighbours(faces, (f, o, i) => {
-    const lift = o.d + o.lift + STEP - f.d;
-    // Rounding of the 3 mm themselves must not start another round.
-    if (lift > need[i]! + 1e-5 && touch(f, o, EDGE)) need[i] = lift;
-  }, (f, i) => {
-    if (need[i] === 0) return;
-    f.lift = Math.min(need[i]!, MAX_LIFT);
-    const p = f.s.pos;
-    for (let v = f.v0; v <= f.v1; v++) { p[v * 3]! += f.nx * f.lift; p[v * 3 + 1]! += f.ny * f.lift; p[v * 3 + 2]! += f.nz * f.lift; }
-    moved++;
-  });
+  for (let from = 0, to = 0; from < faces.length; from = to) {
+    // A surface rises as a whole: a step between two of its pieces would be a slit that shows what lies below.
+    const whole = root(faces[from]!);
+    let rise = 0;
+    for (to = from; to < faces.length && root(faces[to]!) === whole; to++) {
+      for (const o of under[to]!) if (root(o) !== whole) rise = Math.max(rise, over(faces[to]!, o));
+    }
+    for (let i = from; i < to; i++) {
+      const f = faces[i]!, p = f.s.pos;
+      let lift = rise;
+      for (const o of under[i]!) if (root(o) === whole) lift = Math.max(lift, over(f, o));
+      if (lift < 1e-5) continue; // rounding of the 3 mm themselves must not start another round
+      f.lift = Math.min(lift, MAX_LIFT);
+      for (let v = f.v0; v <= f.v1; v++) { p[v * 3]! += f.nx * f.lift; p[v * 3 + 1]! += f.ny * f.lift; p[v * 3 + 2]! += f.nz * f.lift; }
+      moved++;
+    }
+  }
   return moved;
+}
+
+/** How far `f` has to rise to lie one step above `o`. */
+function over(f: Flat, o: Flat): number {
+  return o.d + o.lift + STEP - f.d;
 }
 
 function root(f: Flat): Flat {
@@ -131,8 +145,8 @@ function root(f: Flat): Flat {
   return f;
 }
 
-/** Visits every face with all earlier faces near it, then calls `done` for it. */
-function neighbours(faces: Flat[], visit: (f: Flat, earlier: Flat, i: number) => void, done?: (f: Flat, i: number) => void): void {
+/** Visits every face with all earlier faces near it. */
+function neighbours(faces: Flat[], visit: (f: Flat, earlier: Flat, i: number) => void): void {
   const cells = new Map<number, number[]>(), stamp = new Int32Array(faces.length).fill(-1);
   for (let i = 0; i < faces.length; i++) {
     const f = faces[i]!;
@@ -148,7 +162,6 @@ function neighbours(faces: Flat[], visit: (f: Flat, earlier: Flat, i: number) =>
       }
       cell.push(i);
     }
-    done?.(f, i);
   }
 }
 

@@ -37,6 +37,15 @@ describe('flush surfaces', () => {
     for (let v = 0; v < 12; v++) expect(height(deck, v)).toBeCloseTo(STEP, 9);
   });
 
+  it('keeps a surface in one plane when only one of its pieces overlaps another surface', () => {
+    const water = stream(), road = stream();
+    const mark = rect(road, 0, 0, 1, 1); // under the first piece only, too close to it
+    for (let i = 0; i < 4; i++) rect(water, i, 0, i + 1, 4, 0.001);
+    separateCoplanar([water, road]);
+    expect(height(road, mark)).toBe(0);
+    for (let v = 0; v < 16; v++) expect(height(water, v)).toBeCloseTo(STEP, 9);
+  });
+
   it('leaves neighbours, opposite sides and clear gaps alone', () => {
     const s = stream();
     rect(s, 0, 0, 1, 1);

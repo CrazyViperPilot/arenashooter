@@ -545,7 +545,9 @@ export class App {
     document.exitPointerLock?.();
     this.ui.clear();
     this.ui.setDesktop(!this.xr.presenting);
-    const screen: UiScreen = { panel: s.results };
+    const xr = this.xr;
+    // On a monitor the table comes closer than a menu, so its small columns stay readable at 720p.
+    const screen: UiScreen = { panel: s.results, get distance() { return xr.presenting ? 1.9 : 1.35; } };
     this.ui.push(screen);
     this.ui.recenter();
   }

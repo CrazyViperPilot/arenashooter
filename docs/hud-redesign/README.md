@@ -4,7 +4,7 @@
 
 Neues Ingame-HUD für Desktop und WebXR in einer gemeinsamen Designsprache. Referenz für alle Vergleiche ist `655467c`. Alle Bilder stammen aus dem Produktionsbuild in Chromium mit Software-Rendering, die VR-Bilder aus einer simulierten XR-Sitzung (linkes Auge). **Ein Test auf einer echten Quest 3 fand nicht statt.**
 
-Der Auftrag nennt drei Arenen. Im Spiel gibt es inzwischen sechs, geprüft sind alle sechs. Spielregeln, Schaden, Balance, Matchlogik und Eingabe sind unverändert: `src/sim`, `src/ai`, `src/maps`, `src/input` und `src/config/{weapons,match}.ts` haben keine Änderung.
+Der Auftrag nennt drei Arenen. Im Spiel gibt es inzwischen sieben, geprüft sind alle sieben. LAST CARAVAN kam erst während der Arbeit über `main` dazu, deshalb gibt es dort keine Vorher-Aufnahmen. Spielregeln, Schaden, Balance, Matchlogik und Eingabe sind unverändert: `src/sim`, `src/ai`, `src/maps`, `src/input` und `src/config/{weapons,match}.ts` haben keine Änderung.
 
 ![Kampf vorher und nachher in Slagworks](vergleich-kampf.jpg)
 
@@ -92,7 +92,7 @@ Dieselben Zustände sind vor und nach der Änderung mit identischem Skript, Star
 
 ![Leichte und schwere Treffer](schaden.jpg)
 
-Kurze Sicheln zeigen genau auf den Angreifer statt auf eines von acht Segmenten. Leichte Treffer sind schmal, schwere (ab etwa 28 Schaden) dick mit zweiter Klinge. Nach 0,6 s sind sie weg. Die rote Randtönung sinkt von höchstens 0,50 auf höchstens 0,08. In VR liegt der Ring bei 24° in 2 m Entfernung, außerhalb des zentralen Blickfelds.
+Kurze Sicheln zeigen genau auf den Angreifer statt auf eines von acht Segmenten. Leichte Treffer sind schmal, schwere (ab etwa 28 Schaden) dick mit zweiter Klinge. Eine helle Innenkante und ein dunkler Saum halten beide auf jedem Untergrund lesbar. Nach 0,6 s sind sie weg. Die rote Randtönung sinkt von höchstens 0,50 auf höchstens 0,08. In VR liegt der Ring bei 24° in 2 m Entfernung, außerhalb des zentralen Blickfelds.
 
 ## 7. Matchinformationen und Meldungen
 
@@ -137,7 +137,7 @@ Die Tafeln folgen dem Kopf wie bisher erst ab 35° Abweichung. Vignette, Snap-Bl
 
 ![Vier Bildschirmformate](formate.jpg)
 
-## 11. Sechs Arenen
+## 11. Sieben Arenen
 
 ![HUD in allen Arenen](arenen.jpg)
 
@@ -149,7 +149,7 @@ Die Tafeln folgen dem Kopf wie bisher erst ab 35° Abweichung. Vignette, Snap-Bl
 
 **Zweiter Durchlauf.** Schwächen: Platten liefen auf hellen Böden (GALE TEMPLE, RAIN DISTRICT) zu früh aus, `+50` und die untere Kopfzeile verloren Kontrast, Ergebnis am Desktop zu klein, kleine Zahlen in der Leiste bei 720p, Ergebnis im Duell halb leer, Uhr im Countdown ohne Wert. Behoben durch dichtere Platten, Konturen, näheres Ergebnis, größere Zahlen, mitwachsenden Ergebnisrahmen und die Startzeit im Countdown.
 
-**Nachkontrolle an den endgültigen Aufnahmen.** Der Vorratsbalken der Ecke lag bei Lancer und Hammerhead über der Anzeige auf der Waffe, leichte Treffer waren vor dunklen Wänden zu blass, die Tafeln luden in VR mehr Pixel hoch als vorher, und ein Menütext lief unter seinen Schalter. Alle vier Punkte sind behoben.
+**Nachkontrolle an den endgültigen Aufnahmen.** Der Vorratsbalken der Ecke lag bei Lancer und Hammerhead über der Anzeige auf der Waffe, leichte Treffer waren vor dunklen Wänden zu blass, die Tafeln luden in VR mehr Pixel hoch als vorher, und ein Menütext lief unter seinen Schalter. Nach der Integration von LAST CARAVAN gingen die orangeroten Schadenssicheln auf dem orangefarbenen Sand unter. Alle fünf Punkte sind behoben.
 
 ## 13. Technik und Messwerte
 
@@ -179,7 +179,7 @@ Textur-Uploads der Canvas-Tafeln in einem Match von 60 s mit sieben Bots (`scrip
 
 ## 14. Tests
 
-Typecheck, Unit-Tests und Build sind auf `026bc86` grün. Smoke, Firefight und Lichtbudget laufen noch, ihre Ergebnisse sind hier noch nicht eingetragen.
+Vor dem Merge von `main` waren auf `026bc86` alle Prüfungen grün. Die Wiederholung auf dem zusammengeführten Stand `b0de771` läuft noch, ihre Ergebnisse sind hier noch nicht eingetragen.
 
 ## Offen
 

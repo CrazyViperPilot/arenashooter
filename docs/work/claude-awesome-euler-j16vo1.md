@@ -30,7 +30,7 @@ Bericht mit Bildern und Messwerten: [`docs/hud-redesign`](../hud-redesign/README
 - Die Strichschrift kennt A–Z, 0–9 und die Satzzeichen in `ui/hud/type.ts`. Andere Zeichen (Umlaute in Namen) zeichnet sie in der Systemschrift.
 
 ## Prüfungen
-Typecheck, Unit-Tests und Build sind auf `026bc86` grün. Smoke, Firefight und Lichtbudget laufen noch, ihre Ergebnisse sind hier noch nicht eingetragen.
+Vor dem Merge von `main` waren auf `026bc86` alle Prüfungen grün. Die Wiederholung auf dem zusammengeführten Stand `b0de771` läuft noch, ihre Ergebnisse sind hier noch nicht eingetragen.
 
 ## Offen
 - Alles, was nur auf einer Quest 3 prüfbar ist, siehe Bericht.

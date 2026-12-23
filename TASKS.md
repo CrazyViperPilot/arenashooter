@@ -356,7 +356,7 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] One design system for desktop and VR: own stroke font, icons, weapon silhouettes and plates. Vitals, ammo with weapon rack, match header, kill feed, message lanes, scoreboard, results, wheel, wrist panel and the plate on the weapon.
 - [x] Reticle per weapon on the real spread, hit markers by shape, damage crescents that point at the attacker, a much weaker red edge tint.
 - [x] Settings for HUD size, contrast, reduced motion and reticle shape. Layout tested without overlaps from 1:1 to 32:9 at 80–130 %.
-- [x] Two visual passes in all six arenas. Record [captures, measurements and test results](docs/hud-redesign/README.md).
+- [x] Two visual passes, checked in all seven arenas. Record [captures, measurements and test results](docs/hud-redesign/README.md).
 - [ ] On Quest 3, check legibility through the lenses, depth of reticle and panels, crescents at 24°, reading the weapon plate and the wrist in motion, and sustained 72 / 90 Hz.
 
 ## Arena 4 — GALE TEMPLE

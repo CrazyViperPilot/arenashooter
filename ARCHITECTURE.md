@@ -239,7 +239,8 @@ src/
     PickupViews.ts           One BatchedMesh of pickup holograms, bob/spin, respawn visibility; halos / pedestal rings via GlowSprites / FloorDiscs.
     JumpPadViews.ts          Animated pad rings (FloorDiscs).
     ProjectileViews.ts       Rocket mesh, plasma bolts (sprites), trail emission.
-    Reticle.ts               Aim dot at hit point, optional laser beam, hit marker.
+    Reticle.ts               Weapon reticle at the real hit point, opponent cue, hit markers.
+    reticleShapes.ts         Reticle and marker geometry (one buffer, state = index range).
     interp.ts                Interpolation helpers (lerpVec3, lerpAngle).
     effects/Particles.ts     Instanced billboard particle systems (additive 512 + alpha 64).
     effects/GlowSprites.ts   One additive InstancedMesh for every non-simulated glow quad (flashes, rings, halos, plasma, rocket flares).
@@ -276,13 +277,15 @@ src/
     MainMenu.ts              Match setup screen.
     SettingsMenu.ts          Comfort / controls / graphics / audio settings.
     PauseMenu.ts             Resume / settings / restart / quit.
-    Hud.ts                   Wrist HUD (health, armor, ammo, frags, rank, time).
+    Hud.ts                   Player HUD: three screen panels (desktop) or one wrist panel (VR) over shared state.
+    hud/                     Design system "shear & notch": tokens, type (stroke font), shapes, icons, layout;
+                             state logic: model, messages; panels: vitals, weapon, header, wrist, gunPlate.
     WeaponWheel.ts           Radial weapon wheel at the dominant hand.
     KillFeed.ts              Kill feed panel.
-    Announcements.ts         Big centre messages (countdown, announcer subtitles).
+    Announcements.ts         Headline and ticker lane with priorities (countdown, lead, streaks, subtitles).
     Scoreboard.ts            Hold-to-show scoreboard.
     ResultsScreen.ts         Match end: winner, table, Rematch / Menu.
-    HitIndicators.ts         Damage direction arcs.
+    HitIndicators.ts         Damage direction crescents (light / heavy).
     minimap.ts               Top-down map thumbnail drawn from MapDef.
     DesktopOverlay.ts        DOM overlay: "Enter VR", "Play on desktop", errors, pointer-lock hint.
   audio/
@@ -973,7 +976,7 @@ export interface Settings {
   seated: boolean;                                 // default false
   heightOffset: number;                            // m, -0.5..1.0, default 0
   knockback: 'full' | 'reduced' | 'off';           // default 'reduced'
-  reticle: 'dot' | 'dotBeam' | 'off';              // default 'dot'
+  reticle: 'dot' | 'dotBeam' | 'off';              // default 'dot' (shape: reticleStyle); 'dotBeam' has no beam yet and equals 'dot'
   autoSwitch: 'never' | 'better' | 'always';       // default 'better' (higher slot than current)
   quality: 'performance' | 'balanced' | 'quality'; // default 'balanced'
   refreshRate: 72 | 90;                            // default 72
@@ -985,6 +988,10 @@ export interface Settings {
   mouseSensitivity: number;                        // default 1
   invertY: boolean;
   showStats: boolean;
+  hudScale: number;                                // 0.8..1.3, default 1 (screen panels, wrist HUD, messages, kill feed)
+  hudContrast: 'standard' | 'high';                // 'high': nearly opaque plates, stronger outlines; default 'standard'
+  reducedMotion: boolean;                          // HUD without moving or pulsing parts, default false
+  reticleStyle: 'weapon' | 'dot';                  // default 'weapon'
 }
 export const SETTINGS_KEY = 'arenashooter.settings.v1';
 export const LAST_MATCH_KEY = 'arenashooter.match.v1';
@@ -997,7 +1004,7 @@ export function saveSettings(s: Settings, store: KeyValueStore | null): void;
 export function loadLastMatch(store: KeyValueStore | null): MatchConfig;
 export function saveLastMatch(c: MatchConfig, store: KeyValueStore | null): void;
 ```
-`App` passes `window.localStorage` (wrapped in try/catch; private mode → null; `?autotest=1` uses no store at all). Settings are saved immediately on every change from either menu (`App.changeSettings`); the last match config is saved when a match starts. Older saves load with defaults for new keys; `tests/config/settings.test.ts` round-trips every key. The settings menu has "RESET DEFAULTS" on every tab (two-step confirm) and a 3 s seated-height calibration. Runtime-changeable settings (vignette, knockback, dominant hand, stats panel, seated height, volumes) apply live; quality applies to the next match (menu) and refresh rate live in XR.
+`App` passes `window.localStorage` (wrapped in try/catch; private mode → null; `?autotest=1` uses no store at all). Settings are saved immediately on every change from either menu (`App.changeSettings`); the last match config is saved when a match starts. Older saves load with defaults for new keys; `tests/config/settings.test.ts` round-trips every key. The settings menu has "RESET DEFAULTS" on every tab (two-step confirm) and a 3 s seated-height calibration. Runtime-changeable settings (vignette, knockback, dominant hand, stats panel, seated height, volumes, all four HUD settings) apply live; quality applies to the next match (menu) and refresh rate live in XR.
 
 ### 4.16 Theme — `render/themes.ts`
 ```ts
@@ -1074,7 +1081,7 @@ export abstract class Panel {
   dispose(): void;
 }
 ```
-Canvas sizes (`ui/theme.ts: PANEL_SIZES`): menus 1024×768 (1.6 m wide), HUD 512×256 (0.14 m), kill feed 1024×256 (0.9 m), announcements 1024×256 (0.9 m), wheel 512×512 (0.25 m), scoreboard 1024×768 (1.2 m); the pause menu is 1.2 m wide, results 1.3× the scoreboard width. Menus implement `UiScreen` (per-frame `tick`) and are pushed on `UiManager`; `ResultsScreen` is pushed as a bare panel and its callbacks are routed by `App`. Fonts: `system-ui, sans-serif` (bold for headings) and `ui-monospace, monospace` for numbers; no web fonts. Texture: `colorSpace = SRGBColorSpace`, mipmaps on for menus, `anisotropy = 4`.
+Menu canvas: 1024×768, 1.6 m wide (`ui/theme.ts: PANEL_SIZES`); the pause menu is 1.2 m wide. HUD panels keep their sizes next to their drawing code: `ui/hud/layout.ts: HUD_SIZES` (design px on a 1080 px high screen, canvas 1.5×, 2× above 1500 lines), `WRIST_SIZE` 640×320 (0.14 m), `WHEEL_SIZE` 512×460 (0.21 m), `SCORE_SIZE`. Menus implement `UiScreen` (per-frame `tick`) and are pushed on `UiManager`; `ResultsScreen` is pushed as a bare panel and its callbacks are routed by `App`. Fonts: `system-ui, sans-serif` (bold for headings) and `ui-monospace, monospace` for numbers; no web fonts. The HUD draws its own stroke font (`ui/hud/type.ts`) and icons (`ui/hud/icons.ts`) as canvas paths. Texture: `colorSpace = SRGBColorSpace`, mipmaps on for menus, `anisotropy = 4`.
 
 ### 4.19 Debug hook — `debug/debugHook.ts`
 `scripts/smoke.mjs` waits for `window.__game.ready === true` and drives the API below. `GAME_VERSION` in the file is a debug label only (`'0.3.0-m3'`, not kept in step with the milestones). Shapes are abbreviated; see the file for the full types.
@@ -1229,22 +1236,24 @@ The left controller's ≡ button and the Meta button are reserved by the system 
 ### 6.6 Weapon holding and aiming
 - The Viewmodel is parented to the **dominant controller's target-ray space** (`getController`), offset so its grip sits in the hand: `XR_OFFSET = (0, 0, 0.07)` plus a per-weapon y offset of `−WEAPON_MUZZLE[id].y`, so the muzzle lies exactly on the aim ray (unit-tested), `XR_PITCH = 0`, and the pistol grip of every model raked by `GRIP_RAKE = −0.52` (~30°). This guarantees the barrel is exactly the gameplay aim ray (`InputActions.aim` = target ray origin and −Z). The headset tuning knobs are `XR_OFFSET[2]` and `GRIP_RAKE` in `render/viewmodels/`, never the pitch.
 - Hitscan rays start at the aim origin; tracers are drawn from the visual muzzle point. Projectiles spawn at `aimOrigin + aimDir·0.25`; if that point is inside geometry, they spawn at the aim origin.
-- Reticle: dot on the first surface/actor hit along the aim ray (`CollisionWorld.traceRay` + actor capsules once per frame, max 120 m), constant angular size (0.3°), red over enemies; hit marker X (120 ms, kill 240 ms red). `dotBeam` adds a thin fading beam from the muzzle.
+- Reticle: at the first surface/actor hit along the aim ray (`CollisionWorld.traceRay` + actor capsules once per frame, max 120 m), constant angular size. One shape per weapon (`reticleShapes.ts`): the ticks of the pulse rifle and the ring of the shotgun lie on the real `spreadRad` cone (unit-tested), the other weapons have no spread and show none. The opponent cue (open diamond, orange) means only "this ray meets an opponent within range". While the weapon cannot fire the shape gives way to a progress arc, without ammunition to a broken bar. VR: depth test on, drawn 5–15 % closer to the eye on the same line of sight; desktop: depth test off. Hit markers differ by shape: single ticks (hit), double ticks (armour), brackets (kill). No fog, so reticle, markers, beams and damage crescents share one shader program.
 - Haptics (`xr/haptics.ts`, feature-detected, best effort): firing (per-weapon `FIRE_PATTERNS`, dominant hand; rail ready tick; weapon wheel detents), taking damage (both hands, intensity and duration scale with `damage.amount`), pickups (off-hand, 0.2 / 30 ms), UI hover (0.1 / 10 ms) — all scaled by `Settings.haptics`.
 - Desktop: viewmodel attached to the camera, scale 0.45, offset `(0.17, −0.16, −0.22)`, 0.05 rad yaw inward; aim = camera forward.
 
 ### 6.7 Menus and HUD placement
 - **Menus**: world-space panels at scene root, 1.9 m in front of the head (desktop 1.52 m), 0.1 m below the eyes, placed when the screen opens, re-placed on "recenter" and after the head has been > 100° away for 3 s. Laser pointer from either controller; the hand whose trigger was pulled last becomes the active pointer. Ray-vs-panel is analytic (`rayPanelHit`, no `Raycaster`) against the panels of the active screen only. `UiManager` has `push / pop / replace / clear / back`; Pause (Y / Esc) calls `back()`.
-- **Wrist HUD** on the off-hand grip, inner side of the wrist, tilted toward the face (`HUD_TILT = 0.35`, must match `ControllerModels` dock); it brightens and scales 1 → 1.4 when the user looks at it (head forward · panel normal between −0.7 and −0.9). Desktop: camera child, bottom-left, scale 1.9, always expanded, depth test off.
-- **On-gun display**: ammo (mag / reserve) or rail charge bar on the viewmodel.
-- **Announcements + kill feed**: world-locked near-field panels at 2.0 m, head height −0.15 m; they lazily follow the head yaw (start following when the yaw difference exceeds 35°, rate 8 / s). Kill feed above the announcement panel. Both hide while a modal (pause / results) is open.
-- **Scoreboard** (hold): appears 1.5 m in front of the head, world-locked while held.
-- **Weapon wheel**: 0.25 m panel in front of the dominant controller, facing the head (scene root in XR, camera child on desktop); it ignores depth (transient modal). The selection is committed by `InputActions.selectWeapon` on release.
-- **Damage indicators**: head-locked ring of 8 arc segments at 1.0 m, visible only briefly (fade 0.6 s). Only transient feedback is head-locked; nothing persistent.
+- **Design** (`docs/hud-redesign`): one system for desktop and VR. Every state differs by shape as well as by colour, nothing blinks permanently, panels redraw only on change.
+- **Wrist HUD** (VR) on the off-hand grip, inner side of the wrist, tilted toward the face (`HUD_TILT = 0.35`, must match `ControllerModels` dock): health, armour, match standing. It brightens and scales 1 → 1.4 when the user looks at it (head forward · panel normal between −0.7 and −0.9).
+- **Screen HUD** (desktop): camera children at 1 m, depth test off, placed by `ui/hud/layout.ts` from field of view, aspect and `hudScale`: vitals lower left, ammo and weapon rack lower right, match header top centre, messages below it, kill feed upper right. Panels never overlap (tested from 1:1 to 32:9 at 80–130 %); on ultrawide screens the HUD stays within a 2:1 area.
+- **On-gun display** (`ui/hud/gunPlate.ts`): in VR the only ammo display, with digits, state and a tab for critical health; on desktop only the magazine or stock gauge, because the digits are in the corner (weapons without a magazine have their gauge only here). It steps aside while the VR wheel is open.
+- **Messages + kill feed** in VR: world-placed at 2.0 m, facing the head, 14° above the line of sight and 22° to the right / 10° above; they lazily follow the head yaw (start following when the yaw difference exceeds 35°, rate 8 / s). Two message lanes show one message each; `ui/hud/messages.ts` holds priorities, a queue of three and the 3.5 s expiry. Messages hide while a modal or the scoreboard is open.
+- **Scoreboard** (hold): appears 1.5 m in front of the head, world-locked while held; desktop: between match header and lower panels. Frame height follows the number of players, also on the results screen.
+- **Weapon wheel**: five separate tiles (0.21 m) in front of the dominant controller, facing the head (scene root in XR, camera child on desktop); it ignores depth (transient modal). The selection is committed by `InputActions.selectWeapon` on release.
+- **Damage direction**: head-locked crescents that point exactly at the attacker, thin for light and double for heavy hits (`HEAVY_INTENSITY`), on a ring at 16° (desktop) or 24° at 2 m (VR), visible only briefly (fade 0.6 s). Only transient feedback is head-locked; nothing persistent.
 
 ### 6.8 Comfort vignette (`xr/Vignette.ts`)
 - A head-locked quad (child of the camera, z = −0.2 m, `depthTest: false`, `renderOrder: 999`, transparent) with a radial `ShaderMaterial`: `alpha = smoothstep(inner, inner + 0.25, r) · strength`, tint colour uniform (black; red pulse for damage). `inner` per level: low 0.40, medium 0.30, high 0.22 (`VIGNETTE_INNER_BY_LEVEL`).
-- Target strength = `clamp(horizontalSpeed / moveSpeed · 0.6 + |turnRate| / 3 · 0.6 + (airborne ? 0.3 : 0), 0, 1) × levelMax` with `levelMax` low 0.35 / medium 0.55 / high 0.75; attack 0.08 s, release 0.2 s. Snap turns add a 0.12 s pulse; with `Settings.snapBlink` a snap also triggers a 0.1 s edge blink (`snapTurnBlink`, strength 0.9). Damage adds a red flash (`damageFlash(amount)`, 0.35 s) that also works at level `off`. Hidden (`visible = false`) when strength < 0.01. On desktop the comfort vignette is forced off (damage flash only).
+- Target strength = `clamp(horizontalSpeed / moveSpeed · 0.6 + |turnRate| / 3 · 0.6 + (airborne ? 0.3 : 0), 0, 1) × levelMax` with `levelMax` low 0.35 / medium 0.55 / high 0.75; attack 0.08 s, release 0.2 s. Snap turns add a 0.12 s pulse; with `Settings.snapBlink` a snap also triggers a 0.1 s edge blink (`snapTurnBlink`, strength 0.9). Damage adds a weak red tint at the edge (`damageFlash(amount)`, 0.35 s, strength at most 0.08; the direction crescents carry the information) that also works at level `off`. Hidden (`visible = false`) when strength < 0.01. On desktop the comfort vignette is forced off (damage flash only).
 - Pure function `export function vignetteTarget(speed: number, moveSpeed: number, turnRate: number, airborne: boolean, level: Settings['vignette']): number` (unit-tested).
 
 ### 6.9 Fader, session lifecycle, desktop parity
@@ -1405,7 +1414,7 @@ Industrial science fiction with a clear order of emphasis. Actors, effects and p
   - Explosions: hot core, expanding fire, directed sparks, fragments, smoke, residual glow. Ring and scorch lie on the traced surface, shrink to the supported area and are left out in mid-air. In the `quality` preset also the pooled `PointLight`.
   - Pickups (`PickupViews`, one `BatchedMesh`): floating, spinning hologram-tinted models with additive halos; health = white / teal cross, mega = large pulsing orb, armor = angular plates, ammo = small boxes in weapon colours, weapons = their pickup model. Taken pickups are invisible instances; the pedestal ring refills as the respawn timer runs. The batch's colour texture is created in the constructor (before the precompile).
   - Jump pads (`JumpPadViews`): emissive disc with animated concentric rings (shader time wraps every 50 s). Idle streams never cost more than six full pads (`STREAM_PADS`); more pads thin each stream. Colours per arena: cyan, gold in VOID SPIRE, jade in GALE TEMPLE, acid yellow in RAIN DISTRICT, ultramarine in SUNKEN ARCHIVE.
-  - Hit feedback: reticle hit marker of four open ticks (cyan on armour, larger and red on a kill); a hit bot brightens in its own colour for 80 ms; damage flash = red vignette pulse; damage direction arcs (`ui/HitIndicators.ts`: ring of 8 arcs at 1.0 m, one draw call).
+  - Hit feedback: reticle hit marker of four open ticks (double and blue on armour, bracketed and orange on a kill); a hit bot brightens in its own colour for 80 ms; damage flash = weak red vignette pulse; damage direction crescents (`ui/HitIndicators.ts`, one draw call, §6.7).
 
 ### 9.2 Arena rules (all maps)
 - Playable footprint ≤ 44 × 44 m, 2–4 vertical levels, every level reachable by ≥ 2 routes, no dead ends deeper than 8 m.

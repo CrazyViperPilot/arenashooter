@@ -3,6 +3,7 @@
 import { Vector3, type Object3D } from 'three';
 import { MAX_ACTORS, MAX_STEPS_PER_FRAME, SIM_DT } from '../config/constants';
 import { BotManager } from '../ai/BotManager';
+import { Acoustics } from '../audio/acoustics';
 import { GameAudio } from '../audio/GameAudio';
 import { generateNavGraph } from '../ai/navgraph/generate';
 import type { NavGraph } from '../ai/navgraph/NavGraph';
@@ -43,6 +44,7 @@ import { World } from '../sim/World';
 import { FADE_BLACK, Fader } from '../xr/Fader';
 import { applyRecenter, type PlayerRig } from '../xr/PlayerRig';
 import { Vignette, type VignetteState } from '../xr/Vignette';
+import { GameHaptics } from '../xr/GameHaptics';
 import type { Haptics } from '../xr/haptics';
 import type { AppAudio } from './AppAudio';
 import { PlayerCommandBuilder } from './playerCommand';
@@ -128,6 +130,7 @@ export class GameSession {
   readonly reticle: Reticle;
   readonly fx: FxDirector;
   readonly gameAudio: GameAudio | null;
+  private readonly gameHaptics: GameHaptics | null;
   readonly bots: BotManager;
   /** Shared look of all HUD panels; `applySettings` changes it in place. */
   private readonly hudStyle = createHudStyle();
@@ -235,7 +238,7 @@ export class GameSession {
     this.reticle.connect(this.bus, 0);
     // Audio: GameAudio must exist BEFORE `world.start()` drains the first events (countdown 3 / spawn).
     const audio = deps.audio;
-    this.gameAudio = audio === null ? null : new GameAudio(audio.engine, this.bus, world, { getOwnMuzzle: (o): boolean => this.viewmodel.getMuzzleWorld(o) });
+    this.gameAudio = audio === null ? null : new GameAudio(audio.engine, this.bus, world, { getOwnMuzzle: (o): boolean => this.viewmodel.getMuzzleWorld(o), acoustics: new Acoustics(world.map, world.col) });
     this.hitIndicators = new HitIndicators(gr.camera, this.bus, 0);
     this.vignette = new Vignette(deps.getSettings().vignette);
     this.vignette.attachTo(gr.camera);
@@ -290,10 +293,9 @@ export class GameSession {
         if (p === null || e.victim !== p.id) return;
         // `amount` = health + armor actually removed (armor absorbs part of every hit); floor keeps chip damage felt.
         this.vignette.damageFlash(e.amount);
-        this.deps.haptics?.damage(Math.max(10, e.amount));
       }),
     );
-    if (deps.haptics !== null) this.subscribeHaptics(deps.haptics);
+    this.gameHaptics = deps.haptics === null ? null : new GameHaptics(deps.haptics, this.bus, world, (): Hand => deps.getSettings().dominantHand);
     if (audio !== null) {
       audio.onSubtitle = (text, id): void => {
         const sub = subtitleFor(id, text, this.deps.getSettings().subtitles);
@@ -308,27 +310,6 @@ export class GameSession {
     this.world.start();
     this.drain();
     this.started = true;
-  }
-
-  private subscribeHaptics(h: Haptics): void {
-    const hand = (): Hand => this.deps.getSettings().dominantHand;
-    const other = (): Hand => (hand() === 'left' ? 'right' : 'left');
-    const isPlayer = (id: number): boolean => {
-      const p = this.world.player();
-      return p !== null && p.id === id;
-    };
-    this.unsubs.push(
-      this.bus.on('fire', (e) => {
-        if (!isPlayer(e.actor)) return;
-        h.fire(hand(), e.weapon);
-      }),
-      this.bus.on('weaponReady', (e) => {
-        if (isPlayer(e.actor) && e.weapon === 'rail') h.railReady(hand());
-      }),
-      this.bus.on('pickup', (e) => {
-        if (isPlayer(e.actor)) h.pickup(other());
-      }),
-    );
   }
 
   private record(e: GameEvent): void {
@@ -529,6 +510,7 @@ export class GameSession {
   /** A modal menu (pause / results) is up: HUD, announcements and scoreboard step aside, the kill feed stays. */
   setMenuOpen(open: boolean): void {
     this.menuOpen = open;
+    if (open) this.gameHaptics?.clear();
     this.hud.setVisible(!open);
     this.announcements.mesh.visible = !open && this.announcements.active;
     if (open) this.scoreboard.setVisible(false);
@@ -683,6 +665,7 @@ export class GameSession {
     this.wheel.sync(dt, held, sx, sy, player ?? undefined, this.xr ? this.o : null, this.xr ? this.head : null);
     this.viewmodel.setDisplayVisible(!held || !this.xr);
     this.hitIndicators.update(dt);
+    this.gameHaptics?.update(dt);
     const hl = held ? this.wheel.highlighted : null;
     if (hl !== this.lastWheelHighlight) {
       this.lastWheelHighlight = hl;
@@ -749,6 +732,7 @@ export class GameSession {
     for (const u of this.unsubs) u();
     this.unsubs.length = 0;
     this.gameAudio?.dispose();
+    this.gameHaptics?.dispose();
     if (this.deps.audio !== null) {
       this.deps.audio.onSubtitle = null;
       this.deps.audio.announcer?.reset();

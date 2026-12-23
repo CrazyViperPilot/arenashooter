@@ -260,6 +260,10 @@ describe('settings rows', () => {
     }
   });
 
+  it('toggle labels end before the switch', () => { // 480 px row, bold 38 px type, 118 px switch
+    for (const tab of SETTINGS_TABS) for (const r of SETTINGS_ROWS[tab]) if (r.kind === 'toggle') expect(r.label.length, r.label).toBeLessThanOrEqual(15);
+  });
+
   it('seated calibration lifts a low head to standing height, clamped', () => {
     expect(calibratedHeightOffset(1.1)).toBeCloseTo(0.5);
     expect(calibratedHeightOffset(1.6)).toBe(0);

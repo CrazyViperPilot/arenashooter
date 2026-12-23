@@ -74,7 +74,7 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
     { kind: 'toggle', key: 'christmas', label: 'Christmas mode' },
     { kind: 'slider', key: 'hudScale', label: 'HUD size', min: 0.8, max: 1.3, step: 0.05, format: pct },
     { kind: 'choice', key: 'hudContrast', label: 'HUD contrast', options: opts(['standard', 'Standard'], ['high', 'High']) },
-    { kind: 'toggle', key: 'reducedMotion', label: 'Reduced HUD motion' },
+    { kind: 'toggle', key: 'reducedMotion', label: 'Reduce motion' },
   ],
   audio: [
     { kind: 'slider', key: 'masterVolume', label: 'Master volume', min: 0, max: 1, step: 0.05, format: pct },

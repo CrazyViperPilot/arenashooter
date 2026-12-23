@@ -13,6 +13,8 @@ export interface Params {
   dummies: number | null;
   mute: boolean;
   stats: boolean;
+  /** Developer view with recorder and export (debug/PerfMonitor.ts). */
+  perf: boolean;
   nav: boolean;
   god: boolean;
   debug: boolean;
@@ -48,6 +50,7 @@ export function parseParams(search: string): Params {
     dummies: int(p, 'dummies'),
     mute: flag(p, 'mute') || flag(p, 'autotest'),
     stats: flag(p, 'stats'),
+    perf: flag(p, 'perf'),
     nav: flag(p, 'nav'),
     god: flag(p, 'god'),
     debug: flag(p, 'debug'),

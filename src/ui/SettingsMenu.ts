@@ -64,7 +64,7 @@ export const SETTINGS_ROWS: Readonly<Record<SettingsTab, readonly SettingRow[]>>
       options: opts(['performance', 'Performance'], ['balanced', 'Balanced'], ['quality', 'Quality']),
     },
     { kind: 'choice', key: 'refreshRate', label: 'Refresh rate', note: 'Pictures per second in the headset. 90 Hz needs more power.', options: opts([72, '72 Hz'], [90, '90 Hz']) },
-    { kind: 'toggle', key: 'showStats', label: 'Show stats', note: 'Frame rate and render load in a corner of the browser window.' },
+    { kind: 'toggle', key: 'showStats', label: 'Show stats', note: 'Frame rate and render load, in the window and in the headset.' },
   ],
   audio: [
     { kind: 'slider', key: 'masterVolume', label: 'Master volume', note: 'Everything you hear.', min: 0, max: 1, step: 0.05, format: pct },

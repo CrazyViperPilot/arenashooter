@@ -153,7 +153,7 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
   'Refresh rate': 'Odświeżanie',
   'Pictures per second in the headset. 90 Hz needs more power.': 'Klatki na sekundę w goglach. 90 Hz wymaga więcej mocy.',
   'Show stats': 'Pokaż pomiary',
-  'Frame rate and render load in a corner of the browser window.': 'Liczba klatek i obciążenie grafiki w rogu okna przeglądarki.',
+  'Frame rate and render load, in the window and in the headset.': 'Liczba klatek i obciążenie grafiki, w oknie i w goglach.',
 
   // Settings: audio
   'Master volume': 'Głośność ogólna',

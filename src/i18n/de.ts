@@ -152,7 +152,7 @@ export const DE = {
   'Refresh rate': 'Bildrate',
   'Pictures per second in the headset. 90 Hz needs more power.': 'Bilder pro Sekunde im Headset. 90 Hz braucht mehr Leistung.',
   'Show stats': 'Messwerte zeigen',
-  'Frame rate and render load in a corner of the browser window.': 'Bildrate und Grafiklast in einer Ecke des Browserfensters.',
+  'Frame rate and render load, in the window and in the headset.': 'Bildrate und Grafiklast, im Fenster und im Headset.',
 
   // Settings: audio
   'Master volume': 'Gesamtlautstärke',

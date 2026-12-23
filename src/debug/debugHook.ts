@@ -14,6 +14,7 @@ import type { GameEvent } from '../sim/events';
 import { giveWeapon, requestWeaponSwitch, totalAmmo } from '../sim/weapons';
 import { respawnActor } from '../sim/spawns';
 import { resolveView } from '../sim/tracking';
+import type { PerfRecord } from './PerfMonitor';
 import { MAX_ACTORS, SIM_DT, SIM_HZ } from '../config/constants';
 import { WEAPON_ORDER } from '../core/types';
 
@@ -74,6 +75,8 @@ export interface GameDebugApi {
   /** Keys that walk the focus to a widget (KeyboardEvent.code; sliders are only passed up or down), null when it is out of reach. */
   uiRoute(widget: string): string[] | null;
   getSettings(): Settings;
+  /** Records of the developer view (`?perf=1` or "Show stats"), null while it is off. */
+  perf(): PerfRecord[] | null;
   /** Step the loading screen shows, null while it is not up. */
   getLoading(): string | null;
   /** Forces the scoreboard on / off (null = follow the input). */
@@ -235,6 +238,7 @@ export function installDebugHook(app: App): GameDebugApi {
       }
       return null;
     },
+    perf: () => app.perf?.report() ?? null,
     getSettings: () => ({ ...app.settings }),
     getLoading: () => app.loading.stepId,
     showScoreboard: (on) => { needSession().scoreboardOverride = on; },

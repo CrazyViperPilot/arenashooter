@@ -119,6 +119,11 @@ export class XRSessionManager {
     if (this.session) this.applyFrameRate(this.session, hz);
   }
 
+  /** Foveation of a preset, live. Its framebuffer scale is fixed for a running session and waits for the next `enter`. */
+  setQuality(quality: Settings['quality']): void {
+    if (this.session) this.renderer.xr.setFoveation(XR_QUALITY[quality].foveation);
+  }
+
   async end(): Promise<void> {
     const s = this.session;
     if (!s) return;

@@ -13,6 +13,7 @@ import { loadLastMatch, saveLastMatch, saveSettings, type KeyValueStore, type Se
 import { FpsMeter, FrameClock } from '../core/time';
 import { GAME_TITLE, type Hand } from '../core/types';
 import type { Params } from '../debug/params';
+import { PerfMonitor } from '../debug/PerfMonitor';
 import { StatsPanel } from '../debug/StatsPanel';
 import { DesktopInput } from '../input/DesktopInput';
 import type { InputActions } from '../input/InputActions';
@@ -93,6 +94,8 @@ export class App {
   private readonly controllerModels: ControllerModels;
   private readonly overlay: DesktopOverlay;
   private readonly statsPanel: StatsPanel;
+  /** Developer view: only exists while it is switched on. */
+  perf: PerfMonitor | null = null;
   private readonly clock = new FrameClock();
   private readonly handIndex: (Hand | null)[] = [null, null];
   private readonly canvas: HTMLCanvasElement;
@@ -146,7 +149,7 @@ export class App {
       if (this.state === 'match' && !this.paused && !this.xr.presenting && !this.params.autotest) this.setPaused(true);
     };
     this.statsPanel = new StatsPanel(container);
-    this.statsPanel.setVisible(params.stats || params.debug || this.settings.showStats);
+    this.syncStats();
     this.overlay = new DesktopOverlay(document.body, GAME_TITLE, {
       onEnterVR: (): void => {
         // Must stay synchronous inside the click handler (user gesture).
@@ -335,8 +338,16 @@ export class App {
     // Quality applies in the menu only (the session keeps its preset until the next match is built).
     if (this.state === 'menu') this.syncMenuQuality();
     this.controllerModels.setDominantHand(this.settings.dominantHand);
-    this.statsPanel.setVisible(this.params.stats || this.params.debug || this.settings.showStats);
+    this.syncStats();
     if (this.state === 'menu') this.rig.setHeightOffset(this.settings.heightOffset);
+  }
+
+  private syncStats(): void {
+    const p = this.params, perf = p.perf || this.settings.showStats;
+    this.statsPanel.setVisible(p.stats || p.debug || perf);
+    if (perf === (this.perf !== null)) return;
+    this.perf?.dispose();
+    this.perf = perf ? new PerfMonitor(this, this.container) : null;
   }
 
   // Keep the light count stable during frames between sessions. In Quality
@@ -356,6 +367,7 @@ export class App {
       return;
     }
     this.envQuality = q;
+    this.xr.setQuality(q);
     this.gr.environment.setQuality(q);
     this.gr.releasePrograms(); // every program key changed (light count, env map): free the old set (T5.1)
     this.lobby.setQuality(q);
@@ -515,6 +527,7 @@ export class App {
       session.debugDraw.setVisible(this.params.debug);
       session.debugDraw.setNavVisible(this.params.debug || this.params.nav);
       this.envQuality = this.settings.quality; // LevelView applied the preset to the shared environment
+      this.xr.setQuality(this.envQuality);
       session.attachToRig(this.xr.presenting);
       this.session = session;
       this.rig.setDesktopMode(!this.xr.presenting);
@@ -719,6 +732,7 @@ export class App {
   // Frame loop
 
   private frame(time: number, xrFrame?: XRFrame): void {
+    this.perf?.begin(time);
     // Clamp: the XR and window rAF timelines can differ slightly when presentation switches (no negative dt).
     const dt = Math.max(0, Math.min(0.25, this.clock.tick(time)));
     this.lastDt = dt;
@@ -791,8 +805,11 @@ export class App {
       this.notice.update(dt);
     }
 
+    this.perf?.beginGpu();
     this.gr.render();
+    this.perf?.endGpu();
     this.statsPanel.update(dt, this.gr.stats());
+    this.perf?.end();
 
     if (this.frameWaiters.length > 0) {
       const w = this.frameWaiters.splice(0);
@@ -838,6 +855,7 @@ export class App {
     this.xrInput.dispose();
     this.controllerModels.dispose();
     this.statsPanel.dispose();
+    this.perf?.dispose();
     this.overlay.dispose();
     this.xr.dispose();
     this.gr.dispose();

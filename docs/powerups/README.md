@@ -48,7 +48,7 @@ Aufnahmen: `node scripts/hud-screenshots.mjs <label> --shots=power-spots,power-b
 ## Bots und Tests
 
 - Die Nutzungstests der Arenen (`tests/maps/*Usage.ts`) laufen ohne Power-ups. Sie messen mit nur vier Matches, ob jedes Sprungfeld benutzt wird, und reagieren auf jede Änderung am Zufall: Mit Power-ups fielen einzelne Prüfungen durch, obwohl der Vergleich über 32 Seeds keinen Unterschied zeigt. Grenzwerte sind unverändert. Balance, Dauerlauf und Determinismus laufen mit Power-ups.
-- Im Sweep hing ein Bot auf RAIN DISTRICT 9,9 s fest. Ursache ist ein älterer Fehler, der ohne Power-ups genauso häufig auftritt (`docs/HANDOFF.md` §4.1). Er ist nicht behoben, weil das die Bots in allen Arenen ändert.
+- Im Sweep hing ein Bot auf RAIN DISTRICT 9,9 s fest. Ursache war ein älterer Fehler, der ohne Power-ups genauso auftrat: Bots blieben an einer Waffe, die sie gerade genommen hatten. Auf Wunsch des Eigentümers danach behoben (`docs/HANDOFF.md` §4.1).
 
 ## Nur auf der Quest 3 prüfbar
 

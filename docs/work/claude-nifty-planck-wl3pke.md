@@ -29,4 +29,8 @@ Code auf `ca79f33`: typecheck, `npm test` (1429 bestanden, 19 übersprungen wie 
 
 ## Offen
 - Quest 3: siehe Bericht.
-- Älterer Bot-Fehler (Bot wartet auf einer Waffe, die er nicht nehmen kann): Ursache in `docs/HANDOFF.md` §4.1, nicht behoben.
+
+## Nachtrag: Bots an der Waffe (Auftrag des Eigentümers, 2026-12-24)
+- `src/ai/BotBrain.ts`: Nimmt der Bot das Zielitem selbst, ist das Ziel erledigt. Test: `tests/ai/finishedGoal.test.ts`.
+- Messung alt gegen neu, 256 Matches zu 120 s (alle Arenen, alle Stufen): Abschüsse je Minute 9,72 / 9,53, 16,21 / 16,14, 23,17 / 23,09, 30,98 / 30,95 (Leicht bis Nightmare), Waffenanteile höchstens 3 Punkte Unterschied. Aufenthalte über 3 s an einer Waffe, die der Bot schon hat: 24 → 0.
+- `tests/maps/{archive,caldera}.usage.test.ts`: zwölf statt vier und sechs Matches, geforderte Häufigkeit je Match gleich. Drei Prüfungen fielen nach der Änderung durch, 48 Seeds alt gegen neu zeigen aber dieselbe Nutzung, und auch der alte Stand fällt in 4 von 24 Stichproben durch.

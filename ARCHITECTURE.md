@@ -1404,7 +1404,7 @@ Binary heap over node ids (lazy deletion); `Float64Array` g-scores, `Int32Array`
 | State | Enter when | Behaviour |
 |---|---|---|
 | `roam` | nothing better | walk to a random distant node or the best low-value item |
-| `seekItem` | best goal score ≥ 0.35 | path to the item; abort if taken (and not tracking timers) |
+| `seekItem` | best goal score ≥ 0.35 | path to the item; abort if taken (and not tracking timers). Taking the goal item ends the goal in every state, so its old score cannot hold the bot at the empty spot |
 | `engage` | target visible & reaction delay elapsed | strafe / range keeping, aim, fire; may divert to items within 6 m |
 | `chase` | target lost < `memoryTime` ago or heard | path to last known / heard position, then `roam` |
 | `retreat` | health < `retreatHealth` and enemy visible and a health/armor goal exists | path to it while shooting back; kept without line of sight until that enemy is dead or forgotten (`memoryTime`), the bot has recovered or its way is over |
@@ -1596,7 +1596,7 @@ An old wind temple rebuilt as a turbine station. North is −Z. The only daylit 
 - Bounds ±22 m in X/Z and −1 to +17 m in Y, `killY` −8, 180° symmetric collision. Rooms are 12 × 12 m and 12 m high, corridors 5 m wide and 10.5 m high, the hall 15 × 15 m and 16 m high. There are 363 collision brushes, 12 spawns, 57 pickups, 12 pads, 66 bake lights and 401 generated nodes (`spacing` 2.5). Recommended bot count 5–10.
 - Four staircases in the rooms lead to the gallery level, two in the E and W stubs to the platform. Every area is reachable without a pad. Four pads lift from the rooms to their galleries, four fly along a ring corridor to the next section (9.9 m/s), two rise from the hall to the platform, two pass through the N and S stubs to the hall galleries.
 - The roof openings admit light and view. Invisible clips close them for bodies, because blasts threw bots onto the roof. The bake ignores clips.
-- Item rule: bots keep waiting beside a weapon that was just taken unless another item nearby scores at least 0.35. Every weapon therefore has light armor within about 7 m of path or another weapon within about 10–16 m. Keep this when moving items, the long soak shows violations as pinned bots.
+- Item rule: every weapon has light armor within about 7 m of path or another weapon within about 10–16 m. It dates from when bots kept waiting beside a weapon they had just taken (fixed 2026-12-24, §8.4); short ways between items are still good for the flow.
 - `temple.ts` holds everything that collides. `templeRooms.ts`, `templeHalls.ts` and `templeParts.ts` add decoration through `templeDetails.ts`. The rotor (y 13.05–14.55) and the four fans turn by position in the shader, so nothing else that glows may enter those volumes (tested).
 - Eight static draws. Balanced and Quality use 53,752 triangles, Performance 34,298. The commissioned targets are 55,000 and 35,000. `MapDef.minimapTop` leaves the roofs out of the menu thumbnail. See the [report](docs/gale-temple/README.md) for captures, flights, bot usage and open points.
 

@@ -24,7 +24,7 @@ const SHOTS = {
   district: { eye: [17, 5.6, 1.8], at: [0, 6, -0.6], fov: 75 }, // neon street, footbridge, hologram fish
   archive: { eye: [9.4, 9.4, -9.4], at: [0, 4.9, 0], fov: 78 }, // globe over the flooded reading room, dome
   caravan: { eye: [-17.6, 6.4, 17.2], at: [-0.6, 6.6, 0], fov: 66 }, // broken freighter, wind wheel, torn engine
-  caldera: { eye: [9.4, 5.3, 17.4], at: [0.5, 7, 0], fov: 76 }, // rock needle with the lava fall, six levels around the shaft
+  caldera: { eye: [7.2, 5.4, 13.2], at: [0.5, 7, 0], fov: 76 }, // rock needle with the lava fall, six levels around the shaft
 };
 const candidates = value('try');
 const jobs = Object.entries(candidates ? JSON.parse(readFileSync(candidates, 'utf8')) : Object.fromEntries(Object.entries(SHOTS).map(([m, s]) => [m, { [m]: s }])));

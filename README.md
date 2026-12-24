@@ -2,7 +2,7 @@
 
 Private hobby project, just for me: a fast single-player VR arena shooter (deathmatch against bots) for the Meta Quest 3. It is a WebXR app (three.js, Vite, TypeScript) that runs in the Quest Browser, with a mouse and keyboard fallback on the desktop for development and tests. No multiplayer, no store release.
 
-- 7 arenas: SLAGWORKS, CRYO REACTOR, VOID SPIRE, GALE TEMPLE, RAIN DISTRICT, SUNKEN ARCHIVE, LAST CARAVAN (plus a greybox `proto` map, debug only).
+- 8 arenas: SLAGWORKS, CRYO REACTOR, VOID SPIRE, GALE TEMPLE, RAIN DISTRICT, SUNKEN ARCHIVE, LAST CARAVAN, DEEP CALDERA (plus a greybox `proto` map, debug only).
 - 5 weapons: Pulse Rifle, Breacher Shotgun, Ion Plasma Gun, Hammerhead Rocket Launcher, Lancer Railgun.
 - 1 to 10 bots, 4 difficulties (Easy, Medium, Hard, Nightmare), frag limit and/or time limit, rematch.
 - Pickups with respawn timers, jump pads, multi-level maps.

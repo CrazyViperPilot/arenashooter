@@ -1657,16 +1657,16 @@ An abandoned research station in the vent of a volcano. Lava below, above it two
 SW [L3]==/R2 B/===== L2 south ======[L2] SE
 ```
 
-- Bounds ±22 m, 180° symmetric collision, authored for one half (`both`, `pair`). 229 collision brushes, 14 spawns, 53 pickups, 8 pads, 41 bake lights, 389 generated nodes at `spacing` 2.6. Recommended bot count 6–10.
-- **Levels**, 3.6 m apart (`LEVEL_Y`), flat area in brackets: 1 lava shore (516 m²), 2 pump works (282), 3 needle (277), 4 laboratory (177), 5 crater ring (166), 6 crown (60), ramps 395 m² more. Each level has two separate ways without a pad. Levels 1 to 5 are larger than the commission suggests, because ramps of at most 20° need 126 m of way per helix, and level 1 catches those who turn round in the air.
+- Bounds ±22 m, 180° symmetric collision, authored for one half (`both`, `pair`). 229 collision brushes, 14 spawns, 53 pickups, 8 pads, 41 bake lights, 419 generated nodes at `spacing` 2.6. Recommended bot count 6–10.
+- **Levels**, 3.6 m apart (`LEVEL_Y`), flat area in brackets: 1 lava shore (544 m²), 2 pump works (316), 3 needle (293), 4 laboratory (205), 5 crater ring (168), 6 crown (61), ramps 401 m² more. Each level has two separate ways without a pad. Levels 1 to 5 are larger than the commission suggests, because ramps of at most 20° need 126 m of way per helix, and level 1 and the terraces of level 2 catch those who dodge or turn round in the air. The graph is one node below its limit of 420: a new floor needs an entry in `nav.exclude` elsewhere.
 - **Lava** is no surface. `MapDef.lava` (−1.2 m) is the mirror, `killY` lies 0.2 m below. Nothing there collides, `sim/status.ts` kills as in every abyss, with the credit of the last attacker. Only the presentation reads `lava`: texts (`killPhrase`, `causeGlyph`, `killMessage`), embers and hiss at the death, and shots that end at the mirror. Without the field all of that stays as it was. `calderaDetails.test.ts` proves that everything that glows like lava lies on the mirror or belongs to the fall.
 - **Lava shader**: a branch of the glow program (`LevelAnim` `lava`) on the `pad` slot: the edges of a Voronoi pattern are the cracks, most of the lake is dark crust. The fall is the same pattern, stretched and streaming. The vertex stage lets the lake swell by 7 cm at most.
 - **Light from below**: `bake.climb` tints the base light with the height, red at the lake, blue at the crown. Lamps of the lake stand in the bake. No light is dynamic.
 - **Basalt** is geometry: `calderaSkin.columns` stands polygonal columns before a collider face, at most 10 cm where a body can come close, up to 30 cm out of reach. `paving` cuts hexagons into the outline of a floor. Both reuse a dry strip of the existing `asphalt` pattern.
-- **Pads**: 7.1, 4.7, 8.4 and 9.1 m/s over the ground. Head room of 2.12 m is clear of decoration, centred and from eight points of the rim (tested). A pad is a hexagon with a light rim, rings and a direction arrow, so that shape and brightness mark it without colour.
+- **Pads**: 7.1, 4.7, 7.9 and 9.1 m/s over the ground. Head room of 2.12 m is clear of decoration, centred and from eight points of the rim (tested). A pad is a hexagon with a light rim, rings and a direction arrow, so that shape and brightness mark it without colour.
 - **Railings** stand where no jump is meant. Open edges carry a bright olivine line with arrow heads. Two pairs of marked drops (3 → 1, 4 → 2) are drop links of the navigation, the generator finds the others.
 - The arena menu shows two rows of four cards since this arena (`ArenaSelect.ts`), the text of the selected one stands below them.
-- Nine static draws. Balanced and Quality use 46,572 triangles, Performance 19,686. The commissioned targets are 55,000 and 35,000. See the [report](docs/deep-caldera/README.md) for captures, bot usage and open points.
+- Nine static draws. Balanced and Quality use 46,614 triangles, Performance 29,489. The commissioned targets are 55,000 and 35,000. See the [report](docs/deep-caldera/README.md) for captures, bot usage and open points.
 
 ---
 

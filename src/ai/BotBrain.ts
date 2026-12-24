@@ -97,7 +97,11 @@ const DIVERT_FILTER: ItemFilter = { maxCost: DIVERT_RANGE };
 const WEAPON_FILTER: ItemFilter = { weaponsOnly: true, maxCost: ENGAGE_WEAPON_RANGE };
 const HOLD_RELOCATE_STUCK = 2; // s of strafing without 0.5 m of progress after which an engaged bot relocates (§8.5 waits 4 s)
 const HOLD_NARROW_RADIUS = 1; // m, and
+const HOLD_NARROW_RADIUS_ONLY = 1.8; // m: with a single weapon nobody leaves to fetch another one, so duels last longer
+const HOLD_NARROW_TIME_ONLY = 2;
 const HOLD_NARROW_TIME = 3; // s: an engaged bot that dodges within this radius for this long relocates, too
+const WEDGED_TIME = 1; // s without progress after which a bot hanging in a gap tries other directions, each for
+const UNWEDGE_TIME = 0.4; // s
 const RELOCATE_TIME = 1.5; // s an engaged bot keeps walking away from the spot where it was stuck, also over later thinks
 const OPEN_SIDE_PROBES = 8;
 const HOLD_BACKOFF_STUCK = 0.6; // s without progress after which an engaged bot stops backing away from a target that is too close
@@ -212,6 +216,10 @@ export class BotBrain {
   private airSaving = false;
   private recentreUntil = -Infinity;
   private relocateUntil = -Infinity;
+  private unwedgeUntil = -Infinity;
+  private unwedgeTurn = 0;
+  private unwedgeX = 0;
+  private unwedgeZ = 0;
   private readonly holdAnchor = new Vector3(); // where the current stretch of dodging within HOLD_NARROW_RADIUS began
   private holdAnchorAt = 0;
   private stateSince = 0;
@@ -271,6 +279,8 @@ export class BotBrain {
     this.airSaving = false;
     this.recentreUntil = -Infinity;
     this.relocateUntil = -Infinity;
+    this.unwedgeUntil = -Infinity;
+    this.unwedgeTurn = 0;
     this.lastPadLock = a.padLockUntil;
     this.aim.reset(a.viewYaw, 0, this.rng);
     this.state = a.alive ? 'roam' : 'dead';
@@ -839,10 +849,13 @@ export class BotBrain {
         this.stuck.reset(a.pos, now);
       }
       // Dodging to and fro in a spot too narrow for it.
-      if (this.moveMode !== 'hold' || horizontalDist(a.pos, this.holdAnchor) > HOLD_NARROW_RADIUS) {
+      const only = world.variant.weapon !== null, narrow = only ? HOLD_NARROW_RADIUS_ONLY : HOLD_NARROW_RADIUS;
+      const patience = only ? HOLD_NARROW_TIME_ONLY : HOLD_NARROW_TIME;
+      const dodging = this.moveMode === 'hold' || (only && this.moveMode === 'path'); // the short walks between two duels count there
+      if (!dodging || horizontalDist(a.pos, this.holdAnchor) > narrow) {
         this.holdAnchor.copy(a.pos);
         this.holdAnchorAt = now;
-      } else if (action === STUCK_NONE && now - this.holdAnchorAt >= HOLD_NARROW_TIME) {
+      } else if (action === STUCK_NONE && now - this.holdAnchorAt >= patience) {
         action = STUCK_NEW_GOAL;
         this.holdAnchorAt = now;
       }
@@ -869,6 +882,19 @@ export class BotBrain {
     } else {
       this.stuck.reset(a.pos, now);
     }
+
+    // Hanging in a gap, neither on the ground nor falling: whatever it wants pushes it deeper in. Back out, then to either side.
+    if (!a.grounded && now >= this.unwedgeUntil && mag > 0 && this.stuck.stuckFor(now) >= WEDGED_TIME && a.pos.distanceToSquared(a.prevPos) < 1e-8) {
+      const turn = this.unwedgeTurn++ % 3;
+      this.unwedgeX = turn === 0 ? -mx : turn === 1 ? -mz : mz;
+      this.unwedgeZ = turn === 0 ? -mz : turn === 1 ? mx : -mx;
+      this.unwedgeUntil = now + UNWEDGE_TIME;
+    }
+    if (!a.grounded && now < this.unwedgeUntil) {
+      mx = this.unwedgeX;
+      mz = this.unwedgeZ;
+      mag = 1;
+    } else if (a.grounded) this.unwedgeTurn = 0;
 
     if (!frozen) {
       if (mag > 1e-4) {

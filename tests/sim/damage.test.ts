@@ -58,6 +58,13 @@ describe('applyDamage: armor', () => {
     expect(dealt).toBe(90);
   });
 
+  it('a graze below 1 damage takes armor and does not heal', () => {
+    const { world, a, b } = setup();
+    b.armor = 100;
+    applyDamage(world, b, info({ attacker: a.id, cause: 'rocket', amount: 0.3 }));
+    expect([b.health, b.armor]).toEqual([100, 99]);
+  });
+
   it('rounds the absorbed part up (8 dmg: 6 armor, 2 health)', () => {
     const { world, a, b } = setup();
     b.armor = 100;

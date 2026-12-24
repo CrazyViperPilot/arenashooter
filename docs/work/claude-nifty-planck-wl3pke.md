@@ -49,12 +49,14 @@ Code auf `ca79f33`: typecheck, `npm test` (1429 bestanden, 19 übersprungen wie 
 - Rest: einzelne Kampfszenen an engen Stellen.
 
 ## Nachtrag: Spielvarianten und Bestwerte (Auftrag des Eigentümers, 2026-12-24)
-- Status: in Arbeit
+- Status: bereit zur Integration
 - Neu: `src/config/{variants,records}.ts`, `src/app/matchTally.ts`, `src/ui/RecordsScreen.ts`, Tests dazu
 - Simulation: `src/sim/{World,Actor,damage,jumpPads,movement,pickups,powerups,spawns,weapons}.ts`, `src/config/{match,powerups,settings}.ts`
 - Bots: `src/ai/{BotBrain,aim,combat,goals}.ts`, `src/ai/navgraph/generate.ts`
 - Integration: `src/app/{App,GameSession}.ts`, `src/render/PickupViews.ts`, `src/render/viewmodels/Viewmodel.ts`
 - UI: `src/ui/{MainMenu,MatchRules,MatchSetup,ResultsScreen,Hud,WeaponWheel}.ts`, `src/ui/hud/{weapon,gunPlate}.ts`, `src/ui/menu/icons.ts`, `src/i18n/{de,pl}.ts`
+- Nebenbei behoben: Bot klemmt in der Luft (`BotBrain.unwedgeUntil`), Streifschuss unter 1 Schaden heilt (`src/sim/damage.ts`)
+- Prüfungen: siehe Bericht, alle bestanden.
 - Skripte: `scripts/{menu-screenshots,hud-screenshots,menu-flow}.mjs`
 - Bericht: `docs/variants-records/README.md`, Technik: `ARCHITECTURE.md` §4.9a und §4.15a.
 - Für andere: Neue Regeln gehören in die Tabelle `VARIANTS`. `World.gravity` statt `GRAVITY` verwenden. Testwelten ohne echtes `World` brauchen `variant`.

@@ -47,7 +47,7 @@ export function applyDamage(world: World, victim: Actor, info: DamageInfo): numb
 
   const armorTake = shielded ? 0 : Math.min(victim.armor, Math.ceil(amount * ARMOR_ABSORB));
   const healthBefore = victim.health;
-  const healthLoss = shielded ? 0 : amount - armorTake;
+  const healthLoss = shielded ? 0 : Math.max(0, amount - armorTake); // a graze below 1 is all armor, it must not heal
   victim.armor -= armorTake;
   victim.health -= healthLoss;
 

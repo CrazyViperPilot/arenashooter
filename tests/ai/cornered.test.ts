@@ -62,6 +62,13 @@ it.each<[string, MapId, V3, V3, WeaponId]>([
   for (const seed of [1, 2, 3, 4]) expect(longestStand(map, at, enemyAt, weapon, seed), 'seed ' + seed).toBeLessThan(3);
 });
 
+it('a bot wedged in the air backs out of the gap', () => {
+  // Between two parts of a wreck, from a rocket match: neither falling nor grounded, every way it wanted led further in.
+  for (const enemyAt of [[12, 0, -18], [18, 0, -4], [2, 0, -22]] as const) {
+    expect(longestStand('caravan', [2.1512662555, 0.9808974463, -4.5148525215], enemyAt, 'rocket', 1), enemyAt.join()).toBeLessThan(2.5);
+  }
+});
+
 it('a path request waits for a landing, but not for an actor wedged in a gap', () => {
   const { col, nav } = navFor('foundry');
   const world = new World(MAPS.foundry, col, validateMatchConfig({ mapId: 'foundry', botCount: 1, spectate: true }));

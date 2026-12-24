@@ -164,6 +164,7 @@ src/
     constants.ts             Simulation, movement, combat and AI-budget constants (§4.2).
     weapons.ts               WeaponDef + WEAPONS table (§4.8).
     pickups.ts               PickupDef + PICKUPS table (§4.9).
+    powerups.ts              Random power-ups: times, strengths, colours (§4.9).
     difficulty.ts            DifficultyProfile + DIFFICULTY table (§8.6).
     match.ts                 MatchConfig defaults, option lists, validateMatchConfig().
     settings.ts              Settings type, defaults, load/save/validate (localStorage adapter).
@@ -188,6 +189,7 @@ src/
     projectiles.ts           Projectile pool, swept movement, impact, splash.
     damage.ts                applyDamage (armor, self-damage, spawn protection, knockback) → match.killActor.
     pickups.ts               Pickup instances, touch, give rules, respawn timers.
+    powerups.ts              Random power-ups: when, where, which; effect start and end.
     jumpPads.ts              Pad triggers + launch velocity computation.
     spawns.ts                Spawn point selection, respawnActor().
     status.ts                Decay, pulse ammo regen, spawn protection expiry, kill volume, respawn timers.
@@ -252,6 +254,8 @@ src/
     botArmor.ts              Faceted hulls, indexed geometry, paint mask and Lambert patch.
     botSurface.ts            Deterministic mipmapped R8 armour atlas.
     PickupViews.ts           One BatchedMesh of pickup holograms, bob/spin, respawn visibility; halos / pedestal rings via GlowSprites / FloorDiscs.
+    powerModels.ts           Holograms of the four random power-ups.
+    PowerAura.ts             Glow, floor ring and sparks around opponents with a power-up (quads in GlowSprites).
     JumpPadViews.ts          Animated pad rings (FloorDiscs).
     ProjectileViews.ts       Rocket mesh, plasma bolts (sprites), trail emission.
     Reticle.ts               Weapon reticle at the real hit point, opponent cue, hit markers.
@@ -382,10 +386,12 @@ export type DifficultyId = 'easy' | 'medium' | 'hard' | 'nightmare';
 export type MoveSpeedId = 'comfort' | 'standard' | 'fast';
 export type Hand = 'left' | 'right';
 export type SurfaceKind = 'metal' | 'grate' | 'concrete' | 'energy';
-export type PickupKind =
+export type PowerKind = 'powerDamage' | 'powerShield' | 'powerDrain' | 'powerAmmo'; // random power-ups, never placed by a map
+export type ItemKind =
   | 'health' | 'mega' | 'armorShard' | 'armorLight' | 'armorHeavy'
   | 'weaponShotgun' | 'weaponPlasma' | 'weaponRocket' | 'weaponRail'
   | 'ammoPulse' | 'ammoShells' | 'ammoCells' | 'ammoRockets' | 'ammoSlugs';
+export type PickupKind = ItemKind | PowerKind;
 export type DamageCause = WeaponId | 'void' | 'world';
 export type MatchPhase = 'countdown' | 'playing' | 'overtime' | 'ended';
 export const GAME_TITLE = 'ArenaShooter';
@@ -568,6 +574,7 @@ export class Actor {
   weapon: WeaponId = 'pulse'; pendingWeapon: WeaponId | null = null; lastWeapon: WeaponId = 'pulse';
   weaponPhase: WeaponPhase = 'idle'; weaponTimer = 0; ammoRegenTimer = 0;
   spawnProtectUntil = 0; lastAttacker: ActorId = -1; lastAttackerTime = -1; god = false;
+  power: PowerKind | null = null; powerUntil = 0;   // active random power-up (§4.9)
   // Score / stats
   frags = 0; deaths = 0; kills = 0; suicides = 0; shotsFired = 0; shotsHit = 0; damageDealt = 0;
   spree = 0; multiKill = 0; lastKillTime = -1;
@@ -594,7 +601,7 @@ export interface Projectile {
   readonly pos: Vector3; readonly prevPos: Vector3; readonly vel: Vector3;
   spawnTime: number; radius: number;
 }
-export interface PickupState { readonly index: number; readonly kind: PickupKind; readonly pos: Vector3; available: boolean; respawnAt: number }
+export interface PickupState { readonly index: number; kind: PickupKind; readonly pos: Vector3; available: boolean; respawnAt: number }
 export interface JumpPadState { readonly index: number; readonly pos: Vector3; readonly radius: number; readonly launch: Vector3; readonly target: Vector3 }
 
 export class World {
@@ -605,6 +612,7 @@ export class World {
   readonly actors: Actor[] = [];
   readonly projectiles: Projectile[];    // MAX_PROJECTILES, preallocated, `active` flag
   readonly pickups: PickupState[];
+  readonly powerup: PowerupState;        // the one random power-up (§4.9)
   readonly pads: JumpPadState[];
   readonly match: MatchState;
   readonly events: GameEvent[] = [];     // appended during step(); drained by the caller after each tick
@@ -632,6 +640,7 @@ step(): void {
   }
   if (!frozen) {
     updateJumpPads(this);                                // sim/jumpPads.ts
+    updatePowerups(this);                                // sim/powerups.ts: appear, disappear
     updatePickups(this);                                 // sim/pickups.ts
     for (const a of this.actors) if (a.alive) updateWeapon(this, a);   // sim/weapons.ts (→ hitscan.ts / projectiles.ts)
     updateProjectiles(this);                             // sim/projectiles.ts
@@ -653,6 +662,7 @@ Subsystem exports (exact names):
 | `sim/projectiles.ts` | `spawnProjectile(world, owner: Actor, def: WeaponDef, origin: Vector3, dir: Vector3): Projectile \| null`, `updateProjectiles(world)` |
 | `sim/damage.ts` | `applyDamage(world, victim, info)`, `createDamageInfo(): DamageInfo` |
 | `sim/pickups.ts` | `createPickupStates(map): PickupState[]`, `updatePickups(world)`, `canTakePickup(actor, def)` (also used by bot goals) |
+| `sim/powerups.ts` | `createPowerupState(seed, enabled): PowerupState`, `updatePowerups(world)`, `takePowerup(world, actor, pickup)`, `expirePower(world, actor)` |
 | `sim/jumpPads.ts` | `createPadStates(map): JumpPadState[]`, `updateJumpPads(world)`, `computeLaunch(from, to, apex, g, out)` |
 | `sim/spawns.ts` | `pickSpawn(world, actor): SpawnDef`, `respawnActor(world, actor)` |
 | `sim/status.ts` | `updateStatus(world, frozen)` |
@@ -756,6 +766,7 @@ export interface PickupDef {
   readonly armor?: { readonly amount: number; readonly cap: number };
   readonly weapon?: WeaponId;
   readonly ammo?: WeaponId;               // amount = WEAPONS[ammo].pickupAmmo
+  readonly power?: number;                // seconds a random power-up lasts
   readonly botValue: number;              // base desirability 0..1
 }
 export const PICKUP_FLOAT_HEIGHT = 0.6;   // item centre above its floor spot
@@ -774,6 +785,19 @@ export const PICKUPS: Readonly<Record<PickupKind, PickupDef>>;
 
 The initial delay counts from `world.time` 0, i.e. it includes the 3 s countdown. `PickupState.pos` is already the item centre (floor spot + `PICKUP_FLOAT_HEIGHT`); views use it as is. Weapon pickups respawn quickly (5 s) on purpose, and every arena has at least three of each weapon pickup placed 4–8 m from the spawns, so a fresh spawn is armed within a few seconds (with one pickup per weapon, bots held a power weapon only ~5 % of their life and the pulse rifle took 85–99 % of the kills). Touch radius 0.8 m around `pos` (distance from the actor's capsule segment); dead actors and dummies do not pick up. "Can take" rules: health only if hp < cap; mega/armor if below cap; weapon if not owned or ammo < max; ammo if ammo < max (ammo is stored even without the weapon). Overcap health/armor decays by `DECAY_PER_SEC` toward 100.
 
+**Random power-ups** (`config/powerups.ts`, `sim/powerups.ts`, report `docs/powerups`): rare on purpose, at most one in the arena.
+| kind | effect | lasts |
+|---|---|---|
+| powerDamage | ×2 damage to others, own splash unchanged | 12 s |
+| powerShield | no damage from anybody (knockback stays; the abyss and lava still kill, with the frag credit of the last attacker) | 6 s |
+| powerDrain | half of the damage dealt comes back as health, cap 150 | 15 s |
+| powerAmmo | shots cost no ammo | 12 s |
+
+- The first one appears 40–60 s after the start, each next one 60–90 s after the last was taken or left. It takes the place of a random ammo spot with nobody alive within 8 m (`POWER_CLEAR_RADIUS`), stays 25 s, then the spot is itself again with its own timer. So no map places them, `validateMap` and navigation do not change, and every arena has them. Never the same kind twice in a row.
+- One effect per actor: a new one replaces the old one, death ends it, `powerupEnd` is sent only when it runs out.
+- Own random stream (`fork`), so spread, spawns and bots draw the same numbers as without them. `MatchConfig.powerups: false` turns them off; there is no menu entry. The bot usage tests of the arenas (`tests/maps/*Usage.ts`) run without them because they measure the fixed items; balance, soak and determinism run with them.
+- No speed boost: sudden faster movement is a comfort problem in VR.
+
 ### 4.10 Damage — `sim/damage.ts`
 ```ts
 export interface DamageInfo {
@@ -788,7 +812,7 @@ export interface DamageInfo {
 /** Returns health damage actually dealt. Emits 'damage'; calls killActor() from sim/match.ts on death. */
 export function applyDamage(world: World, victim: Actor, info: DamageInfo): number;
 ```
-Order: ignore if victim dead or `god`; ignore damage from others during spawn protection; self-inflicted → `amount *= weapon.selfDamageScale` (knockback unscaled); `armorTake = min(armor, ceil(amount * ARMOR_ABSORB))`; `health -= amount - armorTake`; knockback `vel += dir * knockback * receiverScale` where `receiverScale = config.playerKnockbackScale` for the player, 1 for bots; record `lastAttacker` / `lastAttackerTime`; stats (`damageDealt` = armor absorbed + health lost, no overkill, others only; `shotsHit` counted once per shot per victim). Knockback sets `vel` **and** `takeoffSpeed = |vel.xz|` (otherwise the air speed clamp eats it). Health may be fractional (round for display). A shot whose aim origin lies inside geometry hits nothing.
+Order: ignore if victim dead or `god`; ignore damage from others during spawn protection; double the amount for others while the attacker has `powerDamage`, no damage while the victim has `powerShield` (knockback and `lastAttacker` stay), `powerDrain` heals the attacker by half of what was removed (§4.9); self-inflicted → `amount *= weapon.selfDamageScale` (knockback unscaled); `armorTake = min(armor, ceil(amount * ARMOR_ABSORB))`; `health -= amount - armorTake`; knockback `vel += dir * knockback * receiverScale` where `receiverScale = config.playerKnockbackScale` for the player, 1 for bots; record `lastAttacker` / `lastAttackerTime`; stats (`damageDealt` = armor absorbed + health lost, no overkill, others only; `shotsHit` counted once per shot per victim). Knockback sets `vel` **and** `takeoffSpeed = |vel.xz|` (otherwise the air speed clamp eats it). Health may be fractional (round for display). A shot whose aim origin lies inside geometry hits nothing.
 
 ### 4.11 Game events — `sim/events.ts`, bus — `core/events.ts`
 ```ts
@@ -810,7 +834,8 @@ export type GameEvent =
   | { type: 'multiKill'; actor: ActorId; count: number }      // 2, 3, 4, 5+
   | { type: 'spree'; actor: ActorId; count: 5 | 10 | 15 }
   | { type: 'pickup'; actor: ActorId; index: number; kind: PickupKind }
-  | { type: 'pickupRespawn'; index: number; kind: PickupKind }
+  | { type: 'pickupRespawn'; index: number; kind: PickupKind }   // also: a random power-up appeared
+  | { type: 'powerupEnd'; actor: ActorId; kind: PowerKind }      // ran out (not on death)
   | { type: 'jumpPad'; actor: ActorId; index: number }
   | { type: 'jump'; actor: ActorId }
   | { type: 'land'; actor: ActorId; speed: number }
@@ -896,8 +921,9 @@ export interface MatchConfig {
   playerKnockbackScale: number;            // from Settings.knockback: full 1, reduced 0.5, off 0
   spectate: boolean;                       // debug/autotest: no player actor
   dummies: number;                         // debug: target dummies at map.dummySpots
+  powerups: boolean;                       // random power-ups (§4.9), default true
 }
-export const DEFAULT_MATCH: MatchConfig;   // foundry, 4 bots, medium, 15 frags, 10 min, standard, seed 1, 0.5, false, 0
+export const DEFAULT_MATCH: MatchConfig;   // foundry, 4 bots, medium, 15 frags, 10 min, standard, seed 1, 0.5, false, 0, true
 // `MatchState` is declared in config/match.ts (next to MatchConfig); sim/match.ts imports it and owns the functions below.
 export const FRAG_LIMIT_OPTIONS = [0, 5, 10, 15, 20, 25, 30, 50] as const;
 export const TIME_LIMIT_OPTIONS = [0, 3, 5, 10, 15, 20] as const;
@@ -1298,6 +1324,7 @@ The left controller's ≡ button and the Meta button are reserved by the system 
 - **Design** (`docs/hud-redesign`): one system for desktop and VR. Every state differs by shape as well as by colour, nothing blinks permanently, panels redraw only on change.
 - **Wrist HUD** (VR) on the off-hand grip, inner side of the wrist, tilted toward the face (`HUD_TILT = 0.35`, must match `ControllerModels` dock): health, armour, match standing. It brightens and scales 1 → 1.4 when the user looks at it (head forward · panel normal between −0.7 and −0.9).
 - **Screen HUD** (desktop): camera children at 1 m, depth test off, placed by `ui/hud/layout.ts` from field of view, aspect and `hudScale`: vitals lower left, ammo and weapon rack lower right, match header top centre, messages below it, kill feed upper right. Panels never overlap (tested from 1:1 to 32:9 at 80–130 %); on ultrawide screens the HUD stays within a 2:1 area.
+- **Active power-up** (`ui/hud/power.ts`): name, seconds and a bar in the colour of the effect; desktop bottom centre (above the vitals on narrow screens), VR below the wrist panel, away from the hand. One draw call, only while an effect runs. Its headline has the same colour (`MessageMeta.tint`).
 - **On-gun display** (`ui/hud/gunPlate.ts`): in VR the only ammo display, with digits, state and a tab for critical health; on desktop only the magazine or stock gauge, because the digits are in the corner (weapons without a magazine have their gauge only here). It steps aside while the VR wheel is open.
 - **Messages + kill feed** in VR: world-placed at 2.0 m, facing the head, 14° above the line of sight and 22° to the right / 10° above; they lazily follow the head yaw (start following when the yaw difference exceeds 35°, rate 8 / s). Two message lanes show one message each; `ui/hud/messages.ts` holds priorities, a queue of three and the 3.5 s expiry. Messages hide while a modal or the scoreboard is open.
 - **Scoreboard** (hold): appears 1.5 m in front of the head, world-locked while held; desktop: between match header and lower panels. Frame height follows the number of players, also on the results screen.
@@ -1390,7 +1417,7 @@ Target selection: visible enemies scored by `1/distance + recently damaged me + 
 - **Weapon choice** (`combat.ts`): `score = preference · rangeScore(dist) · (hasAmmo ? 1 : 0) · (rocket && dist < minRange ? 0 : 1)`; `rangeScore` is 1 at `idealRange`, linear to 0.2 at `minRange·0.5` and `maxRange`, 0 beyond `maxRange·1.3`. Noise `± (1 − weaponChoiceSkill) · 0.3`. Switch only if > 25 % better and ≥ 1.5 s since the last switch.
 - **Strafing**: lateral direction perpendicular to the target, flips every `U(strafeMin, strafeMax)` s, magnitude `strafeSkill`; range keeping (approach if dist > 1.3·ideal, back off if < 0.7·ideal); random jumps with `jumpDodgeChance` per second while engaged.
 - **Steering** (`steering.ts`): follow path nodes, skip ahead when the hull trace to node i+2 is clear and the floor below it never rises by more than a step (checked at think rate; the trace is raised and slanted, so from afar it clears the edge of a ledge that is too high); arrive radius 0.6 m; **ledge safety**: before moving/strafing in a direction, probe ground 1.0 m ahead (trace down 3 m); unsafe directions are zeroed unless the current link is a `drop`/`pad`. Stuck: no progress 0.5 m in 1.0 s → jump; 2.0 s → repath from the nearest node; 4.0 s → new goal (height counts as progress only while grounded, so the stuck jump itself does not restart the clock). A bot standing more than 1.2 m above or below the height range of its walk link (fell off a balcony) is off the path and repaths at once. The same goes for a bot standing above a drop link's target, more than 0.6 m off the link's line, whose straight way to it is barred (carried past the opening in a parapet), and for a grounded bot on a walk link in the same position (knocked off the side of a ramp); until the new path is there it heads for the link's near end, unless that is more than a step above it. A drop link that ends on a jump pad is given up when the pad throws the bot: it flies without input and plans again where it lands. A path that ended without its item (carried over it in the air) is planned again as long as the item stays the goal; the final approach to an item also works from above (off a crate).
-- **Goals** (`goals.ts`): `score = def.botValue · need · awareness / (1 + pathCost / 15)`; need: health `(cap − hp)/cap`, mega `0.6 + (200 − hp)/200`, armor `(200 − armor)/200`, weapon 1 if not owned / 0.2 if owned with < 50 % ammo / else 0, ammo `1 − ammo/max` (0.1 if weapon not owned). With `tracksItemTimers` a pickup that respawns before the bot can arrive is treated as available.
+- **Goals** (`goals.ts`): `score = def.botValue · need · awareness / (1 + pathCost / 15)`; need: health `(cap − hp)/cap`, mega `0.6 + (200 − hp)/200`, armor `(200 − armor)/200`, weapon 1 if not owned / 0.2 if owned with < 50 % ammo / else 0, ammo `1 − ammo/max` (0.1 if weapon not owned), random power-up 1 (easy bots take one only when they walk over it). With `tracksItemTimers` a pickup that respawns before the bot can arrive is treated as available.
 
 As built (T3.9, T5.2): the aim is a damped spring (`aimDamping` ζ < 1 overshoots on flicks) with a turn-rate limit; part of the target's angular velocity is fed forward (`aimFeedForward`) and the perceived target velocity is smoothed (`velEstimateTime`), so direction changes fool the lead for a moment. Each hitscan shot gets an independent trigger flinch (`shotJitterDeg`, `railJitterDeg` for the rail) that caps hit rates for VR fairness (pulse at 15 m ≈ 11 / 25 / 40 / 50 %, rail at 25 m ≈ 5 / 9 / 20 / 27 % easy → nightmare against a VR-like strafing target; `tests/ai/aim.test.ts` pins the bands). An engaged bot that strafes in place for 2 s without progress relocates (`HOLD_RELOCATE_STUCK`) and stops backing away from a too-close target after 0.6 s without progress (`HOLD_BACKOFF_STUCK`). Bots aim at the chest (~1.1 m), not the eyes. Bot + world cost: ≤ 0.042 ms / tick for 7 Nightmare bots (desktop Node).
 
@@ -1467,6 +1494,7 @@ Industrial science fiction with a clear order of emphasis. Actors, effects and p
   - Impacts: `impactMaterialAt()` maps the collider surface and theme slot to metal, ceramic, deck, concrete or energy. Actors answer with a cool ripple while armour is left, otherwise with hot sparks and fragments in their own colour.
   - Explosions: hot core, expanding fire, directed sparks, fragments, smoke, residual glow. Ring and scorch lie on the traced surface, shrink to the supported area and are left out in mid-air. In the `quality` preset also the pooled `PointLight`.
   - Pickups (`PickupViews`, one `BatchedMesh`): floating, spinning hologram-tinted models with additive halos; health = white / teal cross, mega = large pulsing orb, armor = angular plates, ammo = small boxes in weapon colours, weapons = their pickup model. Taken pickups are invisible instances; the pedestal ring refills as the respawn timer runs. The batch's colour texture is created in the constructor (before the precompile).
+  - Random power-ups (`powerModels.ts`, `PowerAura.ts`): four silhouettes in the pickup batch (crossed double chevrons blue, shield gold, drop red, endless loop yellow-green) with a taller light shaft; the instance of the ammo spot swaps geometry and colour, nothing is created during a match. The pedestal ring runs down until it leaves. Opponents with an effect glow, stand in a floor ring and are circled by two sparks, all in its colour; the invulnerable also have a closed ring around them. It fades in the last 1.5 s. The player sees the own effect only on the HUD.
   - Jump pads (`JumpPadViews`): emissive disc with animated concentric rings (shader time wraps every 50 s). Idle streams never cost more than six full pads (`STREAM_PADS`); more pads thin each stream. Colours per arena: cyan, gold in VOID SPIRE, jade in GALE TEMPLE, acid yellow in RAIN DISTRICT, ultramarine in SUNKEN ARCHIVE, violet in LAST CARAVAN, olivine green in DEEP CALDERA.
   - Hit feedback: reticle hit marker of four open ticks (double and blue on armour, bracketed and orange on a kill); a hit bot brightens in its own colour for 80 ms; damage flash = weak red vignette pulse; damage direction crescents (`ui/HitIndicators.ts`, one draw call, §6.7).
 

@@ -430,6 +430,11 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] English, German and Polish for every text and the announcer. Language switch with flags on the title screen and in every menu. [Report](docs/languages/README.md).
 - [ ] On Quest 3: accents and flags through the lenses. A native speaker reads the Polish texts and listens to the announcer.
 
+## Random power-ups
+
+- [x] Double damage, invulnerability, life drain and endless ammo: one at a time on a random ammo spot, bots use them, hologram, aura, HUD timer, sound, haptics, three languages. [Report](docs/powerups/README.md).
+- [ ] On Quest 3: timer below the wrist panel, auras of opponents in both eyes, haptics, and whether 60–90 s between two of them feels right.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

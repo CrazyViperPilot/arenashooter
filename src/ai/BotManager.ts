@@ -29,6 +29,7 @@ import { Perception } from './perception';
 
 const BOT_RNG_SALT = 0x5b07;
 const BRAIN_SALT = 0x1d00;
+const WEDGED_STEP = 0.01; // m per tick: an airborne actor slower than this hangs in a gap
 
 /** Queued A* requests, at most `maxPaths` searches per process() call. One pending request per actor (latest wins). */
 export class PathQueue implements BotPathService {
@@ -66,7 +67,8 @@ export class PathQueue implements BotPathService {
     this.count++;
   }
 
-  /** Runs up to `maxPaths` searches. Requests of airborne actors wait (their start node is unknown). */
+  /** Runs up to `maxPaths` searches. Requests of airborne actors wait (their start node is unknown), except
+   *  wedged ones: in a gap between steep faces an actor hangs still without ever being grounded. */
   process(maxPaths: number): number {
     let done = 0;
     let scanned = 0;
@@ -77,7 +79,7 @@ export class PathQueue implements BotPathService {
       this.head = (this.head + 1) % MAX_ACTORS;
       this.count--;
       const a = this.world.actors[actor];
-      if (a !== undefined && a.alive && !a.grounded) {
+      if (a !== undefined && a.alive && !a.grounded && a.pos.distanceToSquared(a.prevPos) > WEDGED_STEP * WEDGED_STEP) {
         // re-queue at the back
         this.queue[(this.head + this.count) % MAX_ACTORS] = actor;
         this.count++;

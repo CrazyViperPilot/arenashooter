@@ -12,14 +12,19 @@ import { CollisionWorld } from '../../src/sim/collision/CollisionWorld';
 import type { GameEvent } from '../../src/sim/events';
 import { World } from '../../src/sim/World';
 
-/** Flights without a hit in 90 s of seven bots, and how many of them left the line of the pad. */
-function flights(map: MapDef): { clean: number; bent: number } {
-  const col = new CollisionWorld(buildColliders(map)), world = new World(map, col, validateMatchConfig({ mapId: map.id, botCount: 7, difficulty: 'medium', spectate: true, seed: 3, fragLimit: 0, dummies: 0 }));
-  const bots = new BotManager(world, generateNavGraph(map, col), 'medium', 3), events: GameEvent[] = [];
+const SEEDS = [3, 4, 5];
+
+/**
+ * Flights without a hit in 90 s of seven bots, and how many of them the bot steered off the line of the pad. Grazing a
+ * wall without any input also changes the velocity (pads 18 and 19, about one flight in 200) and counts as neither.
+ */
+function flights(map: MapDef, seed: number): { clean: number; bent: number } {
+  const col = new CollisionWorld(buildColliders(map)), world = new World(map, col, validateMatchConfig({ mapId: map.id, botCount: 7, difficulty: 'medium', spectate: true, seed, fragLimit: 0, dummies: 0 }));
+  const bots = new BotManager(world, generateNavGraph(map, col), 'medium', seed), events: GameEvent[] = [];
   bots.addBots(7);
   world.start();
   world.match.phase = 'playing';
-  const flight = world.actors.map(() => ({ x: 0, z: 0, on: false, bent: false }));
+  const flight = world.actors.map(() => ({ x: 0, z: 0, on: false, bent: false, grazed: false }));
   const out = { clean: 0, bent: 0 };
   for (let i = 0; i < 90 / SIM_DT; i++) {
     bots.update();
@@ -29,25 +34,26 @@ function flights(map: MapDef): { clean: number; bent: number } {
     bots.onEvents(events);
     for (const e of events) {
       if (e.type === 'damage') flight[e.victim]!.on = false; // knocked off its line
-      if (e.type === 'jumpPad') Object.assign(flight[e.actor]!, { x: world.pads[e.index]!.launch.x, z: world.pads[e.index]!.launch.z, on: true, bent: false });
+      if (e.type === 'jumpPad') Object.assign(flight[e.actor]!, { x: world.pads[e.index]!.launch.x, z: world.pads[e.index]!.launch.z, on: true, bent: false, grazed: false });
     }
     world.actors.forEach((a, n) => {
       const f = flight[n]!;
       if (!f.on) return;
       if (!a.alive) f.on = false;
-      else if (a.grounded) { f.on = false; if (f.bent) out.bent++; else out.clean++; }
-      else if (world.time > a.lastGroundedTime + 0.05 && Math.hypot(a.vel.x - f.x, a.vel.z - f.z) > 0.2) f.bent = true;
+      else if (a.grounded) { f.on = false; if (f.bent) out.bent++; else if (!f.grazed) out.clean++; }
+      else if (world.time > a.lastGroundedTime + 0.05 && Math.hypot(a.vel.x - f.x, a.vel.z - f.z) > 0.2) { if (a.cmd.moveForward > 0) f.bent = true; else f.grazed = true; }
     });
   }
   return out;
 }
 
 it('bots keep the line of a pad until they land where the map asks for it', () => {
-  const map = MAPS.caldera, held = flights(map), free = flights({ ...map, nav: { ...map.nav, holdFlight: false } });
+  const map = MAPS.caldera, sum = (m: MapDef): { clean: number; bent: number } => SEEDS.map((s) => flights(m, s)).reduce((a, b) => ({ clean: a.clean + b.clean, bent: a.bent + b.bent }));
+  const held = sum(map), free = sum({ ...map, nav: { ...map.nav, holdFlight: false } });
   expect(map.nav?.holdFlight).toBe(true);
-  expect(held.clean).toBeGreaterThan(15);
+  expect(held.clean).toBeGreaterThanOrEqual(16 * SEEDS.length);
   expect(held.bent).toBe(0);
-  expect(free.bent).toBeGreaterThan(3);
+  expect(free.bent).toBeGreaterThanOrEqual(4 * SEEDS.length);
 });
 
 it('no older arena asks for it: their bots move as before', () => {

@@ -96,6 +96,8 @@ const RETREAT_FILTER: ItemFilter = { healthOnly: true };
 const DIVERT_FILTER: ItemFilter = { maxCost: DIVERT_RANGE };
 const WEAPON_FILTER: ItemFilter = { weaponsOnly: true, maxCost: ENGAGE_WEAPON_RANGE };
 const HOLD_RELOCATE_STUCK = 2; // s of strafing without 0.5 m of progress after which an engaged bot relocates (§8.5 waits 4 s)
+const RELOCATE_TIME = 1.5; // s an engaged bot keeps walking away from the spot where it was stuck, also over later thinks
+const OPEN_SIDE_PROBES = 8;
 const HOLD_BACKOFF_STUCK = 0.6; // s without progress after which an engaged bot stops backing away from a target that is too close
 const TARGET_SWITCH_HOLD = 0.5; // §8.4 hysteresis
 const ENGAGE_GRACE = 0.9; // s: an engaging bot that just lost sight of its target keeps the engage state (T5.4: engage<->chase flicker at long range)
@@ -207,6 +209,7 @@ export class BotBrain {
   private readonly safePos = new Vector3(); // last grounded position (air-control target after an unplanned fall)
   private airSaving = false;
   private recentreUntil = -Infinity;
+  private relocateUntil = -Infinity;
   private stateSince = 0;
   private lastTick = -1;
 
@@ -263,6 +266,7 @@ export class BotBrain {
     this.safePos.copy(a.pos);
     this.airSaving = false;
     this.recentreUntil = -Infinity;
+    this.relocateUntil = -Infinity;
     this.lastPadLock = a.padLockUntil;
     this.aim.reset(a.viewYaw, 0, this.rng);
     this.state = a.alive ? 'roam' : 'dead';
@@ -329,7 +333,8 @@ export class BotBrain {
     let next: BotState;
     if ((visible || fleeing) && a.health < p.retreatHealth && this.retreatItem.pickup >= 0) next = 'retreat';
     else if (reacted) next = 'engage';
-    else if (visible) next = this.state === 'dead' ? 'roam' : this.state; // noticing: keep going for a moment
+    else if (visible && this.state !== 'dead' && !this.nowhereToGo(now)) next = this.state; // noticing: keep going for a moment
+    else if (visible) next = 'roam';
     else if (this.state === 'engage' && this.lostTarget >= 0 && now - this.lostAt < ENGAGE_GRACE && ctx.world.actors[this.lostTarget]!.alive) next = 'engage';
     else if (this.wantsChase(ctx, now)) next = 'chase';
     else if (this.item.pickup >= 0 && this.item.score >= SEEK_ITEM_THRESHOLD) next = 'seekItem';
@@ -456,6 +461,12 @@ export class BotBrain {
     return false;
   }
 
+  /** The state has no way left and would stand still: a retreat whose item is gone, a chase that is over. */
+  private nowhereToGo(now: number): boolean {
+    if (this.state === 'retreat') return this.retreatItem.pickup < 0;
+    return this.state === 'chase' && this.chaseArrived(now);
+  }
+
   /** The current chase is over (arrived or unreachable): do not chase the same source again. */
   private consumeChase(): void {
     if (this.chaseSource === 'lost') this.lostTarget = -1;
@@ -513,6 +524,10 @@ export class BotBrain {
             this.setGoal(ctx, 'push', n, -1, now, ARRIVE_RADIUS);
           }
           this.moveMode = this.follower.active ? 'path' : 'hold';
+          return;
+        }
+        if (now < this.relocateUntil && this.goalKind === 'roam' && !this.follower.finished) {
+          this.moveMode = 'path'; // still on the way out of the spot where it was stuck
           return;
         }
         this.goalKind = 'none';
@@ -810,7 +825,8 @@ export class BotBrain {
 
     // Stuck escalation (§8.5).
     if (!frozen && !hold) {
-      let action = this.stuck.update(a.pos, now, wantMag > 0.2, a.grounded);
+      // Holding always means strafing: a bot that finds no way to do so is stuck as well.
+      let action = this.stuck.update(a.pos, now, wantMag > 0.2 || this.moveMode === 'hold', a.grounded);
       if (action === STUCK_NONE && this.moveMode === 'hold' && this.stuck.stuckFor(now) >= HOLD_RELOCATE_STUCK) {
         // Strafing in place (a ledge keeps flipping the strafe, a crate pins one side): walk somewhere else, shooting.
         action = STUCK_NEW_GOAL;
@@ -830,6 +846,9 @@ export class BotBrain {
           this.state = 'roam';
           this.setGoal(ctx, 'roam', this.randomRoamNode(ctx), -1, now, ARRIVE_RADIUS);
           this.moveMode = 'path';
+          this.relocateUntil = now + RELOCATE_TIME;
+          // On top of something the nav graph does not cover, the only way out leads over an edge: jump off right away.
+          if (this.currentNode < 0 && a.grounded && this.landingSafe(ctx)) jump = true;
         }
       }
       if (this.stuck.worst > this.metrics.stuckWorst) this.metrics.stuckWorst = this.stuck.worst;
@@ -923,9 +942,10 @@ export class BotBrain {
           vz = fz / fl;
           l = Math.min(1, fl);
         } else {
-          // Cornered by edges: step back toward the nearest nav node (nodes sit inside the walkable area).
+          // Cornered by edges: step back toward the nearest nav node (nodes sit inside the walkable area), or if that way
+          // leads over an edge too, to the open side.
           l = 0;
-          if (this.dirToNode(ctx)) {
+          if ((this.dirToNode(ctx) && walkSafe(ctx.world.col, a.pos, _toNode.x, _toNode.z)) || this.dirToOpenSide(ctx)) {
             vx = _toNode.x;
             vz = _toNode.z;
             l = 0.6;
@@ -946,6 +966,30 @@ export class BotBrain {
     if (nl <= 0.4 || Math.abs(n.pos.y - a.pos.y) >= 1.2) return false;
     _toNode.set(nx / nl, 0, nz / nl);
     return true;
+  }
+
+  /** The middle of the directions without an edge into _toNode; false when there is none. */
+  private dirToOpenSide(ctx: BotContext): boolean {
+    const col = ctx.world.col, pos = this.actor.pos;
+    let sx = 0, sz = 0, safe = 0;
+    for (let i = 0; i < OPEN_SIDE_PROBES; i++) {
+      const ang = (i * 2 * Math.PI) / OPEN_SIDE_PROBES, x = Math.cos(ang), z = Math.sin(ang);
+      if (!walkSafe(col, pos, x, z)) continue;
+      safe |= 1 << i;
+      sx += x;
+      sz += z;
+    }
+    // The safe direction closest to that middle (the middle itself may point over an edge between two safe sides).
+    let best = -Infinity;
+    for (let i = 0; i < OPEN_SIDE_PROBES; i++) {
+      if ((safe & (1 << i)) === 0) continue;
+      const ang = (i * 2 * Math.PI) / OPEN_SIDE_PROBES, x = Math.cos(ang), z = Math.sin(ang), d = x * sx + z * sz;
+      if (d > best + 1e-9) {
+        best = d;
+        _toNode.set(x, 0, z);
+      }
+    }
+    return safe !== 0;
   }
 
   private newPaceTarget(ctx: BotContext, now: number): void {

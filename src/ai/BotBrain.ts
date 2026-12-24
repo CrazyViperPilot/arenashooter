@@ -203,6 +203,7 @@ export class BotBrain {
   private dodgeJump = false;
   private lastPadLock = -1;
   private readonly lastPos = new Vector3();
+  private inFlight = false; // between a pad and its landing, on maps with nav.holdFlight
   private readonly safePos = new Vector3(); // last grounded position (air-control target after an unplanned fall)
   private airSaving = false;
   private recentreUntil = -Infinity;
@@ -672,10 +673,12 @@ export class BotBrain {
     if (a.grounded) {
       this.safePos.copy(a.pos);
       this.airSaving = false;
+      this.inFlight = false;
     }
     if (a.padLockUntil > this.lastPadLock) {
       this.lastPadLock = a.padLockUntil;
       this.metrics.padLaunches++;
+      this.inFlight = world.map.nav?.holdFlight === true;
     }
 
     // Path results.
@@ -749,6 +752,7 @@ export class BotBrain {
       }
     }
 
+    if (this.inFlight) mag = 0; // a dodge or the way back to the pad would end in the gap below
     const wantMag = mag; // before ledge safety: a bot held back by an edge still counts as trying to move (stuck)
     // Ledge safety (§8.5): never walk off an edge except along drop / jump / pad links.
     if (mag > 0.05 && a.grounded && !safetyOff && !walkSafe(world.col, a.pos, mx, mz)) {
@@ -778,7 +782,7 @@ export class BotBrain {
 
     // Air control after an unplanned fall (knockback, a dodge or a slip off an edge): when the landing point ahead
     // has no floor at all, steer back toward the last floor stood on.
-    if (!a.grounded && !safetyOff && !committed && this.overVoid(ctx)) {
+    if (!a.grounded && !safetyOff && !committed && !this.inFlight && this.overVoid(ctx)) {
       const bx = this.safePos.x - a.pos.x, bz = this.safePos.z - a.pos.z;
       const bl = Math.hypot(bx, bz);
       if (bl > 0.05) {

@@ -242,7 +242,7 @@ const pipes: Prim[] = both(PIPES.map((p): Prim => {
 /** Edges where no jump is meant: a handrail. Points on the floor, in the middle of the rail. */
 const T = 0.06;
 /** Gap in the rail of the ring, x on the south side: wider than the landing field, or who dodges in the air hits the rail from outside. */
-export const GATE = [2.15, 8.6] as const;
+export const GATE = [2.15, 9.6] as const;
 export const RAILS: readonly (readonly [Vec3T, Vec3T])[] = [
   // Ramps. The wall closes the other side of R1 to R4. The pocket beside the foot of R1 ends at the lava.
   [[RAMPS.r1.x[1] - T, Y1, -3.95], [-16.3, Y1, -4.72]],
@@ -274,11 +274,10 @@ function platformRails(): (readonly [Vec3T, Vec3T])[] {
     const a = (k * Math.PI) / 4, c = Math.cos(a), s = Math.sin(a);
     return [[w * c - from * t * s, Y3, w * s + from * t * c], [w * c - to * t * s, Y3, w * s + to * t * c]];
   };
-  const m = BRIDGE_AT / t, g = BRIDGE.half / t;
   return [
     [at(e, -n), at(e, n)], [at(e, n), at(w, n)], [at(e, -n), at(w, -n)], // around the notch
     [at(w, n), at(w, t)], // the other side opens to the southern horn
-    flat(0), flat(-1, -1, m - g), flat(-1, m + g, 1), // east flat, both sides of the bridge
+    flat(0, -0.4), // east flat, open like the corner beside the bridge: there the pad to the laboratory throws over the edge, neck of the shore below
     // North flat beside the horn: open above the lobe of the shore, two levels down.
     flat(-2, 1.9 / t, 1),
   ];
@@ -295,7 +294,7 @@ const prims: Prim[] = Object.values(PARTS).flat();
 // --- spawns ---------------------------------------------------------------------------------------------------------------
 const yawToCentre = (x: number, z: number): number => Math.round((Math.atan2(x, z) * 180) / Math.PI);
 const spawns: SpawnDef[] = ([
-  [-15.6, Y1, 0.9], [-16.2, Y2, -15.4], [-1, Y2, -19.6], [17, Y3, -16], [19.6, Y4, 0.2], [17.4, Y5, 16.8], [9.7, Y5, 19.6],
+  [-15.6, Y1, 0.9], [-16.2, Y2, -15.4], [-1, Y2, -19.6], [19.4, Y3, -19.2], [19.6, Y4, 0.2], [19.6, Y5, 16.3], [9.7, Y5, 19.6],
 ] as Vec3T[]).flatMap(pair).map((pos): SpawnDef => ({ pos, yawDeg: yawToCentre(pos[0], pos[2]) }));
 
 // --- pickups --------------------------------------------------------------------------------------------------------------
@@ -318,7 +317,7 @@ for (const t of [0.25, 0.75]) add('armorShard', ...pair([BRIDGE.a[0] + (BRIDGE.b
 add('ammoPulse', ...pair([-11.2, Y1, 3.4]), ...pair([20, Y4, -3]));
 add('ammoShells', ...pair([-10.4, Y1, -7]));
 add('ammoCells', ...pair([-13.4, Y2, -19.6]), ...pair([16.6, Y5, 14.4]));
-add('ammoRockets', ...pair([-3.4, Y3, -2.2]));
+add('ammoRockets', ...pair([-2.4, Y3, -3.4]));
 add('ammoSlugs', [18.4, Y3, -15.8]);
 add('ammoRockets', [-18.4, Y3, 15.8]);
 
@@ -326,9 +325,15 @@ add('ammoRockets', [-18.4, Y3, 15.8]);
 const twice = (d: JumpPadDef): JumpPadDef[] => [d, { ...d, pos: pair(d.pos)[1]!, target: pair(d.target)[1]! }];
 const jumpPads: JumpPadDef[] = [
   ...twice({ pos: [3.4, Y1, -7.8], radius: 0.75, target: [-2, Y2, -15], apex: 2 }), // dam -> pump works
-  ...twice({ pos: [11.2, Y1, 0], radius: 0.75, target: [4.1, Y3, 0], apex: 2.1 }), // island -> needle
+  ...twice({ pos: [11.2, Y1, 0], radius: 0.75, target: [4.1, Y3, 0.5], apex: 2.1 }), // island -> needle
   ...twice({ pos: [-3.05, Y3, -7], radius: 0.75, target: [-3.9, Y5, -19.45], apex: 2.6 }), // horn -> crater ring
   ...twice({ pos: [15.6, Y4, -2.4], radius: 0.75, target: [3, Y6, -0.2], apex: 1.6 }), // laboratory -> crown
+  ...twice({ pos: [9, Y1, -4.9], radius: 0.75, target: [18, Y3, -17.4], apex: 4 }), // dam -> corner of level 3
+  ...twice({ pos: [-8, Y1, 0.2], radius: 0.75, target: [-15.8, Y4, -6.2], apex: 2.4 }), // island -> laboratory
+  ...twice({ pos: [-6, Y1, -7.7], radius: 0.75, target: [-6.8, Y5, -19.45], apex: 3 }), // shore -> crater ring
+  ...twice({ pos: [-7.2, Y2, -15.4], radius: 0.75, target: [-15.3, Y4, -13.3], apex: 2.4 }), // pump works -> shelf of level 4
+  ...twice({ pos: [-4.8, Y3, 1.95], radius: 0.75, target: [-15.7, Y4, -0.9], apex: 4 }), // needle -> laboratory
+  ...twice({ pos: [14.4, Y4, 9], radius: 0.75, target: [17.45, Y5, 16.85], apex: 2.4 }), // shelf of level 4 -> corner of the crater ring
 ];
 
 /** Way points where the grid of nodes misses a diagonal: arms of the shore and the bridges. Both directions. */
@@ -353,7 +358,7 @@ const lights: BakeLight[] = [
   { pos: [4.9, 5, 4.9], color: LAVA_LIGHT, intensity: 0.9, range: 8 }, { pos: [4.9, 12, 4.9], color: LAVA_LIGHT, intensity: 0.8, range: 8 },
   ...([[-9.6, 6.2, -19.2], [-2.6, 6.6, -19.6], [17.6, 9.8, -17.6], [19.2, 13.3, 0.2], [17.6, 13.6, 10.2], [16.8, 16.6, 18.6], [6, 16.4, 20]] as Vec3T[]).flatMap(pair).map((pos): BakeLight => ({ pos, color: LAMP, intensity: 0.75, range: 7.5 })),
   { pos: [0, 21, 0], color: LAMP, intensity: 0.8, range: 9 },
-  ...([[3.4, 0.5, -7.8], [11.2, 0.5, 0], [-3.05, 7.7, -7], [15.6, 11.3, -2.4]] as Vec3T[]).flatMap(pair).map((pos): BakeLight => ({ pos, color: OLIVINE, intensity: 0.8, range: 3 })),
+  ...(jumpPads.map((d): Vec3T => [d.pos[0], d.pos[1] + 0.5, d.pos[2]])).map((pos): BakeLight => ({ pos, color: OLIVINE, intensity: 0.8, range: 3 })),
 ];
 
 export const caldera: MapDef = {
@@ -371,12 +376,14 @@ export const caldera: MapDef = {
   lights,
   nav: {
     spacing: 2.6,
+    holdFlight: true,
     links: [...bridgesAndArms, ...falls, ...pair([0, Y3, -5.4]).map((from, i) => ({ from, to: pair([-3.05, Y3, -7])[i]!, kind: 'walk' as const }))],
     // Tops of rock, pumps and roofs that only a blast reaches.
     exclude: [
       ...COLUMNS.flatMap(([x, z, , h]) => pair([x, h, z])), ...PUMPS.flatMap(([x, z, , h]) => pair([x, Y2 + h, z])),
-      // Corners at the wall behind other nodes: two in the pump house, one each on level 3 and 5.
-      ...([[-10.4, Y2, -20.6], [-7.8, Y2, -20.6], [14.7, Y3, -20.6], [-17.1, Y5, -20.6]] as Vec3T[]).flatMap(pair),
+      // Corners at the wall behind other nodes: two in the pump house, one each on level 3 and 5. Then what stands close to pads and their landings.
+      ...([[-10.4, Y2, -20.6], [-7.8, Y2, -20.6], [14.7, Y3, -20.6], [-17.1, Y5, -20.6],
+        [17.4, Y3, -15.6], [-15.6, Y2, -16.7], [19.85, Y3, -15.4], [0.6, Y1, -7.6], [20.2, Y4, -0.8], [-6.45, Y2, -16.35], [10.3, Y1, -1.3], [-15.2, Y2, -15.15]] as Vec3T[]).flatMap(pair),
     ].map(([x, y, z]) => ({ min: [x - 0.9, y - 0.2, z - 0.9] as Vec3T, max: [x + 0.9, y + 0.4, z + 0.9] as Vec3T })).concat(
       [{ min: [-22, RIM_Y - 0.1, -22], max: [22, RIM_Y + 0.2, 22] }],
     ),

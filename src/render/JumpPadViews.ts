@@ -10,7 +10,7 @@ import { T_DOT, T_STREAK, T_WAVE } from './effects/FxAtlas';
 import type { GlowSprites } from './effects/GlowSprites';
 import { fxRand, type Particles } from './effects/Particles';
 
-const MAX_PADS = 16;
+const MAX_PADS = 24;
 const STREAM_RATE = 7; // particles / s / pad
 const STREAM_PADS = 6; // idle streams never cost more than six full pads: an arena with more pads thins each of them
 const LIFT = 0.04;

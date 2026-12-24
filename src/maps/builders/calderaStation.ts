@@ -162,7 +162,7 @@ function pumps(skin: Skin, f: Frame): void {
   }
   PUMPS.forEach(([x, z, r, h], i) => {
     const k = r + 0.04;
-    f.lathe('y', [x, Y2, z], side, [[0, k + 0.03, 'stationIron'], [0.22, k + 0.03, 'stationIron'], [0.26, k, 'heatShield'], [h * 0.42, k, 'stationIron'], [h * 0.42 + 0.02, k + 0.04, 'stationIron'], [h * 0.42 + 0.16, k + 0.04, 'stationIron'], [h * 0.42 + 0.18, k, 'shieldPale'], [h - 0.12, k, 'shieldPale'], [h, k * 0.86, 'station'], [h, k * 0.3, 'stationIron'], [h + 0.16, k * 0.3, 'stationIron'], [h + 0.16, 0]]);
+    f.lathe('y', [x, Y2, z], side, [[0, k + 0.03, 'stationIron'], [0.22, k + 0.03, 'stationIron'], [0.26, k, 'heatShield'], [h * 0.42, k, 'stationIron'], [h * 0.42 + 0.02, k + 0.04, 'stationIron'], [h * 0.42 + 0.16, k + 0.04, 'stationIron'], [h * 0.42 + 0.18, k, 'shieldPale'], [h - 0.12, k, 'shieldPale'], [h, k * 0.86, 'station'], [h, k * 0.3, 'stationIron'], [h + 0.08, k * 0.3, 'stationIron'], [h + 0.08, 0]]);
     // Gauge: a lit sight glass.
     for (let q = 0; q < 3; q++) { const g = turned(f, x, Y2, z, q * 120 + 30 * i); g.box('stationDeep', 0, h * 0.68, k + 0.015, 0.2, h * 0.36, 0.05, false); g.box('olivineDim', 0, h * 0.64, k + 0.045, 0.08, h * 0.24, 0); }
     // Suction pipe: over the edge of the rock and down into the lava.

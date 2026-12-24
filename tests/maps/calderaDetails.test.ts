@@ -61,7 +61,7 @@ it('does not reach into the walking space of any navigation node', () => {
   }
 });
 
-it('keeps the 2.12 m head room of all eight flights clear of decoration, centred and off centre', () => {
+it('keeps the 2.12 m head room of all twenty flights clear of decoration, centred and off centre', () => {
   const height = Math.max(HULL_HEIGHT, PLAYER_EYE_MAX + 0.12);
   const size = new Vector3(HULL_HALF_WIDTH * 2, height, HULL_HALF_WIDTH * 2), lift = new Vector3(0, height / 2, 0);
   const world = new World(caldera, col, validateMatchConfig({ ...DEFAULT_MATCH, mapId: 'caldera', botCount: 0, dummies: 0 }));

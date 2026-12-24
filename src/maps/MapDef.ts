@@ -43,6 +43,7 @@ export interface NavHints {
   spacing?: number; // default 2.0
   links?: { from: Vec3T; to: Vec3T; kind: 'walk' | 'jump' | 'drop' }[];
   exclude?: { min: Vec3T; max: Vec3T }[];
+  holdFlight?: boolean; // bots keep the line of a jump pad until they land, also in a fight: for pads that throw across a deadly gap
 }
 export interface MapDef {
   id: MapId;

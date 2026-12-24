@@ -151,7 +151,7 @@ describe('DEEP CALDERA navigation', () => {
     const count = (k: 'spawn' | 'pickup' | 'pad'): number => new Set(nav.nodes.map((v) => v[k]).filter((v) => v >= 0)).size;
     expect(count('spawn')).toBe(caldera.spawns.length);
     expect(count('pickup')).toBe(caldera.pickups.length);
-    expect(count('pad')).toBe(8);
+    expect(count('pad')).toBe(20);
   });
 
   const routes = (start: number, use: (l: NavLink) => boolean): Map<number, number> => {
@@ -227,9 +227,9 @@ describe('DEEP CALDERA in motion', () => {
   };
   const world = start(), actor = world.actors[0]!;
 
-  it('has eight pads, two of each kind, at 10 m/s or less onto flat 3 x 3 m fields that are in sight before the jump', () => {
+  it('has twenty pads, two of each kind, at 10 m/s or less onto flat 3 x 3 m fields that are in sight before the jump', () => {
     const kinds = caldera.jumpPads.map((p) => `${levelOf(p.pos[1]) + 1}>${levelOf(p.target[1]) + 1}`).sort();
-    expect(kinds).toEqual(['1>2', '1>2', '1>3', '1>3', '3>5', '3>5', '4>6', '4>6']);
+    expect(kinds).toEqual(['1>2', '1>2', '1>3', '1>3', '1>3', '1>3', '1>4', '1>4', '1>5', '1>5', '2>4', '2>4', '3>4', '3>4', '3>5', '3>5', '4>5', '4>5', '4>6', '4>6']);
     for (const [i, p] of caldera.jumpPads.entries()) {
       const v = computeLaunch(new Vector3(...p.pos), new Vector3(...p.target), p.apex, GRAVITY, new Vector3());
       expect(Math.hypot(v.x, v.z), 'pad ' + i).toBeLessThanOrEqual(10);

@@ -1,5 +1,6 @@
-// End of a survival run (docs/survival): the reached wave as a stage across the top with "NEW RECORD!" beside it, below it six
-// large numbers, those that beat an old best filled. New run / Lobby, language switch between them as on the results screen.
+// End of a survival run (docs/survival): the reached wave as a stage across the top, filled and with "NEW RECORD!" beside it when
+// no run got further, below it six large numbers. One that beat an old best is filled and says so itself.
+// New run / Lobby, language switch between them as on the results screen.
 import type { RunRecord, SurvivalEntry } from '../config/survivalRecords';
 import { t } from '../i18n/i18n';
 import { drawIcon, type IconId } from './hud/icons';
@@ -80,7 +81,7 @@ export class SurvivalResults extends MenuScreen {
   }
 
   private drawStage(ctx: CanvasRenderingContext2D): void {
-    const C = HUD_COLORS, s = this.s, W = MENU.w, H = STAGE_H, record = s.news.length > 0;
+    const C = HUD_COLORS, s = this.s, W = MENU.w, H = STAGE_H, record = s.news.includes('wave');
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -136,8 +137,8 @@ export class SurvivalResults extends MenuScreen {
       ctx.fillRect(x, y, CELL.w, CELL.h);
       drawIcon(ctx, icon, x + 26, y + 32, 56, won ? C.inkDark : C.self);
       drawText(ctx, value, x + 112, y + 84, 54, won ? C.inkDark : C.ink, { lean: LEAN, weight: 0.19 });
-      label(ctx, name, x + 104, y + 124, 19, best === '' || won ? CELL.w - 130 : 164, won ? C.inkDark : C.inkDim, { weight: 0.16 });
-      if (won) drawIcon(ctx, 'lead', x + CELL.w - 52, y + 18, 32, C.inkDark);
+      label(ctx, name, x + 104, y + 124, 19, best === '' && !won ? CELL.w - 130 : 164, won ? C.inkDark : C.inkDim, { weight: 0.16 });
+      if (won) label(ctx, t('NEW RECORD!'), x + CELL.w - 16, y + 124, 17, 152, C.inkDark, { align: 'right', weight: 0.18 });
       else if (best !== '') label(ctx, `${t('BEST')} ${best}`, x + CELL.w - 16, y + 124, 17, 152, C.inkDim, { align: 'right', weight: 0.155 });
     });
   }

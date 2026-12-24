@@ -439,7 +439,12 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 
 - [x] Four variants in the match rules (one hit, rockets, moon jump, power rush), bots and navigation adapted, best values per arena, difficulty and variant with a menu page and "new record" at the end of a match, three languages. [Report](docs/variants-records/README.md).
 - [ ] On Quest 3: long flights in the moon jump variant (comfort), laser on the option cells of seven rows (64 px high), endless sign on the weapon.
-- [ ] Ideas: survival mode with waves, team deathmatch.
+- [ ] Ideas: team deathmatch.
+
+## Survival
+
+- [x] Player alone against waves of bots in all arenas: lives, special waves with a boss, limited number of shooters, own HUD, announcements, results and records, three languages. Paced with simulated runs, deathmatch bit-identical. [Report](docs/survival/README.md).
+- [ ] On Quest 3: 90 Hz with ten bots and at the start of a wave, wrist panel in motion, arrow and marker to the last enemy, announcer by ear, and whether the pace fits a human, above all on Easy.
 
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.

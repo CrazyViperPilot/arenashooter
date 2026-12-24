@@ -16,7 +16,8 @@ Conventions used below: units are **metres, seconds, radians** (degrees only whe
 ## 1. Overview, goals, non-goals
 
 ### 1.1 Product
-- Deathmatch vs. 1–10 bots on 6 original arenas (plus a greybox test map), difficulty Easy / Medium / Hard / Nightmare, frag limit and/or time limit, rematch.
+- Deathmatch vs. 1–10 bots on 8 original arenas (plus a greybox test map), difficulty Easy / Medium / Hard / Nightmare, frag limit and/or time limit, rematch.
+- Survival: the player alone against waves of bots, with lives instead of limits (§4.9b).
 - 5 weapons (Pulse Rifle, Shotgun, Plasma Gun, Rocket Launcher, Railgun), pickups (health, mega health, 3 armor tiers, weapons, ammo) with respawn timers, jump pads, multi-level arenas.
 - Bots with nav-graph pathfinding, item seeking, strafing, skill-scaled aim.
 - VR comfort: snap/smooth turn (snap blink), comfort vignette, seated mode with height calibration, left-handed mode, selectable locomotion speed, reduced knockback by default, colour-blind bot palette.
@@ -166,10 +167,12 @@ src/
     pickups.ts               PickupDef + PICKUPS table (§4.9).
     powerups.ts              Random power-ups: times, strengths, colours (§4.9).
     variants.ts              Match variants: the one table of what each of them changes (§4.9a).
+    survival.ts              Survival: lives, pauses, pace per difficulty, special waves, bot traits, skill ladder (§4.9b).
     difficulty.ts            DifficultyProfile + DIFFICULTY table (§8.6).
     match.ts                 MatchConfig defaults, option lists, validateMatchConfig().
     settings.ts              Settings type, defaults, load/save/validate (localStorage adapter).
     records.ts               Best values per arena, difficulty and variant (§4.15a).
+    survivalRecords.ts       Best survival runs, a store of their own (§4.15a).
     botNames.ts              Original bot names + identity colours.
     announcer.ts             Announcer line ids → text (used by Announcer and scripts/gen-announcer.mjs).
     announcerLocales.ts      German and Polish announcer texts with their level trims.
@@ -195,6 +198,8 @@ src/
     jumpPads.ts              Pad triggers + launch velocity computation.
     spawns.ts                Spawn point selection, respawnActor().
     status.ts                Decay, pulse ammo regen, spawn protection expiry, kill volume, respawn timers.
+    survival.ts              Waves, reinforcements, lives, end of a run; `hostile` (§4.9b).
+    waveSpawns.ts            Spawn choice in survival: out of the player's sight, never beside them.
     match.ts                 Match phases, scoring, kill bookkeeping, multi-kills/sprees/lead/frags-left events.
   ai/
     navgraph/NavGraph.ts     Nodes, links, nearest-node grid, findPath (wraps AStar).
@@ -203,6 +208,7 @@ src/
     BotManager.ts            Owns brains and the PathQueue; per-tick scheduling of think slices, LOS budget, path budget.
     BotBrain.ts              State machine (roam / seekItem / engage / chase / retreat / dead) → ActorCommand.
     perception.ts            Time-sliced LOS checks, visibility cache, memory, hearing.
+    pressure.ts              Survival: who may shoot at the player at the same time (§8.3).
     aim.ts                   Aim model (reaction delay, error process, turn-rate limit, leading).
     combat.ts                Weapon choice by range, strafing / dodging, fire decision.
     goals.ts                 Item desirability scoring.
@@ -301,7 +307,7 @@ src/
                              icons, focus (keyboard navigation), arenaInfo, previews (public/previews), tips.
     MainMenu.ts              Home: start, arena, rules, records, settings, leave; owns the match setup.
     ArenaSelect.ts           Arena cards with pictures from the game.
-    RecordsScreen.ts         Best values of all arenas for one difficulty and variant.
+    RecordsScreen.ts         Best values of all arenas for one mode, difficulty and variant.
     MatchRules.ts            Variant, bots, difficulty, limits, speed, knockback: every value directly selectable.
     MatchSetup.ts            Options, steps and wording of the match setup (pure).
     SettingsMenu.ts          Graphics / audio / controls / VR comfort / gameplay / accessibility.
@@ -309,13 +315,15 @@ src/
     PauseMenu.ts             Resume / settings / restart / back to the lobby, state of the match.
     Hud.ts                   Player HUD: three screen panels (desktop) or one wrist panel (VR) over shared state.
     hud/                     Design system "shear & notch": tokens, type (stroke font), shapes, icons, layout;
-                             state logic: model, messages; panels: vitals, weapon, header, wrist, gunPlate.
+                             state logic: model, messages, survival; panels: vitals, weapon, header, wrist, gunPlate.
     WeaponWheel.ts           Radial weapon wheel at the dominant hand.
     KillFeed.ts              Kill feed panel.
     Announcements.ts         Headline and ticker lane with priorities (countdown, lead, streaks, subtitles).
     Scoreboard.ts            Hold-to-show scoreboard.
     ResultsScreen.ts         Match end: outcome, how it was decided, table, own summary with new records, Rematch / Lobby.
+    SurvivalResults.ts       End of a survival run: wave, frags, time, hit rate, new records.
     HitIndicators.ts         Damage direction crescents (light / heavy).
+    EnemyLocator.ts          Survival: arrow or marker to the last enemy of a wave.
     minimap.ts               Top-down map thumbnail drawn from MapDef.
     DesktopOverlay.ts        Title screen (DOM): word mark, "Enter VR", "Play on desktop", controls, errors.
   audio/
@@ -353,7 +361,9 @@ scripts/
   polish-match.mjs           Match captures from the production build, all weapons.
   spire-match.mjs            Match captures of VOID SPIRE.
   spire-soak.mjs             Five-minute bot simulation compared tick by tick with a reference checkout.
-public/audio/announcer/*.ogg Generated announcer clips (27 files, Ogg Opus, mono, 36 kbps, ≈ 131 KB).
+  survival-screenshots.mjs   Every state of the survival mode, desktop and simulated XR (options in the file).
+  survival-perf.mjs          Cost of wave starts, draw calls and constant programs during waves, per arena (build first).
+public/audio/announcer/*.ogg Generated announcer clips (35 files per language, Ogg Opus, mono, 36 kbps).
 tests/                       Vitest, mirrors src/ (tests/sim/…, tests/ai/…, tests/balance/… incl. gated soak / sweep), environment "node".
 docs/                        HANDOFF.md (state, open work), INTEGRATION_NOTES.md (M1–M5 change log), work/ (one note per branch), one report folder per graphics package.
 .github/workflows/static.yml Typecheck + test + build → GitHub Pages on push to main (§12).
@@ -818,6 +828,17 @@ The initial delay counts from `world.time` 0, i.e. it includes the 3 s countdown
 - Bots with a single weapon have no minimum range (`inFireRange(…, only)`) and change their position sooner when a duel keeps them in a narrow spot (`HOLD_NARROW_RADIUS_ONLY`, `HOLD_NARROW_TIME_ONLY`). In `powerRush` Easy bots go for power-ups too (`bestItem(…, powersForAll)`); otherwise they overlook them.
 - HUD, gun plate and weapon wheel show the endless sign instead of the ammo count (`endless`).
 
+### 4.9b Survival — `config/survival.ts`, `sim/survival.ts`, `ai/pressure.ts` (report `docs/survival`)
+- `MatchConfig.mode` is `'deathmatch'` or `'survival'`. `World.survival` holds the state and is null in a deathmatch; every branch in sim, bots and HUD asks for that. A deathmatch computes exactly what it did before (`tests/balance/fingerprint.test.ts`, gated: 96 matches bit by bit against another checkout).
+- `actors[0]` is the survivor, all others are one team. `hostile(world, a, b)` is the only place that knows: perception, damage, knockback and credit read it.
+- All `MAX_BOTS` bot actors exist from the start. A wave only respawns them, so its start creates nothing: no mesh, program or texture. What a bot is this time (`BotTrait`: level, health, armor, speed, damage, size, weapons) is set on the actor right before the respawn. `scale` enlarges body and hit shape, not the movement hull, so a boss fits through every door.
+- Flow: 1 s after the countdown wave 1, then per wave `waveDef(wave, difficulty, seed)`. Bots appear one by one (`SPAWN_GAP`), the rest moves up when a place is free (`REINFORCE_DELAY`), nobody while the player is down. After the last kill `WAVE_PAUSE` 8 s; ordinary items lie there again, Mega Health, heavy armor and power-ups keep their timers.
+- Every fifth wave is special: 10, 20, 30 … a boss (later with company), the others railguns, swarm, rockets or armored in turn, the first one chosen by the seed. It returns a lost life, at most `LIVES_BACK_MAX` 3 in a run and never above the number at the start.
+- `PACE` is the one table for tuning: how fast count, places, skill and shooters climb per difficulty, health of a boss, and the damage a bot deals to the player. Bot skill moves in quarter steps between the four profiles (`levelProfile`), built once.
+- `pickBotSpawn` leaves out places within 9 m or in view (130° around the gaze with a free line of sight; in VR the head counts, not the weapon). When only such places are free the bot waits up to 3 s and then takes the farthest.
+- No limit of frags or time. The last life ends the match (`endMatch`), `SurvivalResults` shows the run. The variants oneHit and rockets are not offered (reason at `SURVIVAL_VARIANTS`).
+- Tuning: `SURVIVAL_SWEEP=easy,medium npx vitest run tests/survival/sweep.test.ts --disableConsoleIntercept` plays whole runs with a bot in the player's place.
+
 ### 4.10 Damage — `sim/damage.ts`
 ```ts
 export interface DamageInfo {
@@ -863,7 +884,12 @@ export type GameEvent =
   | { type: 'weaponSwitch'; actor: ActorId; weapon: WeaponId }
   | { type: 'reload'; actor: ActorId; weapon: WeaponId; phase: 'start' | 'end' }
   | { type: 'dryFire'; actor: ActorId; weapon: WeaponId }
-  | { type: 'weaponReady'; actor: ActorId; weapon: WeaponId };  // emitted only for cooldown ≥ 1 s (rail)
+  | { type: 'weaponReady'; actor: ActorId; weapon: WeaponId }  // emitted only for cooldown ≥ 1 s (rail)
+  // survival only (§4.9b)
+  | { type: 'waveStart'; wave: number; kind: WaveKind; count: number }
+  | { type: 'waveClear'; wave: number; lifeBack: boolean; lives: number }
+  | { type: 'lastEnemy'; actor: ActorId }                       // the only one left of a wave of several
+  | { type: 'lifeLost'; lives: number };                        // lives left
 export type GameEventType = GameEvent['type'];
 export type EventOf<T extends GameEventType> = Extract<GameEvent, { type: T }>;
 ```
@@ -943,6 +969,8 @@ export interface MatchConfig {
   dummies: number;                         // debug: target dummies at map.dummySpots
   powerups: boolean;                       // random power-ups (§4.9), default true
   variant: VariantId;                      // §4.9a, default 'classic'
+  mode: ModeId;                            // §4.9b, default 'deathmatch'; survival ignores botCount and both limits
+  lives: number;                           // survival: 0 = default of the difficulty (10 / 5 / 3 / 3)
 }
 export const DEFAULT_MATCH: MatchConfig;   // foundry, 4 bots, medium, 15 frags, 10 min, standard, seed 1, 0.5, false, 0, true, classic
 // `MatchState` is declared in config/match.ts (next to MatchConfig); sim/match.ts imports it and owns the functions below.
@@ -1090,6 +1118,7 @@ export function saveLastMatch(c: MatchConfig, store: KeyValueStore | null): void
 ### 4.15a Records — `config/records.ts`, `app/matchTally.ts`, `ui/RecordsScreen.ts`
 - One `RecordEntry` per arena, difficulty and variant (`recordKey`): matches, wins, best streak in one life, best accuracy, best frags per minute, frags per weapon. Stored under `arenashooter.records.v1` in the same store as the settings, so none with `?autotest=1`. `validateRecords` drops broken or unknown entries.
 - `MatchTally` counts streak and weapons from the events of a match. `App.showResults` adds the match once with `addMatch`, which returns the values beaten. A match that was left does not count, nor do matches as spectator, with `god` or on `proto`.
+- Survival runs have their own book `arenashooter.survival.v1` (`config/survivalRecords.ts`): runs, best wave, frags, time, accuracy. A run with more lives than the default of its difficulty is not entered. A run the player leaves counts as far as it got, from wave 2.
 - The first match of an entry sets the values without calling them a record. Accuracy needs 20 shots (`RECORD_MIN_SHOTS`), frags per minute 60 s (`RECORD_MIN_SECONDS`).
 
 ### 4.16 Theme — `render/themes.ts`
@@ -1202,11 +1231,12 @@ export interface GameDebugApi {
   uiPoint(widget), uiTracked(widget), uiFocus(), uiRoute(widget), getSettings(), getLoading();   // real mouse, laser and keyboard (menu-flow.mjs)
   setSettings(partial: Partial<Settings>): void;             // like a menu change (quality applies to the next match / the lobby)
   audioStats(), audioReady();
+  nextWave(n), survival();                                   // survival: jump to a wave during a pause, read its state
   sceneReport(), programReport();                            // diagnostics: matrix cost, compiled programs and their materials
 }
 declare global { interface Window { __game?: GameDebugApi; __fx?: …; __perfMark?: (label: string) => void } }
 ```
-URL parameters (`debug/params.ts`): `autotest=1` (mute, no menu, start a match directly with `spectate` unless `player=1`, 3 bots, seed 1, no localStorage), `player=1`, `map=<MapId>`, `bots=<n>`, `difficulty=<id>`, `seed=<n>`, `dummies=<n>`, `mute=1` (master 0, all audio code still runs), `stats=1`, `nav=1` (draw nav graph), `god=1`, `debug=1` (proto map selectable in the menu, collider wireframe, key F spawns every effect, key G plays every sound). The map / bots / difficulty / seed / dummies parameters also set the default match config of the menu.
+URL parameters (`debug/params.ts`): `autotest=1` (mute, no menu, start a match directly with `spectate` unless `player=1`, 3 bots, seed 1, no localStorage), `player=1`, `map=<MapId>`, `bots=<n>`, `difficulty=<id>`, `mode=survival`, `lives=<n>`, `seed=<n>`, `dummies=<n>`, `mute=1` (master 0, all audio code still runs), `stats=1`, `nav=1` (draw nav graph), `god=1`, `debug=1` (proto map selectable in the menu, collider wireframe, key F spawns every effect, key G plays every sound). The map / bots / difficulty / seed / dummies parameters also set the default match config of the menu.
 
 `runSmoke` behaviour: `map: 'proto'` keeps the scripted run (player present, 1 dummy, aim at the dummy and fire for 6 s → `kills ≥ 1`, plus pickup / jump pad / projectile events). Arena runs use `map` (default `foundry`), `bots` (default 3), `seconds` (default 5 via the API, 90 s in `npm run smoke`), spectate → `frags ≥ 1`; the smoke script loads each arena twice for the leak check. Always renders at the end to fill draw-call stats. `npm run smoke -- --perf` runs 7 Nightmare bots per arena for 60 s with a render every 0.5 sim-s.
 
@@ -1425,6 +1455,7 @@ Binary heap over node ids (lazy deletion); `Float64Array` g-scores, `Int32Array`
 - LOS: `traceRay(observer eye → target chest (pos + 1.2))` plus a second ray to the head if the first fails. Visibility requires distance ≤ `visionRange` and angle to the view direction ≤ `fovDeg/2` (targets that damaged the bot in the last 2 s are always "known").
 - Hearing: `fire`, `projectileHit`, `footstep` and `jumpPad` events within `hearingRange` set an investigate position (no LOS needed).
 - Memory: last seen position/time per target; forgotten after `memoryTime`.
+- Survival (`ai/pressure.ts`): at most `WaveDef.shooters` bots hold a turn to shoot at the player (1 in the first wave, up to 3 / 4 / 5 / 6). A turn lasts 3.5 s while others wait and ends 0.7 s after the player is out of sight. Bots without one take the goal `flank`: a place about a quarter turn around the player, rather behind cover. With nobody in sight they `hunt`: they know roughly where the player is and close in, the last two all the way. No bot shoots while a teammate stands in the line.
 
 ### 8.4 Brain states
 | State | Enter when | Behaviour |
@@ -1754,8 +1785,8 @@ Only the fight passes the compressor (−15 dB, 3:1), so it never pumps the anno
 `pulse_fire`(3), `shotgun_fire`(2), `shotgun_pump`, `plasma_fire`(2), `plasma_impact`, `rocket_fire`(2), `rocket_flight` (loop, ≤ 4 voices), `explosion`(2), `explosion_near`, `explosion_far` (chosen by distance, never played by id), `rail_fire`(2), `rail_charge` (five coils during the cooldown, own weapon only), `rail_ready`, `impact_metal`(3), `impact_ceramic`(3), `impact_stone`(2), `impact_wood`(2), `impact_armor`(2), `impact_energy`, `ricochet`(2), `weapon_switch`, `weapon_raise`, `dry_fire`, `reload_start`, `reload_end`, `footstep_metal`(4), `footstep_grate`(4), `footstep_concrete`(4), `footstep_ceramic`(4), `footstep_wood`(4), `jump`, `land`, `land_grate`, `land_stone`, `jumppad`, `pickup_health`, `pickup_mega`, `pickup_armor`(light, heavy), `pickup_shard`, `pickup_weapon`(one per weapon), `pickup_ammo`(one per kind), `item_respawn`, `hit_marker`, `hit_armor`, `kill_confirm`, `hurt`(2), `hurt_armor`(2), `death_bot`(2), `death_lava` (instead of `death_bot` when a body sinks into lava), `respawn`, `ui_hover`, `ui_click`, `ui_back`, `countdown_beep`, `match_start`, `match_end`, `ambience_foundry`, `ambience_reactor`, `ambience_spire`, `ambience_temple`, `ambience_district`, `ambience_archive`, `ambience_caravan`, `ambience_caldera`, `ambience_lobby` (8–12 s seamless loops, crossfaded at the loop point), machines `arena_furnace`, `arena_slag`, `arena_fan`, `arena_coolant`, `arena_core`, `arena_transformer`, `arena_coil`, `arena_beam`, `arena_lavafall`, `arena_pump` (4 s loops), hall events (2 each) `arena_press`, `arena_groan`, `arena_steam`, `arena_arc`, `arena_relay`, `arena_surge`. Design notes: weapons layer a transient click + body (filtered noise / oscillator sweep) + tail; explosions = low sine thump + noise burst with lowpass sweep + reverb tail; pickups are bright arpeggios (health rising major, armor metallic ping, mega a chord); UI sounds are short sine blips.
 
 ### 10.4 Announcer
-- Languages: English clips lie in `public/audio/announcer/`, German and Polish in its folders `de` and `pl` (27 each, texts in `config/announcerLocales.ts`). `WebAudioAnnouncerPlayer.setLanguage` drops the decoded clips and loads the other set, so only one language is in memory. Generate with `--lang=de|pl` (voices `de+m3`, `pl+m3`, same filter chain), then set the trims with `node scripts/announcer-gains.mjs --write`.
-- Lines (`config/announcer.ts`, `AnnouncerLineId` → text): `three` "Three", `two` "Two", `one` "One", `engage` "Engage!", `first_blood` "First blood", `double_kill` "Double kill", `triple_kill` "Triple kill", `quad_kill` "Quad kill", `massacre` "Massacre", `streak_5` "Killing streak", `streak_10` "Relentless", `streak_15` "Untouchable", `lead_taken` "You have the lead", `lead_tied` "Tied for the lead", `lead_lost` "Lead lost", `frags_3` "Three frags left", `frags_2` "Two frags left", `frags_1` "One frag left", `time_5min` "Five minutes remaining", `time_1min` "One minute remaining", `time_10s` "Ten seconds", `sudden_death` "Sudden death", `victory` "Victory", `defeat` "Defeat", `draw` "Draw", `prepare` "Combat imminent", `respawn_ready` "Ready to respawn".
+- Languages: English clips lie in `public/audio/announcer/`, German and Polish in its folders `de` and `pl` (35 each, texts in `config/announcerLocales.ts`). `WebAudioAnnouncerPlayer.setLanguage` drops the decoded clips and loads the other set, so only one language is in memory. Generate with `--lang=de|pl` (voices `de+m3`, `pl+m3`, same filter chain), then set the trims with `node scripts/announcer-gains.mjs --write`.
+- Lines (`config/announcer.ts`, `AnnouncerLineId` → text): `three` "Three", `two` "Two", `one` "One", `engage` "Engage!", `first_blood` "First blood", `double_kill` "Double kill", `triple_kill` "Triple kill", `quad_kill` "Quad kill", `massacre` "Massacre", `streak_5` "Killing streak", `streak_10` "Relentless", `streak_15` "Untouchable", `lead_taken` "You have the lead", `lead_tied` "Tied for the lead", `lead_lost` "Lead lost", `frags_3` "Three frags left", `frags_2` "Two frags left", `frags_1` "One frag left", `time_5min` "Five minutes remaining", `time_1min` "One minute remaining", `time_10s` "Ten seconds", `sudden_death` "Sudden death", `victory` "Victory", `defeat` "Defeat", `draw` "Draw", `prepare` "Combat imminent", `respawn_ready` "Ready to respawn"; survival: `wave_new` "New wave", `wave_special` "Special wave", `wave_boss` "Boss approaching", `wave_clear` "Wave cleared", `last_enemy` "One enemy left", `life_back` "Life restored", `last_life` "Last life", `run_over` "Your run is over".
 - Generation (`scripts/gen-announcer.mjs`, `npm run gen:announcer`, run locally, output committed): `espeak-ng -v en-us+m3 -s 145 -p 30 -w tmp.wav "<text>"` → `ffmpeg` filter chain (pitch down ≈ 0.9, `highpass`, EQ, `acompressor`, short `aecho` arena slap, trim, `loudnorm` −16 LUFS), encoded to `public/audio/announcer/<id>.ogg` (Ogg Opus, mono, 36 kbps; 27 clips, 0.46–1.65 s, ≈ 131 KB total). The script skips existing files unless `--force`; it is the only place that needs espeak-ng / ffmpeg.
 - Playback (`audio/Announcer.ts`, `WebAudioAnnouncerPlayer`): clips are fetched and decoded at `AppAudio.unlock()` (`import.meta.env.BASE_URL + 'audio/announcer/' + id + '.ogg'`) on the announcer bus; missing clips fall back to `speechSynthesis` (rate 1.0, pitch 0.6, volume from the settings); a clip that takes longer than 0.7 s to load is skipped. Each line has a level trim (`gainDb`), because the clips differ by 3.4 dB. Mapping (`announcerLineFor`): countdown 3/2/1/0 → three / two / one / engage; first blood, multi-kills and sprees only for the player; lead taken / lost / tied relative to the player (silent when bots trade the lead); frags left and time warnings direct; overtime → sudden_death; match end → victory / defeat / draw from the player's view. `prepare` and `respawn_ready` are not mapped to events. Queue with priority, `MAX_QUEUE` 4, drop lines older than 2 s (countdown 0.6 s), min gap 0.3 s. A new line replaces queued ones of its group (kills, streak, lead, frags left), a higher multi-kill cuts the lower one that is playing, and the result clears the queue. The announcer is reset on pause / results / dispose. Subtitles are shown only for lines without on-screen text (sudden_death, prepare, respawn_ready) when `Settings.subtitles`; the big centre text for the other events comes from `Announcements`.
 
@@ -1784,6 +1815,7 @@ Only the fight passes the compressor (−15 dB, 3:1), so it never pumps the anno
 | settings | validate/merge/clamp, corrupted JSON → defaults, round trip of every key (a new key without a test value fails the suite), older saves load with defaults |
 | balance (`tests/balance/`) | always-on `balance.test.ts` (~30 s, `runTournament` harness: difficulty ladder, weapon share, item control, accuracy bands, pooled over seeds 11-13; stuck time per run); gated `BALANCE_SWEEP=1` sweep and `SOAK=1` long soak (`SOAK_SECONDS` default 1800 per arena); a short soak runs in `npm test` |
 | render / ui / xr | effects (billboard rotation, own-flash follow, particle drop / steal), bot views, grip contact, bore alignment, armour masks and palettes, themes, update ranges, controller models, vignette and fader math, panel redraw gate and widgets |
+| survival | `tests/sim/survival.test.ts` (waves, lives, team, spawns), `tests/ai/pressure.test.ts`, `tests/config/survival*.test.ts`, `tests/ui/survivalUi.test.ts`; gated: `tests/survival/sweep.test.ts` (whole runs), `tests/balance/fingerprint.test.ts` (deathmatch unchanged) |
 | audio dsp | recipes render finite samples, peak ≤ 1, expected lengths; biquad stability |
 | vignette | `vignetteTarget` monotonic and level-capped |
 

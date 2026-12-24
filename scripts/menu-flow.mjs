@@ -1,5 +1,5 @@
 // Repeated full round trips through a production build with real input events (build first):
-// The language is switched in every menu on the way.
+// The language is switched in every menu on the way. One arena of every round is a survival run that ends with the last life.
 //   start -> lobby -> arena -> rules -> match -> pause -> settings -> match -> results -> rematch -> pause -> lobby -> ...
 //   node scripts/menu-flow.mjs [--device=mouse|keyboard|xr] [--rounds=3] [--port=4223]
 // Fails when an input does not do what the button says, when one press triggers twice, when settings are not restored after a
@@ -14,7 +14,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const value = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const DEVICE = value('device', 'mouse'), ROUNDS = Number(value('rounds', 3));
 if (!['mouse', 'keyboard', 'xr'].includes(DEVICE) || !(ROUNDS >= 3)) throw Error('Expected --device=mouse|keyboard|xr and at least 3 rounds');
-const ARENAS = ['reactor', 'foundry'];
+const ARENAS = ['reactor', 'foundry', 'temple'];
+const SURVIVAL = 'temple', VARIANT = { reactor: 'lowGravity', foundry: 'oneHit', temple: 'powerRush' };
 /** Heap noise after forced garbage collection (MB); a leaked match (level geometry, nav graph) is far above it. */
 const HEAP_TOLERANCE = 1.5;
 /** In a match every sound that is still playing holds one listener (AudioEngine `onended`); in the lobby none may be left. */
@@ -125,6 +126,17 @@ try {
     w.actors[0].frags = 99;
   });
 
+  /** The player falls out of the arena with the last life. */
+  const endRun = async () => {
+    await page.waitForFunction(() => window.__game.survival()?.wave === 1, null, { timeout: 20000 });
+    await page.evaluate(() => {
+      const w = window.__fx.world;
+      w.actors[0].god = false;
+      w.survival.lives = 1;
+      window.__game.teleport(0, -300, 0);
+    });
+  };
+
   // ---- title screen ------------------------------------------------------------------------------------------------
   check(await page.getByTestId('overlay').isVisible(), 'title screen is not visible');
   check((await page.evaluate(() => window.__game.uiPoint('start') !== null)) === true, 'home menu is not prepared behind the title');
@@ -189,8 +201,13 @@ try {
     check((await app()) === 'menu', at + ': double click on a card started a match');
     await press('back');
     await press('rules');
-    await press('variant:' + (arena === 'reactor' ? 'lowGravity' : 'oneHit'));
-    await press('bots:3');
+    const survival = arena === SURVIVAL;
+    await press('mode:' + (survival ? 'survival' : 'deathmatch'));
+    await press('variant:' + VARIANT[arena]);
+    if (survival) {
+      for (const id of ['bots:3', 'variant:oneHit', 'variant:rockets']) check(!(await has(id)), `${at}: ${id} is offered in survival`);
+      await press('lives:3');
+    } else await press('bots:3');
     await press('back');
     // Starts exactly one match, however often the button is hit.
     const loads = await page.evaluate(() => (window.__loads = 0, window.__game.getState().appState));
@@ -199,12 +216,12 @@ try {
     await until('match');
     await settle(500);
     const picked = await page.evaluate(() => [window.__fx.world.map.id, window.__fx.world.actors.length, window.__fx.world.config.variant]);
-    check(picked[0] === arena && picked[1] === 4 && picked[2] === (arena === 'reactor' ? 'lowGravity' : 'oneHit'), `${at}: match runs with ${picked.join(', ')}`);
+    check(picked[0] === arena && picked[1] === (survival ? 11 : 4) && picked[2] === VARIANT[arena], `${at}: match runs with ${picked.join(', ')}`);
     await page.evaluate(() => { window.__fx.world.actors[0].god = true; });
     if (!(await page.evaluate(() => window.__game.getState().paused))) await pauseKey();
     check(await page.evaluate(() => window.__game.getState().paused), at + ': pause key does not pause');
-    await press('lang:' + (arena === 'reactor' ? 'pl' : 'en'));
-    await speaks(arena === 'reactor' ? 'pl' : 'en', at + ' pause');
+    await press('lang:' + (arena === 'foundry' ? 'en' : 'pl'));
+    await speaks(arena === 'foundry' ? 'en' : 'pl', at + ' pause');
     await press('settings');
     await press('tab:audio');
     await press('back');
@@ -212,7 +229,7 @@ try {
     check(!(await page.evaluate(() => window.__game.getState().paused)), at + ': resume does not resume');
     await measure(round, 'match ' + arena);
     await page.waitForFunction(() => window.__fx.world.match.phase === 'playing', null, { timeout: 20000 });
-    await finishMatch();
+    await (survival ? endRun() : finishMatch());
     await until('results');
     await settle(900);
     await press('lang:de');
@@ -243,7 +260,14 @@ try {
     await until('menu');
     await settle(500);
   }
-  const turned = await measure('presets', 'lobby after foundry');
+  const turned = await measure('presets', 'lobby after ' + ARENAS.at(-1));
+
+  // ---- records: runs have a book of their own beside the deathmatch, both survive a reload ---------------------------------
+  if (DEVICE !== 'xr') await open();
+  const books = await page.evaluate(() => ['records', 'survival'].map((k) => JSON.parse(localStorage.getItem(`arenashooter.${k}.v1`) ?? '{}')));
+  const runs = Object.entries(books[1]);
+  check(runs.length === 1 && runs[0][0].startsWith(SURVIVAL) && runs[0][1].runs === ROUNDS, 'survival records: ' + JSON.stringify(books[1]));
+  check(Object.keys(books[0]).every((k) => !k.startsWith(SURVIVAL)), 'survival runs among the deathmatch records: ' + Object.keys(books[0]));
 
   // ---- verdict -----------------------------------------------------------------------------------------------------------
   const KEYS = ['textures', 'geometries', 'programs', 'listeners', 'nodes'];

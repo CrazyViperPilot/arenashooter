@@ -1,24 +1,32 @@
 # Überlebensmodus
 
 - Branch: `claude/peaceful-euler-pebyjk` · Basis: `898ca51` · Datum: 2026-12-24
-- Status: in Arbeit
+- Status: in Arbeit, Abschlussprüfungen laufen
 
 ## Ziel
 Neuer Spielmodus: ein Spieler gegen Wellen von Bots, in allen acht Arenen, Desktop und VR. Mit Leben, Sonderwellen, eigenem Ende, eigenen Bestwerten und Texten in drei Sprachen. Deathmatch und seine Balance bleiben bitgleich.
 
-## Beanspruchte Dateien
-- neu: `src/config/survival.ts`, `src/config/survivalRecords.ts`, `src/sim/survival.ts`, `src/ai/pressure.ts`, `src/ui/hud/survival.ts`, Tests dazu, `scripts/survival-*.mjs`, `docs/survival/`
-- geändert: `src/config/{match,announcer,announcerLocales}.ts`, `src/sim/{match,status,spawns,damage,projectiles,Actor}.ts`, `src/ai/{BotBrain,BotManager,perception}.ts`, `src/ui/{MatchSetup,MatchRules,MainMenu,RecordsScreen,ResultsScreen,PauseMenu,Hud,Announcements,Scoreboard}.ts`, `src/ui/hud/*`, `src/i18n/{de,pl}.ts`, `src/audio/Announcer.ts`, `src/render/Bot*.ts`, `public/audio/announcer/`
+## Geänderte Dateien
+- neu: `src/config/{survival,survivalRecords}.ts`, `src/sim/{survival,waveSpawns}.ts`, `src/ai/pressure.ts`, `src/ui/{EnemyLocator,SurvivalResults}.ts`, `src/ui/hud/survival.ts`, Tests dazu, `scripts/survival-{screenshots,perf}.mjs`, `docs/survival/`, 24 Ansagen in `public/audio/announcer/`
+- `src/config/{match,announcer,announcerLocales}.ts`, `src/sim/{Actor,damage,hitscan,match,pickups,projectiles,spawns,status,tracking,weapons}.ts`, `src/ai/{BotBrain,BotManager,perception}.ts`
+- `src/ui/{Announcements,LoadingScreen,MainMenu,MatchRules,MatchSetup,PauseMenu,RecordsScreen,Scoreboard}.ts`, `src/ui/hud/{header,icons,messages,model,vitals,wrist}.ts`, `src/ui/menu/tips.ts`, `src/i18n/{de,pl}.ts`, `src/audio/{Announcer,GameAudio}.ts`, `src/render/{BotViews,PowerAura}.ts`, `src/xr/GameHaptics.ts`, `scripts/menu-flow.mjs`
 
 ## Änderungen an gemeinsam genutzten Dateien
-- `src/app/{App,GameSession}.ts`, `src/debug/{debugHook,params}.ts`: Modus durchreichen, Anzeige und Ende
-- `src/sim/{World,events}.ts`, `src/core/types.ts`: Zustand und Ereignisse der Wellen, nur Ergänzungen
+- `src/app/App.ts`: Parameter, Buch der Läufe, Ende eines Laufs, Pause; `src/app/GameSession.ts`: zehn Bots im Überlebensmodus, `runResult`, `endScreen`, Pfeil zum letzten Gegner
+- `src/debug/{debugHook,params}.ts`: `?mode=survival`, `?lives=`, `__game.nextWave(n)`, `__game.survival()`
+- `src/sim/World.ts`: `survival`, ein Aufruf in `step()`; `src/sim/events.ts`: `waveStart`, `waveClear`, `lastEnemy`, `lifeLost`
 
 ## Ergebnis und Hinweise für andere
-folgt
+- Bericht: `docs/survival/README.md`, Technik: `ARCHITECTURE.md` §4.9b und §8.3.
+- `world.survival` ist im Deathmatch `null`. Wer Teams braucht: `hostile(world, a, b)` ist die einzige Stelle, die entscheidet, wer wem schadet.
+- `Actor.trait`, `maxHealth` und `scale` gelten je Leben. Lebenswerte nie gegen `MAX_HEALTH` rechnen, sondern gegen `actor.maxHealth`, Trefferradius über `actor.hitRadius`.
+- `respawnAt === Infinity` heißt: kommt nicht wieder. Die Anzeige zählt dann nicht.
+- Kein neues Shader-Programm, höchstens ein Draw Call mehr (Pfeil oder Marke). Budgets der Arenen unberührt.
+- `tests/balance/fingerprint.test.ts` (`FINGERPRINT=1`) belegt ein unverändertes Deathmatch: in beiden Checkouts laufen lassen und die Ausgabe vergleichen.
+- Stolperfalle: Bots zogen sich auf VOID SPIRE an Sprungpads fest, weil niemand sie dort abschießt. Im Überlebensmodus halten sie deshalb in jeder Arena die Flugbahn (`inFlight`).
 
 ## Prüfungen
-folgt
+Die abschließenden Browser-Prüfungen laufen noch, die Ergebnisse folgen hier.
 
 ## Offen
-folgt
+- Quest 3: siehe Bericht.

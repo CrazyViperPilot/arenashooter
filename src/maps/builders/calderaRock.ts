@@ -71,7 +71,6 @@ export function rock(skin: Skin): void {
 
 /** Cover on the shore: a hexagonal column whose sides are folded like the walls. */
 function bundle(skin: Skin, [x, z]: P2, r: number, y0: number, y1: number): void {
-  if (!skin.fine) return post(skin, [x, z], r, y0, y1, 1.35);
   sides(skin, hexagon(x, z, r), y0, y1, { width: 0.31, depth: 0.075, joint: 0.75, tint: basalt(1.5), lid: 'wall' });
   head(skin, x, z, r, y1, scale(basalt(1.5)([x, y1, z], hash(x * 10, z * 10)), 1.1));
 }

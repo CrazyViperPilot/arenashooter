@@ -248,7 +248,7 @@ function rim(f: Frame): void {
     for (let i = 0; i < 3; i++) {
       const a = (i * 2 * Math.PI) / 3, b = ((i + 1) * 2 * Math.PI) / 3, p = (t: number, y: number): Point => { const k = r * (1 - 0.7 * (y - y0) / h); return [x + k * Math.cos(t), y, z + k * Math.sin(t)]; };
       cord(f, 'stationPale', p(a, y0), p(a, y0 + h), 0.05);
-      const m = f.fine ? 6 : 3;
+      const m = f.fine ? 6 : 4;
       for (let j = 0; j < m; j++) cord(f, 'stationIron', p(j % 2 ? a : b, y0 + (h * j) / m), p(j % 2 ? b : a, y0 + (h * (j + 1)) / m), 0.028);
     }
     f.box('olivineHot', x, y0 + h + 0.12, z, 0.16, 0.24, 0.16);
@@ -293,7 +293,7 @@ function things(f: Frame): void {
 
 /** Olivine that grows out of the rock: marks the foot of every ramp and the cliffs under the pads. On a wall: +z looks into the room. */
 function crystals(f: Frame, x: number, y: number, z: number, seed: number, k = 1): void {
-  for (let i = 0; i < (f.fine ? 5 : 3); i++) {
+  for (let i = 0; i < 5; i++) {
     const a = -1.1 + i * 0.55 + 0.3 * hash(i, seed), l = k * (0.34 + 0.5 * hash(seed, i, 2)), r = k * (0.07 + 0.05 * hash(i, seed, 3));
     const foot: Point = [x + (i - 2) * 0.13 * k, y + 0.1 * k * hash(i, seed, 4), z], tip: Point = [foot[0] + Math.sin(a) * l, foot[1] + Math.cos(a) * l, z + 0.1 * k], mid = add(scale(foot, 0.32), tip, 0.68);
     const side: Point = [Math.cos(a) * r, -Math.sin(a) * r, 0], front: Point = [0, 0, r * 1.1];

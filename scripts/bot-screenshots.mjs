@@ -80,7 +80,7 @@ try {
         district: range ? [0, 0, -12] : [0, 0, 11.5],
         archive: range ? [0, 9, -12] : [9.6, 0, -1.2],
         caravan: range ? [19, 4.5, -5] : [1.6, 0, 7.2],
-        caldera: range ? [17.4, 14.4, 17.2] : [-12.6, 0, 0],
+        caldera: range ? [-9, 0, -9] : [-12.6, 0, 0],
       }[map];
       setBotPalette(patterns ? 'colorblind' : 'standard', map);
       const actors = Array.from({ length: count }, (_, i) => {

@@ -264,6 +264,12 @@ describe('DEEP CALDERA in motion', () => {
     }
   });
 
+  it('catches whoever dodges on the way to the crater ring: terrace or ring below, never lava', () => {
+    const [pad] = caldera.jumpPads.filter((p) => p.target[1] === LEVEL_Y[4] && p.pos[2] < 0);
+    // From 5 m into the flight to the landing, up to 5 m towards the open side and 1 m towards the ramp.
+    for (let z = pad!.pos[2] - 6; z >= pad!.target[2]; z -= 0.5) for (let x = pad!.target[0] - 5; x <= pad!.target[0] + 1; x += 0.5) expect(below(x, LEVEL_Y[4]! + 0.5, z), `${x},${z}`).toBeGreaterThan(LEVEL_Y[1]! - 0.05);
+  });
+
   it('kills in the lava within a tenth of a second and gives the frag to whoever pushed', () => {
     for (const pushed of [true, false]) {
       const w = start(), me = w.actors[0]!, other = w.addActor('dummy', 'OTHER', 0xffffff);

@@ -49,7 +49,6 @@ export function paving(skin: Skin, outline: readonly P2[], y: number, shade: num
         const t: Point = [k, k, k * blue];
         skin.emit('floor', t, pts, pts.map(() => t), list.map(([x, z]) => grit((x - cx) / TILE, (z - cz) / TILE, seed)));
       };
-      if (!skin.fine) { send(ring(1), tone * 0.92); continue; }
       const inner = ring(0.93), outer = ring(1);
       send(inner, tone);
       for (let n = 0; n < 6; n++) send([outer[n]!, outer[(n + 1) % 6]!, inner[(n + 1) % 6]!, inner[n]!], tone * 0.42);
@@ -93,7 +92,7 @@ export function columns(skin: Skin, a0: Point, a1: Point, b1: Point, b0: Point, 
     // Uneven widths; the edges of the whole face stay where the collider has them.
     const edge = (k: number): number => (k === 0 || k === count ? k / count : (k + 0.36 * (hash(k, seed) - 0.5)) / count);
     const s0 = edge(c), s1 = edge(c + 1), out = o.depth * (0.55 + 0.45 * hash(c, seed, 2)), w = s1 - s0;
-    const folds: [number, number][] = skin.fine ? [[s0, 0], [s0 + w * 0.24, out], [s0 + w * 0.76, out], [s1, 0]] : [[s0, 0], [s0 + w * 0.5, out], [s1, 0]];
+    const folds: [number, number][] = [[s0, 0], [s0 + w * 0.24, out], [s0 + w * 0.76, out], [s1, 0]];
     const lift = o.top ? o.top((s0 + s1) / 2, c) : 0;
     const at = (s: number, t: number, d: number): Point => { const p = mix(mix(a0, a1, s), mix(b0, b1, s), t); return [p[0] + n[0] * d, p[1] + lift * t + n[1] * d, p[2] + n[2] * d]; };
     const tall = Math.hypot(...add(at(s0, 1, 0), at(s0, 0, 0), -1)), pieces = Math.max(1, Math.round(tall / (o.joint * (skin.fine ? 1 : 1.35))));

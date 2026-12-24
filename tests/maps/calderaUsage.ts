@@ -29,18 +29,17 @@ export interface Usage {
 /** Works for every arena as far as pads, deaths and frags go; levels only mean something in the caldera. */
 export function measureUsage(d: DifficultyId, seconds: number, seed: number, bots = 7, map: MapId = 'caldera'): Usage {
   const u = { pads: new Array<number>(MAPS[map].jumpPads.length).fill(0), levels: new Array<number>(LEVELS).fill(0), drops: {} as Record<string, number>, crownMax: 0, ownFaults: 0, minutes: 0 };
-  const pad = new Map<number, number>(), ground = new Map<number, number>(), crown = new Map<number, number>(), attacked = new Map<number, number>(), alive = new Map<number, boolean>(), low = new Map<number, number>();
+  const pad = new Map<number, number>(), ground = new Map<number, number>(), crown = new Map<number, number>(), attacked = new Map<number, number>(), alive = new Map<number, boolean>();
   const result = runTournament(map, uniform(d, bots), seconds, seed, undefined, (world, _bots, actors) => {
     for (const a of actors) {
       if (!a.alive) {
-        if (alive.get(a.id) === true && low.get(a.id)! < world.map.killY + 0.5 && world.time - attacked.get(a.id)! > 4) u.ownFaults++;
+        if (alive.get(a.id) === true && a.pos.y < world.map.killY && world.time - attacked.get(a.id)! > 4) u.ownFaults++;
         alive.set(a.id, false);
         ground.delete(a.id);
         crown.set(a.id, 0);
         continue;
       }
       alive.set(a.id, true);
-      low.set(a.id, a.pos.y);
       attacked.set(a.id, a.lastAttacker >= 0 && a.lastAttacker !== a.id ? a.lastAttackerTime : -Infinity);
       const level = levelOf(a.pos.y);
       u.levels[level]! += SIM_DT;

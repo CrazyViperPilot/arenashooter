@@ -187,7 +187,7 @@ describe.each(LANGUAGES)('%s', (language: Language) => {
       else expect(textWidth(a!.text, 36, 0.17), a!.text).toBeLessThanOrEqual(room - 196); // headlines shrink, but not below 36 px
     }
     expect(textWidth(t('CLICK TO CAPTURE MOUSE'), 23)).toBeLessThanOrEqual(room - 190);
-    for (const phrase of [killPhrase({ cause: 'void', suicide: false }), killPhrase({ cause: 'world', suicide: true }), killPhrase({ cause: 'rocket', suicide: true }), killPhrase({ cause: 'world', suicide: false })]) {
+    for (const phrase of [killPhrase({ cause: 'void', suicide: false }), killPhrase({ cause: 'void', suicide: false }, true), killPhrase({ cause: 'world', suicide: true }), killPhrase({ cause: 'rocket', suicide: true }), killPhrase({ cause: 'world', suicide: false })]) {
       expect(textWidth(phrase!, 14), phrase!).toBeLessThanOrEqual(190);
     }
   });

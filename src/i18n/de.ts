@@ -348,7 +348,7 @@ export const DE = {
   'LAVA': 'LAVA',
   'HAZARD': 'GEFAHR',
   'fell into the void': 'abgestürzt',
-  'sank into the lava': 'in der Lava versunken',
+  'sank into the lava': 'verglüht',
   'died': 'gestorben',
   'self-destructed': 'selbst gesprengt',
   'was killed': 'getötet',

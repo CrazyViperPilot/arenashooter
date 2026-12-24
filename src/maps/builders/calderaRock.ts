@@ -49,12 +49,12 @@ export function rock(skin: Skin): void {
   const cliff: ColumnStyle = { width: 0.92, depth: 0.09, joint: 1.3, tint: basalt(0.95), lid: 'floor' };
   for (const k of [0, 1]) {
     const turn = (o: readonly P2[]): P2[] => o.map((p) => turnXZ(p, k));
-    for (const o of Object.values(SHORE)) { paving(skin, turn(o), Y1, 1); sides(skin, turn(o), LAVA_Y, Y1, cliff); }
+    for (const o of Object.values(SHORE)) { paving(skin, turn(o), Y1, 1.24); sides(skin, turn(o), LAVA_Y, Y1, cliff); }
     // Level 2 and the rock ramp that leads up to it.
     const box = (x0: number, z0: number, x1: number, z1: number): P2[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
     const { lane, bulge } = WORKS;
     for (const o of [box(-21, -21, -14.6, -14.5), box(-17.5, -14.5, -14.6, -13.5), box(lane.x[0], lane.z[0], lane.x[1], lane.z[1]), box(bulge.x[0], bulge.z[0], bulge.x[1], bulge.z[1])]) {
-      paving(skin, turn(o), Y2, 1.06);
+      paving(skin, turn(o), Y2, 1.18);
       sides(skin, turn(o), LAVA_Y, Y2, { ...cliff, joint: 1.6 });
     }
     const { x, z } = RAMPS.r1, up = (v: number): number => Y1 + ((z[1] - v) / (z[1] - z[0])) * (Y2 - Y1);

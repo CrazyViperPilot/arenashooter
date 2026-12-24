@@ -101,13 +101,15 @@ export function columns(skin: Skin, a0: Point, a1: Point, b1: Point, b0: Point, 
     // Pieces out of reach stand out from the wall like broken pillars; within reach the rock stays on its collider.
     const step = Array.from({ length: pieces }, (_, k) => {
       if (!o.relief) return 0;
-      const lo = at((s0 + s1) / 2, row(k), 0.7), hi = at((s0 + s1) / 2, row(k + 1), 0.7);
-      return reached(skin, lo, hi) ? 0 : o.relief * hash(c * 3, k, seed) * (0.4 + 0.6 * hash(c, seed, 6));
+      const near = [s0, (s0 + s1) / 2, s1].some((s) => reached(skin, at(s, row(k), 0.7), at(s, row(k + 1), 0.7)));
+      return near ? 0 : o.relief * hash(c * 3, k, seed) * (0.4 + 0.6 * hash(c, seed, 6));
     });
     for (let k = 0; k < pieces; k++) {
       const t0 = row(k), t1 = row(k + 1), piece = hash(c + seed, k, 11), far = step[k]!;
       const line: [number, number][] = far > 0.02 ? [[s0, 0], ...folds.map(([s, d]): [number, number] => [s, d + far]), [s1, 0]] : folds;
-      const uvOf = (v: Point, from: Point): UV => [(418 + 14 * piece + Math.min(110, 105 * Math.hypot(v[0] - from[0], v[2] - from[2]))) / 256, (338 + Math.min(124, 52 * Math.abs(v[1] - from[1]))) / 256];
+      // The dry strip of the asphalt without trench, damp patches and sealed cracks (px 428-546, 272-468): 210 px/m across, drawn out along the column.
+      const high = Math.max(0.1, (row(k + 1) - row(k)) * tall), grain = Math.min(84, 192 / high), foot = 272 + (196 - grain * high) * hash(k, c + seed, 5);
+      const uvOf = (v: Point, from: Point): UV => [(428 + 10 * piece + Math.min(108, 210 * Math.hypot(v[0] - from[0], v[2] - from[2]))) / 256, (foot + Math.min(196, grain * Math.abs(v[1] - from[1]))) / 256];
       for (let f = 0; f + 1 < line.length; f++) {
         const [p, dp] = line[f]!, [q, dq] = line[f + 1]!;
         // A column that ends at a slanting edge gives triangles.

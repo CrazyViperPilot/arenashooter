@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KILLFEED_LIFETIME, KILLFEED_MAX, KillFeedModel, causeGlyph, killPhrase } from '../../src/ui/KillFeed';
-import { announcementFor } from '../../src/ui/Announcements';
+import { MAPS } from '../../src/maps/registry';
+import { announcementFor, killMessage } from '../../src/ui/Announcements';
 import { messageAlpha, MessageLane } from '../../src/ui/hud/messages';
 import { accuracyPercent, buildScoreRows, type ScoreActor, type ScoreRow } from '../../src/ui/Scoreboard';
 import { resultsBanner } from '../../src/ui/ResultsScreen';
@@ -39,6 +40,16 @@ describe('kill feed model', () => {
     expect(killPhrase({ cause: 'rocket', suicide: true })).toBe('self-destructed');
     expect(killPhrase({ cause: 'rocket', suicide: false })).toBeNull();
     expect(causeGlyph('rail')).toBe('LANCER');
+  });
+  it('speaks of lava only in an arena that has some', () => {
+    expect(killPhrase({ cause: 'void', suicide: true }, true)).toBe('sank into the lava');
+    expect(killPhrase({ cause: 'rocket', suicide: true }, true)).toBe('self-destructed');
+    expect([causeGlyph('void'), causeGlyph('void', true)]).toEqual(['VOID', 'LAVA']);
+    const kill = { type: 'kill', killer: 1, victim: 0, cause: 'void', suicide: false } as const, name = (): string => 'KERF';
+    expect(killMessage(kill, name, 0)!.text).toContain('VOID');
+    expect(killMessage(kill, name, 0, true)!.text).toContain('LAVA');
+    // Only this one arena sets the field, so all others keep their words, sounds and sparks.
+    expect(Object.values(MAPS).filter((m) => m.lava !== undefined).map((m) => m.id)).toEqual(['caldera']);
   });
 });
 

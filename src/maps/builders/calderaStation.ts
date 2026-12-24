@@ -162,7 +162,7 @@ function pumps(skin: Skin, f: Frame): void {
   }
   PUMPS.forEach(([x, z, r, h], i) => {
     const k = r + 0.04;
-    f.lathe('y', [x, Y2, z], side, [[0, k + 0.05, 'stationIron'], [0.22, k + 0.05, 'stationIron'], [0.26, k, 'heatShield'], [h * 0.42, k, 'stationIron'], [h * 0.42 + 0.02, k + 0.04, 'stationIron'], [h * 0.42 + 0.16, k + 0.04, 'stationIron'], [h * 0.42 + 0.18, k, 'shieldPale'], [h - 0.2, k, 'shieldPale'], [h, k * 0.72, 'station'], [h, k * 0.3, 'stationIron'], [h + 0.16, k * 0.3, 'stationIron'], [h + 0.16, 0]]);
+    f.lathe('y', [x, Y2, z], side, [[0, k + 0.05, 'stationIron'], [0.22, k + 0.05, 'stationIron'], [0.26, k, 'heatShield'], [h * 0.42, k, 'stationIron'], [h * 0.42 + 0.02, k + 0.04, 'stationIron'], [h * 0.42 + 0.16, k + 0.04, 'stationIron'], [h * 0.42 + 0.18, k, 'shieldPale'], [h - 0.12, k, 'shieldPale'], [h, k * 0.86, 'station'], [h, k * 0.3, 'stationIron'], [h + 0.16, k * 0.3, 'stationIron'], [h + 0.16, 0]]);
     // Gauge: a lit sight glass.
     for (let q = 0; q < 3; q++) { const g = turned(f, x, Y2, z, q * 120 + 30 * i); g.box('stationDeep', 0, h * 0.68, k + 0.015, 0.2, h * 0.36, 0.05, false); g.box('olivineDim', 0, h * 0.64, k + 0.045, 0.08, h * 0.24, 0); }
     // Suction pipe: over the edge of the rock and down into the lava.
@@ -306,11 +306,11 @@ function crystals(f: Frame, x: number, y: number, z: number, seed: number, k = 1
 }
 function route(f: Frame): void {
   const west = turned(f, -WALL + 0.06, 0, 0, 90), north = turned(f, 0, 0, -WALL + 0.06, 0), east = turned(f, WALL - 0.06, 0, 0, -90), south = turned(f, 0, 0, WALL - 0.06, 180);
-  crystals(west, 2.1, Y1 + 1.2, 0, 1, 1.2);
-  crystals(north, 2.6, Y2 + 1.7, 0, 2, 1.2);
-  crystals(east, -14.2, Y3 + 1.7, 0, 3, 1.2);
-  crystals(east, 5.8, Y4 + 1.7, 0, 4, 1.2);
-  crystals(south, -0.3, Y5 + 0.6, 0, 5, 1.2);
+  crystals(west, 2.1, Y1 + 1.8, 0, 1, 1.2);
+  crystals(north, -0.6, Y2 + 1.9, 0, 2, 1.2);
+  crystals(east, -14.6, Y3 + 3.2, 0, 3, 1.2);
+  crystals(east, 5.4, Y4 + 3.4, 0, 4, 1.2);
+  crystals(south, -0.3, Y5 + 1.8, 0, 5, 1.2);
   // Out of reach, on the cliffs below the pads and on the needle.
   crystals(turned(f, 6.9, 0, -5.24, 32), 0, -0.95, 0.02, 6, 1);
   crystals(turned(f, 9.8, 0, 0.2, -90), 0, -0.95, 0.02, 7, 1);

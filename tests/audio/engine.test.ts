@@ -246,7 +246,7 @@ describe('AudioEngine voice pool', () => {
 
 // ---- GameAudio mapping ---------------------------------------------------------------------------------------
 interface Call { id: SfxId; opts: Record<string, unknown> }
-function makeHarness(playerId = 0): { calls: Call[]; bus: EventBus<GameEvent>; ga: GameAudio; engineStub: { now: number } } {
+function makeHarness(playerId = 0, lava?: number): { calls: Call[]; bus: EventBus<GameEvent>; ga: GameAudio; engineStub: { now: number } } {
   const calls: Call[] = [];
   const stub = {
     now: 10,
@@ -266,6 +266,7 @@ function makeHarness(playerId = 0): { calls: Call[]; bus: EventBus<GameEvent>; g
     projectiles: [proj],
     pickups: [{ pos: new Vector3(9, 0, 9) }],
     pads: [{ pos: new Vector3(-3, 0, 3) }],
+    map: { lava },
   } as unknown as World;
   const bus = new EventBus<GameEvent>();
   const ga = new GameAudio(stub as unknown as AudioEngine, bus, world, { getOwnMuzzle: (out) => { out.set(0.3, 1.2, -0.4); return true; } });
@@ -312,6 +313,18 @@ describe('GameAudio event mapping', () => {
     bus.emit({ type: 'kill', victim: 1, killer: 0, cause: 'rail', suicide: false });
     ga.update(0.016);
     expect(calls.map((c) => c.id)).toEqual(['death_bot', 'kill_confirm']);
+  });
+
+  it('a death in the lava hisses, in every other abyss it sounds as before', () => {
+    for (const lava of [-1.2, undefined]) {
+      const { calls, bus } = makeHarness(0, lava);
+      bus.emit({ type: 'kill', victim: 1, killer: -1, cause: 'void', suicide: true });
+      bus.emit({ type: 'kill', victim: 1, killer: 0, cause: 'rail', suicide: false });
+      bus.emit({ type: 'kill', victim: 0, killer: 1, cause: 'void', suicide: false });
+      const pit = lava === undefined ? 'death_bot' : 'death_lava';
+      expect(calls.map((c) => c.id)).toEqual([pit, 'death_bot', pit]);
+      expect(calls[0]!.opts.pos).toBeDefined();
+    }
   });
 
   it('hurt for the player (throttled), none for bot-vs-bot damage', () => {

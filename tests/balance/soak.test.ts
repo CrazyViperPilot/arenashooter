@@ -1,8 +1,9 @@
 // Soak tests (T5.4). The short one always runs (a few seconds); the long one is gated:
 //   SOAK=1 NODE_OPTIONS=--expose-gc npx vitest run tests/balance/soak.test.ts --disableConsoleIntercept
-// Env: SOAK_SECONDS (default 1800 per arena), SOAK_SEED (default 1), SOAK_BOTS (default 7, at most 10).
+// Env: SOAK_VARIANT (default classic), SOAK_SECONDS (default 1800 per arena), SOAK_SEED (default 1), SOAK_BOTS (default 7, at most 10).
 import { describe, expect, it } from 'vitest';
 import { MAX_BOTS } from '../../src/config/constants';
+import { VARIANT_IDS } from '../../src/config/variants';
 import { env } from './env';
 import { ARENAS } from './harness';
 import { runSoak, type SoakResult } from './soak';
@@ -10,6 +11,7 @@ import { runSoak, type SoakResult } from './soak';
 const long = env.SOAK === '1' ? describe : describe.skip;
 const SECONDS = Number(env.SOAK_SECONDS ?? 1800);
 const SEED = Number(env.SOAK_SEED ?? 1);
+const VARIANT = VARIANT_IDS.find((v) => v === env.SOAK_VARIANT) ?? 'classic';
 const BOTS = Number(env.SOAK_BOTS ?? 7);
 
 function summarize(r: SoakResult): string {
@@ -43,19 +45,27 @@ describe('soak (short)', () => {
     expect(r.maxActors).toBe(MAX_BOTS);
     expect(r.kills).toBeGreaterThan(10);
   }, 60000);
+
+  it.each(VARIANT_IDS.filter((v) => v !== 'classic'))('variant %s: the same rules in every arena', (variant) => {
+    for (const mapId of ARENAS) {
+      const r = runSoak({ mapId, seconds: 30, seed: 11, variant, fragLimit: 0, timeLimitMin: 120 });
+      expectClean(r);
+      expect(r.kills, mapId).toBeGreaterThan(3);
+    }
+  }, 60000);
 });
 
 long('soak (30 min per arena)', () => {
   for (const mapId of ARENAS) {
     it(`${mapId}: one continuous match, ${BOTS} nightmare bots`, () => {
-      const r = runSoak({ mapId, seconds: SECONDS, seed: SEED, bots: BOTS, fragLimit: 0, timeLimitMin: 120 });
+      const r = runSoak({ mapId, seconds: SECONDS, seed: SEED, variant: VARIANT, bots: BOTS, fragLimit: 0, timeLimitMin: 120 });
       console.log(summarize(r));
       expectClean(r);
       // Entity / memory stability: heap after the first minute vs the end (gc'd samples) within a few MB.
       if (r.heapMB.length > 4) expect(r.heapMB[r.heapMB.length - 1]! - r.heapMB[1]!).toBeLessThan(8);
     }, 3600000);
     it(`${mapId}: chained matches with frag / time limits (rules audit)`, () => {
-      const r = runSoak({ mapId, seconds: SECONDS, seed: SEED + 100, bots: BOTS, limits: [[10, 3], [25, 0], [0, 1], [15, 5]], afterEndSeconds: 4 });
+      const r = runSoak({ mapId, seconds: SECONDS, seed: SEED + 100, variant: VARIANT, bots: BOTS, limits: [[10, 3], [25, 0], [0, 1], [15, 5]], afterEndSeconds: 4 });
       console.log(summarize(r));
       expectClean(r);
       expect(r.matches.filter((m) => m.endedAt >= 0).length).toBeGreaterThan(5);

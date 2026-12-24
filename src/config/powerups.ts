@@ -8,6 +8,9 @@ export const POWER_KINDS: readonly PowerKind[] = ['powerDamage', 'powerShield', 
 export const POWER_FIRST = [40, 60] as const;
 /** Seconds from the end of one (taken or gone) until the next one appears. */
 export const POWER_GAP = [60, 90] as const;
+/** Both for a match in which they come one after the other (`VariantDef.powerups` 'often'). */
+export const POWER_RUSH_FIRST = [5, 8] as const;
+export const POWER_RUSH_GAP = [4, 8] as const;
 /** Seconds a power-up waits to be taken; then the ammo spot is itself again. */
 export const POWER_STAY = 25;
 /** It never appears closer than this (m) to somebody alive: everyone has to go and get it. */

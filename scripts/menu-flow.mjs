@@ -172,7 +172,7 @@ try {
     if (DEVICE === 'keyboard') { await page.getByTestId('play-desktop').focus(); await page.keyboard.press('Enter'); } else await page.getByTestId('play-desktop').click();
     await settle(600);
   }
-  for (const [open, close, lang] of [['settings', 'back', 'pl'], ['arena', 'back', 'de'], ['rules', 'back', 'en']]) {
+  for (const [open, close, lang] of [['settings', 'back', 'pl'], ['arena', 'back', 'de'], ['rules', 'back', 'en'], ['records', 'back', 'de']]) {
     await press(open);
     await press('lang:' + lang);
     await speaks(lang, open);
@@ -189,6 +189,7 @@ try {
     check((await app()) === 'menu', at + ': double click on a card started a match');
     await press('back');
     await press('rules');
+    await press('variant:' + (arena === 'reactor' ? 'lowGravity' : 'oneHit'));
     await press('bots:3');
     await press('back');
     // Starts exactly one match, however often the button is hit.
@@ -197,8 +198,8 @@ try {
     await press('start', 2);
     await until('match');
     await settle(500);
-    const picked = await page.evaluate(() => [window.__fx.world.map.id, window.__fx.world.actors.length]);
-    check(picked[0] === arena && picked[1] === 4, `${at}: match runs with ${picked.join(', ')}`);
+    const picked = await page.evaluate(() => [window.__fx.world.map.id, window.__fx.world.actors.length, window.__fx.world.config.variant]);
+    check(picked[0] === arena && picked[1] === 4 && picked[2] === (arena === 'reactor' ? 'lowGravity' : 'oneHit'), `${at}: match runs with ${picked.join(', ')}`);
     await page.evaluate(() => { window.__fx.world.actors[0].god = true; });
     if (!(await page.evaluate(() => window.__game.getState().paused))) await pauseKey();
     check(await page.evaluate(() => window.__game.getState().paused), at + ': pause key does not pause');

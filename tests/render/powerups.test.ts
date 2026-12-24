@@ -80,4 +80,14 @@ describe('PowerAura', () => {
     expect(quads()).toBe(none);
     fx.dispose();
   });
+
+  it('no countdown ring at a spot the variant leaves empty', () => {
+    const fx = rig();
+    const { world, player } = makeWorld([], { variant: 'oneHit' }, { pickups: [{ kind: 'health', pos: [-20, 0, 0] }, { kind: 'ammoCells', pos: [20, 0, 0] }] });
+    place(player, 0, 0, 0);
+    fx.sync(world, 0);
+    fx.update(0.016);
+    expect(fx.discs.count).toBe(0);
+    fx.dispose();
+  });
 });

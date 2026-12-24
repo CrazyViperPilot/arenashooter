@@ -1,4 +1,4 @@
-// Match rules (docs/menu-lobby): six rows, every value directly selectable, one line on what the current value means.
+// Match rules (docs/menu-lobby): seven rows, every value directly selectable, one line on what the current value means.
 import { t, tr } from '../i18n/i18n';
 import { MAPS } from '../maps/registry';
 import { opponentsText, RULE_KEYS, RULE_LABEL, ruleNote, ruleOptions, ruleValue, setRule, type MatchDraft, type RuleKey, type RuleOption } from './MatchSetup';
@@ -11,7 +11,7 @@ import type { Widget } from './widgets';
 
 export interface RuleRow { key: RuleKey; rect: Widget; cells: { widget: Widget; option: RuleOption }[] }
 
-const TOP = 128, PITCH = 104, CELL_H = 68, CELLS_X = 474;
+const TOP = 122, PITCH = 90, CELL_H = 64, CELLS_X = 474;
 
 export function matchRulesLayout(debug: boolean): { rows: RuleRow[]; back: Widget; start: Widget } {
   const right = MENU.w - PAD - 14;
@@ -67,8 +67,8 @@ export class MatchRules extends MenuScreen {
         ctx.fillStyle = rgba(C.steel, 0.06);
         ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
       }
-      label(ctx, t(RULE_LABEL[row.key]), rect.x + 20, rect.y + 44, 25, 400, C.ink, { weight: 0.18 });
-      body(ctx, ruleNote(row.key, config, settings, bots), rect.x + 18, rect.y + 75, 15, CELLS_X - rect.x - 30, C.inkDim, 1);
+      label(ctx, t(RULE_LABEL[row.key]), rect.x + 20, rect.y + 38, 24, 400, C.ink, { weight: 0.18 });
+      body(ctx, ruleNote(row.key, config, settings, bots), rect.x + 18, rect.y + 66, 15, CELLS_X - rect.x - 30, C.inkDim, 1);
       for (const c of row.cells) option(ctx, c.widget, tr(c.option.text), c.option.value === value, this.look(c.widget.id), row.cells.length > 5 ? 22 : 20);
     });
     button(ctx, back, { label: t('BACK'), icon: 'back', kind: 'quiet', size: 26 }, this.look('back'));

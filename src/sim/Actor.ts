@@ -95,22 +95,21 @@ export class Actor {
     this.prevRigYaw = this.rigYaw;
   }
 
-  /** Spawn loadout: pulse (mag 40, reserve 80), health 100, armor 0. */
-  resetLoadout(): void {
+  /** Spawn loadout: pulse (mag 40, reserve 80) or a full `only` (variants with one weapon), health 100, armor 0. */
+  resetLoadout(only: WeaponId | null = null): void {
     for (const id of Object.keys(this.weapons) as WeaponId[]) {
       const s = this.weapons[id];
       s.owned = false;
       s.mag = 0;
       s.reserve = 0;
     }
-    const pulse = WEAPONS.pulse;
-    const p = this.weapons.pulse;
-    p.owned = true;
-    p.mag = pulse.magSize;
-    p.reserve = pulse.spawnAmmo;
-    this.weapon = 'pulse';
+    const first = only ?? 'pulse', def = WEAPONS[first], slot = this.weapons[first];
+    slot.owned = true;
+    slot.mag = def.magSize;
+    slot.reserve = only === null ? def.spawnAmmo : def.maxAmmo - def.magSize;
+    this.weapon = first;
     this.pendingWeapon = null;
-    this.lastWeapon = 'pulse';
+    this.lastWeapon = first;
     this.weaponPhase = 'idle';
     this.weaponTimer = 0;
     this.ammoRegenTimer = 0;

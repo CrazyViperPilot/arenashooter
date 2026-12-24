@@ -177,11 +177,12 @@ export interface ItemFilter {
 
 /**
  * Best pickup for `actor` from nav node `fromNode` (§8.5 score; timers for tracksItemTimers). `speed` = the bot's
- * travel speed (m/s) for arrival estimates. Writes into `out` (pickup -1 if nothing scores > 0) and returns it.
+ * travel speed (m/s) for arrival estimates. `powersForAll`: a match about power-ups, so bots that overlook most items go
+ * for them too. Writes into `out` (pickup -1 if nothing scores > 0) and returns it.
  */
 export function bestItem(
   actor: Actor, p: DifficultyProfile, pickups: readonly PickupState[], time: number, tables: GoalTables,
-  fromNode: number, speed: number, out: ItemChoice, filter: ItemFilter | null = null,
+  fromNode: number, speed: number, out: ItemChoice, filter: ItemFilter | null = null, powersForAll = false,
 ): ItemChoice {
   out.pickup = -1;
   out.score = 0;
@@ -195,7 +196,7 @@ export function bestItem(
     const st = pickups[i]!;
     if (filter !== null && filter.exclude === i) continue;
     const def = PICKUPS[st.kind];
-    if (low && !lowAwarenessKind(st.kind)) continue;
+    if (low && !lowAwarenessKind(st.kind) && !(powersForAll && def.power !== undefined)) continue;
     if (filter?.healthOnly === true && def.health === undefined && def.armor === undefined) continue;
     if (filter?.weaponsOnly === true && def.weapon === undefined) continue;
     const cost = tables.costTo(i, fromNode);

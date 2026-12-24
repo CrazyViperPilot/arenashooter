@@ -217,6 +217,12 @@ describe('weapon panel state', () => {
     expect(w.switched.level).toBe(0);
   });
 
+  it('a weapon that never runs dry is a change of the panel', () => {
+    const w = new WeaponState(), a = actor();
+    w.sync(a);
+    expect([w.sync(a, true), w.endless, w.sync(a, true)]).toEqual([true, true, false]);
+  });
+
   it('progress covers reloads and slow recharges only', () => {
     const t = WEAPONS.pulse.reloadTime;
     expect(actionStep('reloading', t, 'pulse', 10)).toBe(0);
@@ -238,7 +244,7 @@ describe('weapon panel state', () => {
   it('gun plate: every field triggers a redraw', () => {
     const a = createGunPlateState(), b = createGunPlateState();
     expect(gunPlateEqual(a, b)).toBe(true);
-    const other = { weapon: 'rail', mag: 3, reserve: 4, reloading: true, step: 2, compact: true, critical: true } as const;
+    const other = { weapon: 'rail', mag: 3, reserve: 4, reloading: true, step: 2, compact: true, critical: true, endless: true } as const;
     for (const k of Object.keys(other) as (keyof typeof other)[]) {
       Object.assign(a, { [k]: other[k] });
       expect(gunPlateEqual(a, b), k).toBe(false);

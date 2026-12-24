@@ -4,11 +4,13 @@ import {
   DIFFICULTY_IDS, MAP_IDS, MOVE_SPEED_IDS,
   type ActorId, type DifficultyId, type MapId, type MatchPhase, type MoveSpeedId,
 } from '../core/types';
+import { VARIANT_IDS, type VariantId } from './variants';
 
 export interface MatchConfig {
   mapId: MapId;
   botCount: number; // 0..MAX_BOTS (menu: 1..MAX_BOTS; 0 only for debug)
   difficulty: DifficultyId;
+  variant: VariantId; // changed rules (config/variants.ts)
   fragLimit: number; // 0 = off
   timeLimitMin: number; // 0 = off; at least one limit non-zero
   moveSpeed: MoveSpeedId; // applies to ALL actors
@@ -23,6 +25,7 @@ export const DEFAULT_MATCH: MatchConfig = {
   mapId: 'foundry',
   botCount: 4,
   difficulty: 'medium',
+  variant: 'classic',
   fragLimit: 15,
   timeLimitMin: 10,
   moveSpeed: 'standard',
@@ -70,6 +73,7 @@ export function validateMatchConfig(c: Partial<MatchConfig>): MatchConfig {
     mapId: oneOf(r.mapId, MAP_IDS, d.mapId),
     botCount,
     difficulty: oneOf(r.difficulty, DIFFICULTY_IDS, d.difficulty),
+    variant: oneOf(r.variant, VARIANT_IDS, d.variant),
     fragLimit: num(r.fragLimit, d.fragLimit, 0, 999, true),
     timeLimitMin: num(r.timeLimitMin, d.timeLimitMin, 0, 120, true),
     moveSpeed: oneOf(r.moveSpeed, MOVE_SPEED_IDS, d.moveSpeed),

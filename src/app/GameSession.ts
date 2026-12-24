@@ -11,6 +11,8 @@ import { PLAYER_COLOR, setBotPalette } from '../config/botNames';
 import { PICKUPS } from '../config/pickups';
 import type { MatchConfig } from '../config/match';
 import type { Settings } from '../config/settings';
+import type { MatchResult } from '../config/records';
+import { VARIANTS, type VariantId } from '../config/variants';
 import { EventBus } from '../core/events';
 import { FixedStepper } from '../core/loop';
 import type { Hand, MapId, Vec3T } from '../core/types';
@@ -31,8 +33,8 @@ import { placeBoard, placeRect } from '../ui/hud/layout';
 import { createHudStyle } from '../ui/hud/tokens';
 import { KillFeed } from '../ui/KillFeed';
 import type { PanelSurface } from '../ui/Panel';
-import { opponentsText } from '../ui/MatchSetup';
-import { decisionText, ResultsScreen } from '../ui/ResultsScreen';
+import { matchText } from '../ui/MatchSetup';
+import { decisionText, ResultsScreen, type OwnSummary } from '../ui/ResultsScreen';
 import { SCORE_SIZE, Scoreboard } from '../ui/Scoreboard';
 import { yawOfForward } from '../ui/Pointer';
 import { HitIndicators } from '../ui/HitIndicators';
@@ -47,6 +49,7 @@ import { Vignette, type VignetteState } from '../xr/Vignette';
 import { GameHaptics } from '../xr/GameHaptics';
 import type { Haptics } from '../xr/haptics';
 import type { AppAudio } from './AppAudio';
+import { MatchTally } from './matchTally';
 import { PlayerCommandBuilder } from './playerCommand';
 
 const EVENT_RING = 512;
@@ -79,18 +82,20 @@ export interface SessionDeps {
 /** Per-map data that survives rematches: static collision and the bot navigation graph (generated once per map load). */
 export interface MapAssets {
   mapId: MapId;
+  /** Gravity the graph was made for (VariantDef.gravity). */
+  gravity: number;
   col: CollisionWorld;
   nav: NavGraph;
   /** Wall-clock cost of the nav generation in ms (diagnostics). */
   navMs: number;
 }
 
-export function buildMapAssets(mapId: MapId): MapAssets {
+export function buildMapAssets(mapId: MapId, variant: VariantId): MapAssets {
   const map = MAPS[mapId];
   const col = new CollisionWorld(buildColliders(map));
   const t0 = performance.now();
-  const nav = generateNavGraph(map, col);
-  return { mapId, col, nav, navMs: performance.now() - t0 };
+  const nav = generateNavGraph(map, col, { variant });
+  return { mapId, gravity: VARIANTS[variant].gravity, col, nav, navMs: performance.now() - t0 };
 }
 
 const DEG = Math.PI / 180;
@@ -155,6 +160,9 @@ export class GameSession {
   scoreboardOverride: boolean | null = null;
   /** Set by the `matchEnd` event; the App opens the results screen RESULTS_DELAY seconds later. */
   matchEnded: { winner: number; draw: boolean } | null = null;
+  readonly tally = new MatchTally();
+  /** Set by the App when it has stored the finished match. */
+  own: OwnSummary | null = null;
   private overtime = false;
   /** Kill events / suicides seen on the bus (smoke test). */
   killCount = 0;
@@ -202,6 +210,7 @@ export class GameSession {
     this.announcements = new Announcements(this.hudStyle, ss, map.lava !== undefined);
     this.results = new ResultsScreen(this.hudStyle, deps.menuSurface);
     this.world = new World(map, assets.col, config);
+    this.wheel.endless = this.world.variant.weapon !== null;
     this.builder = new PlayerCommandBuilder(deps.getSettings);
 
     // Actors in id order: player (0), bots, dummies. BotManager before world.start() (T3.9 wiring notes).
@@ -256,6 +265,7 @@ export class GameSession {
       this.bus.onAny((e) => this.announcements.onEvent(e, nameOf, this.world.player()?.id ?? -1)),
       this.bus.on('kill', (e) => this.killFeed.pushKill(e, this.world.actors, this.world.player()?.id ?? -1)),
       this.bus.onAny((e) => audio?.announcer?.onEvent(e, this.world.player()?.id ?? -1)),
+      this.bus.on('kill', (e) => this.tally.onKill(e, this.world.player()?.id ?? -1, this.world.player()?.spree ?? 0)),
       this.bus.on('matchEnd', (e) => {
         this.matchEnded = { winner: e.winner, draw: e.draw };
       }),
@@ -524,13 +534,19 @@ export class GameSession {
     m.scale.setScalar(at.scale * this.deps.getSettings().hudScale);
   }
 
+  /** The player's finished match for the record book; null without a player, or before the end. */
+  matchResult(): MatchResult | null {
+    const p = this.world.player(), e = this.matchEnded;
+    return p === null || e === null ? null : this.tally.result(p, !e.draw && e.winner === p.id, this.world.match.playTime);
+  }
+
   /** Fills the results panel from the final standings. */
   fillResults(): void {
     const world = this.world;
     const e = this.matchEnded;
     const c = this.config, winner = world.actors.find((a) => a.id === e?.winner), draw = e?.draw ?? true;
     this.results.setResults(world.actors, world.player()?.id ?? -1, e?.winner ?? -1, draw, {
-      arena: MAPS[c.mapId].name, opponents: opponentsText(c), overtime: this.overtime,
+      own: this.own, arena: MAPS[c.mapId].name, opponents: matchText(c), overtime: this.overtime,
       decision: decisionText(draw, this.overtime, winner?.frags ?? 0, c.fragLimit),
     });
   }

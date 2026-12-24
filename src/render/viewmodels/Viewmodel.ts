@@ -152,7 +152,7 @@ export class Viewmodel {
   }
 
   /** Redraw the ammo plate if (and only if) something it shows changed. */
-  private syncDisplay(a: Actor): void {
+  private syncDisplay(a: Actor, endless: boolean): void {
     if (this.displayCtx === null || this.displayTex === null) return;
     const p = this.plate, slot = a.weapons[this.shown];
     p.weapon = this.shown;
@@ -162,6 +162,7 @@ export class Viewmodel {
     p.step = p.reloading ? actionStep(a.weaponPhase, a.weaponTimer, a.weapon, GUN_PLATE.steps) : -1;
     p.compact = this.desktop;
     p.critical = !this.desktop && isCritical(a.health);
+    p.endless = endless;
     p.language = getLanguage();
     if (gunPlateEqual(p, this.plateShown)) return;
     copyGunPlate(p, this.plateShown);
@@ -186,7 +187,7 @@ export class Viewmodel {
     }
     if (a.weaponPhase !== 'lowering' && a.weapon !== this.shown) this.show(a.weapon);
     this.root.visible = this.visibleWanted && this.alive;
-    this.syncDisplay(a);
+    this.syncDisplay(a, world.variant.weapon !== null);
   }
 
   private show(id: WeaponId): void {

@@ -3,6 +3,7 @@
 // the sim; every result is a pure function of (arena, difficulties, seconds, seed).
 import { SIM_DT } from '../../src/config/constants';
 import { validateMatchConfig } from '../../src/config/match';
+import { VARIANTS, type VariantId } from '../../src/config/variants';
 import type { DifficultyId, MapId, PickupKind, WeaponId } from '../../src/core/types';
 import { WEAPON_ORDER } from '../../src/core/types';
 import { WEAPONS } from '../../src/config/weapons';
@@ -52,19 +53,20 @@ export interface TournamentResult {
   positions: number[];
 }
 
-const navCache = new Map<MapId, { col: CollisionWorld; nav: NavGraph }>();
-export function navFor(id: MapId): { col: CollisionWorld; nav: NavGraph } {
-  let e = navCache.get(id);
+const navCache = new Map<string, { col: CollisionWorld; nav: NavGraph }>();
+export function navFor(id: MapId, variant: VariantId = 'classic'): { col: CollisionWorld; nav: NavGraph } {
+  const key = `${id}:${VARIANTS[variant].gravity}`;
+  let e = navCache.get(key);
   if (e === undefined) {
     const col = new CollisionWorld(buildColliders(MAPS[id]));
-    e = { col, nav: generateNavGraph(MAPS[id], col) };
-    navCache.set(id, e);
+    e = { col, nav: generateNavGraph(MAPS[id], col, { variant }) };
+    navCache.set(key, e);
   }
   return e;
 }
 
 export function resetNav(id: MapId): void {
-  navCache.delete(id);
+  for (const key of navCache.keys()) if (key.startsWith(`${id}:`)) navCache.delete(key);
 }
 
 export function emptyWeaponCounts(): Record<WeaponId, number> {
@@ -76,11 +78,11 @@ export function emptyWeaponCounts(): Record<WeaponId, number> {
  * single weapon (every bot is stripped of the others on every spawn; used for weapon-only variants). `powerups` false: only the
  * fixed items, for tests of an arena's layout.
  */
-export function runTournament(mapId: MapId, diffs: readonly DifficultyId[], seconds: number, seed: number, weaponOnly?: WeaponId, trace?: (world: World, bots: BotManager, actors: readonly Actor[]) => void, powerups = true): TournamentResult {
+export function runTournament(mapId: MapId, diffs: readonly DifficultyId[], seconds: number, seed: number, weaponOnly?: WeaponId, trace?: (world: World, bots: BotManager, actors: readonly Actor[]) => void, powerups = true, variant: VariantId = 'classic'): TournamentResult {
   const map = MAPS[mapId];
-  const { col, nav } = navFor(mapId);
+  const { col, nav } = navFor(mapId, variant);
   const config = validateMatchConfig({
-    mapId, botCount: diffs.length, difficulty: diffs[0]!, spectate: true, seed, fragLimit: 0, timeLimitMin: 20, dummies: 0, powerups,
+    mapId, botCount: diffs.length, difficulty: diffs[0]!, spectate: true, seed, fragLimit: 0, timeLimitMin: 20, dummies: 0, powerups, variant,
   });
   const world = new World(map, col, config);
   const bots = new BotManager(world, nav, diffs[0]!, seed);

@@ -17,6 +17,7 @@ import {
   calibratedHeightOffset, SETTINGS_ROWS, SETTINGS_TABS, setSetting, settingsLayout, SettingsMenu, stepSetting, type SettingsTab,
 } from '../../src/ui/SettingsMenu';
 import { CONFIRM_SECONDS, PAUSE_FRAME, pauseLayout, PauseMenu } from '../../src/ui/PauseMenu';
+import { recordsLayout } from '../../src/ui/RecordsScreen';
 import type { Widget } from '../../src/ui/widgets';
 import { documentStub } from './canvasStub';
 
@@ -337,6 +338,10 @@ describe('layouts (VR hit areas)', () => {
       expect(l.rows.map((r) => r.key)).toEqual([...RULE_KEYS]);
       both([...l.rows.flatMap((r) => r.cells.map((c) => c.widget)), l.back, l.start]);
     }
+  });
+  it('records', () => {
+    const l = recordsLayout();
+    both([...l.difficulties, ...l.variants, l.back]);
   });
   it('settings: six groups, at most eight rows', () => {
     expect(SETTINGS_TABS).toEqual(['graphics', 'audio', 'controls', 'comfort', 'gameplay', 'access']);

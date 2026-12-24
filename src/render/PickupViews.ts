@@ -326,6 +326,7 @@ export class PickupViews {
       hexRgb(haloColor(pk.kind), this.rgb);
       const { r, g, b } = this.rgb;
       if (!pk.available) {
+        if (pk.respawnAt === Infinity) continue; // left out by the match variant: nothing to wait for
         // pedestal ring refills as the respawn timer runs
         const def = PICKUPS[pk.kind];
         const remaining = Math.max(0, pk.respawnAt - w.time);

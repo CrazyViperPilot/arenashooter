@@ -1,7 +1,10 @@
 // Random power-ups (ARCHITECTURE §4.9): now and then one ammo spot of the arena turns into a power-up for a while. The spot
 // keeps its index and place, so navigation, bot goals and the pedestal need no extra data in the maps.
 import { PICKUPS } from '../config/pickups';
-import { POWER_CLEAR_RADIUS, POWER_FIRST, POWER_GAP, POWER_KINDS, POWER_STAY } from '../config/powerups';
+import {
+  POWER_CLEAR_RADIUS, POWER_FIRST, POWER_GAP, POWER_KINDS, POWER_RUSH_FIRST, POWER_RUSH_GAP, POWER_STAY,
+} from '../config/powerups';
+import { offersItem, type VariantDef } from '../config/variants';
 import { Rng } from '../core/rng';
 import type { PickupKind, PowerKind } from '../core/types';
 import type { Actor } from './Actor';
@@ -12,6 +15,9 @@ const RETRY = 1; // s, when somebody stands near every spot
 
 export interface PowerupState {
   readonly rng: Rng;
+  /** What may appear, and how long the arena stays without one. */
+  readonly kinds: readonly PowerKind[];
+  readonly gap: readonly [number, number];
   /** Pickup index that currently holds the power-up, -1 = none in the arena. */
   slot: number;
   /** While one waits: when it leaves again. Otherwise: when the next one appears. */
@@ -23,10 +29,13 @@ export interface PowerupState {
   homeRespawnAt: number;
 }
 
-export function createPowerupState(seed: number, enabled: boolean): PowerupState {
-  const rng = new Rng(seed).fork(RNG_SALT);
-  const first = enabled ? rng.range(POWER_FIRST[0], POWER_FIRST[1]) : Infinity;
-  return { rng, slot: -1, changeAt: first, last: null, homeKind: 'ammoPulse', homeAvailable: true, homeRespawnAt: 0 };
+const KINDS_WITH_ENDLESS_WEAPON = POWER_KINDS.filter((k) => k !== 'powerAmmo');
+
+export function createPowerupState(seed: number, enabled: boolean, variant: VariantDef): PowerupState {
+  const rng = new Rng(seed).fork(RNG_SALT), rush = variant.powerups === 'often', from = rush ? POWER_RUSH_FIRST : POWER_FIRST;
+  const first = enabled && variant.powerups !== 'none' ? rng.range(from[0], from[1]) : Infinity;
+  const kinds = variant.weapon === null ? POWER_KINDS : KINDS_WITH_ENDLESS_WEAPON;
+  return { rng, kinds, gap: rush ? POWER_RUSH_GAP : POWER_GAP, slot: -1, changeAt: first, last: null, homeKind: 'ammoPulse', homeAvailable: true, homeRespawnAt: 0 };
 }
 
 function isClear(world: World, p: PickupState): boolean {
@@ -52,9 +61,9 @@ function chooseSlot(world: World, rng: Rng): number {
 
 /** Any kind but the last one. */
 function chooseKind(s: PowerupState): PowerKind {
-  const n = POWER_KINDS.length;
-  if (s.last === null) return POWER_KINDS[s.rng.int(n)]!;
-  return POWER_KINDS[(POWER_KINDS.indexOf(s.last) + 1 + s.rng.int(n - 1)) % n]!;
+  const kinds = s.kinds, n = kinds.length;
+  if (s.last === null) return kinds[s.rng.int(n)]!;
+  return kinds[(kinds.indexOf(s.last) + 1 + s.rng.int(n - 1)) % n]!;
 }
 
 function leaveSlot(world: World, s: PowerupState): void {
@@ -63,7 +72,7 @@ function leaveSlot(world: World, s: PowerupState): void {
   p.available = s.homeAvailable;
   p.respawnAt = s.homeRespawnAt;
   s.slot = -1;
-  s.changeAt = world.time + s.rng.range(POWER_GAP[0], POWER_GAP[1]);
+  s.changeAt = world.time + s.rng.range(s.gap[0], s.gap[1]);
 }
 
 /** Lets power-ups appear and leave. Runs before `updatePickups`. */
@@ -99,7 +108,7 @@ export function takePowerup(world: World, actor: Actor, p: PickupState, kind: Po
   const s = world.powerup;
   if (s.slot !== p.index) return;
   s.homeAvailable = false;
-  s.homeRespawnAt = world.time + PICKUPS[s.homeKind].respawn;
+  if (offersItem(world.variant, s.homeKind)) s.homeRespawnAt = world.time + PICKUPS[s.homeKind].respawn;
   leaveSlot(world, s);
 }
 

@@ -1,7 +1,8 @@
 // World state and the fixed-order step (ARCHITECTURE §4.6). The sim is deterministic for a given seed and command stream.
 import { Vector3 } from 'three';
-import { MAX_PROJECTILES, MOVE_SPEED, SIM_DT } from '../config/constants';
+import { GRAVITY, MAX_PROJECTILES, MOVE_SPEED, SIM_DT } from '../config/constants';
 import type { MatchConfig, MatchState } from '../config/match';
+import { VARIANTS, type VariantDef } from '../config/variants';
 import { Rng } from '../core/rng';
 import type { ActorId, PickupKind, WeaponId } from '../core/types';
 import type { MapDef } from '../maps/MapDef';
@@ -56,6 +57,8 @@ export class World {
   readonly config: MatchConfig;
   readonly rng: Rng; // sim randomness (spread, spawns)
   readonly moveSpeed: number; // MOVE_SPEED[config.moveSpeed]
+  readonly variant: Readonly<VariantDef>; // VARIANTS[config.variant]
+  readonly gravity: number; // m/s², GRAVITY x variant.gravity
   tick = 0;
   time = 0;
   readonly actors: Actor[] = [];
@@ -72,6 +75,8 @@ export class World {
     this.config = config;
     this.rng = new Rng(config.seed);
     this.moveSpeed = MOVE_SPEED[config.moveSpeed];
+    this.variant = VARIANTS[config.variant];
+    this.gravity = GRAVITY * this.variant.gravity;
     this.projectiles = [];
     for (let i = 0; i < MAX_PROJECTILES; i++) {
       this.projectiles.push({
@@ -79,9 +84,9 @@ export class World {
         pos: new Vector3(), prevPos: new Vector3(), vel: new Vector3(), spawnTime: 0, radius: 0,
       });
     }
-    this.pickups = createPickupStates(map);
-    this.powerup = createPowerupState(config.seed, config.powerups);
-    this.pads = createPadStates(map);
+    this.pickups = createPickupStates(map, this.variant);
+    this.powerup = createPowerupState(config.seed, config.powerups, this.variant);
+    this.pads = createPadStates(map, this.gravity);
     this.match = createMatchState();
   }
 

@@ -165,9 +165,11 @@ src/
     weapons.ts               WeaponDef + WEAPONS table (§4.8).
     pickups.ts               PickupDef + PICKUPS table (§4.9).
     powerups.ts              Random power-ups: times, strengths, colours (§4.9).
+    variants.ts              Match variants: the one table of what each of them changes (§4.9a).
     difficulty.ts            DifficultyProfile + DIFFICULTY table (§8.6).
     match.ts                 MatchConfig defaults, option lists, validateMatchConfig().
     settings.ts              Settings type, defaults, load/save/validate (localStorage adapter).
+    records.ts               Best values per arena, difficulty and variant (§4.15a).
     botNames.ts              Original bot names + identity colours.
     announcer.ts             Announcer line ids → text (used by Announcer and scripts/gen-announcer.mjs).
     announcerLocales.ts      German and Polish announcer texts with their level trims.
@@ -297,9 +299,10 @@ src/
     Pointer.ts               Laser pointer visuals + ray-vs-panel intersection.
     menu/                    Menu design kit: kit (plate, blade buttons, options, sliders, text), brand (emblem, word mark),
                              icons, focus (keyboard navigation), arenaInfo, previews (public/previews), tips.
-    MainMenu.ts              Home: start, arena, rules, settings, leave; owns the match setup.
+    MainMenu.ts              Home: start, arena, rules, records, settings, leave; owns the match setup.
     ArenaSelect.ts           Arena cards with pictures from the game.
-    MatchRules.ts            Bots, difficulty, limits, speed, knockback: every value directly selectable.
+    RecordsScreen.ts         Best values of all arenas for one difficulty and variant.
+    MatchRules.ts            Variant, bots, difficulty, limits, speed, knockback: every value directly selectable.
     MatchSetup.ts            Options, steps and wording of the match setup (pure).
     SettingsMenu.ts          Graphics / audio / controls / VR comfort / gameplay / accessibility.
     LoadingScreen.ts         Arena picture, description, tip and the real steps of the load.
@@ -311,7 +314,7 @@ src/
     KillFeed.ts              Kill feed panel.
     Announcements.ts         Headline and ticker lane with priorities (countdown, lead, streaks, subtitles).
     Scoreboard.ts            Hold-to-show scoreboard.
-    ResultsScreen.ts         Match end: outcome, how it was decided, table, own summary, Rematch / Lobby.
+    ResultsScreen.ts         Match end: outcome, how it was decided, table, own summary with new records, Rematch / Lobby.
     HitIndicators.ts         Damage direction crescents (light / heavy).
     minimap.ts               Top-down map thumbnail drawn from MapDef.
     DesktopOverlay.ts        Title screen (DOM): word mark, "Enter VR", "Play on desktop", controls, errors.
@@ -798,6 +801,23 @@ The initial delay counts from `world.time` 0, i.e. it includes the 3 s countdown
 - Own random stream (`fork`), so spread, spawns and bots draw the same numbers as without them. `MatchConfig.powerups: false` turns them off; there is no menu entry. The bot usage tests of the arenas (`tests/maps/*Usage.ts`) run without them because they measure the fixed items; balance, soak and determinism run with them.
 - No speed boost: sudden faster movement is a comfort problem in VR.
 
+### 4.9a Match variants — `config/variants.ts` (report `docs/variants-records`)
+| id (menu) | weapon | gravity | fixed items | power-ups |
+|---|---|---|---|---|
+| classic | all five | 1 | all | rare |
+| oneHit (One hit) | railgun, endless, a hit kills | 1 | none | none |
+| rockets (Rockets) | rocket launcher, endless | 1 | health and armor | rare, without powerAmmo |
+| lowGravity (Moon jump) | all five | 0.5 | all | rare |
+| powerRush (Power rush) | all five | 1 | all | first after 5–8 s, then 4–8 s after the last |
+
+- `MatchConfig.variant` picks a row of `VARIANTS`; `World.variant` and `World.gravity` hold it. Sim, bots and navigation read the row, nobody asks for the name of a variant. A new variant is a new row, a label and a note in `ui/MatchSetup.ts`.
+- `classic` computes exactly what the game did before variants.
+- Items a variant leaves out keep their index (navigation, power-up spots) with `available = false`, `respawnAt = Infinity`. Views draw nothing there. A rocket match still uses the empty ammo spots for power-ups.
+- One hit: a railgun hit does `ONE_HIT_DAMAGE`, past any health and armor. Spawn protection still holds.
+- Lower gravity: jump speed stays, so jumps reach twice as high and last twice as long. Jump pads keep their apex and landing and only take longer (`createPadStates(map, gravity)`). The navigation graph depends on gravity: `buildMapAssets(mapId, variant)`, and `App` reuses assets only for the same gravity.
+- Bots with a single weapon have no minimum range (`inFireRange(…, only)`). In `powerRush` Easy bots go for power-ups too (`bestItem(…, powersForAll)`); otherwise they overlook them.
+- HUD, gun plate and weapon wheel show the endless sign instead of the ammo count (`endless`).
+
 ### 4.10 Damage — `sim/damage.ts`
 ```ts
 export interface DamageInfo {
@@ -922,8 +942,9 @@ export interface MatchConfig {
   spectate: boolean;                       // debug/autotest: no player actor
   dummies: number;                         // debug: target dummies at map.dummySpots
   powerups: boolean;                       // random power-ups (§4.9), default true
+  variant: VariantId;                      // §4.9a, default 'classic'
 }
-export const DEFAULT_MATCH: MatchConfig;   // foundry, 4 bots, medium, 15 frags, 10 min, standard, seed 1, 0.5, false, 0, true
+export const DEFAULT_MATCH: MatchConfig;   // foundry, 4 bots, medium, 15 frags, 10 min, standard, seed 1, 0.5, false, 0, true, classic
 // `MatchState` is declared in config/match.ts (next to MatchConfig); sim/match.ts imports it and owns the functions below.
 export const FRAG_LIMIT_OPTIONS = [0, 5, 10, 15, 20, 25, 30, 50] as const;
 export const TIME_LIMIT_OPTIONS = [0, 3, 5, 10, 15, 20] as const;
@@ -1065,6 +1086,11 @@ export function loadLastMatch(store: KeyValueStore | null): MatchConfig;
 export function saveLastMatch(c: MatchConfig, store: KeyValueStore | null): void;
 ```
 `App` passes `window.localStorage` (wrapped in try/catch; private mode → null; `?autotest=1` uses no store at all). Settings are saved immediately on every change from either menu (`App.changeSettings`); the last match config is saved when a match starts. Older saves load with defaults for new keys; `tests/config/settings.test.ts` round-trips every key. The settings menu has "RESET DEFAULTS" on every tab (two-step confirm) and a 3 s seated-height calibration. Runtime-changeable settings (vignette, knockback, dominant hand, stats panel, seated height, volumes, all four HUD settings) apply live; quality applies to the next match (menu) and refresh rate live in XR.
+
+### 4.15a Records — `config/records.ts`, `app/matchTally.ts`, `ui/RecordsScreen.ts`
+- One `RecordEntry` per arena, difficulty and variant (`recordKey`): matches, wins, best streak in one life, best accuracy, best frags per minute, frags per weapon. Stored under `arenashooter.records.v1` in the same store as the settings, so none with `?autotest=1`. `validateRecords` drops broken or unknown entries.
+- `MatchTally` counts streak and weapons from the events of a match. `App.showResults` adds the match once with `addMatch`, which returns the values beaten. A match that was left does not count, nor do matches as spectator, with `god` or on `proto`.
+- The first match of an entry sets the values without calling them a record. Accuracy needs 20 shots (`RECORD_MIN_SHOTS`), frags per minute 60 s (`RECORD_MIN_SECONDS`).
 
 ### 4.16 Theme — `render/themes.ts`
 ```ts

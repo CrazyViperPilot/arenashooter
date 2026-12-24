@@ -8,6 +8,8 @@ import type { Actor } from './Actor';
 import { killActor } from './match';
 import type { World } from './World';
 
+const ONE_HIT_DAMAGE = 10_000;
+
 export interface DamageInfo {
   attacker: ActorId; // -1 = world
   cause: DamageCause;
@@ -39,6 +41,8 @@ export function applyDamage(world: World, victim: Actor, info: DamageInfo): numb
   if (self && info.cause !== 'void' && info.cause !== 'world') amount *= WEAPONS[info.cause].selfDamageScale;
   if (!(amount > 0)) return 0;
   if (attacker !== undefined && attacker.power === 'powerDamage') amount *= POWER_DAMAGE_SCALE;
+  // Not by weapon damage alone: more than any health and armor, so that armor cannot save anybody either.
+  if (attacker !== undefined && world.variant.oneHit && info.cause === world.variant.weapon) amount = ONE_HIT_DAMAGE;
   const shielded = victim.power === 'powerShield';
 
   const armorTake = shielded ? 0 : Math.min(victim.armor, Math.ceil(amount * ARMOR_ABSORB));

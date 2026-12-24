@@ -142,7 +142,7 @@ export function defaultSettings(): Settings {
   return validateSettings(DEFAULT_SETTINGS);
 }
 
-function readJson(store: KeyValueStore | null, key: string): unknown {
+export function readJson(store: KeyValueStore | null, key: string): unknown {
   if (!store) return undefined;
   try {
     const s = store.getItem(key);
@@ -152,7 +152,7 @@ function readJson(store: KeyValueStore | null, key: string): unknown {
   }
 }
 
-function writeJson(store: KeyValueStore | null, key: string, value: unknown): void {
+export function writeJson(store: KeyValueStore | null, key: string, value: unknown): void {
   if (!store) return;
   try {
     store.setItem(key, JSON.stringify(value));

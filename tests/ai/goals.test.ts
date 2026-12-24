@@ -141,6 +141,17 @@ describe('bestItem', () => {
     return choice.pickup;
   }
 
+  it('bots that overlook most items go for power-ups only when the match is about them', () => {
+    const { world, tables, bot, node } = scenario();
+    world.pickups.forEach((p) => { p.available = false; });
+    const spot = world.pickups.findIndex((p, i) => PICKUPS[p.kind].ammo !== undefined && tables.costTo(i, node) < EASY_ITEM_RANGE);
+    Object.assign(world.pickups[spot]!, { kind: 'powerDamage', available: true });
+    bestItem(bot, DIFFICULTY.easy, world.pickups, world.time, tables, node, SPEED, choice);
+    expect(choice.pickup).toBe(-1);
+    bestItem(bot, DIFFICULTY.easy, world.pickups, world.time, tables, node, SPEED, choice, null, true);
+    expect(choice.pickup).toBe(spot);
+  });
+
   it('picks the highest §8.5 score among the available items', () => {
     const { world, tables, bot, node } = scenario();
     bot.health = 40;

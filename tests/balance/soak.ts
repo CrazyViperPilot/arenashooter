@@ -1,6 +1,7 @@
 // Long headless soak (T5.4): continuous matches of 7 bots on one arena with per-tick invariant checks (NaN, stuck
 // bots, entity / projectile / event counts, match rules). Deterministic for (arena, difficulty, config, seed).
 import { MAX_ACTORS, MAX_PROJECTILES, OVERTIME_MAX, SIM_DT, SIM_HZ } from '../../src/config/constants';
+import type { VariantId } from '../../src/config/variants';
 import { validateMatchConfig, type MatchConfig } from '../../src/config/match';
 import type { DifficultyId, MapId } from '../../src/core/types';
 import { BotManager } from '../../src/ai/BotManager';
@@ -16,6 +17,7 @@ export interface SoakOptions {
   bots?: number; // default 7
   seconds: number; // sim seconds to run in total (matches restart after they end)
   seed?: number;
+  variant?: VariantId;
   fragLimit?: number;
   timeLimitMin?: number;
   /** Rotate through these (fragLimit, timeLimitMin) pairs on every new match instead of the fixed limits. */
@@ -81,7 +83,7 @@ function finite3(v: { x: number; y: number; z: number }): boolean {
 export function runSoak(o: SoakOptions): SoakResult {
   const mapId = o.mapId;
   const map = MAPS[mapId];
-  const { col, nav } = navFor(mapId);
+  const { col, nav } = navFor(mapId, o.variant);
   const difficulty = o.difficulty ?? 'nightmare';
   const nBots = o.bots ?? 7;
   const baseSeed = o.seed ?? 1;
@@ -114,7 +116,7 @@ export function runSoak(o: SoakOptions): SoakResult {
   const begin = (): void => {
     const lim = o.limits !== undefined && o.limits.length > 0 ? o.limits[matchNo % o.limits.length]! : ([o.fragLimit ?? 0, o.timeLimitMin ?? 120] as const);
     cfg = validateMatchConfig({
-      mapId, botCount: nBots, difficulty, spectate: true, seed: baseSeed + matchNo, fragLimit: lim[0], timeLimitMin: lim[1], dummies: 0,
+      mapId, botCount: nBots, difficulty, spectate: true, seed: baseSeed + matchNo, fragLimit: lim[0], timeLimitMin: lim[1], dummies: 0, variant: o.variant ?? 'classic',
     });
     world = new World(map, col, cfg);
     bots = new BotManager(world, nav, difficulty, cfg.seed);

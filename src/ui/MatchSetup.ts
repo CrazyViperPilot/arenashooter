@@ -2,6 +2,7 @@
 import { MAX_BOTS } from '../config/constants';
 import { DEFAULT_MATCH, FRAG_LIMIT_OPTIONS, TIME_LIMIT_OPTIONS, validateMatchConfig, type MatchConfig } from '../config/match';
 import { validateSettings, type Settings } from '../config/settings';
+import { VARIANT_IDS, type VariantId } from '../config/variants';
 import { DIFFICULTY_IDS, MOVE_SPEED_IDS, type DifficultyId, type MoveSpeedId } from '../core/types';
 import { t, type MessageKey } from '../i18n/i18n';
 import { stepClamped, stepOption } from './UiManager';
@@ -17,10 +18,13 @@ export interface MatchDraft {
 }
 
 /** The rows of the match rules screen. `knockback` is a setting of the player, all others belong to the match. */
-export type RuleKey = 'bots' | 'difficulty' | 'frag' | 'time' | 'speed' | 'knockback';
-export const RULE_KEYS: readonly RuleKey[] = ['bots', 'difficulty', 'frag', 'time', 'speed', 'knockback'];
+export type RuleKey = 'variant' | 'bots' | 'difficulty' | 'frag' | 'time' | 'speed' | 'knockback';
+export const RULE_KEYS: readonly RuleKey[] = ['variant', 'bots', 'difficulty', 'frag', 'time', 'speed', 'knockback'];
 
 export const DIFFICULTY_LABEL: Readonly<Record<DifficultyId, MessageKey>> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', nightmare: 'Nightmare' };
+export const VARIANT_LABEL: Readonly<Record<VariantId, MessageKey>> = {
+  classic: 'Classic', oneHit: 'One hit', rockets: 'Rockets', lowGravity: 'Moon jump', powerRush: 'Power rush',
+};
 export const MOVE_SPEED_LABEL: Readonly<Record<MoveSpeedId, MessageKey>> = { comfort: 'Comfort', standard: 'Standard', fast: 'Fast' };
 export const KNOCKBACK_LABEL: Readonly<Record<Settings['knockback'], MessageKey>> = { off: 'Off', reduced: 'Reduced', full: 'Full' };
 export const KNOCKBACK_ORDER: readonly Settings['knockback'][] = ['off', 'reduced', 'full'];
@@ -51,6 +55,7 @@ export function setLimit(c: Pick<MatchConfig, 'fragLimit' | 'timeLimitMin'>, whi
 /** Applies one step to the match setup. `knockback` returns the config unchanged. */
 export function stepMatchRow(c: MatchConfig, row: RuleKey, dir: 1 | -1, debug: boolean): MatchConfig {
   switch (row) {
+    case 'variant': return { ...c, variant: stepOption(VARIANT_IDS, c.variant, dir) };
     case 'bots': return { ...c, botCount: stepClamped(c.botCount, dir, debug ? 0 : 1, MAX_BOTS) };
     case 'difficulty': return { ...c, difficulty: stepOption(DIFFICULTY_IDS, c.difficulty, dir) };
     case 'frag':
@@ -67,6 +72,7 @@ export interface RuleOption { value: string; text: string }
 export function ruleOptions(row: RuleKey, debug: boolean): RuleOption[] {
   const limit = (list: readonly number[]): RuleOption[] => list.map((v) => ({ value: String(v), text: v === 0 ? 'OFF' : String(v) }));
   switch (row) {
+    case 'variant': return VARIANT_IDS.map((v) => ({ value: v, text: VARIANT_LABEL[v] }));
     case 'bots': return Array.from({ length: MAX_BOTS + (debug ? 1 : 0) }, (_, i) => String(i + (debug ? 0 : 1))).map((v) => ({ value: v, text: v }));
     case 'difficulty': return DIFFICULTY_IDS.map((v) => ({ value: v, text: DIFFICULTY_LABEL[v] }));
     case 'frag': return limit(FRAG_LIMIT_OPTIONS);
@@ -79,6 +85,7 @@ export function ruleOptions(row: RuleKey, debug: boolean): RuleOption[] {
 /** Current value of a row, as in `ruleOptions`. */
 export function ruleValue(row: RuleKey, c: MatchConfig, s: Settings): string {
   switch (row) {
+    case 'variant': return c.variant;
     case 'bots': return String(c.botCount);
     case 'difficulty': return c.difficulty;
     case 'frag': return String(c.fragLimit);
@@ -92,6 +99,7 @@ export function ruleValue(row: RuleKey, c: MatchConfig, s: Settings): string {
 export function setRule(row: RuleKey, value: string, c: MatchConfig, s: Settings): { config: MatchConfig; settings: Settings } {
   if (ruleValue(row, c, s) === value) return { config: c, settings: s };
   switch (row) {
+    case 'variant': return { config: validateMatchConfig({ ...c, variant: value as VariantId }), settings: s };
     case 'bots': return { config: validateMatchConfig({ ...c, botCount: Number(value) }), settings: s };
     case 'difficulty': return { config: validateMatchConfig({ ...c, difficulty: value as DifficultyId }), settings: s };
     case 'frag':
@@ -102,9 +110,13 @@ export function setRule(row: RuleKey, value: string, c: MatchConfig, s: Settings
 }
 
 export const RULE_LABEL: Readonly<Record<RuleKey, MessageKey>> = {
-  bots: 'Bots', difficulty: 'Difficulty', frag: 'Frag limit', time: 'Time limit', speed: 'Move speed', knockback: 'Knockback',
+  variant: 'Variant', bots: 'Bots', difficulty: 'Difficulty', frag: 'Frag limit', time: 'Time limit', speed: 'Move speed', knockback: 'Knockback',
 };
 
+const VARIANT_NOTE: Readonly<Record<VariantId, MessageKey>> = {
+  classic: 'All weapons, all items.', oneHit: 'Railgun only, every hit is a frag.', rockets: 'Endless rockets, health to pick up.',
+  lowGravity: 'Half the gravity, twice the jump.', powerRush: 'One power-up after the other.',
+};
 const DIFFICULTY_NOTE: Readonly<Record<DifficultyId, MessageKey>> = {
   easy: 'Slow to react, wide of the mark.', medium: 'Fair aim, takes its time.', hard: 'Quick, times the big items.', nightmare: 'Reacts at once, rarely misses.',
 };
@@ -118,6 +130,7 @@ const KNOCKBACK_NOTE: Readonly<Record<Settings['knockback'], MessageKey>> = {
 /** One line on what the current value of a row means. `bots` is the range the arena is made for, e.g. "3-6". */
 export function ruleNote(row: RuleKey, c: MatchConfig, s: Settings, bots: string): string {
   switch (row) {
+    case 'variant': return t(VARIANT_NOTE[c.variant]);
     case 'bots': return t('This arena plays best with {bots} bots.', { bots });
     case 'difficulty': return t(DIFFICULTY_NOTE[c.difficulty]);
     case 'frag': return c.fragLimit === 0 ? t('Only the clock ends the match.') : t('First to {n} frags wins.', { n: c.fragLimit });
@@ -131,6 +144,11 @@ export function ruleNote(row: RuleKey, c: MatchConfig, s: Settings, bots: string
 export function limitsText(c: Pick<MatchConfig, 'fragLimit' | 'timeLimitMin'>): string {
   const f = c.fragLimit > 0 ? t('{n} frag|{n} frags', { n: c.fragLimit }) : '', time = c.timeLimitMin > 0 ? t('{n} min', { n: c.timeLimitMin }) : '';
   return f !== '' && time !== '' ? t('{frags} or {time}', { frags: f, time }) : f + time;
+}
+
+/** The variant, or for the classic rules what ends the match: what makes this match special in one short text. */
+export function rulesText(c: Pick<MatchConfig, 'variant' | 'fragLimit' | 'timeLimitMin'>): string {
+  return c.variant === 'classic' ? limitsText(c) : t(VARIANT_LABEL[c.variant]);
 }
 
 /** "4 bots - Medium" */
@@ -147,4 +165,9 @@ export function buildStartConfig(c: MatchConfig, s: Settings, seed: number, debu
     spectate: false,
     dummies: debug && c.mapId === 'proto' ? 2 : 0,
   });
+}
+
+/** "4 bots - Medium", or with changed rules "One hit - Medium" */
+export function matchText(c: Pick<MatchConfig, 'botCount' | 'difficulty' | 'variant'>): string {
+  return c.variant === 'classic' ? opponentsText(c) : `${t(VARIANT_LABEL[c.variant])} - ${t(DIFFICULTY_LABEL[c.difficulty])}`;
 }

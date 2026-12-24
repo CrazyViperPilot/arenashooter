@@ -1,7 +1,9 @@
 // What the menus really draw: every text is measured with the game's own typeface, so cut or overflowing texts fail here.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_MATCH, type MatchConfig } from '../../src/config/match';
+import type { RecordBook } from '../../src/config/records';
 import { DEFAULT_SETTINGS } from '../../src/config/settings';
+import { VARIANT_IDS } from '../../src/config/variants';
 import { createInputActions } from '../../src/input/InputActions';
 import { MENU_MAPS } from '../../src/maps/registry';
 import { LOAD_STEPS, LoadingScreen } from '../../src/ui/LoadingScreen';
@@ -13,7 +15,7 @@ import { coverRect } from '../../src/ui/menu/previews';
 import { TIPS, TIPS_DESKTOP, TIPS_VR, tipFor } from '../../src/ui/menu/tips';
 import { createPanelSurface, type Panel } from '../../src/ui/Panel';
 import { PAUSE_FRAME, PauseMenu } from '../../src/ui/PauseMenu';
-import { decisionText, ResultsScreen, RESULTS_PRESS_DELAY } from '../../src/ui/ResultsScreen';
+import { decisionText, ResultsScreen, type OwnSummary, RESULTS_PRESS_DELAY } from '../../src/ui/ResultsScreen';
 import { SETTINGS_TABS, SettingsMenu } from '../../src/ui/SettingsMenu';
 import { SCREEN_CHANGE_LOCK, UiManager, type UiSpace } from '../../src/ui/UiManager';
 import type { Widget } from '../../src/ui/widgets';
@@ -62,6 +64,11 @@ const cbs: MainMenuCallbacks = { onStart: () => {}, onSettings: () => {}, onOpen
 /** The longest names in every place. */
 const WIDE: Partial<MatchConfig> = { botCount: 10, difficulty: 'nightmare', fragLimit: 30, timeLimitMin: 15 };
 
+const FULL_BOOK: RecordBook = {};
+for (const map of MENU_MAPS) for (const variant of VARIANT_IDS) {
+  FULL_BOOK[`${map}/nightmare/${variant}`] = { matches: 1234, wins: 1234, bestSpree: 100, bestAccuracy: 100, bestPace: 99.9, weaponKills: { pulse: 0, shotgun: 0, plasma: 0, rocket: 9, rail: 0 } };
+}
+
 describe('menu texts', () => {
   it('home, arena selection and rules fit for every arena, on the monitor and in VR', () => {
     for (const mapId of MENU_MAPS) for (const vr of [false, true]) {
@@ -71,6 +78,36 @@ describe('menu texts', () => {
       readable(menu.arenas, `arenas ${mapId}`);
       readable(menu.rules, `rules ${mapId}`);
     }
+  });
+
+  it('variants and records fit, with nothing played and with every value', () => {
+    for (const variant of VARIANT_IDS) {
+      const menu = new MainMenu(cbs, { ...DEFAULT_MATCH, ...WIDE, variant }, DEFAULT_SETTINGS);
+      readable(menu, `home ${variant}`);
+      readable(menu.rules, `rules ${variant}`);
+      menu.records.show('nightmare', variant);
+      readable(menu.records, `records ${variant}, empty`);
+      expect(texts(menu.records).filter((t) => t.text === '-')).toHaveLength(MENU_MAPS.length * 5);
+      menu.setRecords(FULL_BOOK);
+      readable(menu, `home ${variant}, played`);
+      readable(menu.records, `records ${variant}`);
+      expect(texts(menu.records).filter((t) => t.text === '1234/1234')).toHaveLength(MENU_MAPS.length);
+    }
+  });
+
+  it('results show the own values, mark the beaten ones and count the matches otherwise', () => {
+    const screen = new ResultsScreen(), all = [actor(0, 5), actor(1, 4)];
+    const words = (own: OwnSummary | null): string[] => {
+      screen.setResults(all, 0, 0, false, { arena: 'A', opponents: 'B', overtime: false, decision: '', own });
+      readable(screen, 'results, own values');
+      return texts(screen).map((t) => t.text);
+    };
+    const own: OwnSummary = { spree: 12, pace: 12.5, wins: 123, matches: 456, news: [] };
+    expect(words(own)).toEqual(expect.arrayContaining(['12', '12.5', '123 OF 456 MATCHES WON HERE']));
+    expect(words({ ...own, news: ['spree'] })).toContain('NEW RECORD!');
+    expect(words({ ...own, news: ['spree', 'pace'] })).toContain('NEW RECORDS!');
+    expect(words({ ...own, pace: 0 })).toContain('-');
+    expect(words(null)).not.toContain('FRAGS/MIN');
   });
 
   it('settings fit in every group and with every choice', () => {

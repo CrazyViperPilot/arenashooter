@@ -1,6 +1,6 @@
 // Reproducible captures of everything outside a running match from a production build (build first).
 //   node scripts/menu-screenshots.mjs <label> [--sizes=1920x1080,1280x720] [--shots=home,pause] [--no-xr] [--no-desktop]
-//     [--lang=de] [--dist=dir] [--port=4219] [--settings={"quality":"quality"}] [--legacy]
+//     [--lang=de] [--dist=dir] [--port=4219] [--settings={"quality":"quality"}] [--records={...}] [--legacy]
 // Output: test-results/menu/<label>/<size|xr>-<shot>.jpg plus metrics.json (draw calls, triangles, programs, textures).
 // Menus are opened through the same widgets a player clicks (`__game.uiClick`); results come from the real match logic.
 // --legacy: shot list of the menus before package 10 (for reference builds). XR runs on a simulated device
@@ -20,6 +20,7 @@ const SIZES = list('sizes', '1920x1080').map((s) => s.split('x').map(Number));
 const ONLY = list('shots', '');
 const SETTINGS = JSON.parse(value('settings', '{}'));
 const MATCH = JSON.parse(value('match', '{}'));
+const RECORDS = value('records', ''); // content of the record book (config/records.ts)
 const LEGACY = args.includes('--legacy');
 const EYE = { eyeWidth: 1680, eyeHeight: 1760 }; // Quest 3 default eye buffer
 const dir = 'test-results/menu/' + label;
@@ -111,7 +112,9 @@ async function capture({ xr, only, settings, match, legacy, prefix }) {
     click('back');
     click('rules');
     shot('rules');
+    if (want('rules-variant')) { click('variant:oneHit'); shot('rules-variant'); click('variant:classic'); }
     click('back');
+    if (want('records')) { click('records'); click('difficulty:easy'); shot('records'); click('back'); }
     click('settings');
     for (const t of ['graphics', 'audio', 'controls', 'comfort', 'gameplay', 'access']) { click('tab:' + t); shot('settings-' + t); }
     click('reset');
@@ -233,6 +236,7 @@ try {
     page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text()); });
     await page.addInitScript(installFakeXr, EYE);
     await page.addInitScript(installCaptureClock);
+    if (RECORDS !== '') await page.addInitScript((v) => localStorage.setItem('arenashooter.records.v1', v), RECORDS);
     return page;
   };
   const want = (n) => ONLY.length === 0 || ONLY.includes(n);

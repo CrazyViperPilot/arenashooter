@@ -24,22 +24,24 @@ export interface GunPlateState {
   compact: boolean;
   /** VR: health is critical (the wrist panel is out of view while aiming). */
   critical: boolean;
+  /** The variant's weapon never runs dry: a sign instead of a number. */
+  endless: boolean;
   /** Part of the state, so the words on the plate follow a change. */
   language: Language;
 }
 
 export function createGunPlateState(): GunPlateState {
-  return { weapon: 'pulse', mag: -1, reserve: -1, reloading: false, step: -1, compact: false, critical: false, language: getLanguage() };
+  return { weapon: 'pulse', mag: -1, reserve: -1, reloading: false, step: -1, compact: false, critical: false, endless: false, language: getLanguage() };
 }
 
 export function gunPlateEqual(a: GunPlateState, b: GunPlateState): boolean {
   return a.weapon === b.weapon && a.mag === b.mag && a.reserve === b.reserve && a.reloading === b.reloading && a.step === b.step
-    && a.compact === b.compact && a.critical === b.critical && a.language === b.language;
+    && a.compact === b.compact && a.critical === b.critical && a.endless === b.endless && a.language === b.language;
 }
 
 export function copyGunPlate(from: GunPlateState, to: GunPlateState): void {
   to.weapon = from.weapon; to.mag = from.mag; to.reserve = from.reserve; to.reloading = from.reloading;
-  to.step = from.step; to.compact = from.compact; to.critical = from.critical; to.language = from.language;
+  to.step = from.step; to.compact = from.compact; to.critical = from.critical; to.endless = from.endless; to.language = from.language;
 }
 
 export function drawGunPlate(ctx: CanvasRenderingContext2D, s: GunPlateState): void {
@@ -94,7 +96,8 @@ export function drawGunPlate(ctx: CanvasRenderingContext2D, s: GunPlateState): v
   if (s.reloading) {
     drawText(ctx, t('RELOAD'), 26, base - 12, 40, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
   } else {
-    drawText(ctx, String(loaded), 26, base, 66, ink, { lean: LEAN, weight: 0.18 });
+    if (s.endless) drawIcon(ctx, 'powerAmmo', 24, 8, 88, ink);
+    else drawText(ctx, String(loaded), 26, base, 66, ink, { lean: LEAN, weight: 0.18 });
     if (def.magSize > 0) drawText(ctx, String(s.reserve), W - 20, base, 34, s.reserve === 0 ? HUD_COLORS.warn : HUD_COLORS.inkDim, { lean: LEAN, align: 'right' });
     else if (!s.critical) drawWeapon(ctx, s.weapon, W - 104, base - 40, 84, tint);
     if (low) drawIcon(ctx, 'down', 26 + textWidth(String(loaded), 66) + 26, 40, 24, HUD_COLORS.warn);

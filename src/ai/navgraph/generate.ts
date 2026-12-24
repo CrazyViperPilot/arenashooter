@@ -24,9 +24,10 @@
 //  5. Tactical hints per node: cover mask, exposure, ledge mask (see NavNode).
 import { Vector3 } from 'three';
 import {
-  GRAVITY, HULL_HALF_WIDTH, HULL_HEIGHT, JUMP_VELOCITY, MIN_WALK_NORMAL_Y, MOVE_SPEED, SIM_DT, STEP_HEIGHT,
+  HULL_HALF_WIDTH, HULL_HEIGHT, JUMP_VELOCITY, MIN_WALK_NORMAL_Y, MOVE_SPEED, SIM_DT, STEP_HEIGHT,
 } from '../../config/constants';
 import { DEFAULT_MATCH, validateMatchConfig } from '../../config/match';
+import type { VariantId } from '../../config/variants';
 import { yawOf } from '../../core/math';
 import type { MapDef, Prim } from '../../maps/MapDef';
 import type { Actor } from '../../sim/Actor';
@@ -53,6 +54,8 @@ export const NAV_MAX_DROP = 8;
  */
 export const NAV_MAX_DROP_HORIZONTAL = 4;
 export const NAV_MAX_JUMP_RISE = 0.75;
+/** With less gravity a jump reaches higher: up to this far below its apex (m). */
+const JUMP_RISE_MARGIN = 0.1;
 export const NAV_MAX_JUMP_GAP = 2.5;
 /** Default validation speed: the slowest bot (comfort move speed × easy moveSpeedScale 0.85, §8.6). */
 export const NAV_SAFE_SPEED = MOVE_SPEED.comfort * 0.85;
@@ -62,6 +65,8 @@ export const NODE_SOFT_MAX = 420;
 export interface NavGenOptions {
   /** Horizontal speed (m/s) that drop gaps and jumps are validated for. Default NAV_SAFE_SPEED. */
   moveSpeed?: number;
+  /** Match variant whose gravity the drops, jumps and pads are validated for. Default 'classic'. */
+  variant?: VariantId;
   /** Overrides `map.nav.spacing` (disables auto spacing). */
   spacing?: number;
   /** Auto-spacing node limit (default NODE_SOFT_MAX). */
@@ -180,6 +185,7 @@ interface Ctx {
   col: CollisionWorld;
   spacing: number;
   speed: number;
+  variant: VariantId;
   nodes: RawNode[];
   warnings: string[];
   hintIndex: number[]; // node index of each hint endpoint: [from0, to0, from1, to1, ...]
@@ -481,7 +487,7 @@ interface DropResult { ok: boolean; gapTooWide: boolean; leaveX: number; leaveZ:
 const _drop: DropResult = { ok: false, gapTooWide: false, leaveX: 0, leaveZ: 0, speed: 0 };
 
 /** One-way drop a → b (a above b). */
-function dropTest(col: CollisionWorld, a: RawNode, b: RawNode, speed: number, maxHorizontal: number): DropResult {
+function dropTest(col: CollisionWorld, a: RawNode, b: RawNode, speed: number, gravity: number, maxHorizontal: number): DropResult {
   const r = _drop;
   r.ok = false;
   r.gapTooWide = false;
@@ -514,7 +520,7 @@ function dropTest(col: CollisionWorld, a: RawNode, b: RawNode, speed: number, ma
   if (Number.isNaN(endY) || endY === SOLID || Math.abs(endY - b.y) > 0.25) return r;
   if (len - leave < DROP_MIN_OVERHANG) return r; // `to` too close to the ledge: walking to it would not fall off
   const flight = land - leave;
-  const reach = speed * Math.sqrt((2 * dy) / GRAVITY);
+  const reach = speed * Math.sqrt((2 * dy) / gravity);
   if (flight > DROP_PROBE_STEP + 1e-6 && flight > reach - 0.1) {
     r.gapTooWide = true;
     return r;
@@ -523,7 +529,7 @@ function dropTest(col: CollisionWorld, a: RawNode, b: RawNode, speed: number, ma
   r.leaveX = a.x + (dx / Math.max(len, 1e-9)) * leave;
   r.leaveZ = a.z + (dz / Math.max(len, 1e-9)) * leave;
   // Horizontal speed at which a ballistic fall from the ledge lands on `to` (never slower than the gap needs).
-  const tFall = Math.sqrt((2 * dy) / GRAVITY);
+  const tFall = Math.sqrt((2 * dy) / gravity);
   // Capped at the generation speed: a faster ideal speed just lands short of `to` on the same lower floor.
   const ledgeSpeed = Math.max(DROP_MIN_SPEED, Math.min(speed, (len - leave) / tFall));
   // At the minimum speed the fall may carry past `to`: the lower floor must continue to that landing point.
@@ -543,8 +549,8 @@ function dropTest(col: CollisionWorld, a: RawNode, b: RawNode, speed: number, ma
 class MoveSim {
   readonly world: World;
   readonly actor: Actor;
-  constructor(map: MapDef, col: CollisionWorld, speed: number) {
-    const config = validateMatchConfig({ ...DEFAULT_MATCH, mapId: map.id, botCount: 0, dummies: 0, spectate: true, moveSpeed: 'standard' });
+  constructor(map: MapDef, col: CollisionWorld, speed: number, variant: VariantId) {
+    const config = validateMatchConfig({ ...DEFAULT_MATCH, mapId: map.id, botCount: 0, dummies: 0, spectate: true, moveSpeed: 'standard', variant });
     this.world = new World(map, col, config);
     this.world.match.phase = 'playing';
     this.actor = this.world.addActor('bot', 'navsim', 0);
@@ -588,12 +594,12 @@ class MoveSim {
  */
 function jumpTest(col: CollisionWorld, sim: MoveSim, a: RawNode, b: RawNode, maxHorizontal: number, stats: NavGenStats): number {
   const rise = b.y - a.y;
-  if (rise > NAV_MAX_JUMP_RISE || rise < -NAV_MAX_DROP) return -1;
+  const apex = JUMP_VELOCITY * JUMP_VELOCITY / (2 * sim.world.gravity);
+  if (rise > Math.max(NAV_MAX_JUMP_RISE, apex - JUMP_RISE_MARGIN) || rise < -NAV_MAX_DROP) return -1;
   const dx = b.x - a.x, dz = b.z - a.z;
   const len = Math.hypot(dx, dz);
   if (len > maxHorizontal || len < 0.3) return -1;
   const ux = dx / len, uz = dz / len;
-  const apex = JUMP_VELOCITY * JUMP_VELOCITY / (2 * GRAVITY);
   const h = Math.min(Math.max(a.y, b.y) + 0.05, a.y + apex);
   if (!hullClear(col, a.x, a.y + 0.02, a.z, a.x, a.y + apex, a.z)) return -1; // head room at take-off
   if (!hullClear(col, a.x, h, a.z, b.x, h, b.z)) return -1;
@@ -715,7 +721,7 @@ function tryOneWay(ctx: Ctx, sim: MoveSim, links: LinkSet, fi: number, ti: numbe
   const dy = t.y - f.y;
   let dropGapTooWide = false;
   if (dy < -STEP_HEIGHT && (only === undefined || only === 'drop')) {
-    const d = dropTest(ctx.col, f, t, ctx.speed, hint ? Infinity : Math.max(radius, NAV_MAX_DROP_HORIZONTAL));
+    const d = dropTest(ctx.col, f, t, ctx.speed, sim.world.gravity, hint ? Infinity : Math.max(radius, NAV_MAX_DROP_HORIZONTAL));
     if (d.ok) {
       links.add({ from: fi, to: ti, kind: 'drop', pad: -1, ax: d.leaveX, ay: f.y, az: d.leaveZ, speed: d.speed, hint });
       return true;
@@ -741,7 +747,7 @@ function buildLinks(ctx: Ctx, stats: NavGenStats): LinkSet {
   const { map, col, nodes } = ctx;
   const radius = NAV_LINK_RADIUS_FACTOR * ctx.spacing;
   const links = new LinkSet();
-  const sim = new MoveSim(map, col, ctx.speed);
+  const sim = new MoveSim(map, col, ctx.speed, ctx.variant);
 
   // Neighbour grid (cell = link radius).
   const cells = new Map<number, number[]>();
@@ -869,8 +875,8 @@ function tactics(col: CollisionWorld, n: NavNode): void {
 
 // ---------------------------------------------------------------------------------------------------------------
 
-function sampleAll(map: MapDef, col: CollisionWorld, spacing: number, speed: number): { ctx: Ctx; samples: number } {
-  const ctx: Ctx = { map, col, spacing, speed, nodes: [], warnings: [], hintIndex: [] };
+function sampleAll(map: MapDef, col: CollisionWorld, spacing: number, speed: number, variant: VariantId): { ctx: Ctx; samples: number } {
+  const ctx: Ctx = { map, col, spacing, speed, variant, nodes: [], warnings: [], hintIndex: [] };
   addSpecials(ctx);
   (map.nav?.links ?? []).forEach((h, k) => {
     ctx.hintIndex.push(hintNode(ctx, h.from, `nav hint ${k} from`), hintNode(ctx, h.to, `nav hint ${k} to`));
@@ -882,8 +888,8 @@ function sampleAll(map: MapDef, col: CollisionWorld, spacing: number, speed: num
 interface Built { nodes: NavNode[]; links: NavLink[]; stats: NavGenStats }
 
 /** One full pass (sampling, links, pruning) at a fixed spacing. */
-function buildOnce(map: MapDef, col: CollisionWorld, spacing: number, speed: number): Built {
-  const { ctx, samples } = sampleAll(map, col, spacing, speed);
+function buildOnce(map: MapDef, col: CollisionWorld, spacing: number, speed: number, variant: VariantId): Built {
+  const { ctx, samples } = sampleAll(map, col, spacing, speed, variant);
   const stats: NavGenStats = {
     spacing, samples, pruned: 0, walk: 0, drop: 0, jump: 0, pad: 0, hints: 0, jumpSims: 0, warnings: ctx.warnings,
   };
@@ -944,13 +950,14 @@ function buildOnce(map: MapDef, col: CollisionWorld, spacing: number, speed: num
  */
 export function generateNavGraph(map: MapDef, col: CollisionWorld, opts: NavGenOptions = {}): NavGraph {
   const speed = opts.moveSpeed ?? NAV_SAFE_SPEED;
+  const variant = opts.variant ?? 'classic';
   const fixed = opts.spacing ?? map.nav?.spacing;
   const maxNodes = opts.maxNodes ?? NODE_SOFT_MAX;
   let spacing = fixed ?? NAV_DEFAULT_SPACING;
-  let built = buildOnce(map, col, spacing, speed);
+  let built = buildOnce(map, col, spacing, speed, variant);
   for (let iter = 0; fixed === undefined && iter < 3 && built.nodes.length > maxNodes; iter++) {
     spacing *= Math.max(1.05, Math.sqrt(built.nodes.length / (maxNodes * 0.92)));
-    built = buildOnce(map, col, spacing, speed);
+    built = buildOnce(map, col, spacing, speed, variant);
   }
   const { nodes, links, stats } = built;
 

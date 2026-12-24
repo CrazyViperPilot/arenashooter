@@ -1,6 +1,7 @@
 // Pickup instances, touch detection, give rules and respawn timers (ARCHITECTURE §4.9).
 import { Vector3 } from 'three';
 import { PICKUP_FLOAT_HEIGHT, PICKUPS, type PickupDef } from '../config/pickups';
+import { offersItem, VARIANTS, type VariantDef } from '../config/variants';
 import { WEAPONS } from '../config/weapons';
 import type { PowerKind } from '../core/types';
 import type { MapDef } from '../maps/MapDef';
@@ -14,16 +15,19 @@ const _a = new Vector3();
 const _b = new Vector3();
 const _c = new Vector3();
 
-/** One state per `map.pickups` entry. `pos` is the item centre (floor spot + PICKUP_FLOAT_HEIGHT). Kinds with an initial delay start unavailable. */
-export function createPickupStates(map: MapDef): PickupState[] {
+/**
+ * One state per `map.pickups` entry. `pos` is the item centre (floor spot + PICKUP_FLOAT_HEIGHT). Kinds with an initial delay
+ * start unavailable; kinds the variant leaves out stay so for good, and their spots keep their index.
+ */
+export function createPickupStates(map: MapDef, variant: VariantDef = VARIANTS.classic): PickupState[] {
   return map.pickups.map((p, index) => {
-    const d = PICKUPS[p.kind];
+    const d = PICKUPS[p.kind], offered = offersItem(variant, p.kind);
     return {
       index,
       kind: p.kind,
       pos: new Vector3(p.pos[0], p.pos[1] + PICKUP_FLOAT_HEIGHT, p.pos[2]),
-      available: d.initialDelay <= 0,
-      respawnAt: d.initialDelay,
+      available: offered && d.initialDelay <= 0,
+      respawnAt: offered ? d.initialDelay : Infinity,
     };
   });
 }

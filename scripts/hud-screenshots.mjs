@@ -1,5 +1,5 @@
 // Reproducible captures of every HUD state from the production build (build first).
-//   node scripts/hud-screenshots.mjs <label> [--maps=foundry,spire] [--sizes=1920x1080,2560x1080] [--shots=combat,critical] [--no-xr] [--no-desktop] [--dist=dir] [--port=4217]
+//   node scripts/hud-screenshots.mjs <label> [--maps=foundry,spire] [--sizes=1920x1080,2560x1080] [--shots=combat,critical] [--no-xr] [--no-desktop] [--variant=oneHit] [--dist=dir] [--port=4217]
 // Output: test-results/hud/<label>/<map>-<size|xr>-<shot>.jpg plus metrics-<port>.json (draw calls, triangles, programs, textures).
 // The simulation is stepped by the script, frames run on a scripted clock, and states come from the real match logic or
 // from real game events. The script only uses `window.__game` and `window.__fx`, so it runs unchanged on older builds.
@@ -18,17 +18,18 @@ const MAPS = list('maps', 'foundry,reactor,spire,temple,district,archive,caravan
 const SIZES = list('sizes', '1920x1080').map((s) => s.split('x').map(Number));
 const ONLY = list('shots', '');
 const SETTINGS = JSON.parse(args.find((a) => a.startsWith('--settings='))?.slice(11) ?? '{}');
+const VARIANT = list('variant', 'classic')[0]; // match variant
 const EYE = { eyeWidth: 1680, eyeHeight: 1760 }; // Quest 3 default eye buffer
 const PORT = Number(args.find((a) => a.startsWith('--port='))?.slice(7) ?? 4217); // own port per process when maps are split over several runs
 const dir = 'test-results/hud/' + label;
 mkdirSync(dir, { recursive: true });
 
 /** Runs in the page: one map, all desktop or XR states. Returns { images, rows }. */
-async function capture({ mapId, xr, only, settings, prefix }) {
+async function capture({ mapId, xr, only, settings, prefix, variant }) {
   const game = window.__game, cap = window.__cap;
   const images = {}, rows = [];
   const want = (n) => only.length === 0 || only.includes(n);
-  const match = { mapId, botCount: 7, seed: 3, difficulty: 'easy', fragLimit: 20, timeLimitMin: 10, spectate: false, dummies: 0 };
+  const match = { mapId, botCount: 7, seed: 3, difficulty: 'easy', fragLimit: 20, timeLimitMin: 10, spectate: false, dummies: 0, variant };
   const start = async (over) => {
     cap.draw = true;
     cap.run(true);
@@ -100,6 +101,7 @@ async function capture({ mapId, xr, only, settings, prefix }) {
   const WEAPONS = ['pulse', 'shotgun', 'plasma', 'rocket', 'rail'];
   /** Direct loadout: ammo as { weapon: [mag, reserve] }; weapons that are not listed are not owned. */
   const loadout = (weapon, ammo) => {
+    if (variant === 'oneHit' || variant === 'rockets') return; // everybody keeps the variant's weapon
     const p = me();
     for (const w of WEAPONS) {
       const a = ammo[w];
@@ -358,7 +360,7 @@ try {
     }
     for (const mapId of MAPS) {
       const t0 = Date.now();
-      const { images, rows } = await page.evaluate(capture, { mapId, xr: job.xr, only: ONLY, settings: SETTINGS, prefix: `${mapId}-${job.tag}-` });
+      const { images, rows } = await page.evaluate(capture, { mapId, xr: job.xr, only: ONLY, settings: SETTINGS, variant: VARIANT, prefix: `${mapId}-${job.tag}-` });
       if (errors.length) throw Error(errors.join('\n'));
       for (const [name, data] of Object.entries(images))
         writeFileSync(`${dir}/${mapId}-${job.tag}-${name}.jpg`, Buffer.from(data.split(',')[1], 'base64'));

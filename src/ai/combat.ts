@@ -95,17 +95,17 @@ export function fireConeRad(def: WeaponDef, p: DifficultyProfile): number {
   return c * DEG;
 }
 
-/** Distance gate: [minRange · 0.5, maxRange · 1.2]. */
-export function inFireRange(def: WeaponDef, dist: number): boolean {
-  return dist >= def.bot.minRange * 0.5 && dist <= def.bot.maxRange * 1.2;
+/** Distance gate: [minRange · 0.5, maxRange · 1.2]; no lower end for the `only` weapon of a variant. */
+export function inFireRange(def: WeaponDef, dist: number, only = false): boolean {
+  return (only || dist >= def.bot.minRange * 0.5) && dist <= def.bot.maxRange * 1.2;
 }
 
 /**
  * §8.5 fire decision: target visible, reaction elapsed, weapon ready, distance in range, and the aim within the fire
  * cone of the true aim point.
  */
-export function shouldFire(visible: boolean, reacted: boolean, ready: boolean, dist: number, offAngle: number, def: WeaponDef, p: DifficultyProfile): boolean {
-  return visible && reacted && ready && inFireRange(def, dist) && offAngle < fireConeRad(def, p);
+export function shouldFire(visible: boolean, reacted: boolean, ready: boolean, dist: number, offAngle: number, def: WeaponDef, p: DifficultyProfile, only = false): boolean {
+  return visible && reacted && ready && inFireRange(def, dist, only) && offAngle < fireConeRad(def, p);
 }
 
 /** The weapon can shoot this tick or the next one (idle or finishing its cooldown). */

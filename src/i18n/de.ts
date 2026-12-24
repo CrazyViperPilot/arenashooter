@@ -90,6 +90,17 @@ export const DE = {
 
   // Match rules
   'Deathmatch, everyone for themselves.': 'Deathmatch, jeder gegen jeden.',
+  'Variant': 'Variante',
+  'Classic': 'Klassisch',
+  'One hit': 'Ein Treffer',
+  'Rockets': 'Raketen',
+  'Moon jump': 'Mondsprung',
+  'Power rush': 'Power pur',
+  'All weapons, all items.': 'Alle Waffen, alle Extras.',
+  'Railgun only, every hit is a frag.': 'Nur Railgun, jeder Treffer zählt.',
+  'Endless rockets, health to pick up.': 'Endlos Raketen, Leben zum Holen.',
+  'Half the gravity, twice the jump.': 'Halbe Schwerkraft, doppelte Sprünge.',
+  'One power-up after the other.': 'Ein Power-up nach dem anderen.',
   'Bots': 'Bots',
   'Difficulty': 'Schwierigkeit',
   'Frag limit': 'Abschusslimit',
@@ -123,6 +134,14 @@ export const DE = {
   'First to {n} frags wins.': 'Wer zuerst {n} Abschüsse hat, siegt.',
   'Only frags end the match.': 'Nur Abschüsse beenden das Match.',
   '{n} minutes, a tie goes on.': '{n} Minuten, bei Gleichstand mehr.',
+
+  // Records
+  'RECORDS': 'BESTWERTE',
+  '{n} match won|{n} matches won': '{n} Match gewonnen|{n} Matches gewonnen',
+  'Saved on this device.': 'Auf diesem Gerät gespeichert.',
+  'WINS': 'SIEGE',
+  'FRAGS/MIN': 'PRO MINUTE',
+  'BEST WEAPON': 'BESTE WAFFE',
 
   // Settings: groups and foot row
   'Saved at once on this device.': 'Wird sofort auf diesem Gerät gespeichert.',
@@ -309,6 +328,9 @@ export const DE = {
   'HIT RATE': 'TREFFER',
   'REMATCH': 'REVANCHE',
   'LOBBY': 'LOBBY',
+  'NEW RECORD!': 'NEUER REKORD!',
+  'NEW RECORDS!': 'NEUE REKORDE!',
+  '{wins} OF {n} MATCHES WON HERE': 'HIER {wins} VON {n} MATCHES GEWONNEN',
 
   // Scoreboard
   'SCOREBOARD': 'PUNKTESTAND',

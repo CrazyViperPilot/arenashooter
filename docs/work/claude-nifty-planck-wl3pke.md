@@ -47,3 +47,14 @@ Code auf `ca79f33`: typecheck, `npm test` (1429 bestanden, 19 übersprungen wie 
 - Balance alt gegen neu, 1024 Matches, gemessen vor `START_MAX_UP`: Abschüsse je Minute 9,69 / 9,79, 15,59 / 16,13, 23,35 / 23,14, 30,50 / 30,82 (Leicht bis Nightmare), Waffenanteile höchstens 2 Punkte Unterschied, Stürze 84 / 70.
 - Prüfungen auf `b2ca911`: typecheck, `npm test` (1442 bestanden, 19 übersprungen), build, smoke, Balance-Sweep (3/3), Dauerlauf mit Seeds 1, 500, 1000 und 2000 (je 25/25) → alle bestanden. Rendering unverändert, deshalb kein neuer Licht- und Performance-Lauf.
 - Rest: einzelne Kampfszenen an engen Stellen.
+
+## Nachtrag: Spielvarianten und Bestwerte (Auftrag des Eigentümers, 2026-12-24)
+- Status: in Arbeit
+- Neu: `src/config/{variants,records}.ts`, `src/app/matchTally.ts`, `src/ui/RecordsScreen.ts`, Tests dazu
+- Simulation: `src/sim/{World,Actor,damage,jumpPads,movement,pickups,powerups,spawns,weapons}.ts`, `src/config/{match,powerups,settings}.ts`
+- Bots: `src/ai/{BotBrain,aim,combat,goals}.ts`, `src/ai/navgraph/generate.ts`
+- Integration: `src/app/{App,GameSession}.ts`, `src/render/PickupViews.ts`, `src/render/viewmodels/Viewmodel.ts`
+- UI: `src/ui/{MainMenu,MatchRules,MatchSetup,ResultsScreen,Hud,WeaponWheel}.ts`, `src/ui/hud/{weapon,gunPlate}.ts`, `src/ui/menu/icons.ts`, `src/i18n/{de,pl}.ts`
+- Skripte: `scripts/{menu-screenshots,hud-screenshots,menu-flow}.mjs`
+- Bericht: `docs/variants-records/README.md`, Technik: `ARCHITECTURE.md` §4.9a und §4.15a.
+- Für andere: Neue Regeln gehören in die Tabelle `VARIANTS`. `World.gravity` statt `GRAVITY` verwenden. Testwelten ohne echtes `World` brauchen `variant`.

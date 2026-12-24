@@ -12,6 +12,7 @@ import { Object3D, PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three';
 import { EventBus } from '../../src/core/events';
 import { Viewmodel, XR_OFFSET, XR_PITCH } from '../../src/render/viewmodels/Viewmodel';
 import { GRIP_RAKE } from '../../src/render/viewmodels/weaponModels';
+import { VARIANTS } from '../../src/config/variants';
 import type { World } from '../../src/sim/World';
 
 describe('weaponModels', () => {
@@ -75,6 +76,7 @@ describe('viewmodel grip / aim', () => {
   const slot = { mag: 10, reserve: 10 };
   const fakeWorld = (weapon: string): World =>
     ({
+      variant: VARIANTS.classic,
       player: () => ({
         id: 0,
         alive: true,

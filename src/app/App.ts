@@ -10,6 +10,8 @@ import { PointLight, Vector3, type MeshBasicMaterial, type Object3D } from 'thre
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../config/match';
 import type { Language } from '../config/language';
 import { loadLastMatch, saveLastMatch, saveSettings, type KeyValueStore, type Settings } from '../config/settings';
+import { addMatch, loadRecords, pace, saveRecords, type RecordBook } from '../config/records';
+import { VARIANTS } from '../config/variants';
 import { FpsMeter, FrameClock } from '../core/time';
 import { GAME_TITLE, type Hand } from '../core/types';
 import type { Params } from '../debug/params';
@@ -27,7 +29,7 @@ import { DesktopOverlay } from '../ui/DesktopOverlay';
 import { readClock, readStanding, createStanding, ordinal, type ClockState } from '../ui/hud/model';
 import { LoadingScreen, type LoadStep } from '../ui/LoadingScreen';
 import { MainMenu } from '../ui/MainMenu';
-import { knockbackScale, limitsText, opponentsText } from '../ui/MatchSetup';
+import { knockbackScale, limitsText, matchText, opponentsText, rulesText } from '../ui/MatchSetup';
 import { MENU } from '../ui/menu/kit';
 import { menuKeyOf } from '../ui/menu/focus';
 import { ArenaPreviews } from '../ui/menu/previews';
@@ -100,6 +102,7 @@ export class App {
   private readonly handIndex: (Hand | null)[] = [null, null];
   private readonly canvas: HTMLCanvasElement;
   private readonly store: KeyValueStore | null;
+  private records: RecordBook;
   private readonly appFader = new Fader();
   private readonly notice = new ControllerNotice();
   private readonly frameWaiters: (() => void)[] = [];
@@ -123,6 +126,7 @@ export class App {
 
   constructor(readonly container: HTMLElement, readonly params: Params) {
     this.store = settingsStore(params);
+    this.records = loadRecords(this.store);
     this.settings = startSettings(params, this.store);
     setLanguage(this.settings.language); // before anything draws a text
     document.documentElement.lang = this.settings.language;
@@ -204,6 +208,7 @@ export class App {
       this.settings,
       { debug: params.debug, surface: this.menuSurface, previews: this.previews },
     );
+    this.mainMenu.setRecords(this.records);
     this.settingsMenu = new SettingsMenu(
       { onSettingsChanged: (s): void => this.changeSettings(s, 'settings'), onClose: (): void => void this.ui.pop() },
       this.settings,
@@ -225,7 +230,7 @@ export class App {
     this.ui.reducedMotion = this.lobby.still = this.settings.reducedMotion;
 
     // Menus draw over everything else (lobby, announcements, HUD) and are never hidden by nearby walls.
-    for (const m of [this.mainMenu, this.mainMenu.arenas, this.mainMenu.rules, this.settingsMenu, this.pauseMenu]) {
+    for (const m of [this.mainMenu, this.mainMenu.arenas, this.mainMenu.rules, this.mainMenu.records, this.settingsMenu, this.pauseMenu]) {
       this.makeModal(m.mesh);
       m.onLanguage = (language): void => this.changeLanguage(language);
     }
@@ -487,7 +492,7 @@ export class App {
       this.paused = false;
       this.ui.clear();
       if (!this.params.autotest) {
-        this.loading.begin(config.mapId, `${opponentsText(config)}, ${limitsText(config)}`, this.xr.presenting, config.seed);
+        this.loading.begin(config.mapId, `${opponentsText(config)}, ${rulesText(config)}`, this.xr.presenting, config.seed);
         this.loading.show(this.gr.camera, this.xr.presenting ? this.rig.offset : null);
       }
       await this.fade(1, FADE_OUT);
@@ -498,10 +503,10 @@ export class App {
       // Direct starts (autotest / URL) can change the preset without passing the menu: free the programs of the old one.
       if (this.settings.quality !== this.envQuality) this.gr.releasePrograms();
       await this.nextFrame();
-      if (this.mapAssets === null || this.mapAssets.mapId !== config.mapId) {
+      if (this.mapAssets === null || this.mapAssets.mapId !== config.mapId || this.mapAssets.gravity !== VARIANTS[config.variant].gravity) {
         await this.loadStep('paths');
         this.mapAssets = null; // free the previous graph first
-        this.mapAssets = buildMapAssets(config.mapId);
+        this.mapAssets = buildMapAssets(config.mapId, config.variant);
       }
       await this.loadStep('arena');
       level = new LevelView(MAPS[config.mapId], this.settings.quality);
@@ -630,13 +635,24 @@ export class App {
     readClock(s.world, k);
     const frags = t('{n} frag|{n} frags', { n: st.frags }), name = r.name;
     return {
-      mapId: s.config.mapId, opponents: opponentsText(s.config), limits: limitsText(s.config),
+      mapId: s.config.mapId, opponents: matchText(s.config), limits: limitsText(s.config),
       place: st.rank === 0 ? '' : t('{place} OF {players}', { place: ordinal(st.rank), players: st.players }),
       score: r.id < 0 ? frags : st.gap === 0 ? t('{frags}, level with {name}', { frags, name })
         : st.gap > 0 ? t('{frags}, {gap} ahead of {name}', { frags, gap: st.gap, name }) : t('{frags}, {gap} behind {name}', { frags, gap: -st.gap, name }),
       clockLabel: t(k.mode === 'overtime' ? 'OVERTIME LEFT' : k.mode === 'elapsed' ? 'TIME PLAYED' : 'TIME LEFT'),
       clock: `${Math.floor(k.seconds / 60)}:${String(k.seconds % 60).padStart(2, '0')}`,
     };
+  }
+
+  /** Enters the player's match in the record book. Not for cheats and the greybox. */
+  private storeResult(s: GameSession): void {
+    const c = s.config, r = s.matchResult();
+    if (r === null || this.params.god || c.mapId === 'proto') return;
+    const { book, entry, news } = addMatch(this.records, c, r);
+    this.records = book;
+    saveRecords(book, this.store);
+    this.mainMenu.setRecords(book);
+    s.own = { spree: r.spree, pace: pace(r.frags, r.seconds), wins: entry.wins, matches: entry.matches, news };
   }
 
   private showResults(): void {
@@ -646,6 +662,7 @@ export class App {
     this.paused = false;
     this.audio.announcer?.reset();
     s.builder.setSuppressed({ fire: true, move: true, weapons: true });
+    this.storeResult(s);
     s.fillResults();
     s.setMenuOpen(true);
     this.makeModal(s.results.mesh);

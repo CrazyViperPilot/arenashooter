@@ -1,7 +1,8 @@
 // Results screen (docs/menu-lobby): the outcome as a stage across the top, how the match was decided, the final table and the
 // player's own summary, Rematch / Lobby. Victory fills its blade, defeat only edges it, a draw sets two equal halves side by
 // side, so the result reads without colour as well.
-import { t, type MessageKey } from '../i18n/i18n';
+import type { RecordKind } from '../config/records';
+import { decimal, t, type MessageKey } from '../i18n/i18n';
 import { drawIcon, type IconId } from './hud/icons';
 import { ordinal } from './hud/model';
 import { blade, bladePath } from './hud/shapes';
@@ -47,7 +48,7 @@ export function gapLine(rows: readonly ScoreRow[], n: number, me: ScoreRow): str
 /** Top of the table and the space for the summary next to it (canvas px, inside the frame). */
 export const RESULTS_TABLE_TOP = 176;
 const BUTTON = { w: 430, h: 92, bottom: 28 } as const;
-const HEAD_ROW = 34, SUMMARY_H = 392, SUMMARY_W = 350;
+const HEAD_ROW = 34, SUMMARY_H = 530, SUMMARY_W = 350;
 /** Widest outcome (px); a longer word gets smaller, so the texts beside it keep their room. */
 const WORD_MAX = 660;
 const FRAME_REST = RESULTS_TABLE_TOP + BUTTON.h + BUTTON.bottom + 22;
@@ -60,7 +61,9 @@ export function resultsFrame(n: number): { top: number; h: number; rowH: number;
   return { top, h, rowH, buttonY: top + h - BUTTON.h - BUTTON.bottom };
 }
 
-export interface MatchSummary { arena: string; opponents: string; decision: string; overtime: boolean }
+/** The player's own values and how they stand to the best ones so far. `wins` and `matches` include this match. */
+export interface OwnSummary { spree: number; pace: number; wins: number; matches: number; news: readonly RecordKind[] }
+export interface MatchSummary { arena: string; opponents: string; decision: string; overtime: boolean; own?: OwnSummary | null }
 
 const LOOK: Readonly<Record<Outcome, { text: MessageKey; color: string; icon: IconId }>> = {
   victory: { text: 'VICTORY', color: HUD_COLORS.self, icon: 'lead' },
@@ -203,13 +206,23 @@ export class ResultsScreen extends MenuScreen {
     const rank = ordinal(r.rank), rw = drawText(ctx, rank, x + 24, y + 118, 60, C.ink, { lean: LEAN, weight: 0.2 });
     drawText(ctx, t('OF {players}', { players: n }), x + 24 + rw + 30, y + 118, 24, C.inkDim, { lean: LEAN, weight: 0.17 });
     label(ctx, gapLine(this.shown, n, r), x + 22, y + 152, 16, SUMMARY_W - 40, C.inkDim, { weight: 0.155 });
-    const cells = [[t('FRAGS'), String(r.frags)], [t('DEATHS'), String(r.deaths)], [t('HIT RATE'), `${r.accuracy}%`], [t('DAMAGE'), String(r.damage)]] as const;
-    cells.forEach(([name, value], i) => {
+    const own = r.isPlayer ? this.summary.own ?? null : null;
+    const cells: [name: string, value: string, kind?: RecordKind][] = [
+      [t('FRAGS'), String(r.frags)], [t('DEATHS'), String(r.deaths)], [t('HIT RATE'), `${r.accuracy}%`, 'accuracy'], [t('DAMAGE'), String(r.damage)],
+    ];
+    if (own !== null) cells.push([t('STREAK'), String(own.spree), 'spree'], [t('FRAGS/MIN'), own.pace > 0 ? decimal(own.pace, 1) : '-', 'pace']);
+    cells.forEach(([name, value, kind], i) => {
+      const best = kind !== undefined && own !== null && own.news.includes(kind);
       const cx = x + 22 + (i % 2) * 164, cy = y + 178 + Math.floor(i / 2) * 98;
-      ctx.fillStyle = rgba('#8fa6c8', 0.1);
+      ctx.fillStyle = best ? rgba(C.self, 0.9) : rgba('#8fa6c8', 0.1);
       ctx.fillRect(cx, cy, 150, 86);
-      drawText(ctx, value, cx + 14, cy + 44, 30, C.ink, { lean: LEAN, weight: 0.18 });
-      drawText(ctx, name, cx + 12, cy + 70, 15, C.inkDim, { weight: 0.15 });
+      if (best) drawIcon(ctx, 'lead', cx + 118, cy + 10, 22, C.inkDark);
+      drawText(ctx, value, cx + 14, cy + 44, 30, best ? C.inkDark : C.ink, { lean: LEAN, weight: 0.18 });
+      drawText(ctx, name, cx + 12, cy + 70, 15, best ? C.inkDark : C.inkDim, { weight: 0.15 });
     });
+    if (own === null) return;
+    // foot line: a beaten record, else how the matches under these rules have gone so far
+    if (own.news.length > 0) label(ctx, own.news.length > 1 ? t('NEW RECORDS!') : t('NEW RECORD!'), x + 22, y + 500, 24, SUMMARY_W - 40, C.self, { weight: 0.19 });
+    else label(ctx, t('{wins} OF {n} MATCHES WON HERE', { wins: own.wins, n: own.matches }), x + 22, y + 498, 16, SUMMARY_W - 40, C.inkDim, { weight: 0.155 });
   }
 }

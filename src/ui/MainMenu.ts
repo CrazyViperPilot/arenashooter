@@ -1,15 +1,17 @@
-// Home screen of the menus (docs/menu-lobby): a slanted column of blades on the left (start, arena, rules, settings, leave),
+// Home screen of the menus (docs/menu-lobby): a slanted column of blades on the left (start, arena, rules, records, settings, leave),
 // the chosen arena on the right. The middle stays open, so the lobby with its arena viewport is part of the picture.
 // Owns the match setup shared with ArenaSelect and MatchRules. Emits typed callbacks only.
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../config/match';
 import { DEFAULT_SETTINGS, type Settings } from '../config/settings';
+import { totalWins, type RecordBook } from '../config/records';
 import type { MapId } from '../core/types';
 import { t, tr } from '../i18n/i18n';
 import { MAPS, MENU_MAPS } from '../maps/registry';
 import { ArenaSelect } from './ArenaSelect';
 import { MatchRules } from './MatchRules';
-import { buildStartConfig, limitsText, opponentsText, type MatchDraft } from './MatchSetup';
+import { buildStartConfig, opponentsText, rulesText, type MatchDraft } from './MatchSetup';
 import type { PanelSurface } from './Panel';
+import { RecordsScreen } from './RecordsScreen';
 import { arenaFacts, ARENA_COLOR } from './menu/arenaInfo';
 import { drawEmblem, drawWordmark } from './menu/brand';
 import { body, button, caption, fact, label, MENU, MENU_COLORS, MenuScreen } from './menu/kit';
@@ -48,7 +50,7 @@ export interface MainMenuOptions {
 
 /** Right edge of the blade column at height y; everything in it follows this slant. */
 const columnEdge = (y: number): number => 520 + LEAN * (MENU.h - y);
-const BUTTONS = [['start', 188, 132], ['arena', 340, 96], ['rules', 448, 96], ['settings', 556, 96], ['exit', 704, 76]] as const;
+const BUTTONS = [['start', 180, 118], ['arena', 312, 86], ['rules', 408, 86], ['records', 504, 86], ['settings', 600, 86], ['exit', 722, 76]] as const;
 const BUTTON_W = 470;
 const INFO = { x: 800, y: 604, h: 272 } as const;
 /** Plate of the language switch in the free corner above the arena. */
@@ -67,9 +69,11 @@ export class MainMenu extends MenuScreen implements MatchDraft {
   readonly debug: boolean;
   readonly arenas: ArenaSelect;
   readonly rules: MatchRules;
+  readonly records: RecordsScreen;
   readonly focusStart = 'start';
   private readonly makeSeed: () => number;
   private vr = false;
+  private wins = 0;
 
   constructor(
     private readonly cb: MainMenuCallbacks,
@@ -85,6 +89,8 @@ export class MainMenu extends MenuScreen implements MatchDraft {
     this.settings = settings;
     this.arenas = new ArenaSelect(this, opts.previews ?? null, opts.surface);
     this.rules = new MatchRules(this, opts.surface);
+    this.records = new RecordsScreen(opts.surface);
+    this.records.onClose = (): void => this.close();
   }
 
   getConfig(): MatchConfig {
@@ -113,6 +119,13 @@ export class MainMenu extends MenuScreen implements MatchDraft {
     this.markDirty();
     this.arenas.markDirty();
     this.rules.markDirty();
+    this.records.markDirty();
+  }
+
+  setRecords(book: RecordBook): void {
+    this.wins = totalWins(book);
+    this.records.setBook(book);
+    this.markDirty();
   }
 
   private sanitize(c: MatchConfig): MatchConfig {
@@ -147,7 +160,10 @@ export class MainMenu extends MenuScreen implements MatchDraft {
     else if (widget === 'start') this.start();
     else if (widget === 'arena') this.cb.onOpen(this.arenas);
     else if (widget === 'rules') this.cb.onOpen(this.rules);
-    else if (widget === 'settings') this.cb.onSettings();
+    else if (widget === 'records') {
+      this.records.show(this.config.difficulty, this.config.variant);
+      this.cb.onOpen(this.records);
+    } else if (widget === 'settings') this.cb.onSettings();
     else if (widget === 'exit') this.cb.onExit();
   }
 
@@ -160,6 +176,7 @@ export class MainMenu extends MenuScreen implements MatchDraft {
     super.dispose();
     this.arenas.dispose();
     this.rules.dispose();
+    this.records.dispose();
   }
 
   protected draw(ctx: CanvasRenderingContext2D): void {
@@ -187,7 +204,8 @@ export class MainMenu extends MenuScreen implements MatchDraft {
     const at = (id: string): Widget => this.widget(id);
     button(ctx, at('start'), { label: t('START MATCH'), icon: 'play', kind: 'primary', size: 40, sub: opponentsText(this.config) }, this.look('start'));
     button(ctx, at('arena'), { label: t('ARENA'), icon: 'arena', sub: map.name }, this.look('arena'));
-    button(ctx, at('rules'), { label: t('MATCH RULES'), icon: 'rules', sub: limitsText(this.config) }, this.look('rules'));
+    button(ctx, at('rules'), { label: t('MATCH RULES'), icon: 'rules', sub: rulesText(this.config) }, this.look('rules'));
+    button(ctx, at('records'), { label: t('RECORDS'), icon: 'records', sub: t('{n} match won|{n} matches won', { n: this.wins }) }, this.look('records'));
     button(ctx, at('settings'), { label: t('SETTINGS'), icon: 'settings', sub: t('Graphics, sound, comfort') }, this.look('settings'));
     button(ctx, at('exit'), { label: t(this.vr ? 'LEAVE VR' : 'TITLE SCREEN'), icon: 'exit', kind: 'quiet', size: 24 }, this.look('exit'));
     body(ctx, t(this.vr ? 'Point and pull the trigger.' : 'Mouse, or arrow keys and Enter.'), 60, 856, 15, 430);

@@ -91,6 +91,17 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
 
   // Match rules
   'Deathmatch, everyone for themselves.': 'Deathmatch, każdy przeciw każdemu.',
+  'Variant': 'Wariant',
+  'Classic': 'Klasyczny',
+  'One hit': 'Snajper',
+  'Rockets': 'Rakiety',
+  'Moon jump': 'Na Księżycu',
+  'Power rush': 'Szał mocy',
+  'All weapons, all items.': 'Wszystkie bronie i bonusy.',
+  'Railgun only, every hit is a frag.': 'Tylko railgun, trafienie zabija.',
+  'Endless rockets, health to pick up.': 'Rakiety bez końca, apteczki.',
+  'Half the gravity, twice the jump.': 'Pół grawitacji, podwójne skoki.',
+  'One power-up after the other.': 'Power-up za power-upem.',
   'Bots': 'Boty',
   'Difficulty': 'Poziom trudności',
   'Frag limit': 'Limit eliminacji',
@@ -124,6 +135,14 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
   'First to {n} frags wins.': 'Wygrywa pierwsze {n} eliminacji.',
   'Only frags end the match.': 'Mecz kończą tylko eliminacje.',
   '{n} minutes, a tie goes on.': '{n} min, przy remisie dogrywka.',
+
+  // Records
+  'RECORDS': 'REKORDY',
+  '{n} match won|{n} matches won': '{n} wygrany mecz|{n} wygrane mecze|{n} wygranych meczów',
+  'Saved on this device.': 'Zapisane na tym urządzeniu.',
+  'WINS': 'WYGRANE',
+  'FRAGS/MIN': 'NA MINUTĘ',
+  'BEST WEAPON': 'NAJLEPSZA BROŃ',
 
   // Settings: groups and foot row
   'Saved at once on this device.': 'Zapisywane od razu na tym urządzeniu.',
@@ -310,6 +329,9 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
   'HIT RATE': 'CELNOŚĆ',
   'REMATCH': 'REWANŻ',
   'LOBBY': 'LOBBY',
+  'NEW RECORD!': 'NOWY REKORD!',
+  'NEW RECORDS!': 'NOWE REKORDY!',
+  '{wins} OF {n} MATCHES WON HERE': 'WYGRANE TUTAJ: {wins} Z {n}',
 
   // Scoreboard
   'SCOREBOARD': 'TABELA WYNIKÓW',

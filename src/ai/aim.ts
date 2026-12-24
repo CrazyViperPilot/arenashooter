@@ -51,7 +51,7 @@ export function angleBetween(yawA: number, pitchA: number, yawB: number, pitchB:
  * `accuracy` (0..1) of the lead is applied. Writes the aim point into `out`; returns the intercept time (s).
  */
 export function leadPoint(
-  origin: Vector3, target: Vector3, vel: Vector3, speed: number, accuracy: number, gravity: boolean, out: Vector3,
+  origin: Vector3, target: Vector3, vel: Vector3, speed: number, accuracy: number, gravity: boolean, out: Vector3, g = GRAVITY,
 ): number {
   const dx = target.x - origin.x, dy = target.y - origin.y, dz = target.z - origin.z;
   const c = dx * dx + dy * dy + dz * dz;
@@ -66,7 +66,7 @@ export function leadPoint(
   }
   if (!(t >= 0) || !Number.isFinite(t)) t = 0;
   let fall = 0;
-  if (gravity) fall = Math.min(MAX_GRAVITY_DROP, 0.5 * GRAVITY * t * t);
+  if (gravity) fall = Math.min(MAX_GRAVITY_DROP, 0.5 * g * t * t);
   out.set(
     target.x + vel.x * t * accuracy,
     target.y + (vel.y * t - fall) * accuracy,
@@ -205,6 +205,8 @@ export class BotAim {
   desiredPitch = 0;
   /** Target speed across the line of sight (m/s) of the last `track` call. */
   lateralSpeed = 0;
+  /** What pulls an airborne target down (m/s²): the world's. */
+  gravity = GRAVITY;
   private estTarget = -1;
 
   reset(yaw: number, pitch: number, rng?: Rng): void {
@@ -225,7 +227,7 @@ export class BotAim {
     }
     _base.set(feet.x, feet.y + h, feet.z);
     if (def.kind === 'projectile' && def.projectileSpeed > 0) {
-      leadPoint(eye, _base, vel, def.projectileSpeed, p.leadAccuracy, !target.grounded, out);
+      leadPoint(eye, _base, vel, def.projectileSpeed, p.leadAccuracy, !target.grounded, out, this.gravity);
     } else {
       out.copy(_base);
     }

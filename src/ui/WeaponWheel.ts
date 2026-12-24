@@ -39,6 +39,8 @@ export class WeaponWheel extends Panel {
   private sector = -1;
   private current: WeaponId = 'pulse';
   private readonly owned: boolean[] = [false, false, false, false, false];
+  /** The match's only weapon never runs dry: a sign instead of a number. Set once per match. */
+  endless = false;
   private readonly ammo: number[] = [0, 0, 0, 0, 0];
   private readonly low: boolean[] = [false, false, false, false, false];
   private shownSector = -2;
@@ -169,7 +171,8 @@ export class WeaponWheel extends Panel {
     drawWeapon(ctx, id, cx - iw / 2 + 5, y + 10 * k, iw, ink);
     const low = this.low[i]!, base = y + h - 14 * k;
     const numColor = hot ? HUD_COLORS.inkDark : ammo === 0 ? HUD_COLORS.danger : low ? HUD_COLORS.warn : HUD_COLORS.ink;
-    const tw = drawText(ctx, String(ammo), x + 18 * k, base, 24 * k, numColor, { lean: LEAN, weight: 0.18 });
+    if (this.endless) drawIcon(ctx, 'powerAmmo', x + 18 * k, base - 29 * k, 34 * k, numColor);
+    const tw = this.endless ? 0 : drawText(ctx, String(ammo), x + 18 * k, base, 24 * k, numColor, { lean: LEAN, weight: 0.18 });
     if (ammo > 0) {
       const bx = x + 18 * k + Math.max(tw, 46 * k) + 12;
       segmentBar(ctx, bx, base - 10 * k, x + w - 12 - bx, 10 * k, 5, ammo, def.maxAmmo, numColor, { gap: 3, offColor: hot ? rgba(HUD_COLORS.inkDark, 0.4) : undefined });

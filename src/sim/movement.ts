@@ -3,7 +3,7 @@
 // All state lives in module-level scratch objects: no allocations per call.
 import { Vector3 } from 'three';
 import {
-  AIR_ACCEL, COYOTE_TIME, FRICTION, GRAVITY, GROUND_ACCEL, GROUND_PROBE, GROUND_SNAP, HULL_HALF_WIDTH, HULL_HEIGHT,
+  AIR_ACCEL, COYOTE_TIME, FRICTION, GROUND_ACCEL, GROUND_PROBE, GROUND_SNAP, HULL_HALF_WIDTH, HULL_HEIGHT,
   JUMP_BUFFER, JUMP_VELOCITY, MAX_FALL_SPEED, MIN_WALK_NORMAL_Y, SIM_DT, STEP_HEIGHT, STOP_SPEED,
 } from '../config/constants';
 import type { Actor } from './Actor';
@@ -127,7 +127,7 @@ function slideMove(world: World, a: Actor, gravity: boolean): boolean {
   const pos = a.pos;
   _endVel.copy(vel);
   if (gravity) {
-    _endVel.y = Math.max(vel.y - GRAVITY * SIM_DT, -MAX_FALL_SPEED);
+    _endVel.y = Math.max(vel.y - world.gravity * SIM_DT, -MAX_FALL_SPEED);
     vel.y = (vel.y + _endVel.y) * 0.5;
   }
   let numPlanes = 0;

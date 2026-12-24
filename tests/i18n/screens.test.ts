@@ -3,6 +3,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BOT_ROSTER } from '../../src/config/botNames';
 import { LANGUAGES, type Language } from '../../src/config/language';
+import { recordKey } from '../../src/config/records';
 import { DEFAULT_MATCH, type MatchConfig } from '../../src/config/match';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/config/settings';
 import { DIFFICULTY_IDS, MOVE_SPEED_IDS, WEAPON_ORDER } from '../../src/core/types';
@@ -15,7 +16,8 @@ import { fitText, textWidth } from '../../src/ui/hud/type';
 import { killPhrase } from '../../src/ui/KillFeed';
 import { LOAD_STEPS, LoadingScreen } from '../../src/ui/LoadingScreen';
 import { MainMenu, type MainMenuCallbacks } from '../../src/ui/MainMenu';
-import { limitsText, opponentsText } from '../../src/ui/MatchSetup';
+import { VARIANT_IDS } from '../../src/config/variants';
+import { limitsText, matchText, opponentsText, rulesText } from '../../src/ui/MatchSetup';
 import { MENU, MIN_CAP, MIN_TARGET, type MenuScreen } from '../../src/ui/menu/kit';
 import { TIPS } from '../../src/ui/menu/tips';
 import type { Panel } from '../../src/ui/Panel';
@@ -138,11 +140,30 @@ describe.each(LANGUAGES)('%s', (language: Language) => {
   inLanguage('results', () => {
     for (const n of [2, 11]) for (const difficulty of DIFFICULTY_IDS) {
       const actors = Array.from({ length: n }, (_, i) => ({ id: i, name: NAME, color: 0xffffff, kind: i === 0 ? 'player' : 'bot', frags: 30 - i, deaths: 28, shotsFired: 100, shotsHit: 40, damageDealt: 12345 }));
-      const screen = new ResultsScreen(), summary = { arena: 'SUNKEN ARCHIVE', opponents: opponentsText({ botCount: 10, difficulty }) };
+      const screen = new ResultsScreen(), summary = { arena: 'SUNKEN ARCHIVE', opponents: matchText({ botCount: 10, difficulty, variant: 'lowGravity' }) };
       for (const [player, winner, draw, overtime] of [[0, 0, false, false], [0, 1, false, true], [0, -1, true, true], [-1, 1, false, false]] as const) {
-        screen.setResults(actors, player, winner, draw, { ...summary, overtime, decision: decisionText(draw, overtime, winner === 1 ? 3 : 30, 30) });
+        screen.setResults(actors, player, winner, draw, { ...summary, own: { spree: 30, pace: 12.5, wins: 123, matches: 456, news: overtime ? ['spree'] : draw ? [] : ['spree', 'pace'] }, overtime, decision: decisionText(draw, overtime, winner === 1 ? 3 : 30, 30) });
         readable(screen, `results ${player} ${winner} ${n}`);
       }
+    }
+  });
+
+  inLanguage('variants and records', () => {
+    for (const variant of VARIANT_IDS) for (const difficulty of DIFFICULTY_IDS) {
+      const menu = new MainMenu(cbs, { ...DEFAULT_MATCH, ...WIDE, difficulty, variant }, DEFAULT_SETTINGS);
+      readable(menu, `home ${variant}`);
+      readable(menu.rules, `rules ${variant}`);
+      menu.records.show(difficulty, variant);
+      readable(menu.records, `records ${variant}, empty`);
+      const e = { matches: 1234, wins: 1234, bestSpree: 100, bestAccuracy: 100, bestPace: 99.9, weaponKills: { pulse: 0, shotgun: 0, plasma: 0, rocket: 9, rail: 0 } };
+      menu.setRecords(Object.fromEntries(MENU_MAPS.map((id) => [recordKey({ mapId: id, difficulty, variant }), e])));
+      readable(menu, `home ${variant}, played`);
+      readable(menu.records, `records ${variant}`);
+      const c = { ...DEFAULT_MATCH, ...WIDE, difficulty, variant }, screen = new LoadingScreen(null), pause = new PauseMenu({ onResume: () => {}, onSettings: () => {}, onRestart: () => {}, onQuit: () => {} });
+      screen.begin('archive', `${opponentsText(c)}, ${rulesText(c)}`, true, 1);
+      readable(screen, `loading ${variant}`);
+      pause.setInfo({ mapId: 'reactor', opponents: matchText(c), limits: limitsText(c), place: '', score: '', clockLabel: t('TIME LEFT'), clock: '14:59' });
+      readable(pause, `pause ${variant}`, PAUSE_FRAME);
     }
   });
 
@@ -213,7 +234,7 @@ describe('language switch', () => {
   const screens = (): [string, MenuScreen][] => {
     const home = new MainMenu(cbs), settings = new SettingsMenu({ onSettingsChanged: () => {}, onClose: () => {} }, DEFAULT_SETTINGS);
     const pause = new PauseMenu({ onResume: () => {}, onSettings: () => {}, onRestart: () => {}, onQuit: () => {} });
-    return [['home', home], ['arenas', home.arenas], ['rules', home.rules], ['settings', settings], ['pause', pause], ['results', new ResultsScreen()]];
+    return [['home', home], ['arenas', home.arenas], ['rules', home.rules], ['records', home.records], ['settings', settings], ['pause', pause], ['results', new ResultsScreen()]];
   };
 
   it('is on every menu, one click per language, within reach of the pointer', () => {

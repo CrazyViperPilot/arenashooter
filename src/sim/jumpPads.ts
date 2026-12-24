@@ -8,11 +8,11 @@ import type { JumpPadState, World } from './World';
 export const PAD_TRIGGER_HEIGHT = 0.6;
 const PAD_TRIGGER_BELOW = 0.1;
 
-export function createPadStates(map: MapDef): JumpPadState[] {
+export function createPadStates(map: MapDef, gravity = GRAVITY): JumpPadState[] {
   return map.jumpPads.map((d, index) => {
     const pos = new Vector3(d.pos[0], d.pos[1], d.pos[2]);
     const target = new Vector3(d.target[0], d.target[1], d.target[2]);
-    return { index, pos, radius: d.radius, target, launch: computeLaunch(pos, target, d.apex, GRAVITY, new Vector3()) };
+    return { index, pos, radius: d.radius, target, launch: computeLaunch(pos, target, d.apex, gravity, new Vector3()) };
   });
 }
 

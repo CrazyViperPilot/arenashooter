@@ -16,7 +16,7 @@
 // 'hold' (engage: strafe perpendicular to the target and keep the weapon's ideal range), 'pace' (wait near a timed
 // power item, walking small loops), 'idle' (nothing to do; short).
 import { Vector3 } from 'three';
-import { GRAVITY, JUMP_VELOCITY } from '../config/constants';
+import { JUMP_VELOCITY } from '../config/constants';
 import type { DifficultyProfile } from '../config/difficulty';
 import { PICKUP_FLOAT_HEIGHT } from '../config/pickups';
 import { WEAPONS } from '../config/weapons';
@@ -315,7 +315,7 @@ export class BotBrain {
       this.itemsDirty = false;
       this.nextGoalEval = now + GOAL_EVAL_INTERVAL * this.rng.range(0.8, 1.2);
       this.itemFilter.exclude = this.badPickup;
-      bestItem(a, p, world.pickups, now, ctx.goals, this.currentNode, speed, this.item, this.itemFilter);
+      bestItem(a, p, world.pickups, now, ctx.goals, this.currentNode, speed, this.item, this.itemFilter, world.variant.powerups === 'often');
       if (a.health < p.retreatHealth + 15) {
         bestItem(a, p, world.pickups, now, ctx.goals, this.currentNode, speed, this.retreatItem, RETREAT_FILTER);
       } else {
@@ -883,6 +883,7 @@ export class BotBrain {
     const def = WEAPONS[a.weapon];
     const tracking = tgtVisible && now >= this.noticeAt;
     if (tracking) {
+      this.aim.gravity = ctx.world.gravity;
       this.aim.track(dt, this.rng, p, eye, a.vel, this.target, tgt, def);
     } else {
       this.lookPoint(ctx, now, mx, mz, mag);
@@ -893,7 +894,7 @@ export class BotBrain {
     if (tracking && !frozen) {
       const dist = eye.distanceTo(this.aim.point);
       const ready = weaponReady(a, dt);
-      if (shouldFire(true, now >= this.reactAt, ready, dist, this.aim.offAngle(), def, p) && this.splashSafe(ctx, def.id)) {
+      if (shouldFire(true, now >= this.reactAt, ready, dist, this.aim.offAngle(), def, p, ctx.world.variant.weapon !== null) && this.splashSafe(ctx, def.id)) {
         out.fireHeld = true;
         jitter = shotJitter(def, p);
       }
@@ -1021,7 +1022,7 @@ export class BotBrain {
     const a = this.actor;
     const hs = Math.hypot(a.vel.x, a.vel.z);
     if (hs < 0.3) return true;
-    const air = (2 * JUMP_VELOCITY) / GRAVITY;
+    const air = (2 * JUMP_VELOCITY) / ctx.world.gravity;
     const reach = hs * air + 0.4;
     return ledgeSafe(ctx.world.col, a.pos, a.vel.x / hs, a.vel.z / hs, reach, LEDGE_WALK_DEPTH, reach * 0.5);
   }

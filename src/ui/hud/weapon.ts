@@ -21,6 +21,8 @@ export class WeaponState {
   mag = 0;
   reserve = 0;
   state: AmmoState = 'ok';
+  /** The variant's weapon never runs dry: a sign instead of a number. */
+  endless = false;
   reloading = false;
   /** Reload / recharge progress in tenths, -1 = idle. */
   step = -1;
@@ -31,7 +33,7 @@ export class WeaponState {
   private first = true;
 
   /** Returns true when something visible changed. */
-  sync(a: Pick<Actor, 'alive' | 'weapon' | 'pendingWeapon' | 'weapons' | 'weaponPhase' | 'weaponTimer'>): boolean {
+  sync(a: Pick<Actor, 'alive' | 'weapon' | 'pendingWeapon' | 'weapons' | 'weaponPhase' | 'weaponTimer'>, endless = false): boolean {
     const target = a.pendingWeapon ?? a.weapon; // the panel shows the choice at once, not after the lowering animation
     const slot = a.weapons[target];
     const state = ammoState(target, slot.mag, slot.reserve), reloading = a.weaponPhase === 'reloading' && target === a.weapon;
@@ -39,13 +41,14 @@ export class WeaponState {
     let changed = readRack(a, this.rack);
     if (target !== this.weapon && !this.first && a.alive) this.switched.fire();
     if (a.alive !== this.alive || target !== this.weapon || slot.mag !== this.mag || slot.reserve !== this.reserve || state !== this.state
-      || reloading !== this.reloading || step !== this.step) changed = true;
+      || reloading !== this.reloading || step !== this.step || endless !== this.endless) changed = true;
     this.first = false;
     this.alive = a.alive;
     this.weapon = target;
     this.mag = slot.mag;
     this.reserve = slot.reserve;
     this.state = state;
+    this.endless = endless;
     this.reloading = reloading;
     this.step = step;
     return changed;
@@ -124,6 +127,10 @@ export class WeaponPanel extends Panel {
     }
     if (s.reloading) {
       drawText(ctx, t('RELOAD'), end, base - 6, 20, HUD_COLORS.ink, { lean: LEAN, align: 'right', weight: 0.18 });
+      return;
+    }
+    if (s.endless) {
+      drawIcon(ctx, 'powerAmmo', end - 58, base - 54, 62, ink);
       return;
     }
     const w = drawText(ctx, String(s.loaded), end, base, 50, ink, { lean: LEAN, align: 'right', weight: 0.18 });

@@ -78,7 +78,7 @@ export function respawnActor(world: World, actor: Actor): void {
   const def = pickSpawn(world, actor);
   const yaw = def.yawDeg * DEG;
   actor.alive = true;
-  actor.resetLoadout();
+  actor.resetLoadout(world.variant.weapon);
   actor.pos.set(def.pos[0], def.pos[1] + SPAWN_LIFT, def.pos[2]);
   actor.prevPos.copy(actor.pos);
   actor.lastFreePos.copy(actor.pos);

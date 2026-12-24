@@ -156,7 +156,7 @@ export class Hud {
     let vitals = this.vitals.tick(dt, reduced), weapon = this.weapon.tick(dt);
     if (a !== undefined) {
       vitals = this.vitals.sync(a, world.time) || vitals;
-      weapon = this.weapon.sync(a) || weapon;
+      weapon = this.weapon.sync(a, world.variant.weapon !== null) || weapon;
     }
     if (this.power.sync(a, world.time)) {
       this.powerPanel.markDirty();

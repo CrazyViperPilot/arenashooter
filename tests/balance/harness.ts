@@ -73,13 +73,14 @@ export function emptyWeaponCounts(): Record<WeaponId, number> {
 
 /**
  * One match: bot i has difficulty `diffs[i]` (2..8 bots, spectate, no player). `weaponOnly` restricts the match to a
- * single weapon (every bot is stripped of the others on every spawn; used for weapon-only variants).
+ * single weapon (every bot is stripped of the others on every spawn; used for weapon-only variants). `powerups` false: only the
+ * fixed items, for tests of an arena's layout.
  */
-export function runTournament(mapId: MapId, diffs: readonly DifficultyId[], seconds: number, seed: number, weaponOnly?: WeaponId, trace?: (world: World, bots: BotManager, actors: readonly Actor[]) => void): TournamentResult {
+export function runTournament(mapId: MapId, diffs: readonly DifficultyId[], seconds: number, seed: number, weaponOnly?: WeaponId, trace?: (world: World, bots: BotManager, actors: readonly Actor[]) => void, powerups = true): TournamentResult {
   const map = MAPS[mapId];
   const { col, nav } = navFor(mapId);
   const config = validateMatchConfig({
-    mapId, botCount: diffs.length, difficulty: diffs[0]!, spectate: true, seed, fragLimit: 0, timeLimitMin: 20, dummies: 0,
+    mapId, botCount: diffs.length, difficulty: diffs[0]!, spectate: true, seed, fragLimit: 0, timeLimitMin: 20, dummies: 0, powerups,
   });
   const world = new World(map, col, config);
   const bots = new BotManager(world, nav, diffs[0]!, seed);

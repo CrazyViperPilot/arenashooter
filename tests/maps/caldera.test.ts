@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GRAVITY, HULL_HALF_WIDTH, HULL_HEIGHT, SIM_DT } from '../../src/config/constants';
 import { DEFAULT_MATCH, validateMatchConfig } from '../../src/config/match';
-import { PICKUPS } from '../../src/config/pickups';
+import { ITEM_KINDS } from '../../src/config/pickups';
 import { generateNavGraph } from '../../src/ai/navgraph/generate';
 import type { NavLink } from '../../src/ai/navgraph/NavGraph';
 import { caldera, FALL, KILL_Y, LAVA_Y, LEVEL_Y, PIPES, RAILS, railHeight } from '../../src/maps/caldera';
@@ -67,7 +67,7 @@ describe('DEEP CALDERA', () => {
   });
 
   it('offers every pickup kind and three of each weapon, with the weapon of each level in its place', () => {
-    for (const k of Object.keys(PICKUPS)) expect(of(k).length, k).toBeGreaterThanOrEqual(1);
+    for (const k of ITEM_KINDS) expect(of(k).length, k).toBeGreaterThanOrEqual(1);
     for (const [kind, level] of [['weaponShotgun', 0], ['weaponPlasma', 1], ['weaponRocket', 2], ['weaponRail', 4]] as const) {
       expect(of(kind).length, kind).toBeGreaterThanOrEqual(3);
       expect(of(kind).filter((p) => p.pos[1] === LEVEL_Y[level]).length, kind).toBeGreaterThanOrEqual(2);

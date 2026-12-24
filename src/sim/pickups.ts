@@ -2,9 +2,11 @@
 import { Vector3 } from 'three';
 import { PICKUP_FLOAT_HEIGHT, PICKUPS, type PickupDef } from '../config/pickups';
 import { WEAPONS } from '../config/weapons';
+import type { PowerKind } from '../core/types';
 import type { MapDef } from '../maps/MapDef';
 import type { Actor } from './Actor';
 import { closestPointOnSegment } from './collision/capsule';
+import { takePowerup } from './powerups';
 import { autoSwitchOnPickup, giveAmmo, giveWeapon, totalAmmo } from './weapons';
 import type { PickupState, World } from './World';
 
@@ -35,7 +37,7 @@ export function canTakePickup(actor: Actor, d: PickupDef): boolean {
     return !s.owned || totalAmmo(actor, d.weapon) < WEAPONS[d.weapon].maxAmmo;
   }
   if (d.ammo !== undefined) return totalAmmo(actor, d.ammo) < WEAPONS[d.ammo].maxAmmo;
-  return false;
+  return d.power !== undefined;
 }
 
 /**
@@ -71,10 +73,13 @@ export function updatePickups(world: World): void {
       closestPointOnSegment(_a, _b, p.pos, _c);
       if (_c.distanceToSquared(p.pos) > r2) continue;
       if (!canTakePickup(a, d)) continue;
-      give(a, d);
-      p.available = false;
-      p.respawnAt = time + d.respawn;
-      world.emit({ type: 'pickup', actor: a.id, index: p.index, kind: p.kind });
+      if (d.power !== undefined) takePowerup(world, a, p, d.kind as PowerKind);
+      else {
+        give(a, d);
+        p.available = false;
+        p.respawnAt = time + d.respawn;
+      }
+      world.emit({ type: 'pickup', actor: a.id, index: p.index, kind: d.kind });
       break;
     }
   }

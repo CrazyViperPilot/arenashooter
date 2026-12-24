@@ -1,5 +1,5 @@
 // Game events emitted by the simulation (ARCHITECTURE §4.11).
-import type { ActorId, DamageCause, MatchPhase, PickupKind, SurfaceKind, Vec3T, WeaponId } from '../core/types';
+import type { ActorId, DamageCause, MatchPhase, PickupKind, PowerKind, SurfaceKind, Vec3T, WeaponId } from '../core/types';
 
 export type GameEvent =
   | { type: 'matchPhase'; phase: MatchPhase }
@@ -20,6 +20,7 @@ export type GameEvent =
   | { type: 'spree'; actor: ActorId; count: 5 | 10 | 15 }
   | { type: 'pickup'; actor: ActorId; index: number; kind: PickupKind }
   | { type: 'pickupRespawn'; index: number; kind: PickupKind }
+  | { type: 'powerupEnd'; actor: ActorId; kind: PowerKind } // ran out (not on death)
   | { type: 'jumpPad'; actor: ActorId; index: number }
   | { type: 'jump'; actor: ActorId }
   | { type: 'land'; actor: ActorId; speed: number }

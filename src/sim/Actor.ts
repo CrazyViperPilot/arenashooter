@@ -2,7 +2,7 @@
 import { Vector3 } from 'three';
 import { BOT_EYE_HEIGHT, HIT_RADIUS, HULL_HEIGHT, MAX_HEALTH } from '../config/constants';
 import { WEAPONS } from '../config/weapons';
-import type { ActorId, SurfaceKind, WeaponId } from '../core/types';
+import type { ActorId, PowerKind, SurfaceKind, WeaponId } from '../core/types';
 import { createCommand, type ActorCommand } from './ActorCommand';
 
 export type ActorKind = 'player' | 'bot' | 'dummy';
@@ -59,6 +59,8 @@ export class Actor {
   lastAttacker: ActorId = -1;
   lastAttackerTime = -1;
   god = false;
+  power: PowerKind | null = null; // active random power-up (sim/powerups.ts)
+  powerUntil = 0;
   // Score / stats
   frags = 0;
   deaths = 0;
@@ -114,6 +116,7 @@ export class Actor {
     this.ammoRegenTimer = 0;
     this.health = MAX_HEALTH;
     this.armor = 0;
+    this.power = null;
   }
 
   hullCenter(out: Vector3): Vector3 {

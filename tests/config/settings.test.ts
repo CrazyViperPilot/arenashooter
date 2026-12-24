@@ -155,7 +155,7 @@ describe('settings persistence (T5.3)', () => {
     const st = memStore();
     const c = validateMatchConfig({
       mapId: 'reactor', botCount: 6, difficulty: 'hard', fragLimit: 20, timeLimitMin: 5, moveSpeed: 'fast',
-      seed: 987654, playerKnockbackScale: 1, spectate: true, dummies: 2,
+      seed: 987654, playerKnockbackScale: 1, spectate: true, dummies: 2, powerups: false,
     });
     for (const k of Object.keys(DEFAULT_MATCH) as (keyof typeof DEFAULT_MATCH)[]) expect(c[k], k).not.toEqual(DEFAULT_MATCH[k]);
     saveLastMatch(c, st);

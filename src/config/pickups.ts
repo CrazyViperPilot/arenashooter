@@ -1,5 +1,5 @@
 // Pickup table (ARCHITECTURE §4.9).
-import type { PickupKind, WeaponId } from '../core/types';
+import type { ItemKind, PickupKind, WeaponId } from '../core/types';
 
 export interface PickupDef {
   readonly kind: PickupKind;
@@ -10,6 +10,7 @@ export interface PickupDef {
   readonly armor?: { readonly amount: number; readonly cap: number };
   readonly weapon?: WeaponId;
   readonly ammo?: WeaponId; // amount = WEAPONS[ammo].pickupAmmo
+  readonly power?: number; // seconds the effect lasts (random power-ups, config/powerups.ts)
   readonly botValue: number; // base desirability 0..1
 }
 
@@ -35,4 +36,12 @@ export const PICKUPS: Readonly<Record<PickupKind, PickupDef>> = {
   ammoCells: def({ kind: 'ammoCells', respawn: 20, initialDelay: 0, ammo: 'plasma', botValue: 0.3 }),
   ammoRockets: def({ kind: 'ammoRockets', respawn: 20, initialDelay: 0, ammo: 'rocket', botValue: 0.3 }),
   ammoSlugs: def({ kind: 'ammoSlugs', respawn: 20, initialDelay: 0, ammo: 'rail', botValue: 0.3 }),
+  // They replace an ammo spot for a while (sim/powerups.ts); `respawn` is unused, the spot's own timer goes on.
+  powerDamage: def({ kind: 'powerDamage', respawn: 0, initialDelay: 0, power: 12, botValue: 1.0 }),
+  powerShield: def({ kind: 'powerShield', respawn: 0, initialDelay: 0, power: 6, botValue: 1.0 }),
+  powerDrain: def({ kind: 'powerDrain', respawn: 0, initialDelay: 0, power: 15, botValue: 1.0 }),
+  powerAmmo: def({ kind: 'powerAmmo', respawn: 0, initialDelay: 0, power: 12, botValue: 0.8 }),
 };
+
+/** Every kind a map can place (all but the random power-ups). */
+export const ITEM_KINDS = (Object.keys(PICKUPS) as PickupKind[]).filter((k): k is ItemKind => PICKUPS[k].power === undefined);

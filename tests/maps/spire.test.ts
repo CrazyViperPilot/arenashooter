@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { SIM_DT, SIM_HZ, STEP_HEIGHT } from '../../src/config/constants';
 import { DEFAULT_MATCH, validateMatchConfig } from '../../src/config/match';
-import { PICKUPS } from '../../src/config/pickups';
+import { ITEM_KINDS } from '../../src/config/pickups';
 import { buildMapGeometry, countTriangles } from '../../src/maps/builders/geometry';
 import { buildColliders } from '../../src/maps/builders/colliders';
 import { spire } from '../../src/maps/spire';
@@ -79,7 +79,7 @@ describe('VOID SPIRE', () => {
     expect(count('armorShard')).toBeGreaterThanOrEqual(8);
     expect(count('health')).toBeGreaterThanOrEqual(8);
     expect(count('armorLight')).toBe(2);
-    for (const k of Object.keys(PICKUPS)) expect(count(k), k).toBeGreaterThanOrEqual(1);
+    for (const k of ITEM_KINDS) expect(count(k), k).toBeGreaterThanOrEqual(1);
     const y = (kind: string): number => spire.pickups.find((p) => p.kind === kind)!.pos[1];
     expect(y('weaponRocket')).toBe(6);
     expect(y('weaponRail')).toBe(11);

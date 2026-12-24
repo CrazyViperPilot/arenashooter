@@ -142,6 +142,7 @@ export function killActor(world: World, victim: Actor, killer: number, cause: Da
   const suicide = killerActor === undefined;
 
   victim.alive = false;
+  victim.power = null;
   victim.deathTime = time;
   victim.deaths++;
   victim.spree = 0;

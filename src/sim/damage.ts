@@ -1,6 +1,7 @@
 // Damage application (ARCHITECTURE §4.10): god, spawn protection, self scaling, armor, knockback, stats, kill.
 import { Vector3 } from 'three';
 import { ARMOR_ABSORB } from '../config/constants';
+import { POWER_DAMAGE_SCALE, POWER_DRAIN_CAP, POWER_DRAIN_SHARE } from '../config/powerups';
 import { WEAPONS } from '../config/weapons';
 import type { ActorId, DamageCause } from '../core/types';
 import type { Actor } from './Actor';
@@ -22,7 +23,8 @@ export function createDamageInfo(): DamageInfo {
 }
 
 /**
- * Applies damage. Returns the health damage actually dealt (0 when ignored; never more than the victim's health).
+ * Applies damage. An invulnerable victim (`powerShield`) loses nothing, but is still pushed and the attacker still gets the
+ * credit for a fall. Returns the health damage actually dealt (0 when ignored; never more than the victim's health).
  * Emits `damage` (its `dir` is the knockback direction of the hit, i.e. the direction the damage travelled).
  * Calls `killActor` on death. `damageDealt` counts health + armor absorbed (post-scaling, excluding overkill) and
  * `shotsHit` is incremented once per call, both only for damage dealt to someone else.
@@ -36,10 +38,12 @@ export function applyDamage(world: World, victim: Actor, info: DamageInfo): numb
   let amount = info.amount;
   if (self && info.cause !== 'void' && info.cause !== 'world') amount *= WEAPONS[info.cause].selfDamageScale;
   if (!(amount > 0)) return 0;
+  if (attacker !== undefined && attacker.power === 'powerDamage') amount *= POWER_DAMAGE_SCALE;
+  const shielded = victim.power === 'powerShield';
 
-  const armorTake = Math.min(victim.armor, Math.ceil(amount * ARMOR_ABSORB));
+  const armorTake = shielded ? 0 : Math.min(victim.armor, Math.ceil(amount * ARMOR_ABSORB));
   const healthBefore = victim.health;
-  const healthLoss = amount - armorTake;
+  const healthLoss = shielded ? 0 : amount - armorTake;
   victim.armor -= armorTake;
   victim.health -= healthLoss;
 
@@ -58,8 +62,13 @@ export function applyDamage(world: World, victim: Actor, info: DamageInfo): numb
     victim.lastAttacker = attacker.id;
     victim.lastAttackerTime = world.time;
     attacker.shotsHit++;
-    attacker.damageDealt += armorTake + Math.min(healthLoss, healthBefore);
+    const dealt = armorTake + Math.min(healthLoss, healthBefore);
+    attacker.damageDealt += dealt;
+    if (attacker.power === 'powerDrain' && attacker.alive && attacker.health < POWER_DRAIN_CAP) {
+      attacker.health = Math.min(POWER_DRAIN_CAP, attacker.health + dealt * POWER_DRAIN_SHARE);
+    }
   }
+  if (shielded) return 0;
 
   const dead = victim.health <= 0;
   if (dead) victim.health = 0;

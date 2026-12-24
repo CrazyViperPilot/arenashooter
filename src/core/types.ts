@@ -13,7 +13,10 @@ export type SurfaceKind = 'metal' | 'grate' | 'concrete' | 'energy';
 export type PickupKind =
   | 'health' | 'mega' | 'armorShard' | 'armorLight' | 'armorHeavy'
   | 'weaponShotgun' | 'weaponPlasma' | 'weaponRocket' | 'weaponRail'
-  | 'ammoPulse' | 'ammoShells' | 'ammoCells' | 'ammoRockets' | 'ammoSlugs';
+  | 'ammoPulse' | 'ammoShells' | 'ammoCells' | 'ammoRockets' | 'ammoSlugs'
+  | PowerKind;
+export type ItemKind = Exclude<PickupKind, PowerKind>; // what a map can place
+export type PowerKind = 'powerDamage' | 'powerShield' | 'powerDrain' | 'powerAmmo'; // random power-ups, never placed in a map
 export type DamageCause = WeaponId | 'void' | 'world';
 export type MatchPhase = 'countdown' | 'playing' | 'overtime' | 'ended';
 export const GAME_TITLE = 'ArenaShooter';

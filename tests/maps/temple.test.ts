@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GRAVITY, SIM_DT, STEP_HEIGHT } from '../../src/config/constants';
 import { DEFAULT_MATCH, validateMatchConfig } from '../../src/config/match';
-import { PICKUPS } from '../../src/config/pickups';
+import { ITEM_KINDS } from '../../src/config/pickups';
 import { generateNavGraph } from '../../src/ai/navgraph/generate';
 import type { NavLink } from '../../src/ai/navgraph/NavGraph';
 import { buildColliders } from '../../src/maps/builders/colliders';
@@ -65,7 +65,7 @@ describe('GALE TEMPLE', () => {
 
   it('offers every pickup kind and three of each weapon; mega on the platform, heavy armour far away', () => {
     const of = (kind: string) => temple.pickups.filter((p) => p.kind === kind);
-    for (const k of Object.keys(PICKUPS)) expect(of(k).length, k).toBeGreaterThanOrEqual(1);
+    for (const k of ITEM_KINDS) expect(of(k).length, k).toBeGreaterThanOrEqual(1);
     for (const k of ['weaponRocket', 'weaponRail', 'weaponPlasma', 'weaponShotgun']) expect(of(k).length, k).toBeGreaterThanOrEqual(3);
     expect(of('mega').map((p) => p.pos)).toEqual([[0, 9, 0]]);
     expect(of('armorHeavy')).toHaveLength(1);

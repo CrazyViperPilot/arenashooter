@@ -13,6 +13,7 @@ import { createPadStates, updateJumpPads } from './jumpPads';
 import { createMatchState, postStepMatch, updateMatch } from './match';
 import { moveActor } from './movement';
 import { createPickupStates, updatePickups } from './pickups';
+import { createPowerupState, updatePowerups, type PowerupState } from './powerups';
 import { updateProjectiles } from './projectiles';
 import { respawnActor } from './spawns';
 import { updateStatus } from './status';
@@ -32,7 +33,7 @@ export interface Projectile {
 }
 export interface PickupState {
   readonly index: number;
-  readonly kind: PickupKind;
+  kind: PickupKind; // changes while the spot holds a random power-up
   readonly pos: Vector3;
   available: boolean;
   respawnAt: number;
@@ -60,6 +61,7 @@ export class World {
   readonly actors: Actor[] = [];
   readonly projectiles: Projectile[];
   readonly pickups: PickupState[];
+  readonly powerup: PowerupState;
   readonly pads: JumpPadState[];
   readonly match: MatchState;
   readonly events: GameEvent[] = []; // appended during step(); drained by the caller after each tick
@@ -78,6 +80,7 @@ export class World {
       });
     }
     this.pickups = createPickupStates(map);
+    this.powerup = createPowerupState(config.seed, config.powerups);
     this.pads = createPadStates(map);
     this.match = createMatchState();
   }
@@ -134,6 +137,7 @@ export class World {
     }
     if (!frozen) {
       updateJumpPads(this);
+      updatePowerups(this);
       updatePickups(this);
       for (let i = 0; i < n; i++) {
         const a = actors[i]!;

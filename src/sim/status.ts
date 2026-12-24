@@ -2,6 +2,7 @@
 // cancel-on-fire live in weapons.ts.
 import { ARMOR_SOFT_CAP, DECAY_PER_SEC, MAX_HEALTH, PLAYER_RESPAWN_MIN, SIM_DT } from '../config/constants';
 import { killActor } from './match';
+import { expirePower } from './powerups';
 import { respawnActor } from './spawns';
 import type { World } from './World';
 
@@ -14,6 +15,7 @@ export function updateStatus(world: World, frozen: boolean): void {
     if (a.alive) {
       // Overcap health / armor decays toward 100 (not while frozen: the sim is paused).
       if (!frozen) {
+        expirePower(world, a);
         const decay = DECAY_PER_SEC * SIM_DT;
         if (a.health > MAX_HEALTH) a.health = Math.max(MAX_HEALTH, a.health - decay);
         if (a.armor > ARMOR_SOFT_CAP) a.armor = Math.max(ARMOR_SOFT_CAP, a.armor - decay);

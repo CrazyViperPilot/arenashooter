@@ -118,7 +118,8 @@ function startReload(world: World, actor: Actor): void {
 function fire(world: World, actor: Actor): void {
   const def = WEAPONS[actor.weapon];
   const slot = actor.weapons[actor.weapon];
-  if (def.magSize > 0) slot.mag -= def.ammoPerShot;
+  if (actor.power === 'powerAmmo') { /* endless ammo: the shot costs nothing */ }
+  else if (def.magSize > 0) slot.mag -= def.ammoPerShot;
   else slot.reserve -= def.ammoPerShot;
   actor.shotsFired++;
   actor.spawnProtectUntil = 0;

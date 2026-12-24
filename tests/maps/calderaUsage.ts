@@ -66,6 +66,6 @@ export function measureUsage(d: DifficultyId, seconds: number, seed: number, bot
       }
       pad.set(a.id, a.padCooldownUntil);
     }
-  });
+  }, false);
   return { result, ...u };
 }

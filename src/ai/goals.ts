@@ -3,7 +3,8 @@
 //
 // score = botValue · need · itemAwareness / (1 + pathCost / 15)
 // need: health (100 − hp)/100 · mega 0.6 + (200 − hp)/200 · armor (200 − armor)/200 ·
-//       weapon 1 if not owned / 0.2 if owned with < 50 % ammo / else 0 · ammo 1 − ammo/max (0.1 without the weapon);
+//       weapon 1 if not owned / 0.2 if owned with < 50 % ammo / else 0 · ammo 1 − ammo/max (0.1 without the weapon) ·
+//       random power-up 1;
 //       0 whenever the pickup could not be taken (`canTakePickup`).
 // Easy-style awareness (itemAwareness < 0.5): only health (incl. mega) and weapons within EASY_ITEM_RANGE path cost.
 // Timers (tracksItemTimers): an item that respawns before the bot can arrive counts as available; power items
@@ -47,7 +48,7 @@ export function pickupNeed(actor: Actor, kind: PickupKind): number {
     if (!actor.weapons[d.ammo].owned) return 0.1;
     return Math.max(0, 1 - totalAmmo(actor, d.ammo) / WEAPONS[d.ammo].maxAmmo);
   }
-  return 0;
+  return d.power !== undefined ? 1 : 0;
 }
 
 /** §8.5 goal score. */

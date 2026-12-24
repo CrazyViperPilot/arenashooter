@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GRAVITY, HULL_HALF_WIDTH, HULL_HEIGHT, SIM_DT, STEP_HEIGHT } from '../../src/config/constants';
 import { DEFAULT_MATCH, validateMatchConfig } from '../../src/config/match';
-import { PICKUPS } from '../../src/config/pickups';
+import { ITEM_KINDS } from '../../src/config/pickups';
 import { generateNavGraph } from '../../src/ai/navgraph/generate';
 import type { NavLink } from '../../src/ai/navgraph/NavGraph';
 import { archive, BRIDGE_Y, GALLERY_Y, polar, POOL_Y, SHELVES, TOP_Y, WALL } from '../../src/maps/archive';
@@ -71,7 +71,7 @@ describe('SUNKEN ARCHIVE', () => {
   });
 
   it('offers every pickup kind and three of each weapon; mega over the globe, heavy armour in the reading room', () => {
-    for (const k of Object.keys(PICKUPS)) expect(of(k).length, k).toBeGreaterThanOrEqual(1);
+    for (const k of ITEM_KINDS) expect(of(k).length, k).toBeGreaterThanOrEqual(1);
     for (const k of ['weaponRocket', 'weaponRail', 'weaponPlasma', 'weaponShotgun']) expect(of(k).length, k).toBeGreaterThanOrEqual(3);
     expect(of('mega').map((p) => p.pos)).toEqual([[0, BRIDGE_Y, 0]]);
     expect(of('armorHeavy').map((p) => p.pos[1])).toEqual([POOL_Y]);

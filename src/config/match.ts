@@ -16,6 +16,7 @@ export interface MatchConfig {
   playerKnockbackScale: number; // from Settings.knockback: full 1, reduced 0.5, off 0
   spectate: boolean; // debug/autotest: no player actor
   dummies: number; // debug: target dummies at map.dummySpots
+  powerups: boolean; // random power-ups (config/powerups.ts); off only to measure an arena with its fixed items
 }
 
 export const DEFAULT_MATCH: MatchConfig = {
@@ -29,6 +30,7 @@ export const DEFAULT_MATCH: MatchConfig = {
   playerKnockbackScale: 0.5,
   spectate: false,
   dummies: 0,
+  powerups: true,
 };
 
 export const FRAG_LIMIT_OPTIONS = [0, 5, 10, 15, 20, 25, 30, 50] as const;
@@ -75,6 +77,7 @@ export function validateMatchConfig(c: Partial<MatchConfig>): MatchConfig {
     playerKnockbackScale: num(r.playerKnockbackScale, d.playerKnockbackScale, 0, 1, false),
     spectate,
     dummies: num(r.dummies, d.dummies, 0, maxDummies, true),
+    powerups: typeof r.powerups === 'boolean' ? r.powerups : d.powerups,
   };
   if (out.fragLimit === 0 && out.timeLimitMin === 0) out.fragLimit = 15;
   return out;

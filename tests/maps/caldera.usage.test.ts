@@ -2,11 +2,11 @@ import { expect, it } from 'vitest';
 import type { DifficultyId } from '../../src/core/types';
 import { measureUsage } from './calderaUsage';
 
-// Seven bots, four two-minute matches per difficulty: every level and pad is used, the crown is no permanent post, few slip by themselves.
+// Seven bots, six two-minute matches per difficulty: every level and pad is used, the crown is no permanent post, few slip by themselves.
 it.each(['medium', 'nightmare'] as DifficultyId[])('%s bots use all six levels and all pads, and rarely fall into the lava by themselves', (d) => {
   const pads = [0, 0, 0, 0, 0, 0, 0, 0], levels = [0, 0, 0, 0, 0, 0], drops = new Map<string, number>();
   let total = 0, stuck = 0, own = 0, crown = 0, rail = 0, kills = 0, minutes = 0;
-  for (const seed of [1, 2, 3, 4]) {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
     const u = measureUsage(d, 120, seed);
     u.pads.forEach((n, i) => { pads[i]! += n; });
     u.levels.forEach((s, i) => { levels[i]! += s; total += s; });

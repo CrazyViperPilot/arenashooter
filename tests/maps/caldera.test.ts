@@ -5,7 +5,7 @@ import { DEFAULT_MATCH, validateMatchConfig } from '../../src/config/match';
 import { PICKUPS } from '../../src/config/pickups';
 import { generateNavGraph } from '../../src/ai/navgraph/generate';
 import type { NavLink } from '../../src/ai/navgraph/NavGraph';
-import { caldera, FALL, KILL_Y, LAVA_Y, LEVEL_Y, RAILS, railHeight } from '../../src/maps/caldera';
+import { caldera, FALL, KILL_Y, LAVA_Y, LEVEL_Y, PIPES, RAILS, railHeight } from '../../src/maps/caldera';
 import { buildColliders } from '../../src/maps/builders/colliders';
 import { validateMap } from '../../src/maps/validate';
 import { CollisionWorld } from '../../src/sim/collision/CollisionWorld';
@@ -140,7 +140,7 @@ describe('DEEP CALDERA', () => {
     });
     expect(blind / nav.nodes.length).toBeLessThan(0.02); // corners inside the pump houses
     // The shaft itself is open from the lava to the sky, right beside the needle.
-    for (const [x, z] of [[-3.6, -3.6], [6, 6.4], [-6, -6.4], [FALL.at, FALL.at]] as const) expect(below(x, 25, z), `shaft ${x}, ${z}`).toBe(-Infinity);
+    for (const [x, z] of [[-3.6, -3.6], [6.2, 5.6], [-6.2, -5.6], [FALL.at, FALL.at]] as const) expect(below(x, 25, z), `shaft ${x}, ${z}`).toBe(-Infinity);
   });
 });
 
@@ -295,6 +295,20 @@ describe('DEEP CALDERA in motion', () => {
       for (let n = 0; n < 90 && a.alive; n++) w.step();
       if (a.alive) expect(a.pos.y, `${x}, ${z}`).toBeGreaterThan(-0.05); // the hull hangs on the edge of an island: that is land
     }
+  });
+
+  it('lets nobody rest on the broken columns in the lake: whoever falls on one slides off and dies', () => {
+    let fallen = 0;
+    for (const [x, z, r, h] of PIPES) for (const [dx, dz] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const) {
+      const from = new Vector3(Math.max(-20.69, x + dx * r), h + 1, Math.min(20.69, z + dz * r));
+      if (col.testBox(from.clone().setY(from.y + HULL_HEIGHT / 2), hull)) continue; // the chamfer of the wall
+      const w = start(), a = w.actors[0]!;
+      place(a, from.x, from.y, from.z);
+      fallen++;
+      for (let i = 0; i < 240 && a.alive; i++) w.step();
+      expect(a.alive, `column ${x}, ${z} at ${dx}, ${dz}: ${a.pos.toArray().map((v) => v.toFixed(2)).join(' ')}`).toBe(false);
+    }
+    expect(fallen).toBeGreaterThan(PIPES.length * 3);
   });
 
   it('has handrails that stop a running and jumping body but let shots pass under and over them', () => {

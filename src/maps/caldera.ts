@@ -76,10 +76,10 @@ export const SHORE = {
   dam: [[-5.5, -12.6], [4.5, -12.6], [4.5, -9.3], [-5.5, -9.3]],
   armEast: [[4.5, -9.3], [4.5, -12.6], [8.2, -12.6], [12, -4.8], [9.8, -2.6]],
   lobe: [[-1.5, -9.3], [4.5, -9.3], [7.4, -5.63], [6.2, -4.9], [0, -4.9], [-1.5, -6.6]],
-  /** Under the flight from the island to the needle: who turns round in the air lands here. */
-  tongue: [[-9.8, -2.4], [-8.4, -3.6], [-6.7, -3.4], [-5.7, -1.7], [-5.7, 1.7], [-6.7, 3.4], [-8.4, 3.6], [-9.8, 2.6]],
+  /** Under the flight from the island to the needle: who turns round in the air lands here. No thin wedge of lava to the arms: bots stop there. */
+  tongue: [[-9.8, -2.4], [-8.8, -4], [-6.9, -3.4], [-5.7, -1.7], [-5.7, 1.7], [-6.9, 3.1], [-8.53, 4.2], [-9.8, 2.6]],
   /** The same under the horn, where the flight to the crater ring begins. */
-  lobeWest: [[-5.5, -9.3], [-1.5, -9.3], [-1.5, -6.6], [-3.3, -6.3], [-5, -7.5]],
+  lobeWest: [[-5.5, -9.3], [-1.5, -9.3], [-1.5, -6.6], [-3.3, -6.3], [-7.3, -6.41]],
 } as const satisfies Record<string, readonly P2[]>;
 const shore: Prim[] = both(Object.values(SHORE).map((o) => prism(o, LAVA_Y, Y1, 'floor', BARE)));
 
@@ -106,7 +106,7 @@ const r1: Prim[] = Array.from({ length: 3 }, (_, i): Prim[] => {
   return [ramp([x[0], y, z0], [x[1], y + STOREY / 3, z1], '-z', 'floor', BARE), box([x[0], LAVA_Y, z0], [x[1], y, z1], 'floor', BARE)];
 }).flat();
 export const WORKS = {
-  corner: [[-21, -21], [-14.6, -21], [-14.6, -13.5], [-17.5, -13.5], [-17.5, -14.5], [-21, -14.5]],
+  corner: [[-21, -21], [-14.6, -21], [-14.6, -14.5], [-21, -14.5]],
   lane: { x: [-14.6, 1.5], z: [-21, -17.5] },
   bulge: { x: [-5.5, 4.5], z: [-17.5, -12.6] },
   /** Roofed pump house on the lane: the way leads through it. */
@@ -116,7 +116,6 @@ const W = WORKS;
 const solid = (x0: number, z0: number, x1: number, z1: number, y1: number): Prim => box([x0, LAVA_Y, z0], [x1, y1, z1], 'floor', BARE);
 const works: Prim[] = both([
   solid(-21, -21, -14.6, -14.5, Y2),
-  solid(-17.5, -14.5, -14.6, -13.5, Y2),
   solid(W.lane.x[0], W.lane.z[0], W.lane.x[1], W.lane.z[1], Y2),
   solid(W.bulge.x[0], W.bulge.z[0], W.bulge.x[1], W.bulge.z[1], Y2),
   // Pump house: roof on two short walls towards the lava, open at both ends and in the middle.
@@ -124,8 +123,8 @@ const works: Prim[] = both([
   box([W.house.x[0], Y2, -17.8], [W.house.x[0] + 1.1, W.house.roof, -17.5], 'metal', BARE),
   box([W.house.x[1] - 1.1, Y2, -17.8], [W.house.x[1], W.house.roof, -17.5], 'metal', BARE),
 ]);
-/** Pumps and tanks: middle, radius, height above level 2. */
-export const PUMPS = [[3.1, -14.3, 0.85, 2.1], [-4.4, -13.7, 0.7, 1.3]] as const;
+/** Pumps and tanks: middle, radius, height above level 2. They touch the handrail: in a gap of 0.6 m a falling body stuck fast. */
+export const PUMPS = [[3.5, -14.3, 0.85, 2.1], [-4.65, -13.7, 0.7, 1.3]] as const;
 const pumps: Prim[] = both(PUMPS.map(([x, z, r, h]) => cylinder([x, Y2, z], r, h, 'metal', BARE)));
 
 // --- level 3: platform around the needle, bridges, corners ------------------------------------------------------------------
@@ -151,9 +150,9 @@ export const HORN = { x: [-4.7, -0.9], z: [-8.4, -5.2] } as const;
 export const diagonal = (p: number, q: number, y: number): Vec3T => [(p + q) * S, y, (p - q) * S];
 /** Where the bridge meets the north-east flat of the platform: distance from its middle. */
 const BRIDGE_AT = -0.75;
-/** Bridge from the corner to the platform, end points on its middle line, a little inside both. */
-export const BRIDGE = { a: diagonal(BRIDGE_AT, P.r - 0.15, Y3), b: diagonal(-1.06, 21.75, Y3), half: 1.45 } as const;
-export const cornerNE: readonly P2[] = [[13.5, -21], [21, -21], [21, -15], [15.55, -15], [13.5, -17.05]];
+/** Bridge from the corner to the platform, end points on its middle line, a little inside both. Bots turn 1 m before an edge: on a narrower one they fight on the spot. */
+export const BRIDGE = { a: diagonal(BRIDGE_AT, P.r - 0.15, Y3), b: diagonal(-1.06, 22, Y3), half: 1.7 } as const;
+export const cornerNE: readonly P2[] = [[13.5, -21], [21, -21], [21, -15], [15.9, -15], [13.5, -17.4]];
 const deck = (outline: readonly P2[], y: number, mat: 'metal' | 'dark' | 'grate' = 'metal'): Prim => prism(outline, y - DECK, y, mat, BARE);
 const rect = (x0: number, z0: number, x1: number, z1: number): P2[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const needleDeck: Prim[] = [
@@ -166,7 +165,7 @@ const needleDeck: Prim[] = [
 ];
 
 // --- level 4 and 5 -------------------------------------------------------------------------------------------------------------
-export const LAB = { x: [14.2, 21], z: [-4, 5], shelf: { x: [14.2, 17.5], z: [5, 14.2] }, wall: { x: 17.35, z: [-1.2, 1.6] }, roof: 13.5 } as const;
+export const LAB = { x: [14.2, 21], z: [-4, 5], shelf: { x: [13.7, 17.5], z: [5, 14.9] }, wall: { x: 17.35, z: [-1.2, 1.2] }, roof: 13.5 } as const;
 export const RING5 = { corner: [[15.8, 21], [15.8, 13.7], [17.5, 13.7], [17.5, 15], [21, 15], [21, 21]], lane: { x: [-1.5, 15.8], z: [17.9, 21] } } as const;
 const upper: Prim[] = both([
   deck(rect(LAB.x[0], LAB.z[0], LAB.x[1], LAB.z[1]), Y4),
@@ -209,11 +208,15 @@ const needle: Prim[] = [
 
 // --- wall of the vent ------------------------------------------------------------------------------------------------------------
 export const CHAMFER = 1.9;
-/** Free-standing columns before the wall where nobody walks: middle, circumradius, top. They only break the flat wall. */
+/** Free-standing columns before the wall where nobody walks: middle, circumradius, top. They only break the flat wall. Nobody
+ * could leave their tops again, so each ends in a steep break that leans on the wall: a body slides on into
+ * the lava. */
 export const PIPES: readonly (readonly [number, number, number, number])[] = [
-  [-20.4, 5.6, 0.85, 4.6], [-20.2, 7.1, 0.85, 3.3], [-20.5, 8.6, 0.85, 5.4], [-19.1, 6.4, 0.75, 2.4], [-20.3, 11.6, 0.85, 3], [-20.5, 13.1, 0.85, 4.4],
+  [-20.4, 5.6, 0.85, 4.6], [-20.2, 7.1, 0.85, 3.3], [-20.5, 8.6, 0.85, 5.4], [-20.3, 11.6, 0.85, 3], [-20.5, 13.1, 0.85, 4.4],
   [-20.3, 19.6, 0.9, 4.2], [-18.9, 20.4, 0.9, 5], [-17.4, 20.3, 0.85, 3.4], [-20.4, 17.9, 0.85, 3.2], [-13.6, 20.4, 0.85, 3.1], [-12.2, 20.5, 0.85, 4.1], [-6.2, 20.4, 0.85, 2.9],
 ];
+/** Height of such a break at a point: it rises towards the wall behind the column. */
+export const breakAt = ([x, z, , h]: readonly [number, number, number, number], a: number, b: number): number => h + 1.2 * (Math.abs(x) > Math.abs(z) ? Math.sign(x) * (a - x) : Math.sign(z) * (b - z));
 const walls: Prim[] = [
   ...both([
     box([-OUT, LAVA_Y, -OUT], [OUT, RIM_Y, -WALL], 'wall', BARE),
@@ -225,7 +228,10 @@ const walls: Prim[] = [
   ]),
   box([-OUT, TOP - 0.4, -OUT], [OUT, TOP, OUT], 'wall', HIDDEN),
 ];
-const pipes: Prim[] = both(PIPES.map(([x, z, r, h]) => prism(hexagon(x, z, r), LAVA_Y, h, 'wall', BARE)));
+const pipes: Prim[] = both(PIPES.map((p): Prim => {
+  const o = hexagon(p[0], p[1], p[2]);
+  return { kind: 'prism', mat: 'wall', ...BARE, a: o.map(([a, b]): Vec3T => [a, LAVA_Y, b]), b: o.map(([a, b]): Vec3T => [a, breakAt(p, a, b), b]) };
+}));
 
 // --- railings ----------------------------------------------------------------------------------------------------------------------
 /** Edges where no jump is meant: a handrail. Points on the floor, in the middle of the rail. */
@@ -234,22 +240,22 @@ const T = 0.06;
 export const GATE = [1.95, 5.6] as const;
 export const RAILS: readonly (readonly [Vec3T, Vec3T])[] = [
   // Ramps. The wall closes the other side of R1 to R4.
-  [[RAMPS.r1.x[1] - T, Y1 + 0.3, -3.5], [RAMPS.r1.x[1] - T, Y2 - 0.33, -13.4]], // the last metre opens to the corner of level 2, at most a step of 33 cm
-  [[4.5, Y2 + 0.9, -17.5 - T], [13.5, Y3, -17.5 - T]],
+  [[RAMPS.r1.x[1] - T, Y1 + 0.3, -3.5], [RAMPS.r1.x[1] - T, Y2, -14.5]],
+  [[3.3, Y2 + 0.54, -17.5 - T], [13.5, Y3, -17.5 - T]], // starts before the ramp is as high as the handrail of the bulge
   [[17.5 + T, Y3, -15], [17.5 + T, Y4, -4]],
-  [[17.5 + T, Y4, 5], [17.5 + T, Y5, 15]],
+  [[17.5 + T, Y4 + 0.432, 6.2], [17.5 + T, Y5, 15]], // before that the shelf beside it is within a step
   [[1.5 - T, Y5, 17.9], [1.5 - T, Y6, 3.7]], [[-1.5 + T, Y5, 17.9], [-1.5 + T, Y6, 3.7]],
   // Level 2. The front of the bulge is open: dam below.
-  [[-14.6 - T, Y2, -13.5], [-14.6 - T, Y2, -17.5 + T]], [[-14.6, Y2, -17.5 - T], [-12.6, Y2, -17.5 - T]],
+  [[-14.6 - T, Y2, -14.5], [-14.6 - T, Y2, -17.5 + T]], [[-14.6, Y2, -17.5 - T], [-12.6, Y2, -17.5 - T]],
   [[-10.9, Y2, -17.5 - T], [-8.3, Y2, -17.5 - T]], [[-6.6, Y2, -17.5 - T], [-5.5, Y2, -17.5 - T]],
   [[-5.5 + T, Y2, -17.5], [-5.5 + T, Y2, -12.6]], [[4.5 - T, Y2, -17.5], [4.5 - T, Y2, -12.6]],
-  [[-17.5, Y2, -13.5 - T], [-14.6, Y2, -13.5 - T]],
+  [[-17.5, Y2, -14.5 - T], [-14.6, Y2, -14.5 - T]],
   // Level 3. Open: the front of the horns.
   [[HORN.x[0] + T, Y3, -8.4], [HORN.x[0] + T, Y3, -5.2]], [[HORN.x[0], Y3, -5.2 - T], [-3.25, Y3, -5.2 - T]], [[HORN.x[1] - T, Y3, -8.4], [HORN.x[1] - T, Y3, -6.6]],
   ...[-1, 1].map((k) => { const { a, b, half } = BRIDGE, l = Math.hypot(b[0] - a[0], b[2] - a[2]), n = (k * (half - T)) / l, nx = -(b[2] - a[2]) * n, nz = (b[0] - a[0]) * n; const at = (t: number): Vec3T => [a[0] + (b[0] - a[0]) * t + nx, Y3, a[2] + (b[2] - a[2]) * t + nz]; return [at(0.35 / l), at(1 - 0.3 / l)]; }),
-  [[13.5 + T, Y3, -17.05], [13.5 + T, Y3, -17.5]], [[15.55, Y3, -15 - T], [17.5, Y3, -15 - T]],
+  [[15.9, Y3, -15 - T], [17.5, Y3, -15 - T]],
   // Level 4. Open: the end of the shelf, above the south-east corner of level 2, and the terrace above the island.
-  [[14.2 + T, Y4, 4.9], [14.2 + T, Y4, 14.2]], [[14.2, Y4, -4 + T], [17.5, Y4, -4 + T]],
+  [[13.7 + T, Y4, 5], [13.7 + T, Y4, 14.9]], [[13.7, Y4, 5 + T], [14.2, Y4, 5 + T]], [[14.2, Y4, -4 + T], [17.5, Y4, -4 + T]],
   // Level 5. Open: the lip above the shelf of level 4 and the gate where the pad from level 3 lands.
   [[1.5, Y5, 17.9 + T], [GATE[0], Y5, 17.9 + T]], [[GATE[1], Y5, 17.9 + T], [15.8, Y5, 17.9 + T]], [[15.8 + T, Y5, 13.7], [15.8 + T, Y5, 17.9]], [[-1.5 + T, Y5, 17.9], [-1.5 + T, Y5, 21]],
   // Crown: only the cut corners towards the lava fall.
@@ -294,8 +300,8 @@ const add = (kind: PickupKind, ...spots: Vec3T[]): void => {
 /** Height on the last ramp to the crown, `z` metres from the middle. */
 const onR5 = (z: number): number => Y5 + ((RAMPS.r5.a[2] - z) / (RAMPS.r5.a[2] - RAMPS.r5.b[2])) * STOREY;
 add('mega', [0, Y6, 0]);
-add('armorHeavy', [15.9, Y4, 11.6]);
-add('weaponRail', ...pair([0.2, Y5, 19.9]), [-15.9, Y4, -11.6]); // the other laboratory
+add('armorHeavy', [15.6, Y4, 11.6]);
+add('weaponRail', ...pair([0.2, Y5, 19.9]), [-15.6, Y4, -11.6]); // the other laboratory
 add('weaponRocket', ...pair([0.9, Y3, -4.5]), ...pair([14.9, Y3, -19.6]));
 add('weaponPlasma', ...pair([-9.6, Y2, -19.5]), ...pair([16.4, Y4, 5.8]));
 add('weaponShotgun', ...pair([-17, Y1, -3]), ...pair([-1.4, Y1, -10.9]));
@@ -327,7 +333,7 @@ const bridgesAndArms: { from: Vec3T; to: Vec3T; kind: 'walk' }[] = [
 
 /** Marked edges for bots: from the edge to the landing. Level 3 -> 1 beside the horn, level 4 -> 2 at the end of the shelf. */
 const falls: { from: Vec3T; to: Vec3T; kind: 'drop' }[] = ([
-  [[0.8, Y3, -5.4], [0.6, Y1, -7.6]], [[15.4, Y4, 13.6], [15.6, Y2, 16]],
+  [[0.8, Y3, -5.4], [0.6, Y1, -7.6]], [[15.4, Y4, 14.3], [15.6, Y2, 16.7]],
 ] as [Vec3T, Vec3T][]).flatMap(([a, b]) => pair(a).map((from, i) => ({ from, to: pair(b)[i]!, kind: 'drop' as const })));
 
 /**
@@ -336,7 +342,7 @@ const falls: { from: Vec3T; to: Vec3T; kind: 'drop' }[] = ([
  */
 const LAVA_LIGHT = 0xff5218, LAMP = 0xb8d2ff, OLIVINE = 0x6cff3a;
 const lights: BakeLight[] = [
-  ...([[-16.8, 9.4], [-10.2, 8.8], [-16.4, 16.2], [-9.6, 16], [-12.8, -9.6], [6.2, 6.7], [-6.2, 4.2]] as P2[]).flatMap(([x, z]) => pair([x, -0.7, z])).map((pos): BakeLight => ({ pos, color: LAVA_LIGHT, intensity: 1.7, range: 13 })),
+  ...([[-16.8, 9.4], [-10.2, 8.8], [-16.4, 16.2], [-9.6, 16], [-12.8, -9.6], [6.4, 5.2], [-6.2, 4.2]] as P2[]).flatMap(([x, z]) => pair([x, -0.7, z])).map((pos): BakeLight => ({ pos, color: LAVA_LIGHT, intensity: 1.7, range: 13 })),
   { pos: [4.9, -0.5, 4.9], color: LAVA_LIGHT, intensity: 2.2, range: 17 }, { pos: [-4.9, -0.5, -4.9], color: LAVA_LIGHT, intensity: 0.8, range: 14 },
   { pos: [4.9, 5, 4.9], color: LAVA_LIGHT, intensity: 0.9, range: 8 }, { pos: [4.9, 12, 4.9], color: LAVA_LIGHT, intensity: 0.8, range: 8 },
   ...([[-9.6, 6.2, -19.2], [-2.6, 6.6, -19.6], [17.6, 9.8, -17.6], [19.2, 13.3, 0.2], [17.6, 13.6, 10.2], [16.8, 16.6, 18.6], [6, 16.4, 20]] as Vec3T[]).flatMap(pair).map((pos): BakeLight => ({ pos, color: LAMP, intensity: 0.75, range: 7.5 })),
@@ -362,7 +368,7 @@ export const caldera: MapDef = {
     links: [...bridgesAndArms, ...falls, ...pair([0, Y3, -5.4]).map((from, i) => ({ from, to: pair([-3.05, Y3, -7])[i]!, kind: 'walk' as const }))],
     // Tops of rock, pumps and roofs that only a blast reaches.
     exclude: [
-      ...PIPES.flatMap(([x, z, , h]) => pair([x, h, z])), ...COLUMNS.flatMap(([x, z, , h]) => pair([x, h, z])), ...PUMPS.flatMap(([x, z, , h]) => pair([x, Y2 + h, z])),
+      ...COLUMNS.flatMap(([x, z, , h]) => pair([x, h, z])), ...PUMPS.flatMap(([x, z, , h]) => pair([x, Y2 + h, z])),
     ].map(([x, y, z]) => ({ min: [x - 0.9, y - 0.2, z - 0.9] as Vec3T, max: [x + 0.9, y + 0.4, z + 0.9] as Vec3T })).concat(
       [{ min: [-22, RIM_Y - 0.1, -22], max: [22, RIM_Y + 0.2, 22] }],
     ),

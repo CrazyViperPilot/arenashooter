@@ -96,7 +96,7 @@ function decks(skin: Skin, f: Frame): void {
   // Girders of the terraces.
   const east = turned(g, WALL, 0, 0, -90), north = turned(g, 0, 0, -WALL, 0), south = turned(g, 0, 0, WALL, 180);
   brackets(east, LAB.z[0] + 0.5, LAB.z[1] - 0.5, Y4 - 0.3, 6.5, 4, 3);
-  brackets(east, LAB.shelf.z[0] + 2, LAB.shelf.z[1] - 0.5, Y4 - 0.3, 6.6, 3, 2.6);
+  brackets(east, LAB.shelf.z[0] + 2, LAB.shelf.z[1] - 0.5, Y4 - 0.3, 7.1, 3, 2.6);
   brackets(east, RAMPS.r3.a[2] + 2.3, RAMPS.r3.b[2] - 3.4, Y3 - 0.28, 1.1, 2, 0.9);
   brackets(north, 15.2, 19.4, Y3 - 0.3, 5.6, 2, 2.2);
   brackets(south, -14.2, 0.8, Y5 - 0.3, 2.9, f.fine ? 6 : 4, 1.7); // the frame looks north: x runs west
@@ -162,7 +162,7 @@ function pumps(skin: Skin, f: Frame): void {
   }
   PUMPS.forEach(([x, z, r, h], i) => {
     const k = r + 0.04;
-    f.lathe('y', [x, Y2, z], side, [[0, k + 0.05, 'stationIron'], [0.22, k + 0.05, 'stationIron'], [0.26, k, 'heatShield'], [h * 0.42, k, 'stationIron'], [h * 0.42 + 0.02, k + 0.04, 'stationIron'], [h * 0.42 + 0.16, k + 0.04, 'stationIron'], [h * 0.42 + 0.18, k, 'shieldPale'], [h - 0.12, k, 'shieldPale'], [h, k * 0.86, 'station'], [h, k * 0.3, 'stationIron'], [h + 0.16, k * 0.3, 'stationIron'], [h + 0.16, 0]]);
+    f.lathe('y', [x, Y2, z], side, [[0, k + 0.03, 'stationIron'], [0.22, k + 0.03, 'stationIron'], [0.26, k, 'heatShield'], [h * 0.42, k, 'stationIron'], [h * 0.42 + 0.02, k + 0.04, 'stationIron'], [h * 0.42 + 0.16, k + 0.04, 'stationIron'], [h * 0.42 + 0.18, k, 'shieldPale'], [h - 0.12, k, 'shieldPale'], [h, k * 0.86, 'station'], [h, k * 0.3, 'stationIron'], [h + 0.16, k * 0.3, 'stationIron'], [h + 0.16, 0]]);
     // Gauge: a lit sight glass.
     for (let q = 0; q < 3; q++) { const g = turned(f, x, Y2, z, q * 120 + 30 * i); g.box('stationDeep', 0, h * 0.68, k + 0.015, 0.2, h * 0.36, 0.05, false); g.box('olivineDim', 0, h * 0.64, k + 0.045, 0.08, h * 0.24, 0); }
     // Suction pipe: over the edge of the rock and down into the lava.

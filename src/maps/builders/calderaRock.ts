@@ -1,5 +1,5 @@
 // The volcano: folded walls of the vent with their broken rim, islands, dams and terraces of basalt, column groups, and the needle.
-import { CHAMFER, COLUMNS, hexagon, LAVA_Y, LEVEL_Y, NEEDLE, PIPES, RAMPS, RIM_Y, SHORE, SPOUT, WALL, WORKS, type P2 } from '../caldera';
+import { breakAt, CHAMFER, COLUMNS, hexagon, LAVA_Y, LEVEL_Y, NEEDLE, PIPES, RAMPS, RIM_Y, SHORE, SPOUT, WALL, WORKS, type P2 } from '../caldera';
 import { add, hash, noise, scale, smooth, type Skin } from './caravanSkin';
 import { columns, paving, type ColumnStyle } from './calderaSkin';
 import type { Point } from './steelwork';
@@ -36,7 +36,7 @@ function vent(skin: Skin): void {
       const x = a[0] + (b[0] - a[0]) * s, z = a[1] + (b[1] - a[1]) * s;
       return 0.35 + 3.6 * noise(x * 0.13 + 11, z * 0.13 + 5) * noise(x * 0.31, 4, z * 0.31) * 1.7 + 0.8 * hash(c, i, 3);
     };
-    columns(skin, [a[0], LAVA_Y, a[1]], [b[0], LAVA_Y, b[1]], [b[0], RIM_Y, b[1]], [a[0], RIM_Y, a[1]], { width: 1.15, depth: 0.1, joint: 2.4, tint: basalt(1), top, back: 1.1, relief: 0.3 });
+    columns(skin, [a[0], LAVA_Y, a[1]], [b[0], LAVA_Y, b[1]], [b[0], RIM_Y, b[1]], [a[0], RIM_Y, a[1]], { width: 1.15, depth: 0.1, joint: 2.4, tint: basalt(1), top, back: 1.1, relief: 0.24 });
     // Second row behind the first, higher and darker.
     const n = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = ((b[1] - a[1]) / n) * 1.1, nz = (-(b[0] - a[0]) / n) * 1.1;
     const back = (s: number, c: number): number => top(s, c) * 0.6 + 1.6 + 3.4 * noise(s * 7 + i * 3, 9) + 0.9 * hash(c, i, 8);
@@ -53,7 +53,7 @@ export function rock(skin: Skin): void {
     // Level 2 and the rock ramp that leads up to it.
     const box = (x0: number, z0: number, x1: number, z1: number): P2[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
     const { lane, bulge } = WORKS;
-    for (const o of [box(-21, -21, -14.6, -14.5), box(-17.5, -14.5, -14.6, -13.5), box(lane.x[0], lane.z[0], lane.x[1], lane.z[1]), box(bulge.x[0], bulge.z[0], bulge.x[1], bulge.z[1])]) {
+    for (const o of [box(-21, -21, -14.6, -14.5), box(lane.x[0], lane.z[0], lane.x[1], lane.z[1]), box(bulge.x[0], bulge.z[0], bulge.x[1], bulge.z[1])]) {
       paving(skin, turn(o), Y2, 1.18);
       sides(skin, turn(o), LAVA_Y, Y2, { ...cliff, joint: 1.6 });
     }
@@ -64,7 +64,7 @@ export function rock(skin: Skin): void {
     columns(skin, p(x[0], LAVA_Y, z[1]), p(x[1], LAVA_Y, z[1]), p(x[1], Y1, z[1]), p(x[0], Y1, z[1]), cliff);
     // Column groups: cover on the shore, broken pipes of basalt along the wall.
     for (const [cx, cz, r, h] of COLUMNS) bundle(skin, turnXZ([cx, cz], k), r, Y1, h);
-    for (const [cx, cz, r, h] of PIPES) post(skin, turnXZ([cx, cz], k), r, LAVA_Y, h, 0.95);
+    for (const p of PIPES) post(skin, turnXZ([p[0], p[1]], k), p[2], LAVA_Y, p[3], 0.95, ([x, z]) => (k ? breakAt(p, -x, -z) : breakAt(p, x, z)));
   }
   needle(skin);
 }
@@ -75,20 +75,20 @@ function bundle(skin: Skin, [x, z]: P2, r: number, y0: number, y1: number): void
   sides(skin, hexagon(x, z, r), y0, y1, { width: 0.31, depth: 0.075, joint: 0.75, tint: basalt(1.5), lid: 'wall' });
   head(skin, x, z, r, y1, scale(basalt(1.5)([x, y1, z], hash(x * 10, z * 10)), 1.1));
 }
-function head(skin: Skin, x: number, z: number, r: number, y: number, t: Point): void {
-  const pts = hexagon(x, z, r).reverse().map(([a, b]): Point => [a, y, b]), uv = (p: Point): [number, number] => [1.7 + (p[0] - x) * 0.15, 1.4 + (p[2] - z) * 0.15];
+function head(skin: Skin, x: number, z: number, r: number, y: number, t: Point, top = (_: P2): number => y): void {
+  const pts = hexagon(x, z, r).reverse().map((p): Point => [p[0], top(p), p[1]]), uv = (p: Point): [number, number] => [1.7 + (p[0] - x) * 0.15, 1.4 + (p[2] - z) * 0.15];
   if (!skin.fine) return skin.emit('wall', t, pts, undefined, pts.map(uv));
-  const inner = pts.map((p): Point => [x + (p[0] - x) * 0.86, y, z + (p[2] - z) * 0.86]), rim = scale(t, 1.35);
+  const inner = pts.map((p): Point => [x + (p[0] - x) * 0.86, y + (p[1] - y) * 0.86, z + (p[2] - z) * 0.86]), rim = scale(t, 1.35);
   skin.emit('wall', t, inner, undefined, inner.map(uv));
   pts.forEach((p, i) => { const j = (i + 1) % 6, q = [p, pts[j]!, inner[j]!, inner[i]!]; skin.emit('wall', rim, q, undefined, q.map(uv)); });
 }
-/** One hexagonal column with its flat head. */
-function post(skin: Skin, [x, z]: P2, r: number, y0: number, y1: number, shade: number): void {
+/** One hexagonal column with a flat head, or one that follows `top`. */
+function post(skin: Skin, [x, z]: P2, r: number, y0: number, y1: number, shade: number, top = (_: P2): number => y1): void {
   const o = hexagon(x, z, r), tint = basalt(shade), piece = hash(x * 10, z * 10), rows = skin.fine ? Math.max(1, Math.round((y1 - y0) / 1.3)) : 1;
   o.forEach((a, i) => {
     const b = o[(i + 5) % 6]!; // counter-clockwise from outside
     for (let k = 0; k < rows; k++) {
-      const q = (p: P2, t: number): Point => [p[0], y0 + ((y1 - y0) * t) / rows, p[1]], pts = [q(a, k), q(b, k), q(b, k + 1), q(a, k + 1)];
+      const q = (p: P2, t: number): Point => [p[0], y0 + ((top(p) - y0) * t) / rows, p[1]], pts = [q(a, k), q(b, k), q(b, k + 1), q(a, k + 1)];
       const face = 0.95 + 0.4 * hash(i, x * 9, z * 9) * (0.8 + 0.4 * hash(k, i, x * 7));
       if (skin.cull && skin.buried(scale(pts.reduce((s, v) => add(s, v)), 0.25), [(a[0] + b[0]) / 2 - x, 0, (a[1] + b[1]) / 2 - z], 0.05)) continue;
       const send = (s0: number, s1: number, k0: number, k1: number): void => {
@@ -100,7 +100,7 @@ function post(skin: Skin, [x, z]: P2, r: number, y0: number, y1: number, shade: 
       if (skin.fine) { send(0, 0.14, 1.9, 1.05); send(0.14, 0.86, 1.05, 1.05); send(0.86, 1, 1.05, 1.9); } else send(0, 1, 1.2, 1.2);
     }
   });
-  head(skin, x, z, r, y1, scale(tint([x, y1, z], piece), 1.25));
+  head(skin, x, z, r, y1, scale(tint([x, y1, z], piece), 1.25), top);
 }
 
 /** The needle: columns that bundle at its waist and spread under the crown, with the channel of the lava on one shoulder. */

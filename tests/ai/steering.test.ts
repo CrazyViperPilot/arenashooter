@@ -375,6 +375,23 @@ describe('carried past the opening of a drop link', () => {
     expect(lostAt(0.55, 4.0, 1.5, false)).toBe(false); // decided on landing
   });
 
+  it('beside the opening the bot goes back to the near end of the link, not on against the parapet', () => {
+    const r = rig(LEDGE, 2, 3.5, -4);
+    const link = dropLink(r.nav), from = r.nav.nodes[link.from]!.pos, to = r.nav.nodes[link.to]!.pos;
+    const f = new PathFollower(), out = createSteerOut();
+    f.set([link.from, link.to], [link.id], r.world.time);
+    const toward = (x: number, z: number): 'from' | 'to' | 'other' => {
+      put(r.bot, x, 3.5, z);
+      r.bot.grounded = true;
+      f.steer(r.bot, r.world, r.nav, out);
+      const is = (n: Vector3): boolean => { const l = Math.hypot(n.x - x, n.z - z); return Math.abs(out.dirX - (n.x - x) / l) + Math.abs(out.dirZ - (n.z - z) / l) < 1e-6; };
+      return is(from) ? 'from' : is(to) ? 'to' : 'other';
+    };
+    expect(toward(0.55, 1.5)).toBe('from'); // the parapet bars the way
+    expect(toward(from.x - 0.1, from.z)).toBe('to'); // on the line
+    expect(toward(0.55, from.z - 1.2)).toBe('to'); // off the line, but nothing in the way
+  });
+
   it('a bot shoved along the parapet goes back to the opening and still fetches its item', () => {
     const map: MapDef = { ...arena(LEDGE), spawns: [{ pos: [2, 3.5, -5], yawDeg: 90 }], pickups: [{ kind: 'armorLight', pos: [-1, 0, 2] }] };
     const col = new CollisionWorld(buildColliders(map));

@@ -26,6 +26,7 @@ export const LEDGE_WALK_DEPTH = 1.25;
 export const ARRIVE_RADIUS = 0.6;
 export const PICKUP_ARRIVE_RADIUS = 0.35;
 export const DROP_PUSH_RADIUS = 0.3;
+const DROP_LINE_RADIUS = 0.25; // m off a drop link's line within which the opening is taken straight
 export const OFF_PATH_DISTANCE = 2.5; // farther than this from the current link segment → repath
 const CORNER_BLEND_RADIUS = 1.1;
 const CORNER_BLEND_MAX = 1.0; // the blend target moves at most this far toward the following node
@@ -315,7 +316,14 @@ export class PathFollower {
         if (actor.grounded && !above && d <= radius + 0.15 && Math.abs(to.y - p.y) <= ARRIVE_DY) this.advance(time);
         else if (actor.grounded && to.y - p.y > STEP_HEIGHT + 0.3) out.lost = true; // fell below the drop target
         // Carried past the opening: only the link's own line is known to be clear, beside it a parapet may bar the way.
-        else if (actor.grounded && above && distToSegmentXZ(p, from, to) > ARRIVE_RADIUS && !hullPathClear(world.col, p, to.x, p.y, to.z)) out.lost = true;
+        else if (actor.grounded && above) {
+          const off = distToSegmentXZ(p, from, to);
+          if (off > DROP_LINE_RADIUS && !hullPathClear(world.col, p, to.x, p.y, to.z)) {
+            // The new path usually starts with this very link: back to its near end first, not on against the parapet.
+            if (Math.abs(from.y - p.y) <= STEP_HEIGHT) setDir(out, from.x - p.x, from.z - p.z, 1);
+            if (off > ARRIVE_RADIUS) out.lost = true;
+          }
+        }
         return;
       }
       case 'jump': {

@@ -6,6 +6,7 @@ import { clockLook, gapIcon, type MatchState } from './header';
 import { drawIcon } from './icons';
 import { gapText, ordinal } from './model';
 import { blade, plate } from './shapes';
+import { drawSurvivalWrist } from './survival';
 import { HUD_COLORS, LEAN, rgba, type HudStyle } from './tokens';
 import { drawText, fitText, textWidth } from './type';
 import { drawVitals, type VitalsLayout, type VitalsState } from './vitals';
@@ -31,6 +32,10 @@ export class WristPanel extends Panel {
   private drawMatch(ctx: CanvasRenderingContext2D): void {
     const { standing: s, clock, fragLimit } = this.match;
     const y = 220, h = 92, base = y + 58;
+    if (this.match.survival.on) {
+      drawSurvivalWrist(ctx, this.style, this.match.survival, y, h);
+      return;
+    }
     const look = clockLook(clock);
     const cw = 172, w = 420;
     plate(ctx, this.style, 6, y, w, h);

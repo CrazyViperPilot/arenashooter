@@ -9,7 +9,7 @@ import { DEFAULT_SETTINGS, type Settings } from '../../src/config/settings';
 import { DIFFICULTY_IDS, MOVE_SPEED_IDS, WEAPON_ORDER } from '../../src/core/types';
 import { setLanguage, t } from '../../src/i18n/i18n';
 import { MENU_MAPS } from '../../src/maps/registry';
-import { announcementFor, killMessage } from '../../src/ui/Announcements';
+import { announcementFor, killMessage, waveTicker } from '../../src/ui/Announcements';
 import { createGunPlateState, drawGunPlate } from '../../src/ui/hud/gunPlate';
 import { HUD_SIZES } from '../../src/ui/hud/layout';
 import { fitText, textWidth } from '../../src/ui/hud/type';
@@ -17,9 +17,13 @@ import { killPhrase } from '../../src/ui/KillFeed';
 import { LOAD_STEPS, LoadingScreen } from '../../src/ui/LoadingScreen';
 import { MainMenu, type MainMenuCallbacks } from '../../src/ui/MainMenu';
 import { VARIANT_IDS } from '../../src/config/variants';
-import { limitsText, matchText, opponentsText, rulesText } from '../../src/ui/MatchSetup';
+import { limitsText, matchText, opponentsText, rulesText, runText } from '../../src/ui/MatchSetup';
 import { MENU, MIN_CAP, MIN_TARGET, type MenuScreen } from '../../src/ui/menu/kit';
-import { TIPS } from '../../src/ui/menu/tips';
+import { SPECIAL_KINDS, SURVIVAL_VARIANTS } from '../../src/config/survival';
+import { drawSurvivalHeader, drawSurvivalWrist, SurvivalHudState } from '../../src/ui/hud/survival';
+import { createHudStyle } from '../../src/ui/hud/tokens';
+import { SurvivalResults } from '../../src/ui/SurvivalResults';
+import { TIPS, TIPS_SURVIVAL } from '../../src/ui/menu/tips';
 import type { Panel } from '../../src/ui/Panel';
 import { PAUSE_FRAME, PauseMenu } from '../../src/ui/PauseMenu';
 import { decisionText, ResultsScreen } from '../../src/ui/ResultsScreen';
@@ -145,6 +149,64 @@ describe.each(LANGUAGES)('%s', (language: Language) => {
         screen.setResults(actors, player, winner, draw, { ...summary, own: { spree: 30, pace: 12.5, wins: 123, matches: 456, news: overtime ? ['spree'] : draw ? [] : ['spree', 'pace'] }, overtime, decision: decisionText(draw, overtime, winner === 1 ? 3 : 30, 30) });
         readable(screen, `results ${player} ${winner} ${n}`);
       }
+    }
+  });
+
+  inLanguage('survival: menus, records, loading, pause and results', () => {
+    const best = { runs: 1234, bestWave: 123, bestKills: 9999, bestSeconds: 5999, bestAccuracy: 100 };
+    for (const variant of SURVIVAL_VARIANTS) for (const difficulty of DIFFICULTY_IDS) for (const lives of [0, 1, 20]) {
+      const c: MatchConfig = { ...DEFAULT_MATCH, ...WIDE, mode: 'survival', difficulty, variant, lives, mapId: 'archive' };
+      const menu = new MainMenu(cbs, c, DEFAULT_SETTINGS);
+      readable(menu, `home ${variant}`);
+      readable(menu.rules, `rules ${variant} ${lives}`);
+      menu.records.show(difficulty, variant, 'survival');
+      readable(menu.records, 'runs, empty');
+      menu.setRuns(Object.fromEntries(MENU_MAPS.map((mapId) => [recordKey({ mapId, difficulty, variant }), best])));
+      readable(menu, 'home with runs');
+      readable(menu.records, 'runs');
+      const loading = new LoadingScreen(null), pause = new PauseMenu({ onResume: () => {}, onSettings: () => {}, onRestart: () => {}, onQuit: () => {} });
+      for (let seed = 0; seed < TIPS_SURVIVAL.length + 2; seed++) {
+        loading.begin('archive', `${opponentsText(c)}, ${rulesText(c)}`, seed % 2 === 0, seed, 'survival');
+        readable(loading, `loading ${seed}`);
+      }
+      const score = `${t('{n} frag|{n} frags', { n: 999 })}, ${t('{n} life left|{n} lives left', { n: 20 })}`;
+      pause.setInfo({ mapId: 'archive', opponents: matchText(c), limits: limitsText(c), placeLabel: t('YOUR RUN'), place: t('WAVE {n}', { n: 88 }), score, clockLabel: t('TIME PLAYED'), clock: '99:59' });
+      readable(pause, 'pause', PAUSE_FRAME);
+      const end = new SurvivalResults(), run = { arena: 'SUNKEN ARCHIVE', rules: runText(c), kills: 999, seconds: 5999, accuracy: 100, damage: 123456, spree: 99, livesBack: 3 };
+      for (const wave of [1, 88]) for (const s of [
+        { best: null, news: [], extraLives: true }, { best, news: [], extraLives: false }, { best: { ...best, runs: 1 }, news: [], extraLives: false },
+        { best, news: ['wave', 'kills', 'seconds', 'accuracy'], extraLives: false },
+      ] as const) {
+        end.setRun({ ...run, wave, ...s });
+        readable(end, `end of a run, wave ${wave}`);
+      }
+    }
+  });
+
+  inLanguage('survival: display during a run', () => {
+    const st = createHudStyle(), ctx = ctxStub, s = new SurvivalHudState();
+    Object.assign(s, { on: true, wave: 88, lives: 20, enemies: 36, count: 36 });
+    for (const over of [{ pause: 0, special: true, boss: 20 }, { pause: 8, special: false, boss: -1 }, { pause: 0, special: false, boss: -1 }]) {
+      Object.assign(s, over);
+      drawn.length = 0;
+      drawSurvivalHeader(ctx, st, s);
+      check([...drawn], 'header', { x: 0, w: HUD_SIZES.match.w }, 14);
+      drawn.length = 0;
+      drawSurvivalWrist(ctx, st, s, 220, 92);
+      check([...drawn], 'wrist', { x: 0, w: 640 }, 14);
+    }
+    const room = HUD_SIZES.announce.w, fits = (a: { text: string; style: string }): void => {
+      expect(a.text).not.toMatch(/[{}|]|undefined/);
+      if (a.style === 'small') expect(textWidth(a.text, 23), a.text).toBeLessThanOrEqual(room - 190);
+      else expect(textWidth(a.text, 36, 0.17), a.text).toBeLessThanOrEqual(room - 196);
+    };
+    for (const e of [
+      ...(['normal', ...SPECIAL_KINDS] as const).map((kind) => ({ type: 'waveStart', wave: 35, kind, count: 36 })), { type: 'waveClear', wave: 35, lifeBack: true }, { type: 'waveClear', wave: 4, lifeBack: false },
+      { type: 'lastEnemy', actor: 1 }, ...[1, 2, 5, 19].map((lives) => ({ type: 'lifeLost', lives })), { type: 'matchEnd', winner: -1, draw: false },
+    ]) {
+      const a = announcementFor(e, () => NAME, 0)!, b = waveTicker(e);
+      fits(a);
+      if (b !== null) fits(b);
     }
   });
 

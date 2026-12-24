@@ -1,7 +1,7 @@
 // GameSession: everything that lives for one match (ARCHITECTURE §5): collision, world, event bus, views, fx.
 // App owns the renderer, rig, input and the frame loop; the session owns the match and its presentation objects.
 import { Vector3, type Object3D } from 'three';
-import { MAX_ACTORS, MAX_STEPS_PER_FRAME, SIM_DT } from '../config/constants';
+import { MAX_ACTORS, MAX_BOTS, MAX_STEPS_PER_FRAME, SIM_DT } from '../config/constants';
 import { BotManager } from '../ai/BotManager';
 import { Acoustics } from '../audio/acoustics';
 import { GameAudio } from '../audio/GameAudio';
@@ -12,6 +12,7 @@ import { PICKUPS } from '../config/pickups';
 import type { MatchConfig } from '../config/match';
 import type { Settings } from '../config/settings';
 import type { MatchResult } from '../config/records';
+import type { RunRecord, RunResult, SurvivalEntry } from '../config/survivalRecords';
 import { VARIANTS, type VariantId } from '../config/variants';
 import { EventBus } from '../core/events';
 import { FixedStepper } from '../core/loop';
@@ -22,6 +23,7 @@ import { buildColliders } from '../maps/builders/colliders';
 import { MAPS } from '../maps/registry';
 import { BotViews } from '../render/BotViews';
 import { FxDirector } from '../render/effects/FxDirector';
+import { interpVec3 } from '../render/interp';
 import { LevelView } from '../render/LevelView';
 import type { GameRenderer } from '../render/Renderer';
 import { Reticle } from '../render/Reticle';
@@ -33,15 +35,20 @@ import { placeBoard, placeRect } from '../ui/hud/layout';
 import { createHudStyle } from '../ui/hud/tokens';
 import { KillFeed } from '../ui/KillFeed';
 import type { PanelSurface } from '../ui/Panel';
-import { matchText } from '../ui/MatchSetup';
+import { matchText, runText } from '../ui/MatchSetup';
 import { decisionText, ResultsScreen, type OwnSummary } from '../ui/ResultsScreen';
 import { SCORE_SIZE, Scoreboard } from '../ui/Scoreboard';
 import { yawOfForward } from '../ui/Pointer';
 import { HitIndicators } from '../ui/HitIndicators';
+import { EnemyLocator } from '../ui/EnemyLocator';
+import { SurvivalResults } from '../ui/SurvivalResults';
+import { t } from '../i18n/i18n';
 import { WeaponWheel } from '../ui/WeaponWheel';
+import type { Actor } from '../sim/Actor';
 import type { GameEvent } from '../sim/events';
 import { CollisionWorld } from '../sim/collision/CollisionWorld';
 import { autoSwitchOnPickup } from '../sim/weapons';
+import { lastEnemy } from '../sim/survival';
 import { World } from '../sim/World';
 import { FADE_BLACK, Fader } from '../xr/Fader';
 import { applyRecenter, type PlayerRig } from '../xr/PlayerRig';
@@ -145,6 +152,9 @@ export class GameSession {
   readonly announcements: Announcements;
   readonly scoreboard = new Scoreboard(this.hudStyle);
   readonly results: ResultsScreen;
+  /** Survival only: the end of the run, and the arrow to the last enemy of a wave. */
+  readonly runResults: SurvivalResults | null;
+  readonly locator: EnemyLocator | null;
   readonly hitIndicators: HitIndicators;
   readonly vignette: Vignette;
   readonly fader = new Fader();
@@ -163,6 +173,9 @@ export class GameSession {
   readonly tally = new MatchTally();
   /** Set by the App when it has stored the finished match. */
   own: OwnSummary | null = null;
+  /** The same for a survival run; `extraLives`: it had too many lives to count. */
+  ownRun: { best: SurvivalEntry; news: readonly RunRecord[] } | null = null;
+  extraLives = false;
   private overtime = false;
   /** Kill events / suicides seen on the bus (smoke test). */
   killCount = 0;
@@ -197,7 +210,8 @@ export class GameSession {
   private readonly d = new Vector3();
   private readonly head = new Vector3();
   private readonly fwd = new Vector3();
-  private readonly scoreHeader = { title: '', fragLimit: 0, clock: 0, overtime: false };
+  private readonly scoreHeader = { title: '', fragLimit: 0, clock: 0, overtime: false, line: undefined as string | undefined };
+  private lineKey = -1;
   private readonly vignetteState: VignetteState = { speed: 0, moveSpeed: 1, turnRate: 0, airborne: false };
 
   /** `level`: the arena's visible part when the caller built it already (loading screen); the session owns it from then on. */
@@ -209,6 +223,8 @@ export class GameSession {
     this.killFeed = new KillFeed(this.hudStyle, ss, map.lava !== undefined);
     this.announcements = new Announcements(this.hudStyle, ss, map.lava !== undefined);
     this.results = new ResultsScreen(this.hudStyle, deps.menuSurface);
+    const survival = config.mode === 'survival';
+    this.runResults = survival ? new SurvivalResults(deps.menuSurface) : null;
     this.world = new World(map, assets.col, config);
     this.wheel.endless = this.world.variant.weapon !== null;
     this.builder = new PlayerCommandBuilder(deps.getSettings);
@@ -219,7 +235,7 @@ export class GameSession {
     const botPalette = deps.getSettings().botPalette; // arena-aware identity colours (T5.3), fixed for the match
     setBotPalette(botPalette, map.theme);
     this.bots = new BotManager(world, assets.nav, config.difficulty, config.seed);
-    this.bots.addBots(config.botCount);
+    this.bots.addBots(survival ? MAX_BOTS : config.botCount); // a wave only wakes them up, nothing is built during a run
     const spots = map.dummySpots ?? [];
     const nd = Math.min(config.dummies, spots.length, Math.max(0, MAX_ACTORS - world.actors.length));
     for (let i = 0; i < nd; i++) {
@@ -249,6 +265,7 @@ export class GameSession {
     const audio = deps.audio;
     this.gameAudio = audio === null ? null : new GameAudio(audio.engine, this.bus, world, { getOwnMuzzle: (o): boolean => this.viewmodel.getMuzzleWorld(o), acoustics: new Acoustics(world.map, world.col) });
     this.hitIndicators = new HitIndicators(gr.camera, this.bus, 0);
+    this.locator = survival ? new EnemyLocator(gr.camera) : null;
     this.vignette = new Vignette(deps.getSettings().vignette);
     this.vignette.attachTo(gr.camera);
     this.fader.attachTo(gr.camera);
@@ -445,6 +462,7 @@ export class GameSession {
       p.mesh.rotation.set(0, 0, 0);
     }
     this.hitIndicators.setXr(xr);
+    this.locator?.setXr(xr);
     this.placed = false;
     this.followInit = false;
     this.scoreboardShown = false;
@@ -504,7 +522,8 @@ export class GameSession {
       const world = this.world;
       const m = world.match;
       this.scoreHeader.title = MAPS[this.config.mapId].name;
-      this.scoreHeader.fragLimit = this.config.fragLimit;
+      this.scoreHeader.fragLimit = world.survival === null ? this.config.fragLimit : 0;
+      this.syncSurvivalLine();
       this.scoreHeader.overtime = m.phase === 'overtime';
       this.scoreHeader.clock = this.hud.match.clock.seconds;
       this.scoreboard.sync(world.actors, world.player()?.id ?? -1, this.scoreHeader);
@@ -515,6 +534,16 @@ export class GameSession {
     // Empty panels cost no draw call.
     this.killFeed.mesh.visible = this.killFeed.active;
     this.announcements.mesh.visible = this.announcements.active && !this.menuOpen && !held;
+  }
+
+  /** Footer of the scoreboard in survival: the wave and what is left of it. */
+  private syncSurvivalLine(): void {
+    const s = this.hud.match.survival;
+    if (!s.on) return;
+    const key = s.shownWave * 1000 + s.enemies;
+    if (key === this.lineKey) return;
+    this.lineKey = key;
+    this.scoreHeader.line = `${t('WAVE {n}', { n: s.shownWave })} - ${t('{n} ENEMY|{n} ENEMIES', { n: s.enemies })}`;
   }
 
   /** A modal menu (pause / results) is up: HUD, announcements and scoreboard step aside, the kill feed stays. */
@@ -540,8 +569,34 @@ export class GameSession {
     return p === null || e === null ? null : this.tally.result(p, !e.draw && e.winner === p.id, this.world.match.playTime);
   }
 
+  /** The survival run so far; null in a deathmatch and before the first wave. */
+  runResult(): RunResult | null {
+    const p = this.world.player(), s = this.world.survival;
+    if (p === null || s === null || s.wave === 0) return null;
+    const r = this.tally.result(p, false, this.world.match.playTime);
+    return { wave: s.wave, kills: r.frags, seconds: r.seconds, shots: r.shots, accuracy: r.accuracy };
+  }
+
+  /** The screen after the end of this match. */
+  get endScreen(): ResultsScreen | SurvivalResults {
+    return this.runResults ?? this.results;
+  }
+
+  private fillRun(screen: SurvivalResults): void {
+    const c = this.config, r = this.runResult(), p = this.world.player();
+    screen.setRun({
+      arena: MAPS[c.mapId].name, rules: runText(c), wave: Math.max(1, r?.wave ?? 1), kills: r?.kills ?? 0, seconds: r?.seconds ?? this.world.match.playTime,
+      accuracy: r?.accuracy ?? 0, damage: Math.round(p?.damageDealt ?? 0), spree: this.tally.spree, livesBack: this.world.survival?.livesBack ?? 0,
+      news: this.ownRun?.news ?? [], best: this.ownRun?.best ?? null, extraLives: this.extraLives,
+    });
+  }
+
   /** Fills the results panel from the final standings. */
   fillResults(): void {
+    if (this.runResults !== null) {
+      this.fillRun(this.runResults);
+      return;
+    }
     const world = this.world;
     const e = this.matchEnded;
     const c = this.config, winner = world.actors.find((a) => a.id === e?.winner), draw = e?.draw ?? true;
@@ -554,6 +609,7 @@ export class GameSession {
   /** The language changed: every panel draws its texts again. */
   redrawTexts(): void {
     this.hud.redraw();
+    this.lineKey = -1;
     for (const p of [this.wheel, this.killFeed, this.announcements, this.scoreboard]) p.markDirty();
     if (this.matchEnded !== null) this.fillResults();
   }
@@ -688,6 +744,7 @@ export class GameSession {
     this.wheel.sync(dt, held, sx, sy, player ?? undefined, this.xr ? this.o : null, this.xr ? this.head : null);
     this.viewmodel.setDisplayVisible(!held || !this.xr);
     this.hitIndicators.update(dt);
+    if (this.locator !== null) this.locateLast(this.locator, player, dt);
     this.gameHaptics?.update(dt);
     const hl = held ? this.wheel.highlighted : null;
     if (hl !== this.lastWheelHighlight) {
@@ -714,6 +771,13 @@ export class GameSession {
       this.vignette.update(dt, this.vignetteState);
     }
     this.fader.update(dt);
+  }
+
+  /** The way to the last enemy, as long as the player is alive to go there. */
+  private locateLast(locator: EnemyLocator, player: Actor | null, dt: number): void {
+    const id = player !== null && player.alive && !this.menuOpen ? lastEnemy(this.world) : -1, a = id < 0 ? null : this.world.actors[id]!;
+    if (a !== null) interpVec3(this.o, a.prevPos, a.pos, this.stepper.alpha);
+    locator.update(dt, a === null ? null : this.o, a?.eyeHeight ?? 0, this.hudStyle.reducedMotion);
   }
 
   /** No player actor (autotest / smoke): chase camera behind the first living bot. */
@@ -765,6 +829,8 @@ export class GameSession {
     this.announcements.dispose();
     this.scoreboard.dispose();
     this.results.dispose();
+    this.runResults?.dispose();
+    this.locator?.dispose();
     this.hud.dispose();
     this.wheel.dispose();
     this.hitIndicators.dispose();

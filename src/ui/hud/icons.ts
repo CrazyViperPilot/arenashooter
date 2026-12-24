@@ -35,7 +35,7 @@ export const WEAPON_ICON_RATIO = 0.44;
 
 export type IconId =
   | 'health' | 'healthBroken' | 'healthOver' | 'armor1' | 'armor2' | 'armor3' | 'armorOff'
-  | 'eliminate' | 'void' | 'hazard' | 'lead' | 'tied' | 'clock' | 'target' | 'streak' | 'up' | 'down' | PowerKind;
+  | 'eliminate' | 'void' | 'hazard' | 'lead' | 'tied' | 'clock' | 'target' | 'streak' | 'up' | 'down' | 'life' | 'wave' | PowerKind;
 
 // Vital core: a leaning centre blade with two detached side blocks (reads as a cross, built from the HUD's blades).
 const CORE_LEFT: Poly = [6, 34, 29, 34, 22, 66, -1, 66];
@@ -67,6 +67,10 @@ const ICONS: Readonly<Record<IconId, readonly Poly[]>> = {
   streak: [[8, 52, 50, 10, 92, 52, 92, 72, 50, 32, 8, 72], [8, 80, 50, 40, 92, 80, 92, 100, 50, 60, 8, 100]],
   up: [[50, 14, 98, 84, 2, 84]],
   down: [[2, 16, 98, 16, 50, 86]],
+  // A fighter: head and shoulders. The core above is the health of one life, this counts the lives.
+  life: [[38, 4, 62, 4, 72, 14, 72, 34, 62, 44, 38, 44, 28, 34, 28, 14], [26, 52, 74, 52, 96, 72, 96, 98, 4, 98, 4, 72]],
+  // Two crests rolling to the right.
+  wave: [[0, 40, 24, 12, 50, 34, 76, 12, 100, 40, 100, 56, 76, 32, 50, 54, 24, 32, 0, 56], [0, 74, 24, 46, 50, 68, 76, 46, 100, 74, 100, 90, 76, 66, 50, 88, 24, 66, 0, 90]],
   // The silhouettes of the holograms (render/powerModels.ts).
   powerDamage: [[50, 2, 96, 40, 96, 62, 50, 24, 4, 62, 4, 40], [50, 38, 96, 76, 96, 98, 50, 60, 4, 98, 4, 76]],
   powerShield: [[50, 0, 90, 14, 90, 52, 74, 80, 50, 100, 26, 80, 10, 52, 10, 14], [50, 20, 30, 28, 30, 50, 50, 78, 70, 50, 70, 28]],

@@ -31,7 +31,7 @@ export interface ScoreActor {
   damageDealt?: number; spree?: number;
 }
 
-export interface ScoreHeader { title: string; fragLimit: number; clock: number; overtime?: boolean }
+export interface ScoreHeader { title: string; fragLimit: number; clock: number; overtime?: boolean; line?: string }
 
 function blankRow(): ScoreRow {
   return { id: 0, name: '', color: 0xffffff, kind: '', frags: 0, deaths: 0, accuracy: 0, damage: 0, spree: 0, isPlayer: false, rank: 0 };
@@ -208,8 +208,8 @@ export class Scoreboard extends Panel {
     let changed = !rowsEqual(this.rows, n, this.shown, this.shownCount);
     if (changed) { copyRows(this.rows, n, this.shown); this.shownCount = n; }
     const h = this.header;
-    if (h.title !== header.title || h.fragLimit !== header.fragLimit || h.clock !== header.clock || h.overtime !== header.overtime) {
-      h.title = header.title; h.fragLimit = header.fragLimit; h.clock = header.clock; h.overtime = header.overtime;
+    if (h.title !== header.title || h.fragLimit !== header.fragLimit || h.clock !== header.clock || h.overtime !== header.overtime || h.line !== header.line) {
+      h.title = header.title; h.fragLimit = header.fragLimit; h.clock = header.clock; h.overtime = header.overtime; h.line = header.line;
       changed = true;
     }
     if (changed) this.markDirty();
@@ -236,7 +236,7 @@ export class Scoreboard extends Panel {
       drawIcon(ctx, 'target', right - 32, 45, 32, HUD_COLORS.inkDim);
     }
     drawScoreTable(ctx, this.style, this.shown, n, 34, TABLE_TOP, W - 60, rowH);
-    const line = standingLine(this.shown, n, h.overtime === true ? 0 : h.fragLimit);
+    const line = h.line ?? standingLine(this.shown, n, h.overtime === true ? 0 : h.fragLimit);
     drawText(ctx, fitText(line, 20, W - 140), 84, H - 28, 20, HUD_COLORS.ink, { lean: LEAN, weight: 0.16 });
   }
 }

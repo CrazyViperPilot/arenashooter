@@ -4,6 +4,7 @@ import { Group, Vector3, type PlaneGeometry } from 'three';
 import type { App, AppState } from '../app/App';
 import type { ScriptedInput } from '../app/GameSession';
 import type { MatchConfig } from '../config/match';
+import { enemiesLeft } from '../sim/survival';
 import { nextFocus } from '../ui/menu/focus';
 import { validateSettings, type Settings } from '../config/settings';
 import type { AudioStats } from '../audio/AudioEngine';
@@ -58,6 +59,10 @@ export interface GameDebugApi {
   startMatch(cfg?: Partial<MatchConfig>): Promise<void>;
   endMatch(): void;
   step(seconds: number): void;
+  /** Survival: the next wave is number `n` and comes at once. Only between two waves (also during the countdown). */
+  nextWave(n: number): void;
+  /** Survival: wave, enemies left, lives, phase and what the arrow to the last enemy does; null in a deathmatch. */
+  survival(): { wave: number; phase: string; enemies: number; lives: number; locator: string } | null;
   renderFrame(): void;
   setPaused(paused: boolean): void;
   /** Menus: `{ state, top }` (top = name of the screen on top of the UI stack). */
@@ -186,6 +191,16 @@ export function installDebugHook(app: App): GameDebugApi {
       needSession().stepSim(Math.max(0, Math.round(seconds * SIM_HZ)));
     },
 
+    nextWave(n: number): void {
+      const w = needSession().world, s = w.survival;
+      if (s === null || s.phase !== 'pause') throw new Error('not between two waves');
+      s.wave = Math.max(1, Math.round(n)) - 1;
+      s.nextAt = 0;
+    },
+    survival() {
+      const s = app.session, v = s?.world.survival;
+      return s === null || v === null || v === undefined ? null : { wave: v.wave, phase: v.phase, enemies: enemiesLeft(v), lives: v.lives, locator: s.locator?.mode ?? 'off' };
+    },
     renderFrame: () => app.renderNow(),
     setPaused: (p) => app.setPaused(p),
     sceneInfo() {
@@ -200,8 +215,8 @@ export function installDebugHook(app: App): GameDebugApi {
     uiClick(widget: string): boolean {
       const s = app.session;
       if (app.state === 'results' && s !== null) {
-        if (widget === 'rematch') { s.results.onRematch(); return true; }
-        if (widget === 'menu') { s.results.onMenu(); return true; }
+        if (widget === 'rematch') { s.endScreen.onRematch(); return true; }
+        if (widget === 'menu') { s.endScreen.onMenu(); return true; }
         return false;
       }
       const top = app.ui.top;

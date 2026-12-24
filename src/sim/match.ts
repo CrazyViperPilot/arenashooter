@@ -164,7 +164,7 @@ export function killActor(world: World, victim: Actor, killer: number, cause: Da
   world.emit({ type: 'kill', victim: victim.id, killer: killerActor !== undefined ? killerActor.id : -1, cause, suicide });
   if (killerActor !== undefined) {
     const m = world.match;
-    if (!m.firstBlood) {
+    if (!m.firstBlood && world.survival === null) {
       m.firstBlood = true;
       world.emit({ type: 'firstBlood', actor: killerActor.id });
     }

@@ -11,6 +11,7 @@ import { arenaFacts, ARENA_COLOR } from './menu/arenaInfo';
 import { drawEmblem } from './menu/brand';
 import { body, caption, fact, label, MENU, MENU_COLORS, MenuScreen, PAD } from './menu/kit';
 import { drawPreview, type ArenaPreviews } from './menu/previews';
+import type { ModeId } from '../config/survival';
 import { tipFor } from './menu/tips';
 import type { PanelSurface } from './Panel';
 import { yawOfForward } from './Pointer';
@@ -95,10 +96,10 @@ export class LoadingScreen extends MenuScreen {
   }
 
   /** `line` describes the match, `seed` picks the tip. */
-  begin(mapId: MapId, line: string, vr: boolean, seed: number): void {
+  begin(mapId: MapId, line: string, vr: boolean, seed: number, mode: ModeId = 'deathmatch'): void {
     this.mapId = mapId;
     this.line = line;
-    this.tip = tipFor(vr, seed);
+    this.tip = tipFor(vr, seed, mode);
     this.current = 'clear';
     this.refresh();
   }

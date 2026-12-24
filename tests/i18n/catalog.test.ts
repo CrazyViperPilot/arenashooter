@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ANNOUNCER_LINE_IDS, ANNOUNCER_LINES } from '../../src/config/announcer';
 import { announcerFile, announcerVoice } from '../../src/config/announcerLocales';
 import { detectLanguage, LANGUAGE_NAME, LANGUAGES } from '../../src/config/language';
+import { MODE_IDS } from '../../src/config/survival';
 import { DE } from '../../src/i18n/de';
 import { decimal, formatMessage, pluralForm, setLanguage, t, tr } from '../../src/i18n/i18n';
 import { PL } from '../../src/i18n/pl';
@@ -11,7 +12,7 @@ import { ruleOptions, RULE_KEYS } from '../../src/ui/MatchSetup';
 import { SETTINGS_ROWS, SETTINGS_TABS } from '../../src/ui/SettingsMenu';
 import { ordinal } from '../../src/ui/hud/model';
 import { hasGlyphs } from '../../src/ui/hud/type';
-import { TIPS, TIPS_DESKTOP, tipFor, TIPS_VR } from '../../src/ui/menu/tips';
+import { TIPS, TIPS_DESKTOP, tipFor, TIPS_SURVIVAL, TIPS_VR } from '../../src/ui/menu/tips';
 
 // Files via Vite (no Node typings needed), keys relative to this file.
 const CLIPS = Object.keys(import.meta.glob('../../public/audio/announcer/**/*.ogg')).map((k) => k.replace('../../public/', ''));
@@ -50,11 +51,11 @@ describe('catalogues', () => {
     for (const m of Object.values(MAPS)) known(m.description, m.id);
     for (const row of RULE_KEYS) for (const o of ruleOptions(row, false)) known(o.text, row);
     for (const tab of SETTINGS_TABS) for (const row of SETTINGS_ROWS[tab]) if (row.kind === 'choice') for (const o of row.options) if (!/Hz$/.test(o.text)) known(o.text, row.key);
-    const english = [...TIPS, ...TIPS_VR, ...TIPS_DESKTOP];
+    const english = [...TIPS, ...TIPS_SURVIVAL, ...TIPS_VR, ...TIPS_DESKTOP];
     for (const l of ['de', 'pl'] as const) {
       setLanguage(l);
-      for (const vr of [false, true]) for (let i = 0; i < TIPS.length + 2; i++) {
-        const tip = tipFor(vr, i);
+      for (const mode of MODE_IDS) for (const vr of [false, true]) for (let i = 0; i < TIPS_SURVIVAL.length + 2; i++) {
+        const tip = tipFor(vr, i, mode);
         expect(english).not.toContain(tip);
         expect(tip).not.toMatch(/[{}|]/);
       }

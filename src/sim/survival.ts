@@ -97,6 +97,7 @@ export function stepSurvival(world: World): void {
     s.lives--;
     world.emit({ type: 'lifeLost', lives: s.lives });
     if (s.lives <= 0) {
+      me.respawnAt = Infinity; // nobody comes back, and the HUD does not count down to it
       endMatch(world, -1, false);
       return;
     }

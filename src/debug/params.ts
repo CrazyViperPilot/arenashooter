@@ -1,5 +1,6 @@
 // URL parameters (ARCHITECTURE §4.19). Pure parsing; callers pass `location.search`.
 import { LANGUAGES, type Language } from '../config/language';
+import { MODE_IDS, type ModeId } from '../config/survival';
 import { DIFFICULTY_IDS, MAP_IDS, type DifficultyId, type MapId } from '../core/types';
 
 export interface Params {
@@ -7,6 +8,8 @@ export interface Params {
   /** autotest only: keep the player actor (default is spectate). */
   player: boolean;
   map: MapId | null;
+  mode: ModeId | null;
+  lives: number | null;
   bots: number | null;
   difficulty: DifficultyId | null;
   seed: number | null;
@@ -44,6 +47,8 @@ export function parseParams(search: string): Params {
     autotest: flag(p, 'autotest'),
     player: flag(p, 'player'),
     map: oneOf(p.get('map'), MAP_IDS),
+    mode: oneOf(p.get('mode'), MODE_IDS),
+    lives: int(p, 'lives'),
     bots: int(p, 'bots'),
     difficulty: oneOf(p.get('difficulty'), DIFFICULTY_IDS),
     seed: int(p, 'seed'),

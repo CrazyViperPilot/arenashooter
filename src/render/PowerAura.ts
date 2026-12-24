@@ -3,6 +3,8 @@
 // Only quads in the shared GlowSprites mesh: no draw call, no material, no allocation per frame.
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { POWER_COLORS } from '../config/powerups';
+import { BOSS_COLOR } from '../config/survival';
+import type { Actor } from '../sim/Actor';
 import type { World } from '../sim/World';
 import { T_DOT, T_GLOW, T_RING } from './effects/FxAtlas';
 import type { GlowSprites } from './effects/GlowSprites';
@@ -26,8 +28,11 @@ export class PowerAura {
   private readonly s = new Vector3();
   private readonly q = new Quaternion();
   private readonly rgb = { r: 1, g: 1, b: 1 };
+  private readonly boss = { r: 1, g: 1, b: 1 };
 
-  constructor(private readonly camera: Object3D) {}
+  constructor(private readonly camera: Object3D) {
+    hexRgb(BOSS_COLOR, this.boss);
+  }
 
   sync(world: World, alpha: number): void {
     this.world = world;
@@ -42,6 +47,7 @@ export class PowerAura {
     const actors = w.actors;
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i]!;
+      if (a.scale > 1 && a.alive && a.kind !== 'player') this.writeBoss(glow, a, i);
       if (a.power === null || !a.alive || a.kind === 'player') continue; // the player reads the own effect on the HUD
       const k = Math.min(1, Math.max(0.15, (a.powerUntil - w.time) / FADE_OUT));
       hexRgb(POWER_COLORS[a.power], this.rgb);
@@ -63,6 +69,17 @@ export class PowerAura {
         this.quad(glow, this.p, cq, 0.24, r * k, g * k, b * k, T_DOT);
       }
     }
+  }
+
+  /** A giant stands out from afar: a red double ring on the floor and a glow behind the body, no larger than needed. */
+  private writeBoss(glow: GlowSprites, a: Actor, i: number): void {
+    const { r, g, b } = this.boss, pulse = 1 + 0.05 * Math.sin(this.time * 3 + i);
+    interpVec3(this.at, a.prevPos, a.pos, this.alpha);
+    this.at.y += 0.05;
+    this.quad(glow, this.at, FLAT, 2.6 * pulse, r, g, b, T_RING);
+    this.quad(glow, this.at, FLAT, 1.7 * pulse, r * 0.7, g * 0.7, b * 0.7, T_RING);
+    this.at.y += BODY * a.scale;
+    this.quad(glow, this.at, this.camera.getWorldQuaternion(this.q), 2.6, r * 0.45, g * 0.45, b * 0.45, T_GLOW);
   }
 
   private quad(glow: GlowSprites, at: Vector3, q: Quaternion, size: number, r: number, g: number, b: number, tile: number): void {

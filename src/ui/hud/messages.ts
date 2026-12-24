@@ -35,8 +35,13 @@ export function messageMeta(e: MetaEvent, playerId: number): MessageMeta {
     case 'matchPhase': return { tone: 'danger', icon: 'hazard', priority: URGENT, group: 'phase' };
     case 'matchEnd': {
       const won = e['winner'] === playerId && e['draw'] !== true;
+      if ((e['winner'] as number) < 0 && e['draw'] !== true) return { tone: 'self', icon: 'wave', priority: URGENT + 1, group: 'end' }; // end of a survival run
       return { tone: won ? 'self' : e['draw'] === true ? 'neutral' : 'warn', icon: won ? 'lead' : null, priority: URGENT + 1, group: 'end' };
     }
+    case 'waveStart': return { tone: e['kind'] === 'normal' ? 'self' : 'warn', icon: e['kind'] === 'normal' ? 'wave' : 'hazard', priority: URGENT, group: 'wave' };
+    case 'waveClear': return { tone: 'self', icon: 'wave', priority: 8, group: 'wave' };
+    case 'lastEnemy': return { tone: 'warn', icon: 'target', priority: 8, group: 'last' };
+    case 'lifeLost': return { tone: 'danger', icon: 'life', priority: 8, group: 'life' };
     case 'multiKill': return { tone: 'self', icon: 'eliminate', priority: 7, group: 'chain' };
     case 'spree': return { tone: 'self', icon: 'streak', priority: 6, group: 'spree' };
     case 'firstBlood': return { tone: e['actor'] === playerId ? 'self' : 'neutral', icon: 'eliminate', priority: 5, group: 'first' };

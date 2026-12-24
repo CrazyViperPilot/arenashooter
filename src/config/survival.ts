@@ -25,6 +25,8 @@ export const REINFORCE_DELAY = 1.6; // s between a free place and the bot that f
 export const SPAWN_PATIENCE = 3; // s a bot waits for a place the player does not see before it takes the best of the others
 export const SURVIVOR_PROTECTION = 2; // s of spawn protection for the player (ends with the first shot, as everywhere)
 
+/** Armour and floor ring of a giant, whatever colour the bot has otherwise. */
+export const BOSS_COLOR = 0xff3b30;
 export type WaveKind = 'normal' | 'railguns' | 'swarm' | 'rockets' | 'armored' | 'boss';
 export const SPECIAL_KINDS: readonly Exclude<WaveKind, 'normal'>[] = ['railguns', 'swarm', 'rockets', 'armored', 'boss'];
 

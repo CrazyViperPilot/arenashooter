@@ -55,7 +55,15 @@ export function announcerLineFor(e: GameEvent, playerId: number): AnnouncerLineI
     case 'matchPhase':
       return e.phase === 'overtime' ? 'sudden_death' : null;
     case 'matchEnd':
-      return e.draw ? 'draw' : e.winner === playerId ? 'victory' : 'defeat';
+      return e.draw ? 'draw' : e.winner < 0 ? 'run_over' : e.winner === playerId ? 'victory' : 'defeat';
+    case 'waveStart':
+      return e.kind === 'normal' ? 'wave_new' : e.kind === 'boss' ? 'wave_boss' : 'wave_special';
+    case 'waveClear':
+      return 'wave_clear';
+    case 'lastEnemy':
+      return 'last_enemy';
+    case 'lifeLost':
+      return e.lives === 1 ? 'last_life' : null;
     default:
       return null;
   }
@@ -142,6 +150,7 @@ export class Announcer {
       if (line === 'lead_tied' && !had) line = null;
     }
     if (line !== null) this.enqueue(line);
+    if (e.type === 'waveClear' && e.lifeBack) this.enqueue('life_back'); // after the wave itself
   }
 
   /** Call every frame (or at least every ~100 ms): drops stale lines, starts the next one. */

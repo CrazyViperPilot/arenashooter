@@ -23,6 +23,8 @@ export class VitalsState {
   critical = false;
   /** Whole seconds until the automatic respawn (dead only). */
   respawn = 0;
+  /** Down for good: the last life of a survival run. */
+  over = false;
   /** Dead and the minimum wait is over: the fire button respawns. */
   ready = false;
 
@@ -47,7 +49,12 @@ export class VitalsState {
       else this.alarm.clear();
       changed = true;
     }
-    const left = a.alive ? 0 : Math.max(0, Math.ceil(a.respawnAt - time)), ready = !a.alive && time - a.deathTime >= PLAYER_RESPAWN_MIN;
+    const over = !a.alive && a.respawnAt === Infinity;
+    if (over !== this.over) {
+      this.over = over;
+      changed = true;
+    }
+    const left = a.alive || over ? 0 : Math.max(0, Math.ceil(a.respawnAt - time)), ready = !a.alive && !over && time - a.deathTime >= PLAYER_RESPAWN_MIN;
     if (left !== this.respawn || ready !== this.ready) {
       this.respawn = left;
       this.ready = ready;
@@ -156,6 +163,10 @@ function drawDown(ctx: CanvasRenderingContext2D, style: HudStyle, s: VitalsState
   blade(ctx, l.x, top, 5 * k, l.healthH, HUD_COLORS.danger);
   drawIcon(ctx, 'healthBroken', slant(l, l.y - base) + 22 * k, base - l.healthCap / 2 - l.icon / 2, l.icon, HUD_COLORS.danger);
   const x = l.x + 22 * k + l.icon + 22 * k;
+  if (s.over) {
+    drawText(ctx, t('RUN OVER'), x, base - 14 * k, 26 * k, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
+    return;
+  }
   drawText(ctx, String(s.respawn), x, base, l.healthCap, HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
   const tx = x + l.healthCap * 0.62 + 24 * k;
   drawText(ctx, t('RESPAWN'), tx + LEAN * 30 * k, base - 30 * k, 20 * k, HUD_COLORS.ink, { lean: LEAN });

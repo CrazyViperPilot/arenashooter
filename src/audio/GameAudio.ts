@@ -114,6 +114,7 @@ export class GameAudio {
       bus.on('spawn', (e) => this.onSpawn(e)),
       bus.on('countdown', (e) => this.onCountdown(e)),
       bus.on('matchEnd', () => this.onMatchEnd()),
+      bus.on('waveClear', () => { this.flat('item_respawn', 'ui', undefined, undefined, 0.75, true); }),
     );
   }
 

@@ -29,6 +29,8 @@ export interface PauseInfo {
   limits: string;
   /** e.g. "2ND of 8", empty for spectators. */
   place: string;
+  /** Caption above `place`; default "YOUR PLACE". */
+  placeLabel?: string;
   /** e.g. "12 frags, 3 behind KERF" */
   score: string;
   clockLabel: string;
@@ -168,7 +170,7 @@ export class PauseMenu extends MenuScreen {
     y += 38;
     const right = i.place === '' ? x : x + w * 0.55;
     if (i.place !== '') {
-      caption(ctx, t('YOUR PLACE'), x + 2, y);
+      caption(ctx, i.placeLabel ?? t('YOUR PLACE'), x + 2, y);
       label(ctx, i.place, x + 2, y + 54, 36, w * 0.52, C.ink, { weight: 0.19 });
       body(ctx, i.score, x + 2, y + 94, 17, w, C.ink, 1);
     }

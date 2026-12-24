@@ -2,6 +2,7 @@
 // (hud/messages.ts), so messages never overlap. Redraws only when a text or a quantized fade step changes.
 import type { AnnouncerLineId } from '../config/announcer';
 import { announcerVoice } from '../config/announcerLocales';
+import { WAVE_PAUSE, type WaveKind } from '../config/survival';
 import type { DamageCause, PowerKind } from '../core/types';
 import { getLanguage, t } from '../i18n/i18n';
 import { drawIcon } from './hud/icons';
@@ -11,6 +12,7 @@ import { powerName } from './hud/power';
 import { blade, plate } from './hud/shapes';
 import { createHudStyle, HUD_COLORS, LEAN, weaponTint, type HudStyle } from './hud/tokens';
 import { drawText, fitText, textWidth } from './hud/type';
+import { WAVE_TITLE } from './hud/survival';
 import { causeGlyph } from './KillFeed';
 import { Panel } from './Panel';
 
@@ -89,11 +91,35 @@ export function announcementFor(
     case 'matchEnd': {
       if (e['draw'] === true) return { text: t('DRAW'), style: 'big', seconds: 4 };
       const id = e['winner'] as number;
+      if (id < 0) return { text: t('RUN OVER'), style: 'big', seconds: 4 }; // only survival ends without a winner and without a draw
       return { text: id === playerId ? t('YOU WIN') : t('{name} WINS', { name: nameOf(id) }), style: 'big', seconds: 4 };
+    }
+    case 'waveStart': {
+      const kind = e['kind'] as WaveKind;
+      return { text: kind === 'normal' ? t('WAVE {n}', { n: e['wave'] as number }) : t(WAVE_TITLE[kind]), style: 'big', seconds: kind === 'normal' ? 2.2 : 3 };
+    }
+    case 'waveClear':
+      return { text: t('WAVE {n} CLEARED', { n: e['wave'] as number }), style: 'big', seconds: 2.4 };
+    case 'lastEnemy':
+      return { text: t('LAST ENEMY, FOLLOW THE ARROW'), style: 'small', seconds: 3 };
+    case 'lifeLost': {
+      const n = e['lives'] as number;
+      return n <= 0 ? null : { text: n === 1 ? t('LAST LIFE') : t('{n} LIFE LEFT|{n} LIVES LEFT', { n }), style: 'big', seconds: 2.4 };
     }
     default:
       return null;
   }
+}
+
+/** Second line under the headline of a wave: what it brings, or what the pause is for. */
+export function waveTicker(e: { type: string; [k: string]: unknown }): AnnounceSpec | null {
+  if (e.type === 'waveStart') {
+    const n = e['count'] as number, wave = e['wave'] as number;
+    const foes = t('{n} ENEMY|{n} ENEMIES', { n });
+    return { text: e['kind'] === 'normal' ? foes : `${t('SPECIAL WAVE {n}', { n: wave })}: ${foes}`, style: 'small', seconds: 3 };
+  }
+  if (e.type !== 'waveClear') return null;
+  return { text: e['lifeBack'] === true ? t('YOU GET A LIFE BACK') : t('{n} SECONDS TO STOCK UP', { n: WAVE_PAUSE }), style: 'small', seconds: 3.5 };
 }
 
 /** Ticker line for a kill the local player is part of: confirmation for the shooter, information for the victim. */
@@ -136,8 +162,10 @@ export class Announcements extends Panel {
     const a = announcementFor(e, nameOf, playerId) ?? killMessage(e, nameOf, playerId, this.lava);
     if (a === null) return;
     // The countdown, sudden death and the result stand alone: nothing from before stays next to them.
-    if (e.type === 'countdown' || e.type === 'matchPhase' || e.type === 'matchEnd') this.small.clear();
-    (a.style === 'big' ? this.big : this.small).push(a.text, a.seconds, messageMeta(e, playerId));
+    if (e.type === 'countdown' || e.type === 'matchPhase' || e.type === 'matchEnd' || e.type === 'waveStart') this.small.clear();
+    const meta = messageMeta(e, playerId), second = waveTicker(e);
+    (a.style === 'big' ? this.big : this.small).push(a.text, a.seconds, meta);
+    if (second !== null) this.small.push(second.text, second.seconds, { ...meta, priority: 8 });
     this.markDirty();
   }
 

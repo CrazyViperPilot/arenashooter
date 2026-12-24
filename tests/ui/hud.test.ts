@@ -179,6 +179,14 @@ describe('vitals', () => {
     expect([isCritical(0), isCritical(25), isCritical(26)]).toEqual([false, true, false]);
   });
 
+  it('does not count down to a respawn that never comes', () => {
+    const v = new VitalsState(), a = actor(100);
+    v.sync(a, 0);
+    Object.assign(a, { alive: false, health: 0, deathTime: 10, respawnAt: Infinity });
+    expect(v.sync(a, 14)).toBe(true);
+    expect([v.over, v.respawn, v.ready]).toEqual([true, 0, false]);
+  });
+
   it('shows the respawn countdown after a death and starts the next life without reactions', () => {
     const v = new VitalsState(), a = actor(40);
     v.sync(a, 10);
@@ -269,7 +277,7 @@ describe('weapon panel state', () => {
 describe('match header', () => {
   const actor = (id: number, frags: number, deaths = 0, kind = 'bot') => ({ id, name: `N${id}`, color: 0, kind, frags, deaths });
   const world = (actors: ReturnType<typeof actor>[], match = {}, config = {}) =>
-    ({ actors, time: 0, match: { phase: 'live', playTime: 0, phaseStart: 0, ...match }, config: { timeLimitMin: 10, fragLimit: 20, ...config } }) as unknown as Parameters<MatchState['sync']>[0];
+    ({ actors, time: 0, survival: null, match: { phase: 'live', playTime: 0, phaseStart: 0, ...match }, config: { timeLimitMin: 10, fragLimit: 20, ...config } }) as unknown as Parameters<MatchState['sync']>[0];
 
   it('own place, ties and the relevant opponent', () => {
     const s = createStanding();

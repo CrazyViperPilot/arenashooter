@@ -13,7 +13,7 @@ function fixture() {
   const views = new BotViews(parent, bus);
   const pos = new Vector3();
   const actor = {
-    id: 1, kind: 'bot', alive: true, pos, prevPos: pos, vel: pos, viewYaw: 0, viewPitch: 0,
+    id: 1, kind: 'bot', alive: true, scale: 1, pos, prevPos: pos, vel: pos, viewYaw: 0, viewPitch: 0,
     weapon: 'pulse' as WeaponId, color: 0xff0000,
   };
   const sync = () => views.sync({ actors: [actor] } as unknown as World, 1);
@@ -134,6 +134,25 @@ describe('instanced bot armour', () => {
     expect(response.getX(0)).toBe(0);
     expect(response.getY(0)).toBeCloseTo(0.25);
     expect(limbs.getY(0)).toBeCloseTo(0.25);
+    views.dispose();
+  });
+
+  it('a giant is the same fighter scaled about the feet, weapon and muzzle included, and red', () => {
+    const { actor, sync, views, batches } = fixture();
+    actor.pos.set(3, 1, -2);
+    sync();
+    const small = batches.filter((b) => b.count > 0).map((b) => { const m = new Matrix4(); b.getMatrixAt(0, m); return m; });
+    const muzzle = new Vector3(), grown = new Vector3();
+    expect(views.getMuzzleWorld(1, muzzle)).toBe(true);
+    actor.scale = 1.25;
+    sync();
+    batches.filter((b) => b.count > 0).forEach((b, i) => {
+      const m = new Matrix4(), want = small[i]!.clone().premultiply(new Matrix4().makeTranslation(-3, -1, 2)).premultiply(new Matrix4().makeScale(1.25, 1.25, 1.25)).premultiply(new Matrix4().makeTranslation(3, 1, -2));
+      b.getMatrixAt(0, m);
+      m.elements.forEach((v, k) => expect(v).toBeCloseTo(want.elements[k]!, 4));
+    });
+    views.getMuzzleWorld(1, grown);
+    expect(grown.sub(actor.pos).length()).toBeCloseTo(muzzle.sub(actor.pos).length() * 1.25, 4);
     views.dispose();
   });
 });

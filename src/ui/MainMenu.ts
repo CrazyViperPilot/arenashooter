@@ -4,6 +4,7 @@
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../config/match';
 import { DEFAULT_SETTINGS, type Settings } from '../config/settings';
 import { totalWins, type RecordBook } from '../config/records';
+import { survivalRecordOf, type SurvivalBook } from '../config/survivalRecords';
 import type { MapId } from '../core/types';
 import { t, tr } from '../i18n/i18n';
 import { MAPS, MENU_MAPS } from '../maps/registry';
@@ -74,6 +75,7 @@ export class MainMenu extends MenuScreen implements MatchDraft {
   private readonly makeSeed: () => number;
   private vr = false;
   private wins = 0;
+  private runs: SurvivalBook = {};
 
   constructor(
     private readonly cb: MainMenuCallbacks,
@@ -128,6 +130,12 @@ export class MainMenu extends MenuScreen implements MatchDraft {
     this.markDirty();
   }
 
+  setRuns(runs: SurvivalBook): void {
+    this.runs = runs;
+    this.records.setRuns(runs);
+    this.markDirty();
+  }
+
   private sanitize(c: MatchConfig): MatchConfig {
     const v = validateMatchConfig(c);
     if (!this.debug) {
@@ -161,7 +169,7 @@ export class MainMenu extends MenuScreen implements MatchDraft {
     else if (widget === 'arena') this.cb.onOpen(this.arenas);
     else if (widget === 'rules') this.cb.onOpen(this.rules);
     else if (widget === 'records') {
-      this.records.show(this.config.difficulty, this.config.variant);
+      this.records.show(this.config.difficulty, this.config.variant, this.config.mode);
       this.cb.onOpen(this.records);
     } else if (widget === 'settings') this.cb.onSettings();
     else if (widget === 'exit') this.cb.onExit();
@@ -199,13 +207,13 @@ export class MainMenu extends MenuScreen implements MatchDraft {
 
     drawEmblem(ctx, 40, 36, 84);
     drawWordmark(ctx, 144, 92, 46);
-    drawText(ctx, t('DEATHMATCH AGAINST BOTS'), 146, 121, 15, C.inkDim, { weight: 0.15, track: 0.3 });
+    drawText(ctx, t(this.config.mode === 'survival' ? 'SURVIVAL AGAINST BOTS' : 'DEATHMATCH AGAINST BOTS'), 146, 121, 15, C.inkDim, { weight: 0.15, track: 0.3 });
 
     const at = (id: string): Widget => this.widget(id);
     button(ctx, at('start'), { label: t('START MATCH'), icon: 'play', kind: 'primary', size: 40, sub: opponentsText(this.config) }, this.look('start'));
     button(ctx, at('arena'), { label: t('ARENA'), icon: 'arena', sub: map.name }, this.look('arena'));
     button(ctx, at('rules'), { label: t('MATCH RULES'), icon: 'rules', sub: rulesText(this.config) }, this.look('rules'));
-    button(ctx, at('records'), { label: t('RECORDS'), icon: 'records', sub: t('{n} match won|{n} matches won', { n: this.wins }) }, this.look('records'));
+    button(ctx, at('records'), { label: t('RECORDS'), icon: 'records', sub: this.recordsText() }, this.look('records'));
     button(ctx, at('settings'), { label: t('SETTINGS'), icon: 'settings', sub: t('Graphics, sound, comfort') }, this.look('settings'));
     button(ctx, at('exit'), { label: t(this.vr ? 'LEAVE VR' : 'TITLE SCREEN'), icon: 'exit', kind: 'quiet', size: 24 }, this.look('exit'));
     body(ctx, t(this.vr ? 'Point and pull the trigger.' : 'Mouse, or arrow keys and Enter.'), 60, 856, 15, 430);
@@ -220,6 +228,13 @@ export class MainMenu extends MenuScreen implements MatchDraft {
     ctx.fillStyle = rgba(C.plate, 0.92);
     ctx.fill();
     drawLanguages(ctx, this.widgets, 'name', (id) => this.look(id));
+  }
+
+  /** In survival the wave to beat with the chosen rules, else the matches won. */
+  private recordsText(): string {
+    if (this.config.mode !== 'survival') return t('{n} match won|{n} matches won', { n: this.wins });
+    const e = survivalRecordOf(this.runs, this.config);
+    return e === null ? t('No run here yet') : t('Best wave here: {n}', { n: e.bestWave });
   }
 
   private drawArena(ctx: CanvasRenderingContext2D, id: MapId): void {

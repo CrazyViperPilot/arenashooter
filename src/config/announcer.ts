@@ -11,6 +11,7 @@ export const ANNOUNCER_LINE_IDS = [
   'time_5min', 'time_1min', 'time_10s', 'sudden_death',
   'victory', 'defeat', 'draw',
   'prepare', 'respawn_ready',
+  'wave_new', 'wave_special', 'wave_boss', 'wave_clear', 'last_enemy', 'life_back', 'last_life', 'run_over',
 ] as const;
 
 export type AnnouncerLineId = (typeof ANNOUNCER_LINE_IDS)[number];
@@ -61,6 +62,15 @@ export const ANNOUNCER_LINES: Record<AnnouncerLineId, AnnouncerLine> = {
   draw: { text: 'Draw', priority: 10, file: 'audio/announcer/draw.ogg', gainDb: 0.9 },
   prepare: { text: 'Combat imminent', priority: 6, file: 'audio/announcer/prepare.ogg', gainDb: 2 },
   respawn_ready: { text: 'Ready to respawn', priority: 3, file: 'audio/announcer/respawn_ready.ogg', gainDb: 0.1 },
+  // Survival
+  wave_new: { text: 'New wave', priority: 8, file: 'audio/announcer/wave_new.ogg', gainDb: 0.7 },
+  wave_special: { text: 'Special wave', priority: 9, file: 'audio/announcer/wave_special.ogg', gainDb: 1 },
+  wave_boss: { text: 'Boss approaching', priority: 9, file: 'audio/announcer/wave_boss.ogg', gainDb: 0.1 },
+  wave_clear: { text: 'Wave cleared', priority: 8, file: 'audio/announcer/wave_clear.ogg', gainDb: 0 },
+  last_enemy: { text: 'One enemy left', priority: 7, file: 'audio/announcer/last_enemy.ogg', gainDb: 0.5 },
+  life_back: { text: 'Life restored', priority: 7, file: 'audio/announcer/life_back.ogg', gainDb: 2.6, maxAge: 4 },
+  last_life: { text: 'Last life', priority: 8, file: 'audio/announcer/last_life.ogg', gainDb: 0.6 },
+  run_over: { text: 'Your run is over', priority: 10, file: 'audio/announcer/run_over.ogg', gainDb: 0 },
 };
 
 // Queue and playback limits (ARCHITECTURE §10.4).

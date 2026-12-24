@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Euler, Mesh, Object3D, PlaneGeometry, Vector3 } from 'three';
 import { MAX_BOTS } from '../../src/config/constants';
+import { MODE_IDS } from '../../src/config/survival';
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../../src/config/match';
 import { DEFAULT_SETTINGS, validateSettings, type Settings } from '../../src/config/settings';
 import { createInputActions, type InputActions } from '../../src/input/InputActions';
@@ -11,7 +12,7 @@ import { angleBetweenYaws, stepClamped, stepOption, UiManager, type UiSoundId, t
 import { arenaSelectLayout } from '../../src/ui/ArenaSelect';
 import { mainMenuLayout, MainMenu, type MainMenuCallbacks } from '../../src/ui/MainMenu';
 import { matchRulesLayout } from '../../src/ui/MatchRules';
-import { buildStartConfig, knockbackScale, limitsText, opponentsText, RULE_KEYS, ruleOptions, ruleValue, setLimit, setRule, stepLimits, stepMatchRow } from '../../src/ui/MatchSetup';
+import { buildStartConfig, knockbackScale, limitsText, opponentsText, ruleKeys, RULE_KEYS, ruleOptions, ruleValue, setLimit, setRule, stepLimits, stepMatchRow } from '../../src/ui/MatchSetup';
 import { MENU, MIN_TARGET, sliderTrack } from '../../src/ui/menu/kit';
 import {
   calibratedHeightOffset, SETTINGS_ROWS, SETTINGS_TABS, setSetting, settingsLayout, SettingsMenu, stepSetting, type SettingsTab,
@@ -333,15 +334,17 @@ describe('layouts (VR hit areas)', () => {
     }
   });
   it('match rules', () => {
-    for (const debug of [false, true]) {
-      const l = matchRulesLayout(debug);
-      expect(l.rows.map((r) => r.key)).toEqual([...RULE_KEYS]);
+    for (const debug of [false, true]) for (const mode of MODE_IDS) {
+      const l = matchRulesLayout(debug, mode);
+      expect(l.rows.map((r) => r.key)).toEqual([...ruleKeys(mode)]);
       both([...l.rows.flatMap((r) => r.cells.map((c) => c.widget)), l.back, l.start]);
     }
   });
   it('records', () => {
-    const l = recordsLayout();
-    both([...l.difficulties, ...l.variants, l.back]);
+    for (const mode of MODE_IDS) {
+      const l = recordsLayout(mode);
+      both([...l.modes, ...l.difficulties, ...l.variants, l.back]);
+    }
   });
   it('settings: six groups, at most eight rows', () => {
     expect(SETTINGS_TABS).toEqual(['graphics', 'audio', 'controls', 'comfort', 'gameplay', 'access']);

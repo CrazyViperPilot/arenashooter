@@ -19,6 +19,10 @@ const ON_SCREEN: Partial<Record<AnnouncerLineId, { type: string; [k: string]: un
   time_5min: { type: 'timeWarning', secondsLeft: 300 }, time_1min: { type: 'timeWarning', secondsLeft: 60 }, time_10s: { type: 'timeWarning', secondsLeft: 10 },
   sudden_death: { type: 'matchPhase', phase: 'overtime' },
   victory: { type: 'matchEnd', winner: P, draw: false }, defeat: { type: 'matchEnd', winner: 3, draw: false }, draw: { type: 'matchEnd', winner: -1, draw: true },
+  wave_new: { type: 'waveStart', wave: 2, kind: 'normal', count: 3 }, wave_special: { type: 'waveStart', wave: 5, kind: 'swarm', count: 9 },
+  wave_boss: { type: 'waveStart', wave: 10, kind: 'boss', count: 1 }, wave_clear: { type: 'waveClear', wave: 2, lifeBack: false, lives: 3 },
+  life_back: { type: 'waveClear', wave: 5, lifeBack: true, lives: 3 }, last_enemy: { type: 'lastEnemy', actor: 3 },
+  last_life: { type: 'lifeLost', lives: 1 }, run_over: { type: 'matchEnd', winner: -1, draw: false },
 };
 
 describe('subtitles', () => {

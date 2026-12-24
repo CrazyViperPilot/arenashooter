@@ -90,6 +90,7 @@ export class GameHaptics {
       bus.on('land', (e) => { if (me(e.actor) && e.speed > HARD_LANDING) this.both(0, Math.min(0.4, 0.12 + (e.speed - HARD_LANDING) * 0.04), 26, 0.3, 1); }),
       bus.on('projectileHit', (e) => { if (e.weapon === 'rocket') this.blast(e.pos[0], e.pos[1], e.pos[2]); }),
       bus.on('countdown', (e) => this.play(e.seconds > 0 ? COUNTDOWN : MATCH_START, 'both')),
+      bus.on('waveStart', () => this.play(MATCH_START, 'both')),
       bus.on('matchEnd', () => this.play(MATCH_END, 'both')),
     );
   }

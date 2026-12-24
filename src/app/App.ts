@@ -11,6 +11,7 @@ import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../config/
 import type { Language } from '../config/language';
 import { loadLastMatch, saveLastMatch, saveSettings, type KeyValueStore, type Settings } from '../config/settings';
 import { addMatch, loadRecords, pace, saveRecords, type RecordBook } from '../config/records';
+import { addRun, loadSurvivalRecords, runCounts, saveSurvivalRecords, type SurvivalBook } from '../config/survivalRecords';
 import { VARIANTS } from '../config/variants';
 import { FpsMeter, FrameClock } from '../core/time';
 import { GAME_TITLE, type Hand } from '../core/types';
@@ -36,6 +37,7 @@ import { ArenaPreviews } from '../ui/menu/previews';
 import { createPanelSurface } from '../ui/Panel';
 import { PauseMenu, type PauseInfo } from '../ui/PauseMenu';
 import { SettingsMenu } from '../ui/SettingsMenu';
+import { formatClock } from '../ui/theme';
 import { UiManager } from '../ui/UiManager';
 import { ControllerModels } from '../xr/ControllerModels';
 import { Fader, FADE_BLACK } from '../xr/Fader';
@@ -103,6 +105,7 @@ export class App {
   private readonly canvas: HTMLCanvasElement;
   private readonly store: KeyValueStore | null;
   private records: RecordBook;
+  private runs: SurvivalBook;
   private readonly appFader = new Fader();
   private readonly notice = new ControllerNotice();
   private readonly frameWaiters: (() => void)[] = [];
@@ -127,6 +130,7 @@ export class App {
   constructor(readonly container: HTMLElement, readonly params: Params) {
     this.store = settingsStore(params);
     this.records = loadRecords(this.store);
+    this.runs = loadSurvivalRecords(this.store);
     this.settings = startSettings(params, this.store);
     setLanguage(this.settings.language); // before anything draws a text
     document.documentElement.lang = this.settings.language;
@@ -209,6 +213,7 @@ export class App {
       { debug: params.debug, surface: this.menuSurface, previews: this.previews },
     );
     this.mainMenu.setRecords(this.records);
+    this.mainMenu.setRuns(this.runs);
     this.settingsMenu = new SettingsMenu(
       { onSettingsChanged: (s): void => this.changeSettings(s, 'settings'), onClose: (): void => void this.ui.pop() },
       this.settings,
@@ -289,6 +294,8 @@ export class App {
     return validateMatchConfig({
       ...base,
       mapId: p.map ?? base.mapId,
+      mode: p.mode ?? base.mode,
+      lives: p.lives ?? base.lives,
       botCount: p.bots ?? (p.autotest ? 3 : base.botCount),
       difficulty: p.difficulty ?? base.difficulty,
       seed: p.seed ?? (p.autotest ? 1 : base.seed),
@@ -465,6 +472,7 @@ export class App {
 
   private disposeSession(): void {
     this.ui.clear();
+    if (this.session !== null && this.session.matchEnded === null && (this.session.world.survival?.wave ?? 0) > 1) this.storeRun(this.session); // a run that was left counts as far as it got
     this.session?.dispose();
     this.session = null;
   }
@@ -492,7 +500,7 @@ export class App {
       this.paused = false;
       this.ui.clear();
       if (!this.params.autotest) {
-        this.loading.begin(config.mapId, `${opponentsText(config)}, ${rulesText(config)}`, this.xr.presenting, config.seed);
+        this.loading.begin(config.mapId, `${opponentsText(config)}, ${rulesText(config)}`, this.xr.presenting, config.seed, config.mode);
         this.loading.show(this.gr.camera, this.xr.presenting ? this.rig.offset : null);
       }
       await this.fade(1, FADE_OUT);
@@ -630,7 +638,15 @@ export class App {
   }
 
   private pauseInfo(s: GameSession): PauseInfo {
-    const st = this.standing, k = this.matchClock, r = st.rival;
+    const st = this.standing, k = this.matchClock, r = st.rival, run = s.world.survival;
+    if (run !== null) {
+      readClock(s.world, k);
+      const kills = t('{n} frag|{n} frags', { n: s.world.player()?.frags ?? 0 }), lives = t('{n} life left|{n} lives left', { n: run.lives });
+      return {
+        mapId: s.config.mapId, opponents: matchText(s.config), limits: limitsText(s.config), placeLabel: t('YOUR RUN'), place: t('WAVE {n}', { n: Math.max(1, run.wave) }),
+        score: `${kills}, ${lives}`, clockLabel: t('TIME PLAYED'), clock: formatClock(k.seconds),
+      };
+    }
     readStanding(s.world.actors, s.world.player()?.id ?? -1, st);
     readClock(s.world, k);
     const frags = t('{n} frag|{n} frags', { n: st.frags }), name = r.name;
@@ -640,7 +656,7 @@ export class App {
       score: r.id < 0 ? frags : st.gap === 0 ? t('{frags}, level with {name}', { frags, name })
         : st.gap > 0 ? t('{frags}, {gap} ahead of {name}', { frags, gap: st.gap, name }) : t('{frags}, {gap} behind {name}', { frags, gap: -st.gap, name }),
       clockLabel: t(k.mode === 'overtime' ? 'OVERTIME LEFT' : k.mode === 'elapsed' ? 'TIME PLAYED' : 'TIME LEFT'),
-      clock: `${Math.floor(k.seconds / 60)}:${String(k.seconds % 60).padStart(2, '0')}`,
+      clock: formatClock(k.seconds),
     };
   }
 
@@ -655,6 +671,18 @@ export class App {
     s.own = { spree: r.spree, pace: pace(r.frags, r.seconds), wins: entry.wins, matches: entry.matches, news };
   }
 
+  /** The same for a survival run, in its own book. */
+  private storeRun(s: GameSession): void {
+    const c = s.config, r = s.runResult();
+    s.extraLives = !runCounts(c);
+    if (r === null || s.extraLives || this.params.god || c.mapId === 'proto') return;
+    const { book, entry, news } = addRun(this.runs, c, r);
+    this.runs = book;
+    saveSurvivalRecords(book, this.store);
+    this.mainMenu.setRuns(book);
+    s.ownRun = { best: entry, news };
+  }
+
   private showResults(): void {
     const s = this.session;
     if (s === null) return;
@@ -662,17 +690,19 @@ export class App {
     this.paused = false;
     this.audio.announcer?.reset();
     s.builder.setSuppressed({ fire: true, move: true, weapons: true });
-    this.storeResult(s);
+    if (s.config.mode === 'survival') this.storeRun(s);
+    else this.storeResult(s);
     s.fillResults();
     s.setMenuOpen(true);
-    this.makeModal(s.results.mesh);
-    s.results.onRematch = (): void => void this.rematch();
-    s.results.onMenu = (): void => void this.goMenu();
-    s.results.onLanguage = (language): void => this.changeLanguage(language);
+    const end = s.endScreen;
+    this.makeModal(end.mesh);
+    end.onRematch = (): void => void this.rematch();
+    end.onMenu = (): void => void this.goMenu();
+    end.onLanguage = (language): void => this.changeLanguage(language);
     document.exitPointerLock?.();
     this.ui.clear();
     this.ui.setDesktop(!this.xr.presenting);
-    this.ui.push(s.results);
+    this.ui.push(end);
     this.ui.recenter();
   }
 

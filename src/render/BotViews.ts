@@ -18,6 +18,7 @@ import type { EventBus } from '../core/events';
 import type { WeaponId } from '../core/types';
 import { WEAPON_ORDER } from '../core/types';
 import type { GameEvent } from '../sim/events';
+import { BOSS_COLOR } from '../config/survival';
 import type { World } from '../sim/World';
 import { ARM_REACH, armorMaterial, buildBotParts } from './botArmor';
 import { interpVec3 } from './interp';
@@ -231,6 +232,17 @@ export class BotViews {
     return out.multiplyMatrices(parent, this.mLocal);
   }
 
+  /** Scales a finished world matrix about the feet: a giant is a grown fighter down to its weapon. */
+  private grow(m: Matrix4, scale: number): Matrix4 {
+    if (scale === 1) return m;
+    const e = m.elements, { x, y, z } = this.pos;
+    for (let c = 0; c < 12; c++) e[c]! *= scale;
+    e[12] = x + (e[12]! - x) * scale;
+    e[13] = y + (e[13]! - y) * scale;
+    e[14] = z + (e[14]! - z) * scale;
+    return m;
+  }
+
   /** Per render frame: write interpolated transforms/colours for all live non-player actors. */
   sync(world: World, alpha: number, frameDt = this.dt): void {
     let n = 0;
@@ -241,7 +253,7 @@ export class BotViews {
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i]!;
       if (a.kind === 'player' || n >= MAX_ACTORS || a.id < 0 || a.id >= STATE_CAP) continue;
-      const id = a.id;
+      const id = a.id, scale = a.scale;
       let dyingLeft = 0;
       if (!a.alive) {
         if (this.seen[id] === 1) this.kill(id, a.color); // first frame of death: fire the callback, start the collapse
@@ -265,7 +277,7 @@ export class BotViews {
       for (let j = 0; j < 2; j++) {
         const foot = pose.feet[j], slot = n * 2 + j;
         const { upper, knee, ankle } = foot.ik;
-        this.legs.setMatrixAt(slot, this.mOut.compose(foot.hip, upper, ONE));
+        this.legs.setMatrixAt(slot, this.grow(this.mOut.compose(foot.hip, upper, ONE), scale));
         this.knee.setXYZW(slot, knee.x, knee.y, knee.z, knee.w);
         this.ankle.setXYZW(slot, ankle.x, ankle.y, ankle.z, ankle.w);
         this.shadows?.add(foot.ground, foot.soleY, pose.shadow);
@@ -275,7 +287,7 @@ export class BotViews {
       this.qA.copy(this.qYaw).multiply(this.qB.setFromAxisAngle(AXIS_Z, pose.roll))
         .multiply(this.qB.setFromAxisAngle(AXIS_X, pose.pitch));
       this.mTorso.compose(pose.pelvis, this.qA, ONE);
-      this.torso.setMatrixAt(n, this.mTorso);
+      this.torso.setMatrixAt(n, this.grow(this.mOut.copy(this.mTorso), scale));
 
       // Compensate for lean at the neck and shoulders. The shared aim frame
       // translates along its bore during recoil without steering the weapon.
@@ -283,6 +295,7 @@ export class BotViews {
       this.qA.invert().multiply(this.qYaw);
       this.qB.setFromAxisAngle(AXIS_X, aim + pose.nod).premultiply(this.qA);
       this.place(this.mFrame, this.mTorso, 0, 0.613, -0.085, this.qB);
+      this.grow(this.mFrame, scale);
       this.head.setMatrixAt(n, this.mFrame);
       this.visor.setMatrixAt(n, this.mFrame);
 
@@ -290,22 +303,22 @@ export class BotViews {
       this.place(this.mFrame, this.mTorso, 0, 0.504 + pose.sway, -0.049, this.qA);
       this.mFrame.multiply(this.mLocal.makeTranslation(0, 0, pose.kick));
       const grips = GRIPS[a.weapon];
-      this.arms.setMatrixAt(n * 2, this.mOut.multiplyMatrices(this.mFrame, grips[0]));
+      this.arms.setMatrixAt(n * 2, this.grow(this.mOut.multiplyMatrices(this.mFrame, grips[0]), scale));
       // Shorten the support reach along the pump rail while the shoulder stays seated.
       this.mLocal.copy(grips[1]);
       this.mLocal.elements[10] -= pose.pump / ARM_REACH;
-      this.arms.setMatrixAt(n * 2 + 1, this.mOut.multiplyMatrices(this.mFrame, this.mLocal));
+      this.arms.setMatrixAt(n * 2 + 1, this.grow(this.mOut.multiplyMatrices(this.mFrame, this.mLocal), scale));
       const wm = this.weaponMeshes[a.weapon];
       const wi = this.weaponCounts[a.weapon]++;
       if (a.weapon === 'shotgun') this.pump[wi] = pose.pump;
-      wm.setMatrixAt(wi, this.mOut.multiplyMatrices(this.mFrame, WEAPON));
+      wm.setMatrixAt(wi, this.grow(this.mOut.multiplyMatrices(this.mFrame, WEAPON), scale));
       if (dyingLeft <= 0) this.muzzles[id]!.multiplyMatrices(this.mOut, MUZZLE[a.weapon]);
 
       const fade = dyingLeft > 0 ? 1 - 0.75 * deathFall(dyingLeft) : 1;
       this.bodyResponse.setXY(n, f, fade);
       this.limbResponse.setXY(n, f, fade);
       // colours: identity (palette fallback), brightened while the hit flash lasts
-      this.lastColor[id] = a.color !== 0 ? a.color : PALETTE[id % PALETTE.length]!;
+      this.lastColor[id] = scale > 1 ? BOSS_COLOR : a.color !== 0 ? a.color : PALETTE[id % PALETTE.length]!;
       this.color.setHex(this.lastColor[id]!);
       if (f > 0) this.color.multiplyScalar(1 + f * HIT_FLASH_GAIN).lerp(this.white, f * HIT_FLASH_WHITE);
 

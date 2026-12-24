@@ -68,6 +68,7 @@ export class Hud {
     }
     this.wrist.mesh.renderOrder = HUD_ORDER;
     this.wrist.setOpacity(DIM_OPACITY);
+    this.applyVisibility(); // no effect runs yet: the power-up panel must not cost a draw call
   }
 
   /** XR: the wrist panel goes to the off-hand grip (grip space: +Y out of the back of the hand, +Z toward the wrist). */

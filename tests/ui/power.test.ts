@@ -1,12 +1,16 @@
 // Random power-ups in the HUD: messages and the countdown of the own effect.
-import { afterEach, describe, expect, it } from 'vitest';
+import { PerspectiveCamera } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POWER_KINDS } from '../../src/config/powerups';
 import { LANGUAGES } from '../../src/config/language';
 import { setLanguage } from '../../src/i18n/i18n';
 import { announcementFor } from '../../src/ui/Announcements';
+import { Hud } from '../../src/ui/Hud';
 import { messageMeta } from '../../src/ui/hud/messages';
 import { POWER_NAME_CAP, POWER_NAME_ROOM, powerName, PowerState } from '../../src/ui/hud/power';
 import { textWidth } from '../../src/ui/hud/type';
+import { makeWorld } from '../sim/testWorld';
+import { documentStub } from './canvasStub';
 
 afterEach(() => setLanguage('en'));
 const nameOf = (id: number): string => `BOT${id}`;
@@ -44,5 +48,23 @@ describe('PowerState', () => {
     expect(s.sync({ ...a, alive: false }, 1.02)).toBe(true);
     expect(s.kind).toBeNull();
     expect(s.sync(undefined, 2)).toBe(false);
+  });
+});
+
+describe('panel of the own effect', () => {
+  it('is drawn only while an effect runs, also in the first match', () => {
+    vi.stubGlobal('document', documentStub);
+    const { world, player } = makeWorld();
+    const hud = new Hud(), camera = new PerspectiveCamera();
+    hud.attachToCamera(camera);
+    const shown = (): boolean => { hud.sync(0.016, world, player.id, null); return camera.getObjectByName('hud.power')!.visible; };
+    expect(shown()).toBe(false);
+    player.power = 'powerAmmo';
+    player.powerUntil = world.time + 5;
+    expect(shown()).toBe(true);
+    player.power = null;
+    expect(shown()).toBe(false);
+    hud.dispose();
+    vi.unstubAllGlobals();
   });
 });

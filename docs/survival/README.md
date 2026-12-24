@@ -96,6 +96,8 @@ Wie weit du selbst kommst, sagt keine Simulation. Wenn eine Stufe zu schnell ode
 
 **Beginn einer Welle:** Alle zehn Bots entstehen vor dem Match, eine Welle belebt sie nur, einen nach dem anderen im Abstand von 0,35 s. Rechenzeit eines Bildes (Simulation und Ansicht, ohne Grafikausgabe) in den ersten 1,5 s einer Welle: Median 0,5–0,8 ms, 99 % höchstens 5,2 ms, sonst 0,5–0,6 ms und 99 % höchstens 4,0 ms. Diese Zeiten stammen aus dem Container und belegen keine Bildrate auf der Quest.
 
+![Welle mit zehn Bots und Boss: oben RAIN DISTRICT in Performance, unten SUNKEN ARCHIVE in Quality](qualitaet.jpg)
+
 ## Verbesserungsdurchläufe
 
 1. **Abstimmung und Bots:** Auf VOID SPIRE prallten Bots endlos auf Sprungpads, die Welle endete nicht. Jetzt halten sie die Flugbahn. In VR zählte für „im Blickfeld“ die Waffe, jetzt der Kopf. Bots ohne Sicht suchten dich nicht, jetzt kommen sie näher.

@@ -5,11 +5,12 @@ import { Vector3, type Object3D } from 'three';
 import { damp, smoothstep } from '../core/math';
 import type { World } from '../sim/World';
 import { MatchPanel, MatchState } from './hud/header';
-import { createLayout, layoutDesktop, placeRect, type DesktopLayout } from './hud/layout';
+import { HUD_SIZES, createLayout, layoutDesktop, placeRect, type DesktopLayout } from './hud/layout';
+import { PowerPanel, PowerState } from './hud/power';
 import { createHudStyle, type HudStyle } from './hud/tokens';
 import { VitalsPanel, VitalsState } from './hud/vitals';
 import { WeaponPanel, WeaponState } from './hud/weapon';
-import { WristPanel } from './hud/wrist';
+import { WRIST_SIZE, WristPanel } from './hud/wrist';
 
 /** Head forward · panel normal below which the wrist HUD starts / finishes expanding. */
 export const HUD_LOOK_START = -0.7;
@@ -31,15 +32,20 @@ export function hudResolution(screenHeightPx: number, xr: boolean): number {
   return !xr && screenHeightPx > 1500 ? 2 : 1.5;
 }
 
+/** Lower edge of the glowing dock frame around the wrist panel, from its centre (xr/ControllerModels). */
+const DOCK_EDGE = 0.052;
+
 export class Hud {
   readonly vitals = new VitalsState();
   readonly weapon = new WeaponState();
   readonly match = new MatchState();
+  readonly power = new PowerState();
   readonly layout: DesktopLayout = createLayout();
   private readonly vitalsPanel: VitalsPanel;
   private readonly weaponPanel: WeaponPanel;
   private readonly matchPanel: MatchPanel;
   private readonly wrist: WristPanel;
+  private readonly powerPanel: PowerPanel;
   private readonly normal = new Vector3();
   private expand = 0;
   private scale = 1;
@@ -54,7 +60,8 @@ export class Hud {
     this.weaponPanel = new WeaponPanel(this.weapon, style, ss);
     this.matchPanel = new MatchPanel(this.match, style, ss);
     this.wrist = new WristPanel(this.vitals, this.match, style);
-    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel]) {
+    this.powerPanel = new PowerPanel(this.power, style, ss);
+    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel, this.powerPanel]) {
       p.mesh.renderOrder = HUD_ORDER;
       // 1 m in front of the eye, which can be 0.3 m from a wall: ignoring depth is safe on a mono screen.
       p.setDepthTest(false);
@@ -70,6 +77,11 @@ export class Hud {
     const m = this.wrist.mesh;
     m.position.set(0, 0.045, 0.07);
     m.rotation.set(-Math.PI / 2 + 0.35, 0, 0);
+    const pm = this.powerPanel.mesh, scale = WRIST_SIZE.widthM / (HUD_SIZES.power.w / 1000);
+    pm.scale.setScalar(scale);
+    pm.position.set(0, -DOCK_EDGE - (HUD_SIZES.power.h / 1000) * scale * 0.5, 0); // toward the elbow: the hand would cover it above
+    m.add(pm); // follows position, tilt and growth of the wrist panel
+    this.powerPanel.setDepthTest(true);
     grip.add(m); // depth-tested world-space panel: occluded normally, stereo-correct
     this.expand = 0;
     this.applyLook();
@@ -79,13 +91,14 @@ export class Hud {
   attachToCamera(camera: Object3D): void {
     this.detach();
     this.desktop = true;
-    camera.add(this.vitalsPanel.mesh, this.weaponPanel.mesh, this.matchPanel.mesh);
+    this.powerPanel.setDepthTest(false);
+    camera.add(this.vitalsPanel.mesh, this.weaponPanel.mesh, this.matchPanel.mesh, this.powerPanel.mesh);
     this.fov = 0; // place again
     this.redraw();
   }
 
   private detach(): void {
-    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel, this.wrist]) p.mesh.removeFromParent();
+    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel, this.wrist, this.powerPanel]) p.mesh.removeFromParent();
   }
 
   setVisible(v: boolean): void {
@@ -98,6 +111,7 @@ export class Hud {
     this.vitalsPanel.mesh.visible = own;
     this.weaponPanel.mesh.visible = own;
     this.wrist.mesh.visible = own;
+    this.powerPanel.mesh.visible = own && this.power.kind !== null;
     this.matchPanel.mesh.visible = this.visible; // spectators keep the standing: leader against runner-up
   }
 
@@ -110,7 +124,7 @@ export class Hud {
   }
 
   redraw(): void {
-    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel, this.wrist]) p.markDirty();
+    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel, this.wrist, this.powerPanel]) p.markDirty();
   }
 
   /** Desktop: positions for the current field of view and aspect. Returns true when the layout changed. */
@@ -123,6 +137,7 @@ export class Hud {
     placeRect(this.vitalsPanel.mesh, 'vitals', l, fovDeg);
     placeRect(this.weaponPanel.mesh, 'weapon', l, fovDeg);
     placeRect(this.matchPanel.mesh, 'match', l, fovDeg);
+    placeRect(this.powerPanel.mesh, 'power', l, fovDeg);
     return true;
   }
 
@@ -142,6 +157,11 @@ export class Hud {
       vitals = this.vitals.sync(a, world.time) || vitals;
       weapon = this.weapon.sync(a) || weapon;
     }
+    if (this.power.sync(a, world.time)) {
+      this.powerPanel.markDirty();
+      this.applyVisibility();
+    }
+    if (this.powerPanel.mesh.visible) this.powerPanel.update(dt);
     const match = this.match.sync(world, ownerId);
     if (this.desktop) {
       if (vitals) this.vitalsPanel.markDirty();
@@ -169,6 +189,6 @@ export class Hud {
   }
 
   dispose(): void {
-    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel, this.wrist]) p.dispose();
+    for (const p of [this.vitalsPanel, this.weaponPanel, this.matchPanel, this.wrist, this.powerPanel]) p.dispose();
   }
 }

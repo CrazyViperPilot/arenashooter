@@ -32,6 +32,7 @@ export const KILL = pattern(2, 0.6, [0, 0.5, 18], [0.085, 0.7, 26]);
 export const DEATH = pattern(4, 0.1, [0, 1, 90], [0.14, 0.5, 130]);
 export const RESPAWN = pattern(1, 0.8, [0, 0.15, 18], [0.12, 0.3, 28]);
 export const JUMP_PAD = pattern(2, 0.2, [0, 0.6, 42], [0.055, 0.28, 60]);
+export const POWER_END = pattern(2, 0.5, [0, 0.5, 30], [0.12, 0.25, 24]);
 export const COUNTDOWN = pattern(1, 1, [0, 0.14, 12]);
 export const MATCH_START = pattern(2, 0.4, [0, 0.45, 40]);
 export const MATCH_END = pattern(2, 0.5, [0, 0.35, 28], [0.14, 0.35, 28], [0.28, 0.5, 60]);
@@ -49,6 +50,7 @@ export const PICKUP_HAPTICS: Readonly<Record<PickupKind, { readonly to: 'gun' | 
   weaponRocket: { to: 'gun', pattern: WEAPON_UP }, weaponRail: { to: 'gun', pattern: WEAPON_UP },
   ammoPulse: { to: 'off', pattern: AMMO }, ammoShells: { to: 'off', pattern: AMMO }, ammoCells: { to: 'off', pattern: AMMO },
   ammoRockets: { to: 'off', pattern: AMMO }, ammoSlugs: { to: 'off', pattern: AMMO },
+  powerDamage: { to: 'both', pattern: MEGA }, powerShield: { to: 'both', pattern: MEGA }, powerDrain: { to: 'both', pattern: MEGA }, powerAmmo: { to: 'both', pattern: MEGA },
 };
 
 const DAMAGE_PRIORITY = 3;
@@ -77,6 +79,7 @@ export class GameHaptics {
       bus.on('dryFire', (e) => { if (me(e.actor)) this.play(DRY_FIRE, 'gun'); }),
       bus.on('reload', (e) => { if (me(e.actor)) this.play(e.phase === 'start' ? RELOAD_START : RELOAD_END, 'gun', 1, TAG_SHOT); }),
       bus.on('pickup', (e) => { if (me(e.actor)) { const p = PICKUP_HAPTICS[e.kind]; this.play(p.pattern, p.to); } }),
+      bus.on('powerupEnd', (e) => { if (me(e.actor)) this.play(POWER_END, 'both'); }),
       bus.on('damage', (e) => { if (me(e.victim)) this.damage(Math.max(10, e.amount), e.attacker, e.armor > 0); }),
       bus.on('kill', (e) => {
         if (me(e.victim)) { this.drop(TAG_SHOT); this.play(DEATH, 'both'); }

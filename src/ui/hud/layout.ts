@@ -17,13 +17,14 @@ export const HUD_SIZES = {
   match: { w: 640, h: 112 },
   feed: { w: 520, h: 200 },
   announce: { w: 760, h: 176 },
+  power: { w: 410, h: 64 },
 } as const satisfies Record<string, Size>;
 export type HudPanelId = keyof typeof HUD_SIZES;
 export type DesktopLayout = Record<HudPanelId, Rect> & { scale: number; width: number };
 
 export function createLayout(): DesktopLayout {
   const r = (): Rect => ({ x: 0, y: 0, w: 0, h: 0 });
-  return { vitals: r(), weapon: r(), match: r(), feed: r(), announce: r(), scale: 1, width: 0 };
+  return { vitals: r(), weapon: r(), match: r(), feed: r(), announce: r(), power: r(), scale: 1, width: 0 };
 }
 
 function put(out: Rect, s: Size, k: number, x: number, y: number): void {
@@ -57,6 +58,10 @@ function placeAll(W: number, H: number, k: number, out: DesktopLayout): void {
   put(out.weapon, S.weapon, k, W - inset - S.weapon.w * k, H - HUD_MARGIN - S.weapon.h * k);
   put(out.match, S.match, k, (W - S.match.w * k) / 2, HUD_MARGIN * 0.6);
   put(out.announce, S.announce, k, (W - S.announce.w * k) / 2, out.match.y + out.match.h + 34);
+  // Active power-up: bottom centre, on narrow screens above the vitals.
+  const from = out.vitals.x + out.vitals.w, gap = out.weapon.x - from, pw = S.power.w * k, ph = S.power.h * k;
+  if (gap >= pw + 24) put(out.power, S.power, k, from + (gap - pw) / 2, H - HUD_MARGIN - ph);
+  else put(out.power, S.power, k, inset, out.vitals.y - ph - 8);
   const right = W - inset, beside = (right - out.announce.x - out.announce.w - 12) / S.feed.w;
   if (beside >= k * MIN_FEED) {
     const f = Math.min(k, beside);

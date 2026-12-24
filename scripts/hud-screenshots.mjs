@@ -188,6 +188,9 @@ async function capture({ mapId, xr, only, settings, prefix }) {
   if (xr) { cap.frame(); }
   chooseSpot();
 
+  const POWERS = ['powerDamage', 'powerShield', 'powerDrain', 'powerAmmo'];
+  const power = (i, kind, seconds) => { world().actors[i].power = kind; world().actors[i].powerUntil = world().time + seconds; };
+  let restore = null;
   const shots = {
     countdown() { game.step(0.2); run(8); },
     fight() { game.step(2.83); run(20); },
@@ -230,6 +233,26 @@ async function capture({ mapId, xr, only, settings, prefix }) {
     kill() { quiet(); loadout('rail', FULL); place(1, 9, 0); run(10); emit(hit(1, 90), kill(0, 1, 'rail')); run(3); },
     'damage-light'() { quiet(); vitals(82, 0); run(12); emit(damage(1, 8, -Math.PI / 2, 74, 0)); run(5); },
     'damage-heavy'() { quiet(); vitals(100, 60); run(12); emit(damage(1, 85, Math.PI * 0.8, 58, 17), damage(2, 9, Math.PI / 2, 49, 17)); run(5); },
+    // Random power-ups: the four holograms side by side, opponents with each effect, the own effect.
+    'power-spots'() {
+      quiet(); loadout('pulse', FULL);
+      const w = world(), pk = w.pickups.filter((q) => q.kind.startsWith('ammo')).slice(0, 4), s = Math.sin(yaw), c = Math.cos(yaw);
+      const was = pk.map((q) => [q.kind, q.available, q.pos.clone()]);
+      POWERS.forEach((k, i) => {
+        if (pk[i] === undefined) return;
+        const side = (i - 1.5) * 1.5, ahead = 5;
+        pk[i].pos.set(spot[0] - s * ahead + c * side, spot[1] + 0.6, spot[2] - c * ahead - s * side);
+        pk[i].kind = k; pk[i].available = true;
+      });
+      run(30);
+      restore = () => pk.forEach((q, i) => { [q.kind, q.available] = was[i]; q.pos.copy(was[i][2]); });
+    },
+    'power-bots'() {
+      quiet(); loadout('pulse', FULL);
+      POWERS.forEach((k, i) => { place(i + 1, 7, (i - 1.5) * 2.1); power(i + 1, k, 9); });
+      run(30);
+    },
+    'power-own'() { quiet(); vitals(74, 50); loadout('rocket', FULL); place(1, 9, 1.2); emit({ type: 'pickup', actor: 0, index: 0, kind: 'powerDamage' }); power(0, 'powerDamage', 8.4); run(20); },
     messages() {
       quiet(); scores(9, [9, 6, 4, 4, 3, 1, 0]); game.step(0.05); run(75, 100); me().frags = 10;
       emit(kill(0, 2, 'rocket'), kill(0, 3, 'rocket'), { type: 'multiKill', actor: 0, count: 2 }, { type: 'spree', actor: 0, count: 5 });
@@ -249,12 +272,13 @@ async function capture({ mapId, xr, only, settings, prefix }) {
     victory() { game.holdSim(false); cap.draw = false; for (let i = 0; i < 16; i++) cap.frame(200); game.holdSim(true); run(12); },
   };
   if (xr) {
+    shots['wrist-power'] = () => { quiet(); vitals(74, 50); pose(WRIST); loadout('rocket', FULL); power(0, 'powerShield', 4.4); run(30); };
     shots.wrist = () => { quiet(); scores(7, [9, 6, 4, 4, 3, 1, 0]); vitals(74, 50); pose(WRIST); loadout('rocket', FULL); run(30); };
     shots['wrist-critical'] = () => { quiet(); vitals(18, 0); pose(WRIST); loadout('rocket', FULL); run(60); };
     shots['wrist-overheal'] = () => { quiet(); vitals(168, 135); pose(WRIST); loadout('plasma', FULL); run(60); };
   }
   const order = ['countdown', 'fight', 'normal', 'combat', 'overheal', 'critical', 'armor-hit', 'pickup', 'pulse', 'pulse-target', 'rail', 'rail-charge', 'rocket', 'reload',
-    'ammo-low', 'ammo-empty', 'switch', 'wheel', 'hit', 'hit-armor', 'kill', 'damage-light', 'damage-heavy', 'messages', 'messages-later', 'sky', 'wrist', 'wrist-critical', 'wrist-overheal',
+    'ammo-low', 'ammo-empty', 'switch', 'wheel', 'hit', 'hit-armor', 'kill', 'damage-light', 'damage-heavy', 'power-spots', 'power-bots', 'power-own', 'messages', 'messages-later', 'sky', 'wrist', 'wrist-critical', 'wrist-overheal', 'wrist-power',
     'scoreboard', 'dead', 'last-seconds', 'overtime', 'overtime-later', 'ended', 'victory'];
   const dependsOn = { 'messages-later': 'messages', 'overtime-later': 'overtime', victory: 'ended', fight: 'countdown' };
   const needed = new Set(order.filter((n) => shots[n] !== undefined && (want(n) || order.some((m) => want(m) && dependsOn[m] === n))));
@@ -265,6 +289,8 @@ async function capture({ mapId, xr, only, settings, prefix }) {
     if (n !== 'sky') pose(COMBAT);
     shots[n]();
     if (want(n)) shot(n);
+    restore?.(); restore = null;
+    for (const a of world().actors) a.power = null;
     if (n === 'dead') { // respawn and let its blink finish: the fade-out waits for a promise, so the page needs real turns
       game.step(3.2);
       for (let i = 0; i < 5; i++) {

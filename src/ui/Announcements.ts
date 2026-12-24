@@ -2,13 +2,14 @@
 // (hud/messages.ts), so messages never overlap. Redraws only when a text or a quantized fade step changes.
 import type { AnnouncerLineId } from '../config/announcer';
 import { announcerVoice } from '../config/announcerLocales';
-import type { DamageCause } from '../core/types';
+import type { DamageCause, PowerKind } from '../core/types';
 import { getLanguage, t } from '../i18n/i18n';
 import { drawIcon } from './hud/icons';
 import { HUD_SIZES } from './hud/layout';
-import { MESSAGE_FADE, MessageLane, messageMeta, type MessageTone } from './hud/messages';
+import { MESSAGE_FADE, MessageLane, messageMeta, type MessageMeta, type MessageTone } from './hud/messages';
+import { powerName } from './hud/power';
 import { blade, plate } from './hud/shapes';
-import { createHudStyle, HUD_COLORS, LEAN, type HudStyle } from './hud/tokens';
+import { createHudStyle, HUD_COLORS, LEAN, weaponTint, type HudStyle } from './hud/tokens';
 import { drawText, fitText, textWidth } from './hud/type';
 import { causeGlyph } from './KillFeed';
 import { Panel } from './Panel';
@@ -34,6 +35,9 @@ export function subtitleFor(id: AnnouncerLineId, text: string, enabled: boolean)
 // The bonus lines on screen are the ones the announcer speaks (config/announcer.ts, announcerLocales.ts).
 const line = (id: AnnouncerLineId): string => announcerVoice(getLanguage(), id).text.toUpperCase();
 const MULTI: readonly AnnouncerLineId[] = ['double_kill', 'double_kill', 'double_kill', 'triple_kill', 'quad_kill', 'massacre'];
+
+const messageColor = (m: MessageMeta): string => (m.tint == null ? TONE[m.tone] : weaponTint(m.tint));
+const isPower = (kind: unknown): kind is PowerKind => typeof kind === 'string' && kind.startsWith('power');
 
 /** Map a sim event to an announcement (null = nothing to show). `nameOf` resolves actor names; `playerId` is the local player. */
 export function announcementFor(
@@ -72,6 +76,13 @@ export function announcementFor(
     case 'timeWarning': {
       const s = e['secondsLeft'] as number;
       return { text: s >= 60 ? t('{n} MINUTE REMAINING|{n} MINUTES REMAINING', { n: s / 60 }) : t('{n} SECONDS', { n: s }), style: 'small', seconds: 2.5 };
+    }
+    case 'pickupRespawn':
+      return isPower(e['kind']) ? { text: t('POWER-UP: {power}', { power: powerName(e['kind']) }), style: 'small', seconds: 3 } : null;
+    case 'pickup': {
+      if (!isPower(e['kind'])) return null;
+      const id = e['actor'] as number, power = powerName(e['kind']);
+      return id === playerId ? { text: power, style: 'big', seconds: 1.8 } : { text: `${nameOf(id)}: ${power}`, style: 'small', seconds: 2.5 };
     }
     case 'matchPhase':
       return e['phase'] === 'overtime' ? { text: line('sudden_death'), style: 'big', seconds: 2.6 } : null;
@@ -150,7 +161,7 @@ export class Announcements extends Panel {
   }
 
   private drawHeadline(ctx: CanvasRenderingContext2D): void {
-    const W = HUD_SIZES.announce.w, m = this.big.current, color = TONE[m.tone];
+    const W = HUD_SIZES.announce.w, m = this.big.current, color = messageColor(m);
     ctx.globalAlpha = this.big.alpha();
     if (m.text.length === 1) { // countdown digit: a solid blade, readable from the corner of the eye
       const w = 104, h = 100;
@@ -169,7 +180,7 @@ export class Announcements extends Panel {
   }
 
   private drawTicker(ctx: CanvasRenderingContext2D): void {
-    const W = HUD_SIZES.announce.w, m = this.small.current, color = TONE[m.tone];
+    const W = HUD_SIZES.announce.w, m = this.small.current, color = messageColor(m);
     ctx.globalAlpha = this.small.alpha();
     const cap = 23, h = 48, y = 122, tab = m.icon === null ? 8 : 46;
     const text = fitText(m.text, cap, W - 190), tw = textWidth(text, cap);

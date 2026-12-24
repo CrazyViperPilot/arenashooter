@@ -1,5 +1,7 @@
 // Message lanes (pure): short events never overlap. Two lanes exist, a headline and a ticker line below it. Each shows one
 // message at a time; everything else waits in a small priority queue or is dropped when it is no longer news.
+import { POWER_COLORS } from '../../config/powerups';
+import type { PowerKind } from '../../core/types';
 import type { IconId } from './icons';
 
 export type MessageTone = 'neutral' | 'self' | 'warn' | 'danger';
@@ -11,6 +13,8 @@ export interface MessageMeta {
   priority: number;
   /** Messages of one group replace each other at once (countdown digits, kill chain, lead changes). */
   group: string;
+  /** Own colour instead of the one of the tone (hex), e.g. of a power-up. */
+  tint?: number | null;
 }
 
 export const URGENT = 9;
@@ -40,6 +44,11 @@ export function messageMeta(e: MetaEvent, playerId: number): MessageMeta {
     case 'fragsLeft': return { tone: 'warn', icon: 'target', priority: 6, group: 'frags' };
     case 'leadChange': return { tone: e['leader'] === playerId && e['tied'] !== true ? 'self' : 'neutral', icon: e['tied'] === true ? 'tied' : 'lead', priority: 5, group: 'lead' };
     case 'kill': return { tone: e['killer'] === playerId ? 'self' : 'danger', icon: 'eliminate', priority: e['victim'] === playerId ? 7 : 2, group: e['victim'] === playerId ? 'death' : 'kill' };
+    case 'pickupRespawn': return { tone: 'neutral', icon: e['kind'] as PowerKind, priority: 4, group: 'power', tint: POWER_COLORS[e['kind'] as PowerKind] };
+    case 'pickup': {
+      const mine = e['actor'] === playerId;
+      return { tone: mine ? 'self' : 'warn', icon: e['kind'] as PowerKind, priority: mine ? 6 : 4, group: 'power', tint: mine ? POWER_COLORS[e['kind'] as PowerKind] : null };
+    }
     default: return DEFAULT_META;
   }
 }
@@ -52,10 +61,10 @@ export function messageAlpha(elapsed: number, total: number): number {
 
 interface Entry extends MessageMeta { text: string; seconds: number; wait: number }
 
-const blank = (): Entry => ({ text: '', seconds: 0, wait: 0, tone: 'neutral', icon: null, priority: 0, group: '' });
+const blank = (): Entry => ({ text: '', seconds: 0, wait: 0, tone: 'neutral', icon: null, priority: 0, group: '', tint: null });
 
 function fill(e: Entry, text: string, seconds: number, m: MessageMeta): void {
-  e.text = text; e.seconds = seconds; e.wait = 0; e.tone = m.tone; e.icon = m.icon; e.priority = m.priority; e.group = m.group;
+  e.text = text; e.seconds = seconds; e.wait = 0; e.tone = m.tone; e.icon = m.icon; e.priority = m.priority; e.group = m.group; e.tint = m.tint ?? null;
 }
 
 export class MessageLane {

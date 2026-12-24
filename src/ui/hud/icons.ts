@@ -1,6 +1,6 @@
 // HUD symbols as polygons in a 100 x 100 box (weapons: 100 x 44), drawn in code. Weapon silhouettes follow the side view of
 // the game's own models (src/render/viewmodels/weaponModels.ts); the barrel points right, towards the victim in the kill feed.
-import type { WeaponId } from '../../core/types';
+import type { PowerKind, WeaponId } from '../../core/types';
 
 export type Poly = readonly number[]; // x, y pairs
 
@@ -35,7 +35,7 @@ export const WEAPON_ICON_RATIO = 0.44;
 
 export type IconId =
   | 'health' | 'healthBroken' | 'healthOver' | 'armor1' | 'armor2' | 'armor3' | 'armorOff'
-  | 'eliminate' | 'void' | 'hazard' | 'lead' | 'tied' | 'clock' | 'target' | 'streak' | 'up' | 'down';
+  | 'eliminate' | 'void' | 'hazard' | 'lead' | 'tied' | 'clock' | 'target' | 'streak' | 'up' | 'down' | PowerKind;
 
 // Vital core: a leaning centre blade with two detached side blocks (reads as a cross, built from the HUD's blades).
 const CORE_LEFT: Poly = [6, 34, 29, 34, 22, 66, -1, 66];
@@ -67,6 +67,12 @@ const ICONS: Readonly<Record<IconId, readonly Poly[]>> = {
   streak: [[8, 52, 50, 10, 92, 52, 92, 72, 50, 32, 8, 72], [8, 80, 50, 40, 92, 80, 92, 100, 50, 60, 8, 100]],
   up: [[50, 14, 98, 84, 2, 84]],
   down: [[2, 16, 98, 16, 50, 86]],
+  // The silhouettes of the holograms (render/powerModels.ts).
+  powerDamage: [[50, 2, 96, 40, 96, 62, 50, 24, 4, 62, 4, 40], [50, 38, 96, 76, 96, 98, 50, 60, 4, 98, 4, 76]],
+  powerShield: [[50, 0, 90, 14, 90, 52, 74, 80, 50, 100, 26, 80, 10, 52, 10, 14], [50, 20, 30, 28, 30, 50, 50, 78, 70, 50, 70, 28]],
+  powerDrain: [[50, 0, 66, 30, 82, 56, 82, 72, 70, 92, 50, 100, 30, 92, 18, 72, 18, 56, 34, 30], [38, 54, 32, 64, 34, 76, 46, 86, 44, 70]],
+  powerAmmo: [[24, 24, 38, 28, 50, 40, 62, 28, 76, 24, 92, 32, 100, 50, 92, 68, 76, 76, 62, 72, 50, 60, 38, 72, 24, 76, 8, 68, 0, 50, 8, 32],
+    [25, 40, 16, 44, 14, 50, 16, 56, 25, 60, 33, 57, 40, 50, 33, 43], [75, 40, 67, 43, 60, 50, 67, 57, 75, 60, 84, 56, 86, 50, 84, 44]],
 };
 
 function fillPolys(ctx: CanvasRenderingContext2D, polys: readonly Poly[], x: number, y: number, s: number): void {

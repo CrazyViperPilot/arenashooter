@@ -20,6 +20,7 @@ import type { GameEvent } from '../../sim/events';
 import type { World } from '../../sim/World';
 import { JumpPadViews } from '../JumpPadViews';
 import { PickupViews } from '../PickupViews';
+import { PowerAura } from '../PowerAura';
 import { ProjectileViews } from '../ProjectileViews';
 import { Beams, type BeamStyle } from './Beams';
 import { FloorDiscs } from './FloorDiscs';
@@ -122,6 +123,7 @@ export class FxDirector {
   readonly projectiles: ProjectileViews;
   readonly pickups: PickupViews;
   readonly jumpPads: JumpPadViews;
+  private readonly auras: PowerAura;
   /** The pooled light (always created; only in the scene while quality === 'quality'). Intensity 0 when idle. */
   readonly light: PointLight;
   /**
@@ -185,6 +187,7 @@ export class FxDirector {
     this.projectiles.muzzleOf = this.drawnMuzzle;
     this.pickups = new PickupViews(parent, camera, this.particles, bus);
     this.jumpPads = new JumpPadViews(this.particles, bus);
+    this.auras = new PowerAura(camera);
     this.light = new PointLight(0xffffff, 0, LIGHT_DISTANCE, 2);
     this.light.name = 'fx.light';
     for (let i = 0; i < IMPACT_CAPACITY; i++) {
@@ -773,6 +776,7 @@ export class FxDirector {
     this.projectiles.sync(world, alpha, this.playerId);
     this.pickups.sync(world, alpha);
     this.jumpPads.sync(world, alpha);
+    this.auras.sync(world, alpha);
   }
 
   update(dt: number): void {
@@ -790,6 +794,7 @@ export class FxDirector {
     this.projectiles.writeGlow(glow, this.camera);
     this.pickups.write(glow, this.discs);
     this.jumpPads.write(this.discs, glow);
+    this.auras.write(dt, glow);
     // impacts / flashes / shock rings
     const cq = this.camera.getWorldQuaternion(this.cq);
     const cam = this.camera.getWorldPosition(this.camPos);

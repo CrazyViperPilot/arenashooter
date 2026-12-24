@@ -95,6 +95,17 @@ describe('GameAudio: items and lifecycle', () => {
     expect(v(['armorLight', 'armorHeavy'])).toEqual([0, 1]);
   });
 
+  it('a random power-up is announced louder than any item; only the own effect is heard to end', () => {
+    const s = setup();
+    s.bus.emit({ type: 'pickupRespawn', index: 0, kind: 'mega' });
+    s.bus.emit({ type: 'pickupRespawn', index: 0, kind: 'powerDamage' });
+    expect(s.calls[1]!.priority!).toBeGreaterThan(s.calls[0]!.priority!);
+    s.bus.emit({ type: 'powerupEnd', actor: 1, kind: 'powerDamage' });
+    expect(s.calls).toHaveLength(2);
+    s.bus.emit({ type: 'powerupEnd', actor: 0, kind: 'powerDamage' });
+    expect(s.calls).toHaveLength(3);
+  });
+
   it('own death ends the pump and the charge of the last shot', () => {
     const s = setup();
     s.bus.emit({ type: 'fire', actor: 0, weapon: 'rail', origin: [0, 1.6, 0], dir: [0, 0, -1] });

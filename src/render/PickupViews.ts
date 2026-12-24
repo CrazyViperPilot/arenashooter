@@ -18,6 +18,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PICKUP_FLOAT_HEIGHT, PICKUPS } from '../config/pickups';
+import { POWER_COLORS, POWER_KINDS, POWER_STAY } from '../config/powerups';
 import { WEAPONS } from '../config/weapons';
 import { slopeAt } from '../maps/slope';
 import type { EventBus } from '../core/events';
@@ -28,6 +29,7 @@ import type { FloorDiscs } from './effects/FloorDiscs';
 import { T_DOT, T_GLOW, T_STAR, T_STREAK, T_WAVE } from './effects/FxAtlas';
 import type { GlowSprites } from './effects/GlowSprites';
 import { fxRand, hexRgb, type Particles } from './effects/Particles';
+import { buildPowerModel } from './powerModels';
 import { buildPickupModel } from './viewmodels/weaponModels';
 
 // PickupState.pos is already the item centre (floor spot + PICKUP_FLOAT_HEIGHT, see sim/pickups.ts).
@@ -37,10 +39,10 @@ const PEDESTAL_TOP = 0.09; // pedestal disc is 0.08 m high
 // Respawn track (band 0.72..1.0 of the disc) sits on the pedestal's dark inner disc (r 0.33, geometry.ts addPedestal),
 // inside the map's accent rim ring (r 0.41): at 0.47 it covered the rim (same hue on foundry) and overhung the 0.45 m edge.
 const RING_RADIUS = 0.33;
-const GROUPS = ['health', 'mega', 'armor', 'ammo', 'shotgun', 'plasma', 'rocket', 'rail'] as const;
+const GROUPS = ['health', 'mega', 'armor', 'ammo', 'shotgun', 'plasma', 'rocket', 'rail', ...POWER_KINDS] as const;
 type Group = (typeof GROUPS)[number];
 
-interface KindLook { group: Group; color: number; scale: number; halo: number; power: boolean }
+interface KindLook { group: Group; color: number; scale: number; halo: number; power: boolean; /** Height of the light shaft. */ shaft?: number }
 
 const WEAPON_KIND: Readonly<Partial<Record<PickupKind, WeaponId>>> = {
   weaponShotgun: 'shotgun', weaponPlasma: 'plasma', weaponRocket: 'rocket', weaponRail: 'rail',
@@ -69,6 +71,8 @@ function buildLook(kind: PickupKind): KindLook {
     case 'weaponPlasma': return { group: 'plasma', color: 0xffffff, scale: 1, halo: 1, power: true };
     case 'weaponRocket': return { group: 'rocket', color: 0xffffff, scale: 1, halo: 1, power: true };
     case 'weaponRail': return { group: 'rail', color: 0xffffff, scale: 1, halo: 1, power: true };
+    case 'powerDamage': case 'powerShield': case 'powerDrain': case 'powerAmmo':
+      return { group: kind, color: POWER_COLORS[kind], scale: 1.15, halo: 2.3, power: true, shaft: 4.2 };
     default: return { group: 'ammo', color: WEAPONS[WEAPON_KIND[kind] ?? 'pulse'].color, scale: 1, halo: 0.6, power: false };
   }
 }
@@ -122,6 +126,7 @@ export class PickupViews {
   private readonly ringY: number[] = [];
   private readonly kinds: (PickupKind | null)[] = new Array<PickupKind | null>(MAX_PICKUPS).fill(null);
   private builtCount = 0;
+  private builtMap: World['map'] | null = null;
   private visible = 0;
   private time = 0;
   private world: World | null = null;
@@ -158,6 +163,7 @@ export class PickupViews {
     plate.scale(1, 1.25, 0.45);
     const box = new BoxGeometry(0.22, 0.14, 0.16);
     const protos: [Group, BufferGeometry][] = [['health', crossG], ['mega', orb], ['armor', plate], ['ammo', box]];
+    for (const k of POWER_KINDS) protos.push([k, buildPowerModel(k)]);
     let nv = 0, ni = 0;
     const prepared: [Group, BufferGeometry][] = [];
     for (const [g, src] of protos) {
@@ -263,15 +269,23 @@ export class PickupViews {
       this.ringY[i] = slope === null ? PEDESTAL_TOP : 0.02 + slope.edge / 2;
     }
     this.builtCount = n;
+    this.builtMap = this.world?.map ?? null;
+  }
+
+  /** A spot became a power-up or an ammo spot again: only the model and the colour of its instance change. */
+  private retype(i: number, kind: PickupKind): void {
+    const lk = look(kind), id = this.inst[i]!;
+    this.batch.setGeometryIdAt(id, this.geoId[lk.group]);
+    this.batch.setColorAt(id, this.c.setHex(lk.color));
+    this.kinds[i] = kind;
   }
 
   sync(world: World, _alpha: number): void {
     this.world = world;
     const list = world.pickups;
     const n = Math.min(list.length, MAX_PICKUPS);
-    let stale = n !== this.builtCount;
-    for (let i = 0; !stale && i < n; i++) if (this.kinds[i] !== list[i]!.kind) stale = true;
-    if (stale) this.rebuild(list);
+    if (n !== this.builtCount || world.map !== this.builtMap) this.rebuild(list);
+    else for (let i = 0; i < n; i++) if (this.kinds[i] !== list[i]!.kind) this.retype(i, list[i]!.kind);
     let vis = 0;
     const spin = this.time * SPIN;
     for (let i = 0; i < n; i++) {
@@ -331,7 +345,7 @@ export class PickupViews {
       glow.add(this.m, r * 0.5, g * 0.5, b * 0.5, T_GLOW);
       if (lk.power) {
         // light shaft from the pedestal up through the item (two crossed vertical streaks)
-        const h = 1.9;
+        const h = lk.shaft ?? 1.9;
         const base = pk.pos.y - PICKUP_FLOAT_HEIGHT + PEDESTAL_TOP;
         this.p.set(pk.pos.x, base + h * 0.5, pk.pos.z);
         this.s.set(h, 0.5, 1);
@@ -341,6 +355,12 @@ export class PickupViews {
         this.qB.copy(this.qCross).multiply(this.qUp);
         this.m.compose(this.p, this.qB, this.s);
         glow.add(this.m, r * k, g * k, b * k, T_STREAK);
+      }
+      if (i === w.powerup.slot) {
+        // the pedestal ring of a power-up runs down: that long it stays
+        this.p.set(pk.pos.x, pk.pos.y - PICKUP_FLOAT_HEIGHT + this.ringY[i]!, pk.pos.z);
+        this.s.set(RING_RADIUS, RING_RADIUS, 1);
+        discs.add(this.m.compose(this.p, this.ringTurn[i]!, this.s), r, g, b, Math.min(1, Math.max(0, (w.powerup.changeAt - w.time) / POWER_STAY)));
       }
     }
   }

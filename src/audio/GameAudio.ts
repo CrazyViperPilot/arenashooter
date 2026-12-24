@@ -102,6 +102,7 @@ export class GameAudio {
       bus.on('kill', (e) => this.onKill(e)),
       bus.on('pickup', (e) => this.onPickup(e)),
       bus.on('pickupRespawn', (e) => this.onPickupRespawn(e)),
+      bus.on('powerupEnd', (e) => { if (e.actor === this.playerId()) this.flat('item_respawn', 'sfx', 60, 1.4, 0.6); }),
       bus.on('jumpPad', (e) => this.onJumpPad(e)),
       bus.on('jump', (e) => this.onJump(e)),
       bus.on('land', (e) => this.onLand(e)),
@@ -359,6 +360,11 @@ export class GameAudio {
     if (pk === undefined) return;
     const big = e.kind === 'mega' || e.kind === 'armorHeavy';
     const o = this.o();
+    if (e.kind.startsWith('power')) { // rare: heard, and found by ear, across the whole arena
+      o.pos = this.tmp.copy(pk.pos); o.volume = 2; o.ref = 16; o.priority = 60; o.rate = 0.65;
+      this.engine.play('item_respawn', o as PlayOptions);
+      return;
+    }
     o.pos = this.tmp.copy(pk.pos); o.volume = big ? 1.6 : 1; o.ref = big ? 8 : 4; o.priority = big ? 45 : 30; o.rate = big ? 0.8 : 1;
     this.engine.play('item_respawn', o as PlayOptions);
   }
@@ -438,7 +444,7 @@ export class GameAudio {
 function pickupSfx(kind: PickupKind): SfxId {
   switch (kind) {
     case 'health': return 'pickup_health';
-    case 'mega': return 'pickup_mega';
+    case 'mega': case 'powerDamage': case 'powerShield': case 'powerDrain': case 'powerAmmo': return 'pickup_mega';
     case 'armorShard': return 'pickup_shard';
     case 'armorLight': case 'armorHeavy': return 'pickup_armor';
     case 'weaponShotgun': case 'weaponPlasma': case 'weaponRocket': case 'weaponRail': return 'pickup_weapon';

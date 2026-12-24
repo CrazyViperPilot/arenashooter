@@ -1,18 +1,32 @@
 # Zufällige Powerups
 
 - Branch: `claude/nifty-planck-wl3pke` · Basis: `584ae93` · Datum: 2026-12-24
-- Status: in Arbeit
+- Status: bereit zur Integration
 
 ## Ziel
 Seltene, zeitlich begrenzte Powerups (doppelter Schaden, unverwundbar, Lebensraub, endlos Munition). Immer höchstens eines in der Arena, an einem zufälligen Munitionsplatz. Nicht dazu: neue Plätze in den Maps, Änderungen an Waffen, Tempo-Boost (Komfort in VR).
 
-## Beanspruchte Dateien
-- `src/config/powerups.ts`, `src/sim/powerups.ts`, `src/render/powerModels.ts`, `src/ui/hud/power.ts` (neu), Tests dazu
-- `src/config/pickups.ts`, `src/sim/{Actor,damage,pickups,weapons,status}.ts`, `src/ai/{goals,combat,BotBrain}.ts`
-- `src/render/{PickupViews,BotViews}.ts`, `src/render/effects/FxDirector.ts`
-- `src/audio/GameAudio.ts`, `src/xr/GameHaptics.ts`, `src/ui/{Hud,Announcements,minimap}.ts`, `src/ui/hud/{icons,messages,layout}.ts`, `src/i18n/{de,pl}.ts`
+## Geänderte Dateien
+- Neu: `src/config/powerups.ts`, `src/sim/powerups.ts`, `src/render/{powerModels,PowerAura}.ts`, `src/ui/hud/power.ts`, Tests dazu
+- `src/config/{pickups,match}.ts`, `src/sim/{Actor,damage,pickups,weapons,status,match}.ts`, `src/ai/goals.ts`
+- `src/render/PickupViews.ts`, `src/render/effects/FxDirector.ts`, `src/audio/GameAudio.ts`, `src/xr/GameHaptics.ts`
+- `src/ui/{Hud,Announcements}.ts`, `src/ui/hud/{icons,messages,layout}.ts`, `src/i18n/{de,pl}.ts`, `scripts/hud-screenshots.mjs`
 
 ## Änderungen an gemeinsam genutzten Dateien
-- `src/core/types.ts`: vier neue `PickupKind`s, `PowerKind`
-- `src/sim/World.ts`: Zustand des Powerups, ein Aufruf in `step()`; `src/sim/events.ts`: `powerupEnd`
-- `src/debug/debugHook.ts`, `src/app/GameSession.ts`: nur falls nötig, additiv
+- `src/core/types.ts`: `PowerKind`, `ItemKind`; `PickupKind` ist die Summe aus beiden
+- `src/sim/World.ts`: `powerup`, ein Aufruf in `step()`, `PickupState.kind` ist nicht mehr `readonly`
+- `src/sim/events.ts`: `powerupEnd`
+
+## Ergebnis und Hinweise für andere
+- Bericht: `docs/powerups/README.md`, Technik: `ARCHITECTURE.md` §4.9.
+- `PickupState.kind` kann sich im Match ändern: nicht zwischenspeichern. Für alles, was eine Map setzen kann, `ITEM_KINDS` statt `PICKUPS` durchlaufen.
+- `MatchConfig.powerups: false` schaltet sie ab. Nutzungstests neuer Arenen so laufen lassen (`runTournament(…, false)`).
+- `MessageMeta.tint` färbt eine Meldung eigenständig ein.
+- Kein neues Shader-Programm, ein Draw Call nur bei aktiver eigener Wirkung.
+
+## Prüfungen
+Code auf `b227044`: typecheck, `npm test` (1428 bestanden, 19 übersprungen wie vorher, in zwei Hälften), build, smoke, `test:lighting`, `smoke -- --firefight --perf`, Balance-Sweep (3/3), Dauerlauf (25/25, kein hängender Bot) → alle bestanden.
+
+## Offen
+- Quest 3: siehe Bericht.
+- Älterer Bot-Fehler (Bot wartet auf einer Waffe, die er nicht nehmen kann): Ursache in `docs/HANDOFF.md` §4.1, nicht behoben.

@@ -1111,7 +1111,14 @@ export class BotBrain {
       }
       case 'pickup':
         if (e.index === this.goalPickup || e.actor === id) this.itemsDirty = true;
-        if (e.actor === id) this.badPickup = -1;
+        if (e.actor === id) {
+          this.badPickup = -1;
+          if (e.index === this.goalPickup) { // got it: the old score must not hold the bot at the empty spot
+            this.goalKind = 'none';
+            this.goalNode = -1;
+            this.goalPickup = -1;
+          }
+        }
         return;
       case 'pickupRespawn':
         this.itemsDirty = true;

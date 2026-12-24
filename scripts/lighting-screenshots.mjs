@@ -176,6 +176,33 @@ const shots = {
     fight: [[6.5,1.6,5.55],[-0.6,1.7,-1.5], [[2.2,0,2.6],[-1.6,0,3.4],[4.6,0,-0.6],[2.9,0,-3.6],[-3.4,0,0.8],[-4.6,0,3.8],[5.6,0,2]],true],
     fightCorridor: [[18.7,1.6,-7.6],[18.8,2,2], [[17.4,0,-2],[18.6,0,-0.4],[19.9,0,-3.2],[17.2,0,2.6],[18.8,0,3.4],[20.2,4.5,-1.6],[20.3,4.5,2.2]],true],
   },
+  caldera: {
+    // Level by level, then the long views: shore to the sky, crown to the lava, both kinds of pad apex, ten bots.
+    island: [[-16.4,1.6,1.6],[2,2.6,-2],[],true],
+    dam: [[-6.2,1.6,-11.4],[6,1.4,-8],[],true],
+    works: [[-15.8,5.2,-16],[-4,5,-17.6],[],true],
+    worksFront: [[2.6,5.2,-13.6],[-16,4,-4],[],true],
+    needle: [[1.4,8.8,-5.2],[12,8.4,-14],[],true],
+    corner: [[19.6,8.8,-19.4],[2,7.6,0],[],true],
+    lab: [[15.4,12.4,3.6],[19,12.2,-8],[],true],
+    shelf: [[16.2,12.4,12.6],[2,8,-2],[],true],
+    ring: [[14.8,16,19.4],[-2,15.6,19.6],[],true],
+    ringCorner: [[18.4,16,18.6],[-6,11,-8],[],true],
+    crown: [[-3.4,19.6,-1.6],[14,13,6],[],true],
+    crownDown: [[3.6,19.6,1.2],[8.4,-1,10],[],true],
+    shoreUp: [[-14.8,1.6,1.2],[-1,13.5,-3],[],true],
+    shoreUp2: [[10.8,1.6,-6.4],[4,11.5,3.4],[],true],
+    fall: [[12.6,1.6,3.4],[3.4,6.4,3.4],[],true],
+    pads: [[13.9,1.6,-1.6],[4.6,5.4,0.2],[],true],
+    padWorks: [[5.6,1.6,-6.6],[-2.6,3.8,-13.4],[],true],
+    lake: [[-9.6,1.6,2],[-13,-1.2,14],[],true],
+    apexNeedle: [[7,10.7,0],[0,7.4,1],[],true],
+    apexRing: [[-3.95,18,-13.4],[-5,14.6,-20],[],true],
+    apexCrown: [[7.8,21.2,-1],[0,18,0],[],true],
+    fight: [[-15,1.6,-0.6],[-6,1.4,-6], [[-11.4,0,-1.6],[-10.6,0,1.2],[-9.6,0,-5.2],[-8.4,0,-8],[-12.4,0,2.6],[-6.6,0,-10],[-13,0,-3],[-3,3.6,-13.4],[-1.5,7.2,-5.2],[-5,7.2,2.2]],true],
+    fightDown: [[1.8,16,18.6],[4,7,4], [[3.4,7.2,3.8],[5,7.2,-1],[9.4,7.2,-9.6],[1.4,18,2.8],[16,10.8,6],[12,0,2.6],[-1.6,7.2,6.8],[2.6,3.6,13.4],[-1,0,10.8],[15.2,10.8,-1]],true],
+    contrast: [[15.6,1.6,2],[11,0.6,3], [[11.4,0,1.6]],true,true],
+  },
   caravan: {
     // Four areas from the ground, then level by level.
     market: [[13.6,1.6,-15.2],[7,3.4,-5.5],[],true],
@@ -349,10 +376,10 @@ try {
         const pickups = createPickupStates(level.map);
         for (const item of pickups) item.available = true;
         items.update(2);
-        items.sync({ pickups, time: 2 },1);
+        items.sync({ map: level.map, pickups, time: 2 },1);
         glow.begin();
         discs.begin(2);
-        if (level.map.id === 'spire' || level.map.id === 'temple' || level.map.id === 'district' || level.map.id === 'archive' || level.map.id === 'caravan') {
+        if (level.map.id === 'spire' || level.map.id === 'temple' || level.map.id === 'district' || level.map.id === 'archive' || level.map.id === 'caravan' || level.map.id === 'caldera') {
           const pads = new JumpPadViews(particles,new EventBus());
           pads.sync({ map: level.map, pads: createPadStates(level.map) },1);
           pads.update(2);

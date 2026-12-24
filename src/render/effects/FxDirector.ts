@@ -26,6 +26,7 @@ import { FloorDiscs } from './FloorDiscs';
 import { FIRE_FRAMES, T_ARC, T_BURST, T_DOT, T_FIRE, T_GLOW, T_RING, T_SCORCH, T_SHARD, T_SMOKE, T_STAR, T_STREAK, T_WAVE } from './FxAtlas';
 import { GlowSprites } from './GlowSprites';
 import { impactMaterialAt, type ImpactMaterial } from './impactMaterial';
+import { lavaSplash } from './lava';
 import { MuzzleFlash, type ActorMuzzleSource, type MuzzleSource } from './MuzzleFlash';
 import { ALPHA_CAPACITY, FLIP_CHIP, FLIP_CHIP_HOT, fxRand, hexRgb, Particles } from './Particles';
 import { SNOW_COLOR, SNOWBALL_SPEED, SnowballTracers } from './Snow';
@@ -323,6 +324,13 @@ export class FxDirector {
   private onHitscan(e: Extract<GameEvent, { type: 'hitscan' }>): void {
     let fx = e.from[0], fy = e.from[1], fz = e.from[2];
     if (this.muzzleOf(e.actor)) { fx = this.muzzle.x; fy = this.muzzle.y; fz = this.muzzle.z; }
+    const lava = this.world?.map.lava;
+    if (lava !== undefined && e.to[1] < lava && fy > lava) { // the shot ends for the eye where it enters the lava
+      const k = (fy - lava) / (fy - e.to[1]), x = fx + (e.to[0] - fx) * k, z = fz + (e.to[2] - fz) * k;
+      this.tracer(fx, fy, fz, x, lava, z, e.weapon, e.actor);
+      lavaSplash(this.particles, x, lava, z, e.weapon === 'rail' ? 0.9 : e.weapon === 'shotgun' ? 0.25 : 0.4);
+      return;
+    }
     this.tracer(fx, fy, fz, e.to[0], e.to[1], e.to[2], e.weapon, e.actor);
     const nl = e.normal[0] * e.normal[0] + e.normal[1] * e.normal[1] + e.normal[2] * e.normal[2];
     const valid = nl >= 0.25;
@@ -527,6 +535,7 @@ export class FxDirector {
     const nl = e.normal[0] * e.normal[0] + e.normal[1] * e.normal[1] + e.normal[2] * e.normal[2];
     const nx = nl > 0.25 ? e.normal[0] : 0, ny = nl > 0.25 ? e.normal[1] : 1, nz = nl > 0.25 ? e.normal[2] : 0;
     const x = e.pos[0], y = e.pos[1], z = e.pos[2];
+    if (y < (this.world?.map.lava ?? -Infinity)) return; // under the lava
     this.inc.set(0, 0, 0);
     if (e.weapon === 'rocket') this.explosion(x, y, z, nx, ny, nz, e.radius > 0 ? e.radius : WEAPONS.rocket.splashRadius, e.hitActor >= 0 || nl <= 0.25);
     else if (this.snow) {
@@ -666,6 +675,11 @@ export class FxDirector {
   private onKill(e: Extract<GameEvent, { type: 'kill' }>): void {
     const a = this.world?.actors[e.victim];
     if (!a || a.id !== e.victim) return;
+    const lava = this.world?.map.lava;
+    if (e.cause === 'void' && lava !== undefined) {
+      this.lavaBurst(a.pos.x, lava, a.pos.z, a.color);
+      return;
+    }
     this.deathBurst(a.pos.x, a.pos.y + 1.0, a.pos.z, a.color);
   }
 
@@ -694,6 +708,25 @@ export class FxDirector {
     }
     for (let i = 0; i < 2; i++) P.emitAlpha(x, y - 0.3 + i * 0.4, z, (fxRand() - 0.5) * 0.6, 0.6, (fxRand() - 0.5) * 0.6, 0.8, 0.3, 0.95, 0.24, 0.24, 0.26, 0.32, 0, 1.2, false, T_SMOKE, 0, 0.6, 0, 0.05);
     this.pulse(x, y + 0.2, z, r, g, b, LIGHT_DEATH, 0.3);
+  }
+
+  /** A body in the lava: a ring runs over the crust, embers and drops shoot up and fall back, a few motes in the victim's colour. */
+  lavaBurst(x: number, y: number, z: number, hex: number): void {
+    const P = this.particles;
+    this.inc.set(0, 0, 0);
+    this.addImpact(x, y + 0.05, z, 0, 1, 0, T_RING, 0xffa040, 0.5, 2.6, 0.45, false, true);
+    this.addImpact(x, y + 0.06, z, 0, 1, 0, T_GLOW, 0xff7a28, 1.6, 2.2, 0.5, false, true);
+    P.emitAdditive(x, y + 0.5, z, 0, 0.8, 0, 0.32, 0.5, 1.6, 1, 0.5, 0.16, 0.9, 0, 0.5, true, T_FIRE + 1, 0, 3);
+    lavaSplash(P, x, y, z, 1.6 * this.density);
+    this.chips(x, y + 0.1, z, 0, 1, 0, 0xffa050, 7, 3.6, 0.1, 0.8, true);
+    hexRgb(hex, this.rgb);
+    const { r, g, b } = this.rgb, motes = this.amount(6);
+    for (let i = 0; i < motes; i++) {
+      P.emitAdditive(x + (fxRand() - 0.5) * 0.5, y + 0.2 + fxRand() * 0.7, z + (fxRand() - 0.5) * 0.5, (fxRand() - 0.5) * 0.6, 1.2 + fxRand() * 1.2, (fxRand() - 0.5) * 0.6,
+        0.6 + fxRand() * 0.5, 0.05, 0.012, r, g, b, 1, -0.4, 0.6, false, T_DOT, 0, 0, 0, 0.05 + fxRand() * 0.1);
+    }
+    for (let i = 0; i < 3; i++) P.emitAlpha(x + (fxRand() - 0.5) * 0.4, y + 0.3 + i * 0.3, z + (fxRand() - 0.5) * 0.4, (fxRand() - 0.5) * 0.5, 1.1, (fxRand() - 0.5) * 0.5, 1, 0.3, 1.2, 0.3, 0.27, 0.26, 0.34, 0, 0.9, false, T_SMOKE, 0, 0.5, 0, 0.06 * i);
+    this.pulse(x, y + 0.6, z, 1, 0.5, 0.2, LIGHT_DEATH, 0.35);
   }
 
   /** `cool`: the sprite cools like hot metal (white-yellow -> red -> out). `delay`: seconds until it appears. */

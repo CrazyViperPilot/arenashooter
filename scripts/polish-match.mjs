@@ -19,7 +19,7 @@ try {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(server.resolvedUrls.local[0] + '?autotest=1');
   await page.waitForFunction(() => window.__game?.ready);
-  for (const mapId of ['foundry','reactor','spire','temple','district','archive','caravan']) {
+  for (const mapId of ['foundry','reactor','spire','temple','district','archive','caravan','caldera']) {
     const { images, ...row } = await page.evaluate(async mapId => {
       const game = window.__game;
       game.holdSim(true);
@@ -48,6 +48,7 @@ try {
       if (mapId === 'district') game.teleport(-4, 7.51, 0.6);
       if (mapId === 'archive') game.teleport(9.4, 0.01, 0.4);
       if (mapId === 'caravan') game.teleport(1.6, 0.01, 8.4);
+      if (mapId === 'caldera') game.teleport(-11.6, 0.01, 0.4);
       let yaw;
       function faceNearest() {
         const { actors } = game.getState();

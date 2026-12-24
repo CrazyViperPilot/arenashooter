@@ -54,4 +54,15 @@ export const ARENA_SCENES: Partial<Record<ThemeId, ArenaScene>> = {
       { id: 'arena_arc', at: [[16.5, 3.6, 16.5], [-16.5, 3.6, -16.5], [-16.5, 3.6, 16.5]], level: -6, every: [14, 28], rate: 0.85 },
     ],
   },
+  caldera: {
+    machines: [
+      { id: 'arena_lavafall', at: [4.1, 1.5, 4.1], level: 1, ref: 4.5, range: 32 }, // south-east side of the needle
+      { id: 'arena_pump', at: [3.1, 4.8, -14.3], level: -1, ref: 3, range: 20 }, // both pump works of level 2
+      { id: 'arena_pump', at: [-3.1, 4.8, 14.3], level: -1, ref: 3, range: 20, rate: 0.92 },
+    ],
+    events: [
+      { id: 'arena_groan', at: [[17, 10, 0], [-17, 10, 0], [0, 14, 10], [0, 14, -10]], level: -4, every: [14, 27], rate: 0.86 }, // decks that cool and stretch
+      { id: 'arena_steam', at: [[5, 0, -14.3], [-5, 0, 14.3], [-20, 3, 8], [20, 3, -8]], level: -4, every: [9, 19], rate: 0.8 }, // gas from the shore
+    ],
+  },
 };

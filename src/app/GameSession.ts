@@ -198,8 +198,8 @@ export class GameSession {
     const map = MAPS[config.mapId];
     const ss = hudResolution(gr.renderer.domElement.height, gr.renderer.xr.isPresenting);
     this.hud = new Hud(this.hudStyle, ss);
-    this.killFeed = new KillFeed(this.hudStyle, ss);
-    this.announcements = new Announcements(this.hudStyle, ss);
+    this.killFeed = new KillFeed(this.hudStyle, ss, map.lava !== undefined);
+    this.announcements = new Announcements(this.hudStyle, ss, map.lava !== undefined);
     this.results = new ResultsScreen(this.hudStyle, deps.menuSurface);
     this.world = new World(map, assets.col, config);
     this.builder = new PlayerCommandBuilder(deps.getSettings);

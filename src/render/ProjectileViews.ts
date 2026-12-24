@@ -30,6 +30,7 @@ import { axialFade, composeAxial } from './effects/axial';
 import { FIRE_FRAMES, T_DOT, T_FIRE, T_GLOW, T_JET, T_SMOKE, T_STREAK } from './effects/FxAtlas';
 import type { GlowSprites } from './effects/GlowSprites';
 import { ADDITIVE_CAPACITY, ALPHA_CAPACITY, fxRand, hexRgb, type Particles } from './effects/Particles';
+import { lavaSplash } from './effects/lava';
 import { buildSnowballGeometry, SNOW_COLOR, SNOWBALL_RADIUS } from './effects/Snow';
 
 /** Metres of flight between two smoke segments / embers / plasma sparks (distance based: no beads, no frame-rate dependence). */
@@ -152,6 +153,7 @@ export class ProjectileViews {
   private readonly trail = new Float32Array(MAX_PROJECTILES); // flown distance up to which smoke / sparks are emitted
   private readonly ember = new Float32Array(MAX_PROJECTILES);
   private readonly own = new Uint8Array(MAX_PROJECTILES);
+  private readonly sunk = new Int32Array(MAX_PROJECTILES).fill(-1); // id of the projectile that went into the lava
   private rocketCount = 0;
   private plasmaCount = 0;
   private time = 0;
@@ -219,6 +221,7 @@ export class ProjectileViews {
 
   /** `playerId`: the local player (their own trail is drawn lighter: it lies on the line of sight). */
   sync(world: World, alpha: number, playerId = -1): void {
+    const lava = world.map.lava ?? -Infinity;
     let nr = 0, np = 0, n = 0;
     const list = world.projectiles;
     for (let i = 0; i < list.length && i < MAX_PROJECTILES; i++) {
@@ -249,6 +252,11 @@ export class ProjectileViews {
       this.px[i] = x + this.offset[o]! * w;
       this.py[i] = y + this.offset[o + 1]! * w;
       this.pz[i] = z + this.offset[o + 2]! * w;
+      if (this.py[i]! < lava) { // gone below the mirror of the lava: only a splash is seen of it
+        if (this.kind[i] !== 0 && this.sunk[i] !== pr.id) { this.sunk[i] = pr.id; lavaSplash(this.particles, this.px[i]!, lava, this.pz[i]!, k === 1 ? 1 : 0.5); }
+        this.kind[i] = 0;
+        continue;
+      }
       const sc = 1 + (this.scale0[i]! - 1) * w * w;
       this.scale[i] = sc;
       this.rad[i] = pr.radius * sc;

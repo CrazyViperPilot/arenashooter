@@ -102,7 +102,7 @@ async function capture({ xr, only, settings, match, legacy, prefix }) {
     }
     click('arena');
     shot('arena');
-    for (const m of ['reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'foundry']) if (want('arena-' + m) || want('lobby-' + m)) {
+    for (const m of ['reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'foundry']) if (want('arena-' + m) || want('lobby-' + m)) {
       click('map:' + m);
       await wait(200);
       run(60);

@@ -6,7 +6,7 @@ from PIL import Image
 
 src = Path(sys.argv[1] if len(sys.argv) > 1 else 'test-results/final-audit')
 out = Path(sys.argv[2] if len(sys.argv) > 2 else 'docs/final-graphics-audit')
-ARENAS = {'foundry': 'SLAGWORKS', 'reactor': 'CRYO REACTOR', 'spire': 'VOID SPIRE', 'temple': 'GALE TEMPLE', 'district': 'RAIN DISTRICT', 'archive': 'SUNKEN ARCHIVE', 'caravan': 'LAST CARAVAN'}
+ARENAS = {'foundry': 'SLAGWORKS', 'reactor': 'CRYO REACTOR', 'spire': 'VOID SPIRE', 'temple': 'GALE TEMPLE', 'district': 'RAIN DISTRICT', 'archive': 'SUNKEN ARCHIVE', 'caravan': 'LAST CARAVAN', 'caldera': 'DEEP CALDERA'}
 # Same moments in every arena; a picture that shows a fix is added by name.
 VIEWS = [('spawn-01', 'Spawn 1'), ('spawn-03', 'Spawn 3'), ('centre-E', 'Zentrum'), ('platform-1', 'Plattform'), ('under-1', 'Unter Brücken'), ('flight-1', 'Jump-Pad-Flug'),
          ('bots-near', 'Bots nah'), ('bots-far', 'Bots fern'), ('weapon-rocket-fire', 'Hammerhead feuert'), ('critical', 'Kritische Gesundheit'), ('effects-all', 'Alle Effekte')]

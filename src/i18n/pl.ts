@@ -86,6 +86,8 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
     'Okrągła biblioteka pod kopułą w głębinie: wąwozy regałów, zalana czytelnia i mosty nad mosiężnym globusem.',
   'Desert canyon at sunset: a freighter broken in two, a trading post in its wreck, rope bridges and a torn, pulsing engine.':
     'Pustynny kanion o zachodzie słońca: przełamany frachtowiec, faktoria we wraku, mosty linowe i pulsujący silnik.',
+  'Research station in the vent of a volcano: six levels on a double helix around a rock needle, and lava that nobody survives.':
+    'Stacja badawcza w kominie wulkanu: sześć poziomów wokół skalnej iglicy i lawa, której nikt nie przeżyje.',
 
   // Match rules
   'Deathmatch, everyone for themselves.': 'Deathmatch, każdy przeciw każdemu.',
@@ -344,8 +346,10 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
   'ELIMINATED {name}': 'ELIMINACJA: {name}',
   'ELIMINATED BY {name} ({cause})': 'ELIMINUJE CIĘ {name} ({cause})',
   'VOID': 'OTCHŁAŃ',
+  'LAVA': 'LAWA',
   'HAZARD': 'PUŁAPKA',
   'fell into the void': 'upadek w otchłań',
+  'sank into the lava': 'śmierć w lawie',
   'died': 'śmierć',
   'self-destructed': 'samozniszczenie',
   'was killed': 'śmierć',

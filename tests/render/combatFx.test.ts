@@ -271,8 +271,8 @@ describe('impact finishes', () => {
     expect(impactMaterialAt(null, 0, 0, 0, 1, 'energy')).toBe('energy');
   });
 
-  it('foundry and spire answer with metal and technical floor plates, the clad reactor with ceramic, temple stone, library stone and shelves with concrete, the district with wet asphalt and tiled fronts', () => {
-    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'] as const) {
+  it('foundry and spire answer with metal and technical floor plates, the clad reactor with ceramic, temple stone, library stone and shelves and basalt with concrete, the district with wet asphalt and tiled fronts', () => {
+    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera'] as const) {
       const map = MAPS[id], col = new CollisionWorld(buildColliders(map)), t = createTrace();
       const found = new Map<string, number>();
       for (const s of map.spawns) for (let k = 0; k < 24; k++) for (const pitch of [-0.5, 0, 0.25]) {
@@ -283,7 +283,7 @@ describe('impact finishes', () => {
         found.set(m, (found.get(m) ?? 0) + 1);
       }
       if (id === 'reactor') expect(found.get('ceramic') ?? 0, id).toBeGreaterThan(100);
-      else if (id === 'temple' || id === 'archive' || id === 'caravan') expect(found.get('concrete') ?? 0, id).toBeGreaterThan(100);
+      else if (id === 'temple' || id === 'archive' || id === 'caravan' || id === 'caldera') expect(found.get('concrete') ?? 0, id).toBeGreaterThan(100);
       else if (id === 'district') {
         expect(found.get('concrete') ?? 0, id).toBeGreaterThan(50);
         expect(found.get('ceramic') ?? 0, id).toBeGreaterThan(100);

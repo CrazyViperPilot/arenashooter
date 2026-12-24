@@ -44,7 +44,7 @@ try {
   await page.goto(server.resolvedUrls.local[0] + '?autotest=1');
   await page.waitForFunction(() => window.__game?.ready);
   const rows = [];
-  const MAPS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'];
+  const MAPS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera'];
   for (const quality of ['balanced', 'performance', 'quality', 'balanced', 'balanced']) {
     for (const map of MAPS) {
       const row = await page.evaluate(async ([quality, mapId]) => {

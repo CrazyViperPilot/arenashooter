@@ -34,7 +34,7 @@ const deltaE = (a: number, b: number): number => {
   return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 };
 
-const ARENAS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'] as const;
+const ARENAS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera'] as const;
 const PALETTES: BotPaletteId[] = ['standard', 'colorblind'];
 
 afterEach(() => setBotPalette('standard', 'grey'));

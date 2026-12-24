@@ -32,16 +32,16 @@ export function causeColor(cause: DamageCause): number {
   return WEAPONS[cause].color;
 }
 
-/** Short glyph label for a cause. */
-export function causeGlyph(cause: DamageCause): string {
-  if (cause === 'void') return t('VOID');
+/** Short glyph label for a cause; `lava`: this arena has lava below its killing depth. */
+export function causeGlyph(cause: DamageCause, lava = false): string {
+  if (cause === 'void') return t(lava ? 'LAVA' : 'VOID');
   if (cause === 'world') return t('HAZARD');
   return WEAPONS[cause].shortName;
 }
 
 /** Text of the verb phrase for entries without a normal killer/victim shape. */
-export function killPhrase(e: Pick<KillEntry, 'cause' | 'suicide'>): string | null {
-  if (e.cause === 'void') return t('fell into the void');
+export function killPhrase(e: Pick<KillEntry, 'cause' | 'suicide'>, lava = false): string | null {
+  if (e.cause === 'void') return t(lava ? 'sank into the lava' : 'fell into the void');
   if (e.suicide) return t(e.cause === 'world' ? 'died' : 'self-destructed');
   if (e.cause === 'world') return t('was killed');
   return null;
@@ -102,7 +102,8 @@ interface Named { id: number; name: string }
 export class KillFeed extends Panel {
   readonly model = new KillFeedModel();
 
-  constructor(private readonly style: HudStyle = createHudStyle(), private readonly ss = 1) {
+  /** `lava`: the arena has lava instead of a void (`MapDef.lava`). */
+  constructor(private readonly style: HudStyle = createHudStyle(), private readonly ss = 1, private readonly lava = false) {
     const s = HUD_SIZES.feed;
     super({ widthPx: s.w * ss, heightPx: s.h * ss, widthM: s.w / 1000, maxHz: 10, transparent: true });
     this.mesh.name = 'killFeed';
@@ -144,7 +145,7 @@ export class KillFeed extends Panel {
 
   /** Killer, weapon silhouette (pointing at the victim), victim; the player is "you" in the current language. Own kills: lit tab; own deaths: filled plate. */
   private drawEntry(ctx: CanvasRenderingContext2D, e: KillEntry, y: number): void {
-    const phrase = killPhrase(e), h = ROW_H - 5, base = y + h - 11, right = HUD_SIZES.feed.w - LEAN * h - 4;
+    const phrase = killPhrase(e, this.lava), h = ROW_H - 5, base = y + h - 11, right = HUD_SIZES.feed.w - LEAN * h - 4;
     const single = phrase !== null, icon = e.cause === 'void' ? 'void' : e.cause === 'world' ? 'hazard' : null;
     const victim = e.victimIsPlayer ? t('YOU') : e.victim, killer = e.killerIsPlayer ? t('YOU') : e.killer;
     const first = fitText(single ? victim : killer, CAP, NAME_MAX), last = fitText(single ? phrase : victim, CAP, NAME_MAX);

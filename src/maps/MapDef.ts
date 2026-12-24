@@ -51,6 +51,7 @@ export interface MapDef {
   theme: ThemeId;
   bounds: { min: Vec3T; max: Vec3T }; // all geometry inside; grid extent
   killY: number; // below → 'void' death
+  lava?: number; // height of a lava mirror above killY: other texts, sounds and sparks for the same death, shots end at it for the eye. Presentation only
   minimapTop?: number; // menu thumbnail: prims starting at or above this height (roof slabs, lintels) are left out
   prims: Prim[];
   spawns: SpawnDef[]; // ≥ 8 (proto ≥ 4)

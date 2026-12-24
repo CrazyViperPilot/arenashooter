@@ -30,6 +30,32 @@ const ANIM_GLSL = `
 uniform float uLvlKind;
 float levelAnim(vec3 p) {
   if (uLvlKind < 0.5) return 1.0;
+  if (uLvlKind > 13.5) {
+    // Caldera: olivine and lamps are steady, only the lava moves. Plates of dark crust, whose edges wander slowly, float on it;
+    // the bright line runs along the borders of a Voronoi diagram. The fall on the needle is the same pattern, stretched and streaming.
+    if (uLvlKind < 15.5) return 1.0;
+    float falls = step(-1.1, p.y);
+    vec2 r = p.xz - 4.066;
+    vec2 q = falls > 0.5
+      ? vec2(3.1 * atan(r.x - r.y, r.x + r.y) + 0.35 * sin(p.y * 0.9 + uLvlTime * 1.3), p.y * 0.34 + uLvlTime * 0.8)
+      : p.xz * 0.52 + 0.16 * vec2(sin(p.z * 0.7 + uLvlTime * 0.11), sin(p.x * 0.6 - uLvlTime * 0.13));
+    vec2 cell = floor(q);
+    vec2 f = q - cell;
+    float d1 = 8.0, d2 = 8.0, tone = 0.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 g = vec2(float(i), float(j));
+      vec2 h = fract((cell + g) * vec2(0.1031, 0.1030) + 0.37);
+      h += dot(h, h.yx + 33.33);
+      h = fract(vec2(h.x + h.y, h.x * h.y) * 7.13);
+      vec2 o = g + 0.5 + 0.36 * sin(uLvlTime * 0.16 + 6.2831 * h) - f;
+      float d = dot(o, o);
+      if (d < d1) { d2 = d1; d1 = d; tone = h.x; } else if (d < d2) d2 = d;
+    }
+    float gap = sqrt(d2) - sqrt(d1);
+    if (falls > 0.5) return 0.16 + 0.5 * tone * tone + 2.5 * smoothstep(0.36, 0.0, gap);
+    float breath = 0.5 + 0.5 * sin(uLvlTime * 0.4 + tone * 6.2831);
+    return 0.05 + 0.07 * tone + 0.16 * smoothstep(0.3, 0.02, gap) + 3.1 * (0.7 + 0.3 * breath) * smoothstep(0.075 + 0.05 * tone, 0.0, gap);
+  }
   if (uLvlKind > 11.5) {
     // Caravan: the torn main engine in the eastern wall breathes, its plasma crawls outwards. All other lamps are steady.
     vec2 e = p.yz - vec2(12.3, 3.2);
@@ -119,6 +145,11 @@ uniform float uLvlTime;
 uniform float uLvlKind;
 vec3 levelSpin(vec3 p) {
   if (uLvlKind < 3.5) return p;
+  if (uLvlKind > 13.5) {
+    // Slow swell of the lava lake; it ends at the walls and stays 13 cm above the depth at which a body dies.
+    if (uLvlKind > 15.5 && p.y < -1.1) p.y += 0.035 * (sin(p.x * 0.8 + uLvlTime * 0.5) + sin(p.z * 0.7 - uLvlTime * 0.42));
+    return p;
+  }
   if (uLvlKind > 11.5) {
     // The wind wheel on the water tower of the caravan turns slowly; it alone lives in this drum above the tank.
     vec2 c = p.xy - vec2(-10.8, 9.3);
@@ -160,7 +191,7 @@ vec3 levelSpin(vec3 p) {
 
 /** Patches a material so its glow is multiplied by `levelAnim(worldPos)`. */
 function applyAnim(m: Material, anim: LevelAnim, warm = false, still = false): void {
-  const kind = { value: ANIM_KIND[anim] + (warm && (anim === 'wind' || anim === 'neon' || anim === 'sea' || anim === 'ion') ? 1 : 0) + (still ? 2 : 0) };
+  const kind = { value: ANIM_KIND[anim] + (warm && (anim === 'wind' || anim === 'neon' || anim === 'sea' || anim === 'ion' || anim === 'lava') ? 1 : 0) + (still ? 2 : 0) };
   m.customProgramCacheKey = (): string => 'lvl:diffuse';
   m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms): void => {
     shader.uniforms.uLvlTime = LEVEL_TIME;
@@ -188,7 +219,7 @@ function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality, anim:
   // Glow slots and pad discs are unlit; the emissive intensity is baked into the colour (> 1 burns to white under ACES).
   if (slot === 'trim' || slot === 'pad' || slot === 'accent') {
     const m = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.emissiveIntensity ?? 1), vertexColors: true });
-    applyAnim(m, slot === 'pad' && anim !== 'sea' ? 'none' : anim, slot === 'trim', slot === 'pad' && anim === 'sea');
+    applyAnim(m, slot === 'pad' && anim !== 'sea' && anim !== 'lava' ? 'none' : anim, slot === 'trim', slot === 'pad' && (anim === 'sea' || anim === 'lava'));
     return m;
   }
   const wide = slot === 'wall' || slot === 'dark' || slot === 'floor';

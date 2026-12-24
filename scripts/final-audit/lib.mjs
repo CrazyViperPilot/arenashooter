@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { createServer, preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-export const ARENAS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'];
+export const ARENAS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera'];
 export const QUALITIES = ['performance', 'balanced', 'quality'];
 export const value = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 export const list = (name, all) => { const v = value(name); return v === undefined ? all : v.split(',').filter((x) => all.includes(x)); };

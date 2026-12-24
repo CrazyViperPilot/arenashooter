@@ -43,7 +43,7 @@ export const RAMP_RAIL_H = 1.3;
 const DECK = 0.3; // thickness of the station decks
 
 const HIDDEN: PrimOpts = { visible: false };
-const BARE: PrimOpts = {}; // TODO(caldera): bare as soon as the detail builder draws the surfaces
+const BARE: PrimOpts = { bare: true };
 const both = (prims: readonly Prim[]): Prim[] => [...prims, ...rotate180(prims)];
 const pair = (p: Vec3T): Vec3T[] => [p, [-p[0] + 0, p[1], -p[2] + 0]];
 
@@ -328,7 +328,19 @@ const falls: { from: Vec3T; to: Vec3T; kind: 'drop' }[] = ([
   [[0.8, Y3, -5.4], [0.6, Y1, -7.6]], [[15.4, Y4, 13.6], [15.6, Y2, 16]],
 ] as [Vec3T, Vec3T][]).flatMap(([a, b]) => pair(a).map((from, i) => ({ from, to: pair(b)[i]!, kind: 'drop' as const })));
 
-const lights: BakeLight[] = [];
+/**
+ * Baked light. The lava shines from below over all open parts of the lake, strongest at the foot of the fall; the station has a few cool
+ * lamps, and every pad throws a little olive light on its deck.
+ */
+const LAVA_LIGHT = 0xff5218, LAMP = 0xb8d2ff, OLIVINE = 0x6cff3a;
+const lights: BakeLight[] = [
+  ...([[-16.8, 9.4], [-10.2, 8.8], [-16.4, 16.2], [-9.6, 16], [-12.8, -9.6], [2.4, 6.8], [-6.2, 4.2]] as P2[]).flatMap(([x, z]) => pair([x, -0.7, z])).map((pos): BakeLight => ({ pos, color: LAVA_LIGHT, intensity: 1.7, range: 13 })),
+  { pos: [4.9, -0.5, 4.9], color: LAVA_LIGHT, intensity: 2.2, range: 17 }, { pos: [-4.9, -0.5, -4.9], color: LAVA_LIGHT, intensity: 0.8, range: 14 },
+  { pos: [4.9, 5, 4.9], color: LAVA_LIGHT, intensity: 0.9, range: 8 }, { pos: [4.9, 12, 4.9], color: LAVA_LIGHT, intensity: 0.8, range: 8 },
+  ...([[-9.6, 6.2, -19.2], [-2.6, 6.6, -19.6], [17.6, 9.8, -17.6], [19.2, 13.3, 0.2], [17.6, 13.6, 10.2], [16.8, 16.6, 18.6], [6, 16.4, 20]] as Vec3T[]).flatMap(pair).map((pos): BakeLight => ({ pos, color: LAMP, intensity: 0.75, range: 7.5 })),
+  { pos: [0, 21, 0], color: LAMP, intensity: 0.8, range: 9 },
+  ...([[3.4, 0.5, -7.8], [11.2, 0.5, 0], [-3.05, 7.7, -7], [15.6, 11.3, -2.4]] as Vec3T[]).flatMap(pair).map((pos): BakeLight => ({ pos, color: OLIVINE, intensity: 0.8, range: 3 })),
+];
 
 export const caldera: MapDef = {
   id: 'caldera',
@@ -337,6 +349,7 @@ export const caldera: MapDef = {
   theme: 'caldera',
   bounds: { min: [-OUT, LAVA_Y, -OUT], max: [OUT, TOP, OUT] },
   killY: KILL_Y,
+  lava: LAVA_Y,
   prims,
   spawns,
   pickups,

@@ -330,11 +330,15 @@ export class GameAudio {
     if (e.victim === me) {
       this.engine.stop(this.pump, 0.05);
       this.engine.stop(this.charge, 0.05);
-      this.flat('death_bot', 'sfx', PRI_OWN, 0.9, 0.7);
+      this.flat(this.inLava(e) ? 'death_lava' : 'death_bot', 'sfx', PRI_OWN, 0.9, 0.7);
       return;
     }
     if (e.killer === me && !e.suicide) this.pendingKill = true;
-    this.at3('death_bot', this.actorPos(e.victim, this.tmp, 0.9));
+    this.at3(this.inLava(e) ? 'death_lava' : 'death_bot', this.actorPos(e.victim, this.tmp, 0.9));
+  }
+
+  private inLava(e: Extract<GameEvent, { type: 'kill' }>): boolean {
+    return e.cause === 'void' && this.world.map.lava !== undefined;
   }
 
   // ---- items ------------------------------------------------------------------------------------------------

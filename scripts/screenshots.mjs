@@ -49,6 +49,11 @@ const CAMERAS = {
     { name: 'ledge', at: [-19, 4.5, 8], look: [6, 4, -4] },
     { name: 'back', at: [-2, 8, 0.9], look: [14, 9.4, 0] },
   ],
+  caldera: [
+    { name: 'island', at: [-16.2, 0, 1.4], look: [0, 6, 0] },
+    { name: 'needle', at: [-1.4, 7.2, 5.2], look: [-12, 8.6, 14] },
+    { name: 'crown', at: [-2.6, 18, -1.2], look: [12, 10, 6] },
+  ],
 };
 
 const log = (...a) => console.log('[screenshots]', ...a);

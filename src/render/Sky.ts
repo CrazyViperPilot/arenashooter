@@ -24,6 +24,7 @@ uniform vec3 uTint;
 uniform float uPlanet;
 uniform float uCity;
 uniform float uSea;
+uniform float uAsh;
 uniform vec3 uSun;
 uniform float uTime;
 varying vec3 vDir;
@@ -180,6 +181,25 @@ vec3 dusk(vec3 d, vec3 col) {
   return mix(col, plain * (0.86 + 0.28 * dune), smoothstep(-0.02, -0.045, h));
 }
 
+// Night above the vent: a cool moon behind torn banks of ash, which the lava lights from below. Stars show through the gaps.
+vec3 ash(vec3 d, vec3 col) {
+  float h = max(d.y, 0.0);
+  vec3 m = normalize(vec3(0.42, 0.72, -0.5));
+  float s = max(0.0, dot(d, m));
+  vec2 w = d.xz / (0.32 + h) * 1.5 + vec2(0.012, 0.006) * uTime;
+  float puff = abs(vnoise(vec3(w * 5.2, 4.0)) - 0.5) * 2.0, wisp = abs(vnoise(vec3(w * 12.0, 8.0)) - 0.5) * 2.0;
+  float n = vnoise(vec3(w * 0.9, 1.0)) * 0.5 + vnoise(vec3(w * 2.3, 0.02 * uTime)) * 0.3 + puff * 0.1 + vnoise(vec3(w * 9.0, 6.0)) * 0.1 + wisp * 0.05;
+  // A second look a step towards the moon gives the banks a lit and a dark side.
+  vec2 k = w + (m.xz - d.xz) * 0.28;
+  float n2 = vnoise(vec3(k * 0.9, 1.0)) * 0.6 + vnoise(vec3(k * 2.3, 0.02 * uTime)) * 0.4;
+  float cover = smoothstep(0.38, 0.56, n), light = clamp(0.3 + (n - n2 * 0.95) * 2.4 + (puff - 0.4) * 0.22, 0.0, 1.0);
+  col += vec3(0.5, 0.62, 0.9) * (pow(s, 24.0) * 0.16 + pow(s, 220.0) * 0.5);
+  col = mix(col, vec3(0.95, 1.05, 1.25), smoothstep(0.99885, 0.99915, s));
+  vec3 bank = mix(uHorizon * 0.42, vec3(0.13, 0.165, 0.27), light) + vec3(0.3, 0.38, 0.6) * pow(s, 10.0) * light * 0.55;
+  bank += vec3(0.12, 0.024, 0.012) * smoothstep(0.34, 0.0, h) * (1.0 - light * 0.8);
+  return mix(col, bank, cover * 0.94);
+}
+
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -199,6 +219,7 @@ void main() {
   if (uPlanet > 0.5) col = planet(d, col);
   if (uCity > 0.5) col = city(d, col);
   if (uSea > 0.5) col = sea(d);
+  if (uAsh > 0.5) col = ash(d, col);
   if (dot(uSun, uSun) > 0.0) col = dusk(d, col);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -208,7 +229,7 @@ void main() {
 /** Behind all solid meshes (0..100), before the laser dot (1000), the one opaque mesh that ignores depth. Transparent ones come later anyway. */
 export const SKY_ORDER = 900;
 
-export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T }
+export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean }
 
 export class Sky {
   readonly mesh: Mesh;
@@ -229,6 +250,7 @@ export class Sky {
         uPlanet: { value: 0 },
         uCity: { value: 0 },
         uSea: { value: 0 },
+        uAsh: { value: 0 },
         uSun: { value: new Vector3() },
         uTime: LEVEL_TIME,
         uTint: { value: new Color(0x6a2aa8) },
@@ -258,6 +280,7 @@ export class Sky {
     u.uPlanet!.value = p.planet === true ? 1 : 0;
     u.uCity!.value = p.city === true ? 1 : 0;
     u.uSea!.value = p.sea === true ? 1 : 0;
+    u.uAsh!.value = p.ash === true ? 1 : 0;
     (u.uSun!.value as Vector3).set(...(p.dusk ?? [0, 0, 0]));
     if (p.dusk) (u.uSun!.value as Vector3).normalize();
     this.mesh.visible = p.dome === true;

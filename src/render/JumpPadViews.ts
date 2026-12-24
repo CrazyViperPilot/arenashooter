@@ -39,6 +39,10 @@ const SEA_PAD = {
 const ION_PAD = {
   disc: [0.05, -0.9, 1.5], column: [0.4, 0.16, 1], burst: [0.78, 0.6, 1], ring: [0.58, 0.32, 1], streak: [0.62, 0.4, 1], dot: [0.86, 0.76, 1],
 } as const;
+/** Olivine: yellower than the rail beam (0x6dff7a); the negative blue keeps the whitened parts of the disc green above the lava. */
+const OLIVINE_PAD = {
+  disc: [0.1, 0.72, -1.5], column: [0.26, 0.85, 0.06], burst: [0.72, 1, 0.42], ring: [0.42, 0.95, 0.16], streak: [0.5, 0.95, 0.22], dot: [0.8, 1, 0.55],
+} as const;
 const COLUMN_HEIGHT = 2.4;
 const ROLL90 = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
 
@@ -49,7 +53,7 @@ export class JumpPadViews {
   private time = 0;
   private world: World | null = null;
 
-  private colors: typeof DEFAULT_PAD | typeof FORGE_PAD | typeof JADE_PAD | typeof NEON_PAD | typeof SEA_PAD | typeof ION_PAD = DEFAULT_PAD;
+  private colors: typeof DEFAULT_PAD | typeof FORGE_PAD | typeof JADE_PAD | typeof NEON_PAD | typeof SEA_PAD | typeof ION_PAD | typeof OLIVINE_PAD = DEFAULT_PAD;
 
   private readonly m = new Matrix4();
   private readonly p = new Vector3();
@@ -81,7 +85,7 @@ export class JumpPadViews {
 
   sync(world: World, _alpha: number): void {
     this.world = world;
-    this.colors = world.map.id === 'spire' ? FORGE_PAD : world.map.id === 'temple' ? JADE_PAD : world.map.id === 'district' ? NEON_PAD : world.map.id === 'archive' ? SEA_PAD : world.map.id === 'caravan' ? ION_PAD : DEFAULT_PAD;
+    this.colors = world.map.id === 'spire' ? FORGE_PAD : world.map.id === 'temple' ? JADE_PAD : world.map.id === 'district' ? NEON_PAD : world.map.id === 'archive' ? SEA_PAD : world.map.id === 'caravan' ? ION_PAD : world.map.id === 'caldera' ? OLIVINE_PAD : DEFAULT_PAD;
   }
 
   /** Render-clock update: particle stream + timers. */

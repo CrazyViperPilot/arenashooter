@@ -7,6 +7,7 @@ import { foundryDetails } from './foundryDetails';
 import { spireDetails } from './spireDetails';
 import { templeDetails } from './templeDetails';
 import { archiveDetails } from './archiveDetails';
+import { calderaDetails } from './calderaDetails';
 import { caravanDetails } from './caravanDetails';
 import { districtDetails } from './districtDetails';
 import { reactorDetails } from './reactorDetails';
@@ -495,8 +496,9 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
     if (map.id === 'district') districtDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'archive') archiveDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'caravan') caravanDetails(map, detailWriter(slots), cellSize < 2, solidWorld ?? buildSolidWorld(map), solidWorld !== null);
-    // District, archive and caravan bring their own pedestals: the same three discs without their hidden faces.
-    if (map.id !== 'district' && map.id !== 'archive' && map.id !== 'caravan') for (const spot of map.pickups) if (slopeAt(map, spot.pos) === null) addPedestal(slots, spot);
+    if (map.id === 'caldera') calderaDetails(map, detailWriter(slots), cellSize < 2, solidWorld ?? buildSolidWorld(map), solidWorld !== null);
+    // District, archive, caravan and caldera bring their own pedestals: the same three discs without their hidden faces.
+    if (map.id !== 'district' && map.id !== 'archive' && map.id !== 'caravan' && map.id !== 'caldera') for (const spot of map.pickups) if (slopeAt(map, spot.pos) === null) addPedestal(slots, spot);
   } finally {
     cellSize = MAX_CELL;
     solidWorld = null;

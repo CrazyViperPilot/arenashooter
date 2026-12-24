@@ -9,7 +9,7 @@ if (!process.argv[2]) throw Error('Usage: node scripts/lighting-benchmark.mjs <r
 // Layout-only verification also compares nav and lights. Package 3's
 // timing mode still permits intentional lighting changes.
 const layoutOnly = process.argv.includes('--check-layout');
-const ids = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'];
+const ids = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera'];
 const profiles = ['performance', 'balanced', 'quality'];
 const versions = [];
 
@@ -31,6 +31,8 @@ async function read(root) {
 }
 
 versions.push(await read(resolve(process.argv[2])), await read(process.cwd()));
+// An arena that the reference does not know yet has nothing to be compared with.
+for (const id of [...ids]) if (!versions[0].MAPS[id]) { console.log(id, 'is new: not in the reference'); ids.splice(ids.indexOf(id), 1); }
 for (const id of layoutOnly ? [...ids, 'proto'] : ids) {
   const snapshots = versions.map(({ MAPS, buildColliders, generateNavGraph, CollisionWorld }) => {
     const { prims, lights, ...gameplay } = MAPS[id];

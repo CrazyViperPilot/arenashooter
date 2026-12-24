@@ -66,6 +66,8 @@ describe('materials', () => {
     expect(materialOf('reactor', 'floor')).toBe('ceramic');
     expect(materialOf('temple', 'wall')).toBe('stone');
     expect(materialOf('caravan', 'grate')).toBe('wood');
+    expect(materialOf('caldera', 'floor')).toBe('stone');
+    expect(materialOf('caldera', 'grate')).toBe('grate');
     expect(materialOf('spire', 'grate')).toBe('grate');
   });
 

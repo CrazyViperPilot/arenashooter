@@ -86,11 +86,11 @@ export function announcementFor(
 }
 
 /** Ticker line for a kill the local player is part of: confirmation for the shooter, information for the victim. */
-export function killMessage(e: { type: string; [k: string]: unknown }, nameOf: (id: number) => string, playerId: number): AnnounceSpec | null {
+export function killMessage(e: { type: string; [k: string]: unknown }, nameOf: (id: number) => string, playerId: number, lava = false): AnnounceSpec | null {
   if (e.type !== 'kill') return null;
   const killer = e['killer'] as number, victim = e['victim'] as number;
   if (killer === playerId && victim !== playerId) return { text: t('ELIMINATED {name}', { name: nameOf(victim) }), style: 'small', seconds: 1.4 };
-  if (victim === playerId && killer !== playerId && killer >= 0) return { text: t('ELIMINATED BY {name} ({cause})', { name: nameOf(killer), cause: causeGlyph(e['cause'] as DamageCause) }), style: 'small', seconds: 2.6 };
+  if (victim === playerId && killer !== playerId && killer >= 0) return { text: t('ELIMINATED BY {name} ({cause})', { name: nameOf(killer), cause: causeGlyph(e['cause'] as DamageCause, lava) }), style: 'small', seconds: 2.6 };
   return null;
 }
 
@@ -103,7 +103,7 @@ export class Announcements extends Panel {
   readonly small = new MessageLane();
   private readonly ss: number;
 
-  constructor(private readonly style: HudStyle = createHudStyle(), ss = 1) {
+  constructor(private readonly style: HudStyle = createHudStyle(), ss = 1, private readonly lava = false) {
     const s = HUD_SIZES.announce;
     super({ widthPx: s.w * ss, heightPx: s.h * ss, widthM: s.w / 1000, maxHz: 20, transparent: true });
     this.ss = ss;
@@ -122,7 +122,7 @@ export class Announcements extends Panel {
 
   /** Routes a sim event through `announcementFor` / `killMessage` into its lane. */
   onEvent(e: { type: string; [k: string]: unknown }, nameOf: (id: number) => string, playerId: number): void {
-    const a = announcementFor(e, nameOf, playerId) ?? killMessage(e, nameOf, playerId);
+    const a = announcementFor(e, nameOf, playerId) ?? killMessage(e, nameOf, playerId, this.lava);
     if (a === null) return;
     // The countdown, sudden death and the result stand alone: nothing from before stays next to them.
     if (e.type === 'countdown' || e.type === 'matchPhase' || e.type === 'matchEnd') this.small.clear();

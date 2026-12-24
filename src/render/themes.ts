@@ -22,6 +22,8 @@ export interface Theme {
     base: Vec3T; ao: number; reach: number; shade: number; spread: number; gain: number;
     /** Daylit halls: tint of full shade, shade of faces turned from the sun (0..1) and brightness of ceilings (0.72 without). */
     cool?: Vec3T; away?: number; ceiling?: number;
+    /** Tint that climbs with the height: factor at `from` metres and below, factor at `to` metres and above. */
+    climb?: { from: number; to: number; low: Vec3T; high: Vec3T };
   };
   /** Scale of the shared PMREM environment map (`Scene.environmentIntensity`); 0 disables image-based light. */
   envIntensity: number;
@@ -252,9 +254,9 @@ const caldera: Theme = {
   id: 'caldera',
   sky: { top: 0x070b18, horizon: 0x2a2030, bottom: 0x1a0a08, stars: true, dome: true, glow: 0, ash: true },
   fog: { color: 0x2c2230, near: 14, far: 90 },
-  hemi: { sky: 0xd4e0ff, ground: 0xc09488, intensity: 0.62 },
+  hemi: { sky: 0xd4e0ff, ground: 0xc09488, intensity: 0.7 },
   sun: { color: 0xa8c4ff, intensity: 0.42, dir: [-0.35, -0.86, -0.37] },
-  bake: { base: [0.62, 0.68, 0.86], ao: 0.7, reach: 14, shade: 0.4, spread: 0.12, gain: 1.15, cool: [0.72, 0.86, 1.3], away: 0.82, ceiling: 0.7 },
+  bake: { base: [0.66, 0.7, 0.8], ao: 0.7, reach: 14, shade: 0.42, spread: 0.12, gain: 1.2, cool: [0.8, 0.9, 1.16], away: 0.8, ceiling: 0.74, climb: { from: -1, to: 16, low: [1.1, 0.58, 0.4], high: [0.84, 1.02, 1.3] } },
   accent: 0x6cff3a, secondary: 0xffb070, padColor: 0x6cff3a,
   exposure: 1.05,
   envIntensity: 0.3,
@@ -263,13 +265,13 @@ const caldera: Theme = {
   materials: {
     floor: { color: 0x5a5a64, roughness: 0.8, metalness: 0.05, pattern: 'asphalt' },
     grate: { color: 0x6c6a70, roughness: 0.6, metalness: 0.4, pattern: 'grate' },
-    wall: { color: 0x4a4a54, roughness: 0.62, metalness: 0.1, pattern: 'plain' },
+    wall: { color: 0x68686e, roughness: 0.66, metalness: 0.08, pattern: 'asphalt' },
     metal: { color: 0xc4bdb0, roughness: 0.55, metalness: 0.2, pattern: 'panels' },
     dark: { color: 0x4a4c54, roughness: 0.55, metalness: 0.45, pattern: 'alloy' },
-    trim: { color: 0xffc890, roughness: 0.5, metalness: 0.0, emissive: 0xffc890, emissiveIntensity: 0.8, pattern: 'plain' },
+    trim: { color: 0xdfe8ff, roughness: 0.5, metalness: 0.0, emissive: 0xdfe8ff, emissiveIntensity: 0.8, pattern: 'plain' },
     accent: { color: 0x6cff3a, roughness: 0.5, metalness: 0.0, emissive: 0x6cff3a, emissiveIntensity: 1.0, pattern: 'plain' },
     hazard: { color: 0x707070, roughness: 0.85, metalness: 0.0, pattern: 'plain' },
-    // Not a pad: lava, see `crust` and `melt` in builders/steelwork.ts.
+    // Not a pad: the lava (builders/calderaLava.ts), drawn by the branch of the level animation.
     pad: { color: 0xff6a24, roughness: 0.6, metalness: 0.0, emissive: 0xff6a24, emissiveIntensity: 1.0, pattern: 'plain' },
   },
 };

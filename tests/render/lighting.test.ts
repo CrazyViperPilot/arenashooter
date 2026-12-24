@@ -47,7 +47,7 @@ it('reuses materials, frees geometry and bounds the cumulative level texture pay
   disposeLevelMaterials();
   disposeTextures();
   for (const quality of ['performance', 'balanced', 'quality', 'performance'] as const) {
-    for (const map of [MAPS.foundry, MAPS.reactor, MAPS.spire, MAPS.temple, MAPS.district, MAPS.archive, MAPS.caravan]) {
+    for (const map of [MAPS.foundry, MAPS.reactor, MAPS.spire, MAPS.temple, MAPS.district, MAPS.archive, MAPS.caravan, MAPS.caldera]) {
       const level = new LevelView(map, quality);
       const mats = getLevelMaterials(map.theme, quality);
       expect(mats).toBe(getLevelMaterials(map.theme, quality));

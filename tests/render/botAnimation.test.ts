@@ -290,7 +290,7 @@ describe('ground receivers and session ownership', () => {
       a.weapon = WEAPON_ORDER[i % 5];
       return a;
     });
-    for (const map of [MAPS.foundry, MAPS.reactor, MAPS.spire, MAPS.temple, MAPS.district, MAPS.archive, MAPS.caravan]) {
+    for (const map of [MAPS.foundry, MAPS.reactor, MAPS.spire, MAPS.temple, MAPS.district, MAPS.archive, MAPS.caravan, MAPS.caldera]) {
       const world = { actors, map, col: new CollisionWorld(buildColliders(map)) } as World;
       const views = new BotViews(parent, new EventBus<GameEvent>(), world);
       for (const a of actors) a.pos.fromArray(map.spawns[a.id].pos);

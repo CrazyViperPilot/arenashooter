@@ -85,6 +85,8 @@ export const DE = {
     'Runde Bibliothek unter einer Kuppel in der Tiefsee: Regalschluchten, ein gefluteter Lesesaal, Brücken über einem Globus.',
   'Desert canyon at sunset: a freighter broken in two, a trading post in its wreck, rope bridges and a torn, pulsing engine.':
     'Wüstenschlucht bei Sonnenuntergang: zerbrochener Frachter, Handelsposten im Wrack, Seilbrücken und ein pulsierender Antrieb.',
+  'Research station in the vent of a volcano: six levels on a double helix around a rock needle, and lava that nobody survives.':
+    'Forschungsstation im Vulkanschlot: sechs Ebenen als Doppelhelix um eine Felsnadel und Lava, die niemand überlebt.',
 
   // Match rules
   'Deathmatch, everyone for themselves.': 'Deathmatch, jeder gegen jeden.',
@@ -343,8 +345,10 @@ export const DE = {
   'ELIMINATED {name}': '{name} ERLEDIGT',
   'ELIMINATED BY {name} ({cause})': 'ERLEDIGT VON {name} ({cause})',
   'VOID': 'ABGRUND',
+  'LAVA': 'LAVA',
   'HAZARD': 'GEFAHR',
   'fell into the void': 'abgestürzt',
+  'sank into the lava': 'in der Lava versunken',
   'died': 'gestorben',
   'self-destructed': 'selbst gesprengt',
   'was killed': 'getötet',

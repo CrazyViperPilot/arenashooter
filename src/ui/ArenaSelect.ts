@@ -1,4 +1,4 @@
-// Arena selection (docs/menu-lobby): one card per arena with a picture from the game, name and tagline; the last cell of the
+// Arena selection (docs/menu-lobby): one card per arena with a picture from the game, name and tagline; the strip below the
 // grid tells more about the chosen one. A click selects, START MATCH plays.
 import type { MapId } from '../core/types';
 import { t, tr } from '../i18n/i18n';
@@ -15,17 +15,18 @@ import { rgba } from './hud/tokens';
 import type { Widget } from './widgets';
 
 export const ARENA_COLUMNS = 4;
-const GAP = 16, TOP = 128, CARD_H = 288, CARD_W = (MENU.w - PAD * 2 - GAP * (ARENA_COLUMNS - 1)) / ARENA_COLUMNS;
-const IMAGE_H = 204, CUT = 24;
+const GAP = 16, TOP = 122, CARD_H = 248, CARD_W = (MENU.w - PAD * 2 - GAP * (ARENA_COLUMNS - 1)) / ARENA_COLUMNS;
+const IMAGE_H = 164, CUT = 24;
+const INFO_Y = TOP + 2 * CARD_H + GAP + 14, INFO_H = 108;
 
 export interface ArenaSelectLayout { cards: (Widget & { mapId: MapId })[]; info: Widget; back: Widget; start: Widget; proto: Widget | null }
 
-/** Seven cards and the details in the eighth cell. The greybox of `?debug=1` is a plain button in the foot row. */
+/** Two rows of four cards, below them the details of the chosen one. The greybox of `?debug=1` is a plain button in the foot row. */
 export function arenaSelectLayout(debug: boolean): ArenaSelectLayout {
   const cell = (i: number): Omit<Widget, 'id'> => ({ x: PAD + (i % ARENA_COLUMNS) * (CARD_W + GAP), y: TOP + Math.floor(i / ARENA_COLUMNS) * (CARD_H + GAP), w: CARD_W, h: CARD_H });
   const cards = menuMaps(false).map((mapId, i) => ({ id: `map:${mapId}`, mapId, ...cell(i) }));
   return {
-    cards, info: { id: 'info', ...cell(cards.length) },
+    cards, info: { id: 'info', x: PAD, y: INFO_Y, w: MENU.w - PAD * 2, h: INFO_H },
     back: { id: 'back', x: PAD, y: 768, w: 280, h: 92 },
     start: { id: 'start', x: MENU.w - PAD - 580, y: 768, w: 580, h: 92 },
     proto: debug ? { id: 'map:proto', x: 340, y: 768, w: 280, h: 92 } : null,
@@ -118,12 +119,12 @@ export class ArenaSelect extends MenuScreen {
     const C = MENU_COLORS, f = arenaFacts(id), x = w.x + 22;
     ctx.fillStyle = ARENA_COLOR[id];
     ctx.fillRect(w.x, w.y, 6, w.h);
-    caption(ctx, t('YOUR CHOICE'), x, w.y + 22);
-    label(ctx, MAPS[id].name, x, w.y + 62, 26, w.w - 30, C.ink, { weight: 0.18 });
-    body(ctx, tr(MAPS[id].description), x, w.y + 94, 15, w.w - 24, C.inkDim, 5);
-    const y = w.y + w.h - 4;
-    const used = fact(ctx, 'bots', f.bots, t('BOTS'), x, y - 34, 19);
-    fact(ctx, 'size', f.size, t('M'), x + Math.max(136, used + 16), y - 34, 19);
-    fact(ctx, 'pads', String(f.pads), t('JUMP PADS'), x, y, 19);
+    caption(ctx, t('YOUR CHOICE'), x, w.y + 28);
+    label(ctx, MAPS[id].name, x, w.y + 76, 30, 380, C.ink, { weight: 0.18 });
+    body(ctx, tr(MAPS[id].description), x + 416, w.y + 27, 16, 590, C.inkDim, 4);
+    const right = x + 1050;
+    fact(ctx, 'bots', f.bots, t('BOTS'), right, w.y + 27, 19);
+    fact(ctx, 'size', f.size, t('M'), right, w.y + 62, 19);
+    fact(ctx, 'pads', String(f.pads), t('JUMP PADS'), right, w.y + 97, 19);
   }
 }

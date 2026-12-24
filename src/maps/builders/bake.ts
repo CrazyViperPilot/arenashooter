@@ -79,6 +79,7 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
   const base = profile?.base ?? [1, 1, 1];
   const cool = profile?.cool;
   const ceiling = profile?.ceiling ?? 0.72;
+  const climb = profile?.climb;
   const key = new Vector3(...theme.sun.dir).normalize().negate();
   const lights = map.lights.map(l => ({
     x: l.pos[0], y: l.pos[1], z: l.pos[2], ...new Color(l.color),
@@ -108,7 +109,7 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
     const na = nor.array as Float32Array;
     const ca = col.array as Float32Array;
     let tint = paint.get(geo);
-    if (tint === undefined && (map.id === 'foundry' || map.id === 'reactor' || map.id === 'spire' || map.id === 'temple' || map.id === 'district' || map.id === 'archive' || map.id === 'caravan')) {
+    if (tint === undefined && (map.id === 'foundry' || map.id === 'reactor' || map.id === 'spire' || map.id === 'temple' || map.id === 'district' || map.id === 'archive' || map.id === 'caravan' || map.id === 'caldera')) {
       tint = ca.some(c => c !== 1) ? ca.slice() : null;
       paint.set(geo, tint);
     }
@@ -192,9 +193,16 @@ export function bakeMapColors(map: MapDef, geos: ReadonlyMap<MatSlot, BufferGeom
           lb += L.b * w;
         }
         const sr = cool ? 1 + (cool[0] - 1) * shelter : 1, sg = cool ? 1 + (cool[1] - 1) * shelter : 1, sb = cool ? 1 + (cool[2] - 1) * shelter : 1;
-        light[entry * 3] = ao * (fill * base[0] * sr + lr);
-        light[entry * 3 + 1] = ao * (fill * base[1] * sg + lg);
-        light[entry * 3 + 2] = ao * (fill * base[2] * sb + lb);
+        let hr = 1, hg = 1, hb = 1;
+        if (climb) {
+          const t = Math.min(1, Math.max(0, (py - climb.from) / (climb.to - climb.from)));
+          hr = climb.low[0] + (climb.high[0] - climb.low[0]) * t;
+          hg = climb.low[1] + (climb.high[1] - climb.low[1]) * t;
+          hb = climb.low[2] + (climb.high[2] - climb.low[2]) * t;
+        }
+        light[entry * 3] = ao * (fill * base[0] * sr * hr + lr);
+        light[entry * 3 + 1] = ao * (fill * base[1] * sg * hg + lg);
+        light[entry * 3 + 2] = ao * (fill * base[2] * sb * hb + lb);
       }
       const r = compress(light[entry * 3]! * (tint?.[v * 3 + 0] ?? 1), maxValue);
       const g = compress(light[entry * 3 + 1]! * (tint?.[v * 3 + 1] ?? 1), maxValue);

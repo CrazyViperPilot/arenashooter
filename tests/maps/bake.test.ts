@@ -6,7 +6,7 @@ import { box, cylinder } from '../../src/maps/helpers';
 import type { MapDef, MatSlot } from '../../src/maps/MapDef';
 import { MAPS } from '../../src/maps/registry';
 
-const ARENAS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan'] as const;
+const ARENAS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera'] as const;
 
 function colors(geos: Map<MatSlot, BufferGeometry>): Map<MatSlot, Float32Array> {
   const out = new Map<MatSlot, Float32Array>();

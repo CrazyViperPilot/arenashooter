@@ -23,7 +23,7 @@ import { SPECIAL_KINDS, SURVIVAL_VARIANTS } from '../../src/config/survival';
 import { drawSurvivalHeader, drawSurvivalWrist, SurvivalHudState } from '../../src/ui/hud/survival';
 import { createHudStyle } from '../../src/ui/hud/tokens';
 import { SurvivalResults } from '../../src/ui/SurvivalResults';
-import { TIPS, TIPS_SURVIVAL } from '../../src/ui/menu/tips';
+import { TIPS, TIPS_DESKTOP, TIPS_SURVIVAL, TIPS_VR } from '../../src/ui/menu/tips';
 import type { Panel } from '../../src/ui/Panel';
 import { PAUSE_FRAME, PauseMenu } from '../../src/ui/PauseMenu';
 import { decisionText, ResultsScreen } from '../../src/ui/ResultsScreen';
@@ -152,26 +152,46 @@ describe.each(LANGUAGES)('%s', (language: Language) => {
     }
   });
 
-  inLanguage('survival: menus, records, loading, pause and results', () => {
-    const best = { runs: 1234, bestWave: 123, bestKills: 9999, bestSeconds: 5999, bestAccuracy: 100 };
-    for (const variant of SURVIVAL_VARIANTS) for (const difficulty of DIFFICULTY_IDS) for (const lives of [0, 1, 20]) {
-      const c: MatchConfig = { ...DEFAULT_MATCH, ...WIDE, mode: 'survival', difficulty, variant, lives, mapId: 'archive' };
+  // The longest entry of every record column.
+  const best = { runs: 1234, bestWave: 123, bestKills: 9999, bestSeconds: 5999, bestAccuracy: 100 };
+  const runs = (lives: readonly number[]): MatchConfig[] => SURVIVAL_VARIANTS.flatMap((variant) => DIFFICULTY_IDS.flatMap((difficulty) =>
+    lives.map((n): MatchConfig => ({ ...DEFAULT_MATCH, ...WIDE, mode: 'survival', difficulty, variant, lives: n, mapId: 'archive' }))));
+
+  inLanguage('survival: menus', () => {
+    for (const c of runs([0, 1, 20])) {
       const menu = new MainMenu(cbs, c, DEFAULT_SETTINGS);
-      readable(menu, `home ${variant}`);
-      readable(menu.rules, `rules ${variant} ${lives}`);
+      readable(menu, `home ${c.variant}`);
+      readable(menu.rules, `rules ${c.variant} ${c.lives}`);
+    }
+  });
+
+  inLanguage('survival: records', () => {
+    for (const c of runs([0])) {
+      const { variant, difficulty } = c, menu = new MainMenu(cbs, c, DEFAULT_SETTINGS);
       menu.records.show(difficulty, variant, 'survival');
       readable(menu.records, 'runs, empty');
       menu.setRuns(Object.fromEntries(MENU_MAPS.map((mapId) => [recordKey({ mapId, difficulty, variant }), best])));
       readable(menu, 'home with runs');
       readable(menu.records, 'runs');
-      const loading = new LoadingScreen(null), pause = new PauseMenu({ onResume: () => {}, onSettings: () => {}, onRestart: () => {}, onQuit: () => {} });
-      for (let seed = 0; seed < TIPS_SURVIVAL.length + 2; seed++) {
-        loading.begin('archive', `${opponentsText(c)}, ${rulesText(c)}`, seed % 2 === 0, seed, 'survival');
+    }
+  });
+
+  inLanguage('survival: loading and pause', () => {
+    const loading = new LoadingScreen(null), pause = new PauseMenu({ onResume: () => {}, onSettings: () => {}, onRestart: () => {}, onQuit: () => {} });
+    runs([0, 1, 20]).forEach((c, seed) => { // more configs than tips: every tip comes up as well
+      for (const vr of [false, true]) {
+        loading.begin('archive', `${opponentsText(c)}, ${rulesText(c)}`, vr, seed, 'survival');
         readable(loading, `loading ${seed}`);
       }
       const score = `${t('{n} frag|{n} frags', { n: 999 })}, ${t('{n} life left|{n} lives left', { n: 20 })}`;
       pause.setInfo({ mapId: 'archive', opponents: matchText(c), limits: limitsText(c), placeLabel: t('YOUR RUN'), place: t('WAVE {n}', { n: 88 }), score, clockLabel: t('TIME PLAYED'), clock: '99:59' });
       readable(pause, 'pause', PAUSE_FRAME);
+    });
+    expect(runs([0, 1, 20]).length).toBeGreaterThanOrEqual(TIPS_SURVIVAL.length + Math.max(TIPS_VR.length, TIPS_DESKTOP.length));
+  });
+
+  inLanguage('survival: results', () => {
+    for (const c of runs([0])) {
       const end = new SurvivalResults(), run = { arena: 'SUNKEN ARCHIVE', rules: runText(c), kills: 999, seconds: 5999, accuracy: 100, damage: 123456, spree: 99, livesBack: 3 };
       for (const wave of [1, 88]) for (const s of [
         { best: null, news: [], extraLives: true }, { best, news: [], extraLives: false }, { best: { ...best, runs: 1 }, news: [], extraLives: false },

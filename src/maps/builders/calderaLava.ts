@@ -32,8 +32,10 @@ export function lava(skin: Skin): void {
   }
   const y = SPOUT.y[0] + 0.52, w = SPOUT.half - 0.2, q = (p: number, s: number, h = y): Point => [(p - s) * S, h, (p + s) * S], out = SPOUT.r[1];
   send([q(1.9, -w), q(out, -w * 0.75), q(out, w * 0.75), q(1.9, w)].reverse(), () => 1.1);
-  // Over the lip: a short tongue that bends into the fall.
+  // Over the lip: a tongue that bends into the fall.
   const p = 5.75, rim = FALL.top;
-  send([q(out, -w * 0.75), q(p - 0.1, -0.46, rim), q(p - 0.1, 0.46, rim), q(out, w * 0.75)].reverse(), () => 1.15);
+  const tongue = [q(out, -w * 0.75), q(p - 0.1, -0.46, rim), q(p - 0.1, 0.46, rim), q(out, w * 0.75)];
+  send([...tongue].reverse(), () => 1.15);
+  send(tongue.map(([x, h, z]): Point => [x, h - 0.12, z]), () => 0.9); // seen from below
   send(Array.from({ length: sides }, (_, i) => at(0, sides - i)), () => 1.2);
 }

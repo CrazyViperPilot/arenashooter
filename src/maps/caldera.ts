@@ -102,7 +102,7 @@ export const RAMPS = {
   r2: { a: [1.5, Y2, -19.25], b: [13.5, Y3, -19.25], half: 1.75 },
   r3: { a: [19.25, Y3, -15], b: [19.25, Y4, -4], half: 1.75 },
   r4: { a: [19.25, Y4, 5], b: [19.25, Y5, 15], half: 1.75 },
-  r5: { a: [0, Y5, 17.9], b: [0, Y6, 3.7], half: 1.5 },
+  r5: { a: [0, Y5, 17.9], b: [0, Y6, 3.7], half: 1.66 },
 } as const;
 const r1: Prim[] = Array.from({ length: 3 }, (_, i): Prim[] => {
   const { x, z } = RAMPS.r1, z1 = z[1] - 4 * i, z0 = z1 - 4, y = (STOREY / 3) * i;
@@ -169,8 +169,8 @@ const needleDeck: Prim[] = [
 ];
 
 // --- level 4 and 5 -------------------------------------------------------------------------------------------------------------
-export const LAB = { x: [14.2, 21], z: [-4, 5], shelf: { x: [13.7, 17.5], z: [5, 14.9] }, wall: { x: 17.35, z: [-1.2, 1.2] }, roof: 13.5 } as const;
-export const RING5 = { corner: [[15.8, 21], [15.8, 13.7], [17.5, 13.7], [17.5, 15], [21, 15], [21, 21]], lane: { x: [-1.5, 15.8], z: [17.9, 21] } } as const;
+export const LAB = { x: [14.2, 21], z: [-4, 5], shelf: { x: [13.1, 17.5], z: [5, 14.9] }, wall: { x: 17.35, z: [-1.2, 1.2] }, roof: 13.5 } as const;
+export const RING5 = { corner: [[15.8, 21], [15.8, 13.7], [17.5, 13.7], [17.5, 15], [21, 15], [21, 21]], lane: { x: [-1.66, 15.8], z: [17.9, 21] } } as const;
 const upper: Prim[] = both([
   deck(rect(LAB.x[0], LAB.z[0], LAB.x[1], LAB.z[1]), Y4),
   deck(rect(LAB.shelf.x[0], LAB.shelf.z[0], LAB.shelf.x[1], LAB.shelf.z[1]), Y4),
@@ -197,8 +197,9 @@ export const crownOutline: P2[] = [
 /** Rock needle: height and circumradius of its octagon, foot to crown. */
 export const NEEDLE: readonly P2[] = [[LAVA_Y, 3.4], [2.4, 2.75], [Y3, 2.25], [11.5, 2], [15, 2.3], [17.4, 3.5]];
 const around = (r: number): P2[] => Array.from({ length: 8 }, (_, i): P2 => [r * Math.cos(((i + 0.5) * Math.PI) / 4), r * Math.sin(((i + 0.5) * Math.PI) / 4)]);
-/** Channel in the shoulder of the needle: the lava leaves the rock here (south-east); the one opposite is dry. */
-export const SPOUT = { y: [15.1, 15.9], r: [1.8, 5], half: 0.85 } as const;
+/** Channel in the shoulder of the needle: the lava leaves the rock here (south-east); the one opposite is dry. It ends under the cut
+ * corner of the crown, where no body has head room: on a longer one a fallen body stood fast. */
+export const SPOUT = { y: [15.1, 15.9], r: [1.8, 4.3], half: 0.85 } as const;
 /** Middle line of the lava fall. */
 export const FALL = { at: 5.75 * S, r: 0.62, top: 15.55 } as const;
 const needle: Prim[] = [
@@ -241,7 +242,7 @@ const pipes: Prim[] = both(PIPES.map((p): Prim => {
 /** Edges where no jump is meant: a handrail. Points on the floor, in the middle of the rail. */
 const T = 0.06;
 /** Gap in the rail of the ring, x on the south side: wider than the landing field, or who dodges in the air hits the rail from outside. */
-export const GATE = [1.95, 8.6] as const;
+export const GATE = [2.15, 8.6] as const;
 export const RAILS: readonly (readonly [Vec3T, Vec3T])[] = [
   // Ramps. The wall closes the other side of R1 to R4. The pocket beside the foot of R1 ends at the lava.
   [[RAMPS.r1.x[1] - T, Y1, -3.95], [-16.3, Y1, -4.72]],
@@ -249,7 +250,7 @@ export const RAILS: readonly (readonly [Vec3T, Vec3T])[] = [
   [[3.3, Y2 + 0.54, -17.5 - T], [13.5, Y3, -17.5 - T]], // starts before the ramp is as high as the handrail of the bulge
   [[17.5 + T, Y3, -15], [17.5 + T, Y4, -4]],
   [[17.5 + T, Y4 + 0.432, 6.2], [17.5 + T, Y5, 15]], // before that the shelf beside it is within a step
-  [[1.5 - T, Y5, 17.9], [1.5 - T, Y6, 3.7]], [[-1.5 + T, Y5, 17.9], [-1.5 + T, Y6, 3.7]],
+  [[1.66 - T, Y5, 17.9], [1.66 - T, Y6, 3.7]], [[-1.66 + T, Y5, 17.9], [-1.66 + T, Y6, 3.7]],
   // Level 2. The front of the bulge is open: dam below.
   [[-14.6 - T, Y2, -14.5], [-14.6 - T, Y2, -17.5 + T]], [[-14.6, Y2, -17.5 - T], [-12.6, Y2, -17.5 - T]],
   [[-11.5, Y2, -17.5 - T], [-9.6, Y2, -17.5 - T]],
@@ -260,9 +261,9 @@ export const RAILS: readonly (readonly [Vec3T, Vec3T])[] = [
   ...[-1, 1].map((k) => { const { a, b, half } = BRIDGE, l = Math.hypot(b[0] - a[0], b[2] - a[2]), n = (k * (half - T)) / l, nx = -(b[2] - a[2]) * n, nz = (b[0] - a[0]) * n; const at = (t: number): Vec3T => [a[0] + (b[0] - a[0]) * t + nx, Y3, a[2] + (b[2] - a[2]) * t + nz]; return [at(0.35 / l), at(1 - 0.3 / l)]; }),
   [[15.9, Y3, -15 - T], [17.5, Y3, -15 - T]],
   // Level 4. Open: the end of the shelf, above the south-east corner of level 2, and the terrace above the island.
-  [[13.7 + T, Y4, 5], [13.7 + T, Y4, 14.9]], [[13.7, Y4, 5 + T], [14.2, Y4, 5 + T]], [[14.2, Y4, -4 + T], [17.5, Y4, -4 + T]],
+  [[13.1 + T, Y4, 5], [13.1 + T, Y4, 14.9]], [[13.1, Y4, 5 + T], [14.2, Y4, 5 + T]], [[14.2, Y4, -4 + T], [17.5, Y4, -4 + T]],
   // Level 5. Open: the lip above the shelf of level 4 and the gate where the pad from level 3 lands.
-  [[1.5, Y5, 17.9 + T], [GATE[0], Y5, 17.9 + T]], [[GATE[1], Y5, 17.9 + T], [15.8, Y5, 17.9 + T]], [[15.8 + T, Y5, 13.7], [15.8 + T, Y5, 17.9]], [[-1.5 + T, Y5, 17.9], [-1.5 + T, Y5, 21]],
+  [[1.66, Y5, 17.9 + T], [GATE[0], Y5, 17.9 + T]], [[GATE[1], Y5, 17.9 + T], [15.8, Y5, 17.9 + T]], [[15.8 + T, Y5, 13.7], [15.8 + T, Y5, 17.9]], [[-1.66 + T, Y5, 17.9], [-1.66 + T, Y5, 21]],
   // Crown: only the cut corners towards the lava fall.
   [[CROWN.x - T, Y6, CROWN.z - CROWN.cut], [CROWN.x - CROWN.cut, Y6, CROWN.z - T]],
 ].map((r) => r as unknown as readonly [Vec3T, Vec3T]).concat(platformRails());

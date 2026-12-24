@@ -131,7 +131,7 @@ function decks(skin: Skin, f: Frame): void {
     const q = turned(g, x, y, z, yaw);
     for (const s of signs) { q.box('stationIron', s * (half + 0.09), 0.62, 0, 0.13, 1.24, 0.13, false); q.box('olivine', s * (half + 0.09), 0.92, 0.075, 0.07, 0.44, 0.02, false); q.box('olivine', s * (half + 0.09), 0.92, -0.075, 0.07, 0.44, 0.02); }
   };
-  gate(0, Y5, 17.8, 0, 1.5);
+  gate(0, Y5, 17.8, 0, RAMPS.r5.half);
   gate(BRIDGE.b[0] + 0.7, Y3, BRIDGE.b[2] - 0.7, -45, BRIDGE.half);
 }
 

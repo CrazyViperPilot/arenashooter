@@ -317,6 +317,14 @@ describe('DEEP CALDERA in motion', () => {
     expect(fallen).toBeGreaterThan(PIPES.length * 3);
   });
 
+  it('offers no foothold on the lava channels under the crown', () => {
+    for (const k of [1, -1]) for (let p = 4.2; p < 6; p += 0.1) for (const q of [-0.7, 0, 0.7]) {
+      const x = k * (p - q) * Math.SQRT1_2, z = k * (p + q) * Math.SQRT1_2;
+      col.traceBox(new Vector3(x, 16.6 + HULL_HEIGHT / 2, z), new Vector3(x, LAVA_Y, z), hull, t);
+      if (!t.startSolid) expect(t.fraction === 1 || t.endPos.y - HULL_HEIGHT / 2 < 15 || t.normal.y < 0.7, `${p},${q} at ${t.endPos.y - HULL_HEIGHT / 2}`).toBe(true);
+    }
+  });
+
   it('has handrails that stop a running and jumping body but let shots pass under and over them', () => {
     let checked = 0;
     for (const [a, b] of RAILS) {

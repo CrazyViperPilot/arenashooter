@@ -96,6 +96,8 @@ const RETREAT_FILTER: ItemFilter = { healthOnly: true };
 const DIVERT_FILTER: ItemFilter = { maxCost: DIVERT_RANGE };
 const WEAPON_FILTER: ItemFilter = { weaponsOnly: true, maxCost: ENGAGE_WEAPON_RANGE };
 const HOLD_RELOCATE_STUCK = 2; // s of strafing without 0.5 m of progress after which an engaged bot relocates (§8.5 waits 4 s)
+const HOLD_NARROW_RADIUS = 1; // m, and
+const HOLD_NARROW_TIME = 3; // s: an engaged bot that dodges within this radius for this long relocates, too
 const RELOCATE_TIME = 1.5; // s an engaged bot keeps walking away from the spot where it was stuck, also over later thinks
 const OPEN_SIDE_PROBES = 8;
 const HOLD_BACKOFF_STUCK = 0.6; // s without progress after which an engaged bot stops backing away from a target that is too close
@@ -210,6 +212,8 @@ export class BotBrain {
   private airSaving = false;
   private recentreUntil = -Infinity;
   private relocateUntil = -Infinity;
+  private readonly holdAnchor = new Vector3(); // where the current stretch of dodging within HOLD_NARROW_RADIUS began
+  private holdAnchorAt = 0;
   private stateSince = 0;
   private lastTick = -1;
 
@@ -703,7 +707,7 @@ export class BotBrain {
       const nodes = ctx.paths.result(a.id);
       const links = ctx.paths.resultLinks(a.id);
       if (nodes !== null && links !== null && nodes.length > 0 && nodes[nodes.length - 1] === this.requestedNode) {
-        this.follower.set(nodes, links, now, this.follower.finalRadius);
+        this.follower.set(nodes, links, now, this.follower.finalRadius, a.grounded && !this.steerOut.lost);
         const gp = this.goalPickup >= 0 ? ctx.world.pickups[this.goalPickup] : undefined;
         if (gp !== undefined && this.goalKind === 'item') this.follower.setFinalPoint(gp.pos.x, gp.pos.y - PICKUP_FLOAT_HEIGHT, gp.pos.z);
       } else if (nodes === null && !ctx.paths.pending(a.id)) {
@@ -778,6 +782,8 @@ export class BotBrain {
       } else if (this.moveMode === 'path' && !this.follower.active) {
         // nothing
       } else if (this.moveMode === 'path') {
+        // Leaving a spot where it was stuck: hop over the gap now, not after another second of waiting (STUCK_JUMP).
+        if (now < this.relocateUntil && this.landingSafe(ctx)) jump = true;
         // Off the path line (strafing): head back toward the current link's start node.
         const link = this.follower.currentLink(ctx.nav);
         if (link !== null) {
@@ -831,6 +837,14 @@ export class BotBrain {
         // Strafing in place (a ledge keeps flipping the strafe, a crate pins one side): walk somewhere else, shooting.
         action = STUCK_NEW_GOAL;
         this.stuck.reset(a.pos, now);
+      }
+      // Dodging to and fro in a spot too narrow for it.
+      if (this.moveMode !== 'hold' || horizontalDist(a.pos, this.holdAnchor) > HOLD_NARROW_RADIUS) {
+        this.holdAnchor.copy(a.pos);
+        this.holdAnchorAt = now;
+      } else if (action === STUCK_NONE && now - this.holdAnchorAt >= HOLD_NARROW_TIME) {
+        action = STUCK_NEW_GOAL;
+        this.holdAnchorAt = now;
       }
       if (action === STUCK_JUMP) {
         if (a.grounded && (safetyOff || this.landingSafe(ctx))) jump = true;

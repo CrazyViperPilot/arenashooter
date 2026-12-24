@@ -26,6 +26,7 @@ export const LEDGE_WALK_DEPTH = 1.25;
 export const ARRIVE_RADIUS = 0.6;
 export const PICKUP_ARRIVE_RADIUS = 0.35;
 export const DROP_PUSH_RADIUS = 0.3;
+const KEEP_LINK_MAX = 2; // links of a new path that are skipped at most to stay on the current one
 const DROP_LINE_RADIUS = 0.25; // m off a drop link's line within which the opening is taken straight
 export const OFF_PATH_DISTANCE = 2.5; // farther than this from the current link segment → repath
 const CORNER_BLEND_RADIUS = 1.1;
@@ -195,9 +196,12 @@ export class PathFollower {
 
   /**
    * Starts following `nodes` / `links` (copied). The first node (nearest to the bot) is never walked to: steering
-   * starts with the first link's `to` node, and trySkipAhead shortens the path further where that is safe.
+   * starts with the first link's `to` node, and trySkipAhead shortens the path further where that is safe. With
+   * `keepLink` a path that soon leads over the link being followed goes on there: starting over would send a bot that
+   * is about to drop off an edge back to the node nearest to it, every time its goal moves.
    */
-  set(nodes: readonly number[], links: readonly number[], time: number, finalRadius = ARRIVE_RADIUS): void {
+  set(nodes: readonly number[], links: readonly number[], time: number, finalRadius = ARRIVE_RADIUS, keepLink = false): void {
+    const current = keepLink && this.active && this.index < this.links.length ? this.links[this.index]! : -1;
     this.nodes.length = 0;
     this.links.length = 0;
     for (let i = 0; i < nodes.length; i++) this.nodes.push(nodes[i]!);
@@ -206,6 +210,11 @@ export class PathFollower {
     this.active = nodes.length > 0;
     this.hasFinal = false;
     this.finalRadius = finalRadius;
+    const at = current >= 0 ? this.links.indexOf(current) : -1;
+    if (at >= 0 && at <= KEEP_LINK_MAX) {
+      this.index = at;
+      if (at > 0) return; // still on it: its jump and launch state stays
+    }
     this.resetLink(time);
   }
 

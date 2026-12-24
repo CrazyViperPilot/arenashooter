@@ -47,12 +47,18 @@ function flights(map: MapDef, seed: number): { clean: number; bent: number } {
   return out;
 }
 
+const sum = (map: MapDef): { clean: number; bent: number } =>
+  SEEDS.map((s) => flights(map, s)).reduce((a, b) => ({ clean: a.clean + b.clean, bent: a.bent + b.bent }));
+
 it('bots keep the line of a pad until they land where the map asks for it', () => {
-  const map = MAPS.caldera, sum = (m: MapDef): { clean: number; bent: number } => SEEDS.map((s) => flights(m, s)).reduce((a, b) => ({ clean: a.clean + b.clean, bent: a.bent + b.bent }));
-  const held = sum(map), free = sum({ ...map, nav: { ...map.nav, holdFlight: false } });
-  expect(map.nav?.holdFlight).toBe(true);
+  const held = sum(MAPS.caldera);
+  expect(MAPS.caldera.nav?.holdFlight).toBe(true);
   expect(held.clean).toBeGreaterThanOrEqual(16 * SEEDS.length);
   expect(held.bent).toBe(0);
+});
+
+it('without it they steer off the line', () => {
+  const map = MAPS.caldera, free = sum({ ...map, nav: { ...map.nav, holdFlight: false } });
   expect(free.bent).toBeGreaterThanOrEqual(4 * SEEDS.length);
 });
 

@@ -4,7 +4,7 @@
 - Status: fertig, bereit zur Integration · Bericht: [`docs/deep-caldera`](../deep-caldera/README.md)
 
 ## Ziel
-Neue Arena DEEP CALDERA (id und theme `caldera`): eine verlassene Forschungsstation im Schlot eines Vulkans, sechs Ebenen, zwei Rampenwege als Doppelhelix, acht Sprungplatten, tödliche Lava. Mit Grafik, Licht, Ton, Bot-Paletten, Menü, Übersetzungen, Tests, Skripten und Bericht. Nicht Teil: Änderungen an bestehenden Arenen, Waffenwerten oder Spiellogik, Integration in `main`.
+Neue Arena DEEP CALDERA (id und theme `caldera`): eine verlassene Forschungsstation im Schlot eines Vulkans, sechs Ebenen, zwei Rampenwege als Doppelhelix, zwanzig Sprungplatten (beauftragt waren acht, der Eigentümer wünschte danach mehr), tödliche Lava. Mit Grafik, Licht, Ton, Bot-Paletten, Menü, Übersetzungen, Tests, Skripten und Bericht. Nicht Teil: Änderungen an bestehenden Arenen, Waffenwerten oder Spiellogik, Integration in `main`.
 
 ## Geänderte Dateien
 - neu: `src/maps/caldera.ts`, `src/maps/builders/caldera{Details,Lava,Parts,Rock,Skin,Station}.ts`, `src/render/effects/lava.ts`, `src/audio/synth/caldera.ts`, `tests/maps/caldera*.ts`, `tests/render/lava.test.ts`, `docs/deep-caldera/`, `public/previews/caldera.jpg`
@@ -16,7 +16,8 @@ Neue Arena DEEP CALDERA (id und theme `caldera`): eine verlassene Forschungsstat
 ## Änderungen an gemeinsam genutzten Dateien
 Alle additiv, die sieben alten Arenen und `proto` bleiben bitgleich (Geometrie und Bake, beide Rasterweiten).
 - `src/core/types.ts`, `src/maps/builders/{geometry,steelwork}.ts`, `src/render/themes.ts`: neue Einträge
-- `src/maps/MapDef.ts`: optionales Feld `lava` (Höhe des Spiegels), nur für die Darstellung
+- `src/maps/MapDef.ts`: optionales Feld `lava` (Höhe des Spiegels), nur für die Darstellung, und `nav.holdFlight`
+- `src/ai/BotBrain.ts`: mit `nav.holdFlight` lenken Bots im Plattenflug nicht. Bots der anderen Arenen bleiben bitgleich
 - `src/maps/builders/bake.ts`: optionales Profilfeld `climb` (Grundlicht nach Höhe gefärbt)
 - `src/render/{materials,Sky,environment}.ts`: Bewegungsart `lava`, Himmelszweig `ash` im vorhandenen Shader
 - `src/app/GameSession.ts`, `src/ui/{KillFeed,Announcements}.ts`: Lava-Texte, wenn `map.lava` gesetzt ist
@@ -50,12 +51,18 @@ Mehr Fläche als im Auftrag (rund 1.110 m²) auf Ebene 1 bis 5: Rampen mit höch
 ## Sprungplatten
 Je Zeile ein Vertreter, der zweite entsteht durch Drehung um 180°.
 
-| Pads | Start | Ziel | Scheitel über Ziel | Tempo waagrecht |
-|---|---|---|---:|---:|
-| 2 × 1 → 2 | (3,4 / 0 / −7,8) | (−2 / 3,6 / −15) | 2,0 m | 7,1 m/s |
-| 2 × 1 → 3 | (11,2 / 0 / 0) | (4,1 / 7,2 / 0) | 2,1 m | 4,7 m/s |
-| 2 × 3 → 5 | (−3,05 / 7,2 / −7) | (−3,9 / 14,4 / −19,45) | 2,6 m | 7,9 m/s |
-| 2 × 4 → 6 | (15,6 / 10,8 / −2,4) | (3 / 18 / −0,2) | 1,6 m | 9,1 m/s |
+| Pads | Weg | Start | Ziel | Scheitel über Ziel | Tempo waagrecht |
+|---|---|---|---|---:|---:|
+| 2 × 1 → 2 | Damm → Pumpwerk | (3,4 / 0 / −7,8) | (−2 / 3,6 / −15) | 2,0 m | 7,1 m/s |
+| 2 × 1 → 3 | Insel → Nadel | (11,2 / 0 / 0) | (4,1 / 7,2 / 0,5) | 2,1 m | 4,7 m/s |
+| 2 × 1 → 3 | Ufer → Ecke | (9 / 0 / −4,9) | (18 / 7,2 / −17,4) | 4,0 m | 8,6 m/s |
+| 2 × 1 → 4 | Landzunge → Labor | (−8 / 0 / 0,2) | (−15,8 / 10,8 / −6,2) | 2,4 m | 5,8 m/s |
+| 2 × 1 → 5 | Ufer → Kraterring | (−6 / 0 / −7,7) | (−6,8 / 14,4 / −19,45) | 3,0 m | 6,0 m/s |
+| 2 × 2 → 4 | Pumpwerk → Laborsims | (−7,2 / 3,6 / −15,4) | (−15,3 / 10,8 / −13,3) | 2,4 m | 5,4 m/s |
+| 2 × 3 → 4 | Nadel → Labor | (−4,8 / 7,2 / 1,95) | (−15,7 / 10,8 / −0,9) | 4,0 m | 7,1 m/s |
+| 2 × 3 → 5 | Horn → Kraterring | (−3,05 / 7,2 / −7) | (−3,9 / 14,4 / −19,45) | 2,6 m | 7,9 m/s |
+| 2 × 4 → 5 | Laborsims → Ringecke | (14,4 / 10,8 / 9) | (17,45 / 14,4 / 16,85) | 2,4 m | 6,3 m/s |
+| 2 × 4 → 6 | Labor → Krone | (15,6 / 10,8 / −2,4) | (3 / 18 / −0,2) | 1,6 m | 9,1 m/s |
 
 ## Dreiecksbudget vor dem Bau
 
@@ -71,10 +78,10 @@ Je Zeile ein Vertreter, der zweite entsteht durch Drehung um 180°.
 | Ebene 6 Krone | 1.500 | 1.000 |
 | Pickup-Sockel, Pads | 2.500 | 2.000 |
 | **Ziel** | **≤ 54.000** | **≤ 34.500** |
-| **Gebaut** | **46.614** | **29.489** |
+| **Gebaut** | **48.168** | **30.807** |
 
 ## Ergebnis und Hinweise für andere
-- **Bots weichen auch im Flug aus.** Ein Geländer neben der Landezone fängt sie von außen ab, sie fallen dann daneben. Öffnungen breiter bauen als das Landefeld und unter der Flugbahn festen Boden vorsehen.
+- **Bots weichen auch im Flug aus**, solange die Arena nicht `nav.holdFlight` setzt. Ein Geländer neben der Landezone fängt sie von außen ab, sie fallen dann daneben. Öffnungen breiter bauen als das Landefeld und unter der Flugbahn festen Boden vorsehen.
 - **Wege unter 3,3 m Breite** lassen kämpfende Bots auf der Stelle pendeln, der Soak zählt das als festgefahren. Zwei Spuren im Navigationsraster entstehen ab 3,4 m und kosten Knoten.
 - **Flache Oberseiten im Abgrund** (Säulen, Rinnen) werden irgendwann erreicht. Entweder steiler als 45° bauen oder so kurz, dass darüber keine Kopffreiheit bleibt.
 - **Kleine Stichproben täuschen:** Eigene Fehltritte schwanken bei 32 Matches um das Dreifache. Erst ab 96 Matches je Stufe waren Vergleiche brauchbar.

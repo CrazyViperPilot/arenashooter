@@ -415,7 +415,7 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 
 ## Arena 8 — DEEP CALDERA
 
-- [x] Build the playable vent: six levels on a double helix around a rock needle, eight pads, marked drops, lava as `killY` with frag credit. Verify symmetry, two ways per level, flights centred and off centre, head clearance, navigation, slips into the lava and bot usage with tests.
+- [x] Build the playable vent: six levels on a double helix around a rock needle, twenty pads (eight commissioned, more on request), marked drops, lava as `killY` with frag credit. Verify symmetry, two ways per level, flights centred and off centre, head clearance, navigation, slips into the lava and bot usage with tests.
 - [x] Add basalt columns, lava lake and fall, station, ash sky, light that turns from red to blue with the height, ambience, lava texts, embers and hiss, bot palettes within 55,000 / 35,000 static triangles, nine draw calls and the 24 shared programs. Keep geometry and bake of the other arenas bit-identical.
 - [x] Six visual passes, arena menu with two rows of four cards. Record [captures, measurements and bot usage](docs/deep-caldera/README.md).
 - [ ] On Quest 3, check frame rate with ten bots when looking up and down the shaft, sense of height on ring and crown, brightness of the lava, dark basalt floors, comfort of the pad to the crown (9.1 m/s), olivine against health pickups, and the ambience.

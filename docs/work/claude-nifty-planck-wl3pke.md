@@ -25,7 +25,7 @@ Seltene, zeitlich begrenzte Powerups (doppelter Schaden, unverwundbar, Lebensrau
 - Kein neues Shader-Programm, ein Draw Call nur bei aktiver eigener Wirkung.
 
 ## Prüfungen
-Code auf `b227044`: typecheck, `npm test` (1428 bestanden, 19 übersprungen wie vorher, in zwei Hälften), build, smoke, `test:lighting`, `smoke -- --firefight --perf`, Balance-Sweep (3/3), Dauerlauf (25/25, kein hängender Bot) → alle bestanden.
+Code auf `ca79f33`: typecheck, `npm test` (1429 bestanden, 19 übersprungen wie vorher, in zwei Hälften), build, smoke, `test:lighting`, `smoke -- --firefight --perf`, Balance-Sweep (3/3), Dauerlauf (25/25, kein hängender Bot) → alle bestanden. Sweep, Dauerlauf und einfacher Smoke liefen vor der letzten Änderung (`Hud.ts`: leere Anzeige ausgeblendet), alles andere danach noch einmal.
 
 ## Offen
 - Quest 3: siehe Bericht.

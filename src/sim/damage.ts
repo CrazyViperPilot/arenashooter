@@ -6,6 +6,7 @@ import { WEAPONS } from '../config/weapons';
 import type { ActorId, DamageCause } from '../core/types';
 import type { Actor } from './Actor';
 import { killActor } from './match';
+import { hostile } from './survival';
 import type { World } from './World';
 
 const ONE_HIT_DAMAGE = 10_000;
@@ -35,10 +36,12 @@ export function applyDamage(world: World, victim: Actor, info: DamageInfo): numb
   if (!victim.alive || victim.god) return 0;
   const self = info.attacker === victim.id;
   const attacker = info.attacker >= 0 && !self ? world.actors[info.attacker] : undefined;
+  if (attacker !== undefined && !hostile(world, info.attacker, victim.id)) return 0; // teammates: no damage, no push, no credit
   if (info.attacker >= 0 && !self && world.time < victim.spawnProtectUntil) return 0;
 
   let amount = info.amount;
   if (self && info.cause !== 'void' && info.cause !== 'world') amount *= WEAPONS[info.cause].selfDamageScale;
+  if (attacker !== undefined && attacker.trait !== null) amount *= attacker.trait.damage;
   if (!(amount > 0)) return 0;
   if (attacker !== undefined && attacker.power === 'powerDamage') amount *= POWER_DAMAGE_SCALE;
   // Not by weapon damage alone: more than any health and armor, so that armor cannot save anybody either.

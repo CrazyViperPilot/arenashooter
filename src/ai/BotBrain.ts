@@ -16,18 +16,20 @@
 // 'hold' (engage: strafe perpendicular to the target and keep the weapon's ideal range), 'pace' (wait near a timed
 // power item, walking small loops), 'idle' (nothing to do; short).
 import { Vector3 } from 'three';
-import { JUMP_VELOCITY } from '../config/constants';
+import { JUMP_VELOCITY, MAX_HEALTH } from '../config/constants';
 import type { DifficultyProfile } from '../config/difficulty';
 import { PICKUP_FLOAT_HEIGHT } from '../config/pickups';
 import { WEAPONS } from '../config/weapons';
-import { yawOf } from '../core/math';
+import { wrapAngle, yawOf } from '../core/math';
 import type { Rng } from '../core/rng';
 import { WEAPON_ORDER, type ActorId, type WeaponId } from '../core/types';
 import type { Actor } from '../sim/Actor';
 import type { ActorCommand } from '../sim/ActorCommand';
 import type { CollisionWorld } from '../sim/collision/CollisionWorld';
 import { createTrace } from '../sim/collision/trace';
+import { rayCapsule } from '../sim/collision/capsule';
 import type { GameEvent } from '../sim/events';
+import { enemiesLeft, hostile } from '../sim/survival';
 import type { World } from '../sim/World';
 import { BotAim, shotJitter } from './aim';
 import {
@@ -36,6 +38,7 @@ import {
 import { SEEK_ITEM_THRESHOLD, bestItem, createItemChoice, type GoalTables, type ItemChoice, type ItemFilter } from './goals';
 import type { NavGraph } from './navgraph/NavGraph';
 import type { Perception } from './perception';
+import type { PressureGate } from './pressure';
 import {
   ARRIVE_RADIUS, PICKUP_ARRIVE_RADIUS, PathFollower, STUCK_JUMP, STUCK_NEW_GOAL, STUCK_NONE, STUCK_REPATH, StuckDetector,
   LEDGE_PROBE_DIST, LEDGE_PROBE_NEAR, LEDGE_WALK_DEPTH, createSteerOut, floorBelow, ledgeSafe,
@@ -66,9 +69,11 @@ export interface BotContext {
   readonly rng: Rng;
   readonly dt: number;
   readonly goals: GoalTables;
+  /** Survival: who may shoot at the player right now; null in a deathmatch. */
+  readonly pressure: PressureGate | null;
 }
 
-export type GoalKind = 'none' | 'item' | 'roam' | 'chase' | 'push' | 'flee';
+export type GoalKind = 'none' | 'item' | 'roam' | 'chase' | 'push' | 'flee' | 'flank';
 export type MoveMode = 'path' | 'hold' | 'pace' | 'idle';
 
 export interface BotMetrics {
@@ -124,6 +129,18 @@ const _v1 = new Vector3();
 const _v2 = new Vector3();
 const _look = new Vector3();
 const _toNode = new Vector3();
+const _capA = new Vector3();
+const _capB = new Vector3();
+// Survival
+const HUNT_ITEM_MIN = 0.15; // items worth less than this do not keep a bot from the player
+const HUNT_STALE = 9; // m the player must have moved, and
+const HUNT_RETHINK = 2.5; // s since the last choice, for a new way to them
+const HUNT_SAMPLES = 24;
+const FLANK_MIN = 6; // m from the player
+const FLANK_MAX = 22;
+const FLANK_SAMPLES = 12;
+const FLANK_TIMEOUT = 6; // s
+const MATE_MARGIN = 0.12; // m
 
 /** Ledge probe for voluntary movement: drops deeper than LEDGE_WALK_DEPTH count as edges. */
 function walkSafe(col: CollisionWorld, pos: Vector3, dx: number, dz: number): boolean {
@@ -136,7 +153,7 @@ function horizontalDist(a: Vector3, b: Vector3): number {
 
 export class BotBrain {
   readonly actor: Actor;
-  readonly profile: DifficultyProfile;
+  profile: DifficultyProfile;
   readonly rng: Rng;
   state: BotState = 'dead';
   /** Next think time (scheduled by BotManager). */
@@ -158,7 +175,8 @@ export class BotBrain {
   private readonly itemFilter: ItemFilter = { exclude: -1 };
 
   // Personality (per bot, from its rng): small spreads around the profile.
-  private readonly aggression: number;
+  private aggression: number;
+  private readonly aggressionBias: number;
   private readonly rangeBias: number;
   private readonly weaponBias = new Float64Array(WEAPON_ORDER.length);
   private readonly scanAmp: number;
@@ -229,7 +247,8 @@ export class BotBrain {
     this.actor = actor;
     this.profile = profile;
     this.rng = rng;
-    this.aggression = Math.min(1, Math.max(0.05, profile.aggression * rng.range(0.85, 1.15)));
+    this.aggressionBias = rng.range(0.85, 1.15);
+    this.aggression = Math.min(1, Math.max(0.05, profile.aggression * this.aggressionBias));
     this.rangeBias = rng.range(0.85, 1.2);
     const fav = rng.int(WEAPON_ORDER.length);
     for (let i = 0; i < WEAPON_ORDER.length; i++) this.weaponBias[i] = i === fav ? 1.15 : rng.range(0.95, 1.05);
@@ -311,6 +330,7 @@ export class BotBrain {
 
     // 1. Target.
     this.selectTarget(ctx, now);
+    const retreatBelow = this.retreatBelow;
     const tgt = this.target >= 0 ? world.actors[this.target]! : null;
     const dist = tgt !== null ? a.eyePos.distanceTo(tgt.pos) : IDLE_WEAPON_RANGE;
 
@@ -326,7 +346,7 @@ export class BotBrain {
       this.nextGoalEval = now + GOAL_EVAL_INTERVAL * this.rng.range(0.8, 1.2);
       this.itemFilter.exclude = this.badPickup;
       bestItem(a, p, world.pickups, now, ctx.goals, this.currentNode, speed, this.item, this.itemFilter, world.variant.powerups === 'often');
-      if (a.health < p.retreatHealth + 15) {
+      if (a.health < retreatBelow + 15) {
         bestItem(a, p, world.pickups, now, ctx.goals, this.currentNode, speed, this.retreatItem, RETREAT_FILTER);
       } else {
         this.retreatItem.pickup = -1;
@@ -345,7 +365,7 @@ export class BotBrain {
     const fleeing = this.state === 'retreat' && underWay && this.lostTarget >= 0 && now - this.lostAt < p.memoryTime &&
       world.actors[this.lostTarget]!.alive;
     let next: BotState;
-    if ((visible || fleeing) && a.health < p.retreatHealth && this.retreatItem.pickup >= 0) next = 'retreat';
+    if ((visible || fleeing) && a.health < retreatBelow && this.retreatItem.pickup >= 0) next = 'retreat';
     else if (reacted) next = 'engage';
     else if (visible && this.state !== 'dead' && !this.nowhereToGo(now)) next = this.state; // noticing: keep going for a moment
     else if (visible) next = 'roam';
@@ -377,7 +397,7 @@ export class BotBrain {
     let best: ActorId = -1, bestScore = -Infinity, curScore = -Infinity;
     for (let i = 0; i < actors.length; i++) {
       const o = actors[i]!;
-      if (o === a || !o.alive || !per.canSee(a.id, i)) continue;
+      if (o === a || !o.alive || !per.canSee(a.id, i) || !hostile(ctx.world, a.id, i)) continue;
       const d = Math.max(1, a.pos.distanceTo(o.pos));
       let s = 10 / d;
       if (per.sinceDamage(a.id, i, now) < 2) s += 1.2;
@@ -444,7 +464,7 @@ export class BotBrain {
       return false;
     }
     // Weak bots that know where health is go for it instead.
-    if (a.health < p.retreatHealth + 10 && this.retreatItem.pickup >= 0) return false;
+    if (a.health < this.retreatBelow + 10 && this.retreatItem.pickup >= 0) return false;
     if (this.lostTarget >= 0) {
       const lt = ctx.world.actors[this.lostTarget]!;
       if (lt.alive && now - this.lostAt < p.memoryTime * (0.5 + this.aggression)) {
@@ -527,6 +547,10 @@ export class BotBrain {
           return;
         }
         if (tgt === null) return;
+        if (!this.mayFire(ctx)) {
+          this.flank(ctx, tgt, now);
+          return;
+        }
         const ideal = def.bot.idealRange * this.rangeBias;
         const pushRange = ideal * (1.3 + (1 - this.aggression) * 0.8);
         const dy = tgt.pos.y - a.pos.y;
@@ -561,6 +585,10 @@ export class BotBrain {
         return;
       }
       default: {
+        if (ctx.pressure !== null && a.id !== 0 && this.item.score < HUNT_ITEM_MIN) {
+          this.hunt(ctx, now);
+          return;
+        }
         // roam: the item circuit (best item worth anything), else a random distant node
         const curItemOk = this.goalKind === 'item' && this.goalPickup >= 0 && this.itemStillWorth(ctx, this.goalPickup, now);
         if (this.item.pickup >= 0 && this.item.score >= ROAM_ITEM_MIN) {
@@ -578,6 +606,87 @@ export class BotBrain {
         this.moveMode = 'path';
       }
     }
+  }
+
+  /** Below this health the bot looks for more; a boss never does, a weak one later. */
+  private get retreatBelow(): number {
+    const most = this.actor.maxHealth;
+    return most > MAX_HEALTH ? -100 : (this.profile.retreatHealth * most) / MAX_HEALTH;
+  }
+
+  /** Survival: only a few bots shoot at the player at the same time. */
+  private mayFire(ctx: BotContext): boolean {
+    return ctx.pressure === null || this.actor.id === 0 || ctx.pressure.has(this.actor.id);
+  }
+
+  /** Survival, player in sight, not its turn to shoot: walk to a place at the player's side or behind something. */
+  private flank(ctx: BotContext, tgt: Actor, now: number): void {
+    const done = this.goalKind !== 'flank' || this.follower.finished || now - this.goalSince > FLANK_TIMEOUT || horizontalDist(this.goalPos, tgt.pos) > FLANK_MAX;
+    if (done) {
+      const n = this.flankNode(ctx, tgt);
+      if (n >= 0) {
+        this.goalPos.copy(ctx.nav.nodes[n]!.pos);
+        this.setGoal(ctx, 'flank', n, -1, now, ARRIVE_RADIUS);
+      }
+    } else this.setGoal(ctx, 'flank', this.goalNode, -1, now, ARRIVE_RADIUS);
+    this.moveMode = this.goalKind === 'flank' && this.follower.active ? 'path' : 'hold';
+  }
+
+  private flankNode(ctx: BotContext, tgt: Actor): number {
+    const nodes = ctx.nav.mainNodes, a = this.actor;
+    if (nodes.length === 0) return -1;
+    const here = Math.atan2(a.pos.x - tgt.pos.x, a.pos.z - tgt.pos.z);
+    let pick = -1, best = -Infinity;
+    for (let k = 0; k < FLANK_SAMPLES; k++) {
+      const id = nodes[this.rng.int(nodes.length)]!, nd = ctx.nav.nodes[id]!;
+      if (nd.pad >= 0 || id === this.badNode) continue;
+      const d = horizontalDist(nd.pos, tgt.pos), walk = horizontalDist(nd.pos, a.pos);
+      if (d < FLANK_MIN || d > FLANK_MAX || walk < 3) continue;
+      const turn = Math.abs(wrapAngle(Math.atan2(nd.pos.x - tgt.pos.x, nd.pos.z - tgt.pos.z) - here));
+      // A quarter turn around the player is best, cover on the way there a plus, a long march a minus.
+      let s = 1 - Math.abs(turn - Math.PI / 2) / Math.PI - walk / 40;
+      if (s + 0.5 <= best) continue;
+      _look.set(nd.pos.x, nd.pos.y + 1.2, nd.pos.z);
+      ctx.world.col.traceRay(tgt.eyePos, _look, _tr);
+      if (_tr.fraction < 1) s += 0.5;
+      if (s > best) {
+        best = s;
+        pick = id;
+      }
+    }
+    return pick;
+  }
+
+  /**
+   * Survival, nobody in sight: the bots know roughly where the player is and close in, so nobody has to search the arena for
+   * them. The last ones come all the way.
+   */
+  private hunt(ctx: BotContext, now: number): void {
+    const me = ctx.world.actors[0]!, moved = horizontalDist(this.goalPos, me.pos) > HUNT_STALE && now - this.goalSince > HUNT_RETHINK;
+    const arrived = this.follower.remaining === 0 && !ctx.paths.pending(this.actor.id);
+    if (this.goalKind !== 'roam' || moved || arrived || now - this.goalSince > ROAM_TIMEOUT) {
+      const nodes = ctx.nav.mainNodes, few = enemiesLeft(ctx.world.survival!) <= 2, want = few ? 0 : this.rng.range(2, 12);
+      let pick = -1, best = Infinity;
+      for (let k = 0; k < HUNT_SAMPLES && nodes.length > 0; k++) {
+        const id = nodes[this.rng.int(nodes.length)]!, nd = ctx.nav.nodes[id]!;
+        if (nd.pad >= 0 || id === this.badNode) continue;
+        const off = Math.abs(horizontalDist(nd.pos, me.pos) + 1.5 * Math.abs(nd.pos.y - me.pos.y) - want);
+        if (off < best) {
+          best = off;
+          pick = id;
+        }
+      }
+      this.goalPos.copy(me.pos);
+      this.goalKind = 'none'; // also a new way when chance picks the same node
+      this.setGoal(ctx, 'roam', pick, -1, now, ARRIVE_RADIUS);
+    }
+    this.moveMode = 'path';
+  }
+
+  /** Survival: the bot that appears next may have other skills. */
+  setProfile(p: DifficultyProfile): void {
+    this.profile = p;
+    this.aggression = Math.min(1, Math.max(0.05, p.aggression * this.aggressionBias));
   }
 
   private itemStillWorth(ctx: BotContext, pickup: number, now: number): boolean {
@@ -707,7 +816,9 @@ export class BotBrain {
     if (a.padLockUntil > this.lastPadLock) {
       this.lastPadLock = a.padLockUntil;
       this.metrics.padLaunches++;
-      this.inFlight = world.map.nav?.holdFlight === true;
+      // Survival: on every map. A bot that crossed a pad by chance steers back for fear of the void and lands on the pad again,
+      // on and on; in a deathmatch somebody shoots it down, here everybody would wait for it.
+      this.inFlight = world.map.nav?.holdFlight === true || world.survival !== null;
     }
 
     // Path results.
@@ -849,7 +960,7 @@ export class BotBrain {
         this.stuck.reset(a.pos, now);
       }
       // Dodging to and fro in a spot too narrow for it.
-      const only = world.variant.weapon !== null, narrow = only ? HOLD_NARROW_RADIUS_ONLY : HOLD_NARROW_RADIUS;
+      const only = this.oneWeapon(world), narrow = only ? HOLD_NARROW_RADIUS_ONLY : HOLD_NARROW_RADIUS;
       const patience = only ? HOLD_NARROW_TIME_ONLY : HOLD_NARROW_TIME;
       const dodging = this.moveMode === 'hold' || (only && this.moveMode === 'path'); // the short walks between two duels count there
       if (!dodging || horizontalDist(a.pos, this.holdAnchor) > narrow) {
@@ -920,7 +1031,7 @@ export class BotBrain {
     if (tracking && !frozen) {
       const dist = eye.distanceTo(this.aim.point);
       const ready = weaponReady(a, dt);
-      if (shouldFire(true, now >= this.reactAt, ready, dist, this.aim.offAngle(), def, p, ctx.world.variant.weapon !== null) && this.splashSafe(ctx, def.id)) {
+      if (shouldFire(true, now >= this.reactAt, ready, dist, this.aim.offAngle(), def, p, this.oneWeapon(ctx.world)) && this.splashSafe(ctx, def.id) && this.mayFire(ctx) && !this.mateInWay(ctx, dist)) {
         out.fireHeld = true;
         jitter = shotJitter(def, p);
       }
@@ -1058,6 +1169,26 @@ export class BotBrain {
     const a = this.actor;
     const x = a.pos.x + a.vel.x * AIR_LOOKAHEAD, z = a.pos.z + a.vel.z * AIR_LOOKAHEAD;
     return !floorBelow(ctx.world.col, x, a.pos.y + 0.2, z, ctx.world.map.killY);
+  }
+
+  /** Nothing to swap to: neither the variant nor its kit leaves a choice. */
+  private oneWeapon(world: World): boolean {
+    const kit = this.actor.trait === null ? null : this.actor.trait.kit;
+    return world.variant.weapon !== null || (kit !== null && kit.length === 1);
+  }
+
+  /** Survival: a teammate stands between the bot and the player. Its shot would only be swallowed. */
+  private mateInWay(ctx: BotContext, dist: number): boolean {
+    if (ctx.pressure === null || this.actor.id === 0) return false;
+    const a = this.actor, actors = ctx.world.actors;
+    this.aim.writeDir(_v2, 0, null);
+    for (let i = 1; i < actors.length; i++) {
+      const o = actors[i]!;
+      if (o === a || !o.alive) continue;
+      o.capsule(_capA, _capB);
+      if (rayCapsule(a.eyePos, _v2, dist, _capA, _capB, o.hitRadius + MATE_MARGIN) >= 0) return true;
+    }
+    return false;
   }
 
   /** Rockets / plasma: not into a wall right in front (self damage). */
@@ -1215,7 +1346,7 @@ export class BotBrain {
 
   private hearAt(ctx: BotContext, x: number, y: number, z: number, source: ActorId, scale: number, now: number): void {
     const a = this.actor;
-    if (!a.alive || source === a.id) return;
+    if (!a.alive || source === a.id || !hostile(ctx.world, a.id, source)) return;
     const r = this.profile.hearingRange * scale;
     const dx = x - a.pos.x, dy = y - a.pos.y, dz = z - a.pos.z;
     if (dx * dx + dy * dy + dz * dz > r * r) return;

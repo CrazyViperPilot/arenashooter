@@ -13,6 +13,7 @@ import { MAX_ACTORS } from '../config/constants';
 import type { DifficultyProfile } from '../config/difficulty';
 import type { ActorId } from '../core/types';
 import { createTrace } from '../sim/collision/trace';
+import { hostile } from '../sim/survival';
 import type { World } from '../sim/World';
 
 export const KNOWN_WINDOW = 2.0; // s: attackers are "known" this long after hitting the observer
@@ -97,7 +98,7 @@ export class Perception {
       const slot = (this.cursor + k) % total;
       const o = this.observers[(slot / this.n) | 0]!;
       const t = slot % this.n;
-      if (t === o || t >= na) continue;
+      if (t === o || t >= na || !hostile(world, o, t)) continue;
       const pair = o * this.n + t;
       if (now - this.checkedAt[pair]! < this.interval[o]! - 1e-9) continue;
       const obs = actors[o]!, tgt = actors[t]!;

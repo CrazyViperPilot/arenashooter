@@ -32,9 +32,15 @@ export function createPickupStates(map: MapDef, variant: VariantDef = VARIANTS.c
   });
 }
 
+/** In survival bots heal up to what they came with and no further, so the mega health stays for the player. */
+function healthCap(actor: Actor, cap: number): number {
+  return actor.trait === null ? cap : Math.min(cap, actor.maxHealth);
+}
+
 /** Whether `actor` would gain anything from `d` (the "can take" rule). */
 export function canTakePickup(actor: Actor, d: PickupDef): boolean {
-  if (d.health !== undefined) return actor.health < d.health.cap;
+  if ((d.weapon !== undefined || d.ammo !== undefined) && actor.trait !== null && actor.trait.kit !== null) return false;
+  if (d.health !== undefined) return actor.health < healthCap(actor, d.health.cap);
   if (d.armor !== undefined) return actor.armor < d.armor.cap;
   if (d.weapon !== undefined) {
     const s = actor.weapons[d.weapon];
@@ -49,7 +55,7 @@ export function canTakePickup(actor: Actor, d: PickupDef): boolean {
  * auto-switch (Settings.autoSwitch) is applied by the integration from the `pickup` event (weapon = PICKUPS[kind].weapon).
  */
 function give(actor: Actor, d: PickupDef): void {
-  if (d.health !== undefined) actor.health = Math.min(d.health.cap, actor.health + d.health.amount);
+  if (d.health !== undefined) actor.health = Math.min(healthCap(actor, d.health.cap), actor.health + d.health.amount);
   else if (d.armor !== undefined) actor.armor = Math.min(d.armor.cap, actor.armor + d.armor.amount);
   else if (d.weapon !== undefined) {
     giveWeapon(actor, d.weapon, WEAPONS[d.weapon].pickupWeaponAmmo);

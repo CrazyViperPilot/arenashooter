@@ -113,7 +113,7 @@ export function postStepMatch(world: World): void {
   }
 }
 
-function endMatch(world: World, winner: ActorId, draw: boolean): void {
+export function endMatch(world: World, winner: ActorId, draw: boolean): void {
   const m = world.match;
   m.phase = 'ended';
   m.phaseStart = world.time;

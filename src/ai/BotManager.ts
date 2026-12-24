@@ -17,6 +17,7 @@
 import { MAX_ACTORS, MAX_LOS_CHECKS_PER_TICK, MAX_PATHS_PER_TICK, MAX_THINKS_PER_TICK, SIM_DT } from '../config/constants';
 import { botIdentity } from '../config/botNames';
 import { DIFFICULTY, type DifficultyProfile } from '../config/difficulty';
+import { levelProfile } from '../config/survival';
 import { Rng } from '../core/rng';
 import type { ActorId, DifficultyId, WeaponId } from '../core/types';
 import type { Actor } from '../sim/Actor';
@@ -26,6 +27,7 @@ import { BotBrain, type BotContext, type BotMetrics, type BotPathService, type B
 import { GoalTables } from './goals';
 import type { NavGraph } from './navgraph/NavGraph';
 import { Perception } from './perception';
+import { PressureGate } from './pressure';
 
 const BOT_RNG_SALT = 0x5b07;
 const BRAIN_SALT = 0x1d00;
@@ -159,6 +161,8 @@ export class BotManager {
   readonly perception: Perception;
   readonly paths: PathQueue;
   readonly goals: GoalTables;
+  /** Survival only: who may shoot. */
+  readonly pressure: PressureGate | null;
   readonly brains: BotBrain[] = [];
   /** Thinks run by the last update() (profiling). */
   thinksLastTick = 0;
@@ -176,9 +180,10 @@ export class BotManager {
     this.perception = new Perception(world);
     this.paths = new PathQueue(world, nav);
     this.goals = new GoalTables(nav, world.pickups.length);
+    this.pressure = world.survival === null ? null : new PressureGate();
     for (let i = 0; i < MAX_ACTORS; i++) this.byActor.push(null);
     this.ctx = {
-      world, nav, perception: this.perception, paths: this.paths, rng: this.rng, dt: SIM_DT, goals: this.goals,
+      world, nav, perception: this.perception, paths: this.paths, rng: this.rng, dt: SIM_DT, goals: this.goals, pressure: this.pressure,
     };
   }
 
@@ -244,10 +249,32 @@ export class BotManager {
     this.cursor = (this.cursor + k) % n;
     this.thinksLastTick = thinks;
     this.paths.process(MAX_PATHS_PER_TICK);
+    if (this.pressure !== null) this.sharePressure(this.pressure, now);
     for (let i = 0; i < n; i++) {
       const b = brains[i]!;
       b.tick(ctx, b.actor.cmd);
     }
+  }
+
+  /** Hands out the turns to shoot at the survivor. A brain that stands in for the player (tests) needs none. */
+  private sharePressure(gate: PressureGate, now: number): void {
+    const me = this.world.actors[0];
+    for (let i = 0; i < this.brains.length; i++) {
+      const b = this.brains[i]!, id = b.actor.id;
+      if (id === 0 || me === undefined) continue;
+      gate.report(id, b.actor.alive && b.target === 0 && this.perception.canSee(id, 0), b.actor.pos.distanceTo(me.pos), now);
+    }
+    gate.update(this.world.actors.length, this.world.survival!.def.shooters, now);
+  }
+
+  /** Survival: the bot that appears may be another one than the one that fell, stronger, faster, tougher. */
+  private takeTrait(id: ActorId): void {
+    const b = this.byActor[id], trait = b?.actor.trait;
+    if (b === null || b === undefined || trait === null || trait === undefined) return;
+    const p = levelProfile(trait.level);
+    b.setProfile(p);
+    b.actor.moveSpeedScale = p.moveSpeedScale * trait.speed;
+    this.perception.addObserver(id, p);
   }
 
   /** After world.step(): feed the tick's events (hearing, damage, deaths, spawns, items). */
@@ -261,7 +288,9 @@ export class BotManager {
       const e = events[i]!;
       if (e.type === 'kill') {
         this.perception.forget(e.victim);
+        this.pressure?.drop(e.victim);
       } else if (e.type === 'spawn') {
+        this.takeTrait(e.actor);
         this.perception.resetObserver(e.actor);
       } else if (e.type === 'damage' && e.attacker >= 0 && e.attacker !== e.victim) {
         if (this.byActor[e.victim] !== null) this.perception.noteDamage(e.victim, e.attacker, now);

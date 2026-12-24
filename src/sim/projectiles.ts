@@ -3,7 +3,7 @@
 // with `rayCapsule(…, HIT_RADIUS + radius)` (the owner is skipped during the first OWNER_GRACE seconds); the nearest
 // hit wins. Explosions deal `damage` to the directly hit actor and falloff splash (LOS-checked) to everyone else.
 import { Vector3 } from 'three';
-import { HIT_RADIUS, SIM_DT } from '../config/constants';
+import { SIM_DT } from '../config/constants';
 import type { WeaponDef } from '../config/weapons';
 import { WEAPONS } from '../config/weapons';
 import type { Actor } from './Actor';
@@ -114,7 +114,7 @@ function explode(world: World, p: Projectile, def: WeaponDef, direct: Actor | nu
     if (!v.alive || v === direct) continue;
     v.capsule(_a, _b);
     closestPointOnSegment(_a, _b, _explosion, _c);
-    const dist = Math.max(0, _c.distanceTo(_explosion) - HIT_RADIUS);
+    const dist = Math.max(0, _c.distanceTo(_explosion) - v.hitRadius);
     if (dist >= def.splashRadius) continue;
     v.hullCenter(_hull);
     world.col.traceRay(_losStart, _hull, _los);
@@ -188,7 +188,7 @@ export function updateProjectiles(world: World): void {
       const v = actors[i]!;
       if (!v.alive || (v.id === p.owner && !graceOver)) continue;
       v.capsule(_a, _b);
-      const d = rayCapsule(_start, _dir, hitDist, _a, _b, HIT_RADIUS + p.radius);
+      const d = rayCapsule(_start, _dir, hitDist, _a, _b, v.hitRadius + p.radius);
       if (d >= 0 && d <= hitDist) {
         hitDist = d;
         hitActor = v;

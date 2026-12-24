@@ -4,10 +4,13 @@ import {
   DIFFICULTY_IDS, MAP_IDS, MOVE_SPEED_IDS,
   type ActorId, type DifficultyId, type MapId, type MatchPhase, type MoveSpeedId,
 } from '../core/types';
+import { LIVES_OPTIONS, MODE_IDS, SURVIVAL_VARIANTS, type ModeId } from './survival';
 import { VARIANT_IDS, type VariantId } from './variants';
 
 export interface MatchConfig {
   mapId: MapId;
+  mode: ModeId; // survival (config/survival.ts) ignores botCount and both limits
+  lives: number; // survival only: 0 = the default of the difficulty
   botCount: number; // 0..MAX_BOTS (menu: 1..MAX_BOTS; 0 only for debug)
   difficulty: DifficultyId;
   variant: VariantId; // changed rules (config/variants.ts)
@@ -23,6 +26,8 @@ export interface MatchConfig {
 
 export const DEFAULT_MATCH: MatchConfig = {
   mapId: 'foundry',
+  mode: 'deathmatch',
+  lives: 0,
   botCount: 4,
   difficulty: 'medium',
   variant: 'classic',
@@ -68,12 +73,15 @@ export function validateMatchConfig(c: Partial<MatchConfig>): MatchConfig {
   const r = (c ?? {}) as Record<string, unknown>;
   const spectate = typeof r.spectate === 'boolean' ? r.spectate : d.spectate;
   const botCount = num(r.botCount, d.botCount, 0, MAX_BOTS, true);
+  const mode = oneOf(r.mode, MODE_IDS, d.mode);
   const maxDummies = Math.max(0, MAX_ACTORS - botCount - (spectate ? 0 : 1));
   const out: MatchConfig = {
     mapId: oneOf(r.mapId, MAP_IDS, d.mapId),
+    mode,
+    lives: num(r.lives, d.lives, 0, LIVES_OPTIONS[LIVES_OPTIONS.length - 1]!, true),
     botCount,
     difficulty: oneOf(r.difficulty, DIFFICULTY_IDS, d.difficulty),
-    variant: oneOf(r.variant, VARIANT_IDS, d.variant),
+    variant: oneOf(r.variant, mode === 'survival' ? SURVIVAL_VARIANTS : VARIANT_IDS, d.variant),
     fragLimit: num(r.fragLimit, d.fragLimit, 0, 999, true),
     timeLimitMin: num(r.timeLimitMin, d.timeLimitMin, 0, 120, true),
     moveSpeed: oneOf(r.moveSpeed, MOVE_SPEED_IDS, d.moveSpeed),

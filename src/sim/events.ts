@@ -1,4 +1,5 @@
 // Game events emitted by the simulation (ARCHITECTURE §4.11).
+import type { WaveKind } from '../config/survival';
 import type { ActorId, DamageCause, MatchPhase, PickupKind, PowerKind, SurfaceKind, Vec3T, WeaponId } from '../core/types';
 
 export type GameEvent =
@@ -8,6 +9,11 @@ export type GameEvent =
   | { type: 'fragsLeft'; frags: 3 | 2 | 1 }
   | { type: 'leadChange'; leader: ActorId; tied: boolean }
   | { type: 'matchEnd'; winner: ActorId; draw: boolean }
+  // Survival (sim/survival.ts)
+  | { type: 'waveStart'; wave: number; kind: WaveKind; count: number }
+  | { type: 'waveClear'; wave: number; lifeBack: boolean; lives: number }
+  | { type: 'lastEnemy'; actor: ActorId } // the only one left of a wave of several
+  | { type: 'lifeLost'; lives: number } // lives left
   | { type: 'spawn'; actor: ActorId; pos: Vec3T }
   | { type: 'fire'; actor: ActorId; weapon: WeaponId; origin: Vec3T; dir: Vec3T }
   | { type: 'hitscan'; actor: ActorId; weapon: WeaponId; from: Vec3T; to: Vec3T; hitActor: ActorId; normal: Vec3T; surface: SurfaceKind | null }

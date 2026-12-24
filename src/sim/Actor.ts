@@ -2,6 +2,7 @@
 import { Vector3 } from 'three';
 import { BOT_EYE_HEIGHT, HIT_RADIUS, HULL_HEIGHT, MAX_HEALTH } from '../config/constants';
 import { WEAPONS } from '../config/weapons';
+import type { BotTrait } from '../config/survival';
 import type { ActorId, PowerKind, SurfaceKind, WeaponId } from '../core/types';
 import { createCommand, type ActorCommand } from './ActorCommand';
 
@@ -61,6 +62,12 @@ export class Actor {
   god = false;
   power: PowerKind | null = null; // active random power-up (sim/powerups.ts)
   powerUntil = 0;
+  /** Survival: what this bot brings along (sim/survival.ts sets it before the spawn); null in a deathmatch. */
+  trait: BotTrait | null = null;
+  /** Health it starts with and keeps; more is only for a while. */
+  maxHealth = MAX_HEALTH;
+  /** Factor on body and hit shape (a boss is larger). The movement hull stays, so it fits through every door. */
+  scale = 1;
   // Score / stats
   frags = 0;
   deaths = 0;
@@ -113,18 +120,37 @@ export class Actor {
     this.weaponPhase = 'idle';
     this.weaponTimer = 0;
     this.ammoRegenTimer = 0;
-    this.health = MAX_HEALTH;
-    this.armor = 0;
+    const t = this.trait;
+    this.maxHealth = t === null ? MAX_HEALTH : t.health;
+    this.scale = t === null ? 1 : t.scale;
+    this.health = this.maxHealth;
+    this.armor = t === null ? 0 : t.armor;
     this.power = null;
+    if (t !== null && t.kit !== null) this.takeKit(t.kit);
+  }
+
+  /** Only these weapons, full; `sim/weapons.ts` never lets them run dry. */
+  private takeKit(kit: readonly WeaponId[]): void {
+    for (const id of Object.keys(this.weapons) as WeaponId[]) {
+      const s = this.weapons[id], def = WEAPONS[id];
+      s.owned = kit.includes(id);
+      s.mag = s.owned ? def.magSize : 0;
+      s.reserve = s.owned ? def.maxAmmo - def.magSize : 0;
+    }
+    this.weapon = this.lastWeapon = kit[0]!;
+  }
+
+  get hitRadius(): number {
+    return HIT_RADIUS * this.scale;
   }
 
   hullCenter(out: Vector3): Vector3 {
     return out.set(this.pos.x, this.pos.y + HULL_HEIGHT / 2, this.pos.z);
   }
 
-  /** Hit capsule segment endpoints (radius HIT_RADIUS): a = pos + (0, r, 0); b = pos + (0, eyeHeight + 0.1 - r, 0). */
+  /** Hit capsule segment endpoints (radius r = hitRadius): a = pos + (0, r, 0); b = pos + (0, eyeHeight + 0.1 - r, 0). */
   capsule(outA: Vector3, outB: Vector3): void {
-    outA.set(this.pos.x, this.pos.y + HIT_RADIUS, this.pos.z);
-    outB.set(this.pos.x, this.pos.y + this.eyeHeight + 0.1 - HIT_RADIUS, this.pos.z);
+    outA.set(this.pos.x, this.pos.y + this.hitRadius, this.pos.z);
+    outB.set(this.pos.x, this.pos.y + this.eyeHeight + 0.1 - this.hitRadius, this.pos.z);
   }
 }

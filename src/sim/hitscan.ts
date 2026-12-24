@@ -1,7 +1,7 @@
 // Hitscan weapons (pulse, shotgun, rail): spread, pellets, range, pierce. One `hitscan` event per ray; damage is
 // aggregated per victim per shot (one `damage` event, one knockback impulse, one `shotsHit`).
 import { Vector3 } from 'three';
-import { HIT_RADIUS, MAX_ACTORS } from '../config/constants';
+import { MAX_ACTORS } from '../config/constants';
 import type { WeaponDef } from '../config/weapons';
 import { closestPointOnSegment, rayCapsule } from './collision/capsule';
 import { createTrace } from './collision/trace';
@@ -75,7 +75,7 @@ export function fireHitscan(world: World, actor: Actor, def: WeaponDef): void {
       const v = actors[i]!;
       if (!v.alive || v === actor) continue;
       v.capsule(_a, _b);
-      const d = rayCapsule(origin, _dir, worldDist, _a, _b, HIT_RADIUS);
+      const d = rayCapsule(origin, _dir, worldDist, _a, _b, v.hitRadius);
       if (d < 0) continue;
       _hitOrder[hits++] = i;
       _hitDist[i] = d;

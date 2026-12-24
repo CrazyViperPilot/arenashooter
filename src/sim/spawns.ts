@@ -73,9 +73,8 @@ export function pickSpawn(world: World, actor: Actor): SpawnDef {
   return spawns[idx]!;
 }
 
-/** Brings an actor to life at a spawn: loadout, position, rig (player), protection, `spawn` event. */
-export function respawnActor(world: World, actor: Actor): void {
-  const def = pickSpawn(world, actor);
+/** Brings an actor to life at a spawn (`def`, or the one `pickSpawn` finds): loadout, position, rig (player), protection, `spawn` event. */
+export function respawnActor(world: World, actor: Actor, def: SpawnDef = pickSpawn(world, actor)): void {
   const yaw = def.yawDeg * DEG;
   actor.alive = true;
   actor.resetLoadout(world.variant.weapon);

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, NoColorSpace, SRGBColorSpace } from 'three';
 import { MAPS } from '../../src/maps/registry';
 import { LevelView } from '../../src/render/LevelView';
@@ -43,11 +43,14 @@ it('closes the cylindrical UV seam in both ordinary and wide slots', () => {
   }
 });
 
-it('reuses materials, frees geometry and bounds the cumulative level texture payload across presets', () => {
-  disposeLevelMaterials();
-  disposeTextures();
-  for (const quality of ['performance', 'balanced', 'quality', 'performance'] as const) {
-    for (const map of [MAPS.foundry, MAPS.reactor, MAPS.spire, MAPS.temple, MAPS.district, MAPS.archive, MAPS.caravan, MAPS.caldera]) {
+// One test per arena and preset, in this order: level materials live through a round of all arenas, textures through all rounds.
+describe('levels of all arenas across presets', () => {
+  beforeAll(() => {
+    disposeLevelMaterials();
+    disposeTextures();
+  });
+  for (const [round, quality] of (['performance', 'balanced', 'quality', 'performance'] as const).entries()) describe(`round ${round + 1}, ${quality}`, () => {
+    it.each([MAPS.foundry, MAPS.reactor, MAPS.spire, MAPS.temple, MAPS.district, MAPS.archive, MAPS.caravan, MAPS.caldera])('$name reuses materials and frees its geometry', (map) => {
       const level = new LevelView(map, quality);
       const mats = getLevelMaterials(map.theme, quality);
       expect(mats).toBe(getLevelMaterials(map.theme, quality));
@@ -73,18 +76,20 @@ it('reuses materials, frees geometry and bounds the cumulative level texture pay
       level.dispose();
       expect(freed).toBe(count);
       expect(level.group.children).toHaveLength(0);
-    }
-    disposeLevelMaterials();
-  }
-  const textures = allTextures();
-  const sources = new Set(textures.map(t => t.source));
-  let payload = 0;
-  for (const source of sources) payload += source.data.data!.byteLength * 4 / 3;
-  expect(payload).toBeGreaterThan(0);
-  expect(payload).toBeLessThan(16_000_000); // leave 32 MB for PMREM, UI, bots and effects
-  let released = 0;
-  for (const texture of textures) texture.addEventListener('dispose', () => released++);
-  disposeTextures();
-  expect(released).toBe(textures.length);
-  expect(allTextures()).toHaveLength(0);
-}, 15000);
+    });
+    afterAll(disposeLevelMaterials);
+  });
+  it('bounds the cumulative level texture payload', () => {
+    const textures = allTextures();
+    const sources = new Set(textures.map(t => t.source));
+    let payload = 0;
+    for (const source of sources) payload += source.data.data!.byteLength * 4 / 3;
+    expect(payload).toBeGreaterThan(0);
+    expect(payload).toBeLessThan(16_000_000); // leave 32 MB for PMREM, UI, bots and effects
+    let released = 0;
+    for (const texture of textures) texture.addEventListener('dispose', () => released++);
+    disposeTextures();
+    expect(released).toBe(textures.length);
+    expect(allTextures()).toHaveLength(0);
+  });
+});

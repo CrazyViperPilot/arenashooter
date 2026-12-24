@@ -56,6 +56,7 @@ it.each<[string, MapId, V3, V3, WeaponId]>([
   ['wreck', 'caravan', [10.87, 6.16, -7.91], [10.9, 8, 2.3], 'rocket'],
   ['ring', 'caldera', [16.5, 14.4, 14.03], [2.3, 18, -0.6], 'pulse'],
   ['platform', 'spire', [-4.32, 6, -4.32], [-12.6, 1.5, -13.2], 'pulse'],
+  ['bookcase below the gallery', 'archive', [5.98, 3.6, 16.62], [-6, 0, 2], 'pulse'],
   ['crate', 'foundry', [-9.7, 0, 8.01], [-15, 0, 15.9], 'shotgun'],
 ])('an easy bot in a fight does not freeze: %s', (_name, map, at, enemyAt, weapon) => {
   for (const seed of [1, 2, 3, 4]) expect(longestStand(map, at, enemyAt, weapon, seed), 'seed ' + seed).toBeLessThan(3);
@@ -76,4 +77,20 @@ it('a path request waits for a landing, but not for an actor wedged in a gap', (
   paths.process(1);
   expect(paths.pending(a.id)).toBe(false);
   expect(paths.result(a.id)).not.toBeNull();
+});
+
+it('a path starts at a node the bot can reach, not on the ledge above it', () => {
+  const { col, nav } = navFor('archive');
+  const world = new World(MAPS.archive, col, validateMatchConfig({ mapId: 'archive', botCount: 1, spectate: true }));
+  const a = world.addActor('bot', 'A', 0), paths = new PathQueue(world, nav);
+  world.start();
+  a.grounded = true;
+  a.pos.set(5.98, 3.6, 16.62); // on a bookcase, the gallery (4.5) begins right beside it
+  const near = nav.nodes[nav.nearest(a.pos, 6, true)]!;
+  expect(near.pos.y - a.pos.y).toBeGreaterThan(0.81);
+  paths.request(a.id, near.id);
+  paths.process(1);
+  const path = paths.result(a.id)!;
+  expect(nav.nodes[path[0]!]!.pos.y).toBeLessThan(a.pos.y + 0.81);
+  expect(path[path.length - 1]).toBe(near.id);
 });

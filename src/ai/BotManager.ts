@@ -29,6 +29,7 @@ import { Perception } from './perception';
 
 const BOT_RNG_SALT = 0x5b07;
 const BRAIN_SALT = 0x1d00;
+const START_MAX_UP = 0.8; // m, just below the jump apex
 const WEDGED_STEP = 0.01; // m per tick: an airborne actor slower than this hangs in a gap
 
 /** Queued A* requests, at most `maxPaths` searches per process() call. One pending request per actor (latest wins). */
@@ -89,7 +90,9 @@ export class PathQueue implements BotPathService {
       const out = this.nodes[actor]!, outLinks = this.links[actor]!;
       let found = false;
       if (a !== undefined && a.alive) {
-        let start = this.nav.nearest(a.pos, 6, true);
+        // First a node the actor can get to: one on a ledge higher than a jump would start a path it can never enter.
+        let start = this.nav.nearest(a.pos, 6, true, START_MAX_UP);
+        if (start < 0) start = this.nav.nearest(a.pos, 6, true);
         if (start < 0) start = this.nav.nearest(a.pos, 12, false);
         const goal = this.goal[actor]!;
         if (start >= 0 && goal >= 0) found = this.nav.findPath(start, goal, out, outLinks);

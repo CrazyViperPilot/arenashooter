@@ -380,8 +380,9 @@ export class NavGraph implements NavAdjacency {
    * NEAREST_UP_WEIGHT×, below NEAREST_DOWN_WEIGHT×, so the floor you stand on wins over a catwalk overhead); with a
    * collision world (generated graphs) the best of the top 4 with a clear ray p → node (both +0.5 m) wins, else the
    * best ranked. `checkLos = false` skips the rays (cheapest).
+   * Nodes more than `maxUp` above the point do not count.
    */
-  nearest(p: Vector3, maxDist = 6, checkLos = true): number {
+  nearest(p: Vector3, maxDist = 6, checkLos = true, maxUp = Infinity): number {
     const n = this.nodeCount;
     if (n === 0) return -1;
     const ids = this.candId, scores = this.candScore;
@@ -396,7 +397,7 @@ export class NavGraph implements NavAdjacency {
           const i = this.cellItems[k]!;
           const dx = this.posX[i]! - p.x, dz = this.posZ[i]! - p.z, dy = this.posY[i]! - p.y;
           const h2 = dx * dx + dz * dz;
-          if (h2 > max2 || dy * dy > max2) continue;
+          if (h2 > max2 || dy * dy > max2 || dy > maxUp) continue;
           const w = dy > 0 ? NEAREST_UP_WEIGHT : NEAREST_DOWN_WEIGHT;
           const s = h2 + dy * dy * w * w;
           if (count === NEAREST_K && s >= scores[NEAREST_K - 1]!) continue;

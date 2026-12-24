@@ -7,6 +7,7 @@ import {
   pinkNoise, reverb, samples, smoothRandom, whiteNoise,
 } from './dsp';
 import * as arena from './arena';
+import * as caldera from './caldera';
 import * as hit from './impacts';
 import { addShaped, bell, finish, jitter, loopOf, noiseBP, noiseHP, ping, renderWith } from './parts';
 import * as gun from './weapons';
@@ -22,13 +23,14 @@ export type SfxId =
   // pickups
   | 'pickup_health' | 'pickup_mega' | 'pickup_armor' | 'pickup_shard' | 'pickup_weapon' | 'pickup_ammo' | 'item_respawn'
   // player feedback
-  | 'hit_marker' | 'hit_armor' | 'kill_confirm' | 'hurt' | 'hurt_armor' | 'death_bot' | 'respawn'
+  | 'hit_marker' | 'hit_armor' | 'kill_confirm' | 'hurt' | 'hurt_armor' | 'death_bot' | 'death_lava' | 'respawn'
   // ui and match
   | 'ui_hover' | 'ui_click' | 'ui_back' | 'countdown_beep' | 'match_start' | 'match_end'
   // ambience loops
-  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_district' | 'ambience_archive' | 'ambience_caravan' | 'ambience_lobby'
+  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_district' | 'ambience_archive' | 'ambience_caravan' | 'ambience_caldera' | 'ambience_lobby'
   // machines and events of the arenas (src/audio/arenaSounds.ts)
   | 'arena_furnace' | 'arena_slag' | 'arena_fan' | 'arena_coolant' | 'arena_core' | 'arena_transformer' | 'arena_coil' | 'arena_beam'
+  | 'arena_lavafall' | 'arena_pump'
   | 'arena_press' | 'arena_groan' | 'arena_steam' | 'arena_arc' | 'arena_relay' | 'arena_surge';
 
 export interface Recipe {
@@ -480,6 +482,7 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
   hurt: { duration: 0.32, variants: 2, render: hit.hurt, gain: 0.52, priority: 90, maxVoices: 2 },
   hurt_armor: { duration: 0.32, variants: 2, render: hit.hurtArmor, gain: 0.55, priority: 90, maxVoices: 2 },
   death_bot: { duration: 0.78, variants: 2, render: hit.deathBot, gain: 0.37, priority: 62, ref: 3, maxVoices: 3 },
+  death_lava: { duration: caldera.LAVA_DEATH_S, variants: 2, render: caldera.lavaDeath, gain: 0.55, priority: 64, ref: 4, maxVoices: 3 },
   respawn: { duration: 0.7, variants: 1, render: respawn, gain: 0.44, priority: 48, ref: 4, maxVoices: 3 },
   ui_hover: { duration: 0.07, variants: 1, render: uiHover, gain: 0.35, priority: 50, maxVoices: 2 },
   ui_click: { duration: 0.12, variants: 1, render: uiClick, gain: 0.5, priority: 50, maxVoices: 2 },
@@ -494,6 +497,7 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
   ambience_district: bed(ambienceDistrict, 0.45),
   ambience_archive: bed(ambienceArchive, 0.5),
   ambience_caravan: bed(ambienceCaravan, 0.5),
+  ambience_caldera: bed(caldera.bedCaldera, 0.5),
   ambience_lobby: bed(ambienceLobby, 0.55),
   arena_furnace: machine(arena.furnace, 0.4),
   arena_slag: machine(arena.slag, 0.4),
@@ -503,6 +507,8 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
   arena_transformer: machine(arena.transformer, 0.3),
   arena_coil: machine(arena.coil, 0.24),
   arena_beam: machine(arena.beam, 0.37),
+  arena_lavafall: machine(caldera.lavaFall, 0.42),
+  arena_pump: machine(caldera.pump, 0.36),
   arena_press: event(arena.press, 2.2, 0.43),
   arena_groan: event(arena.groan, 2.6, 0.37),
   arena_steam: event(arena.steam, 1.6, 0.27),

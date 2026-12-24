@@ -5,13 +5,13 @@ import type { SurfaceKind, ThemeId, Vec3T } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
 
 export type TexturePattern = 'alloy' | 'ashlar' | 'asphalt' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid' | 'wood' | 'books';
-/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring, wet neon, caustics, ion engine. */
-export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon' | 'sea' | 'ion';
+/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring, wet neon, caustics, ion engine, lava crust. */
+export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon' | 'sea' | 'ion' | 'lava';
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
 export interface Theme {
   id: ThemeId;
-  /** `dome`: draw the sky sphere (false for enclosed halls: saves a full-screen pass). `glow`: strength of the horizon band / nebula. `planet`: distant ringed gas giant. `city`: far towers above a sea of clouds. `sea`: deep water with light shafts. `dusk`: direction of a low sun over table mountains. */
-  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T };
+  /** `dome`: draw the sky sphere (false for enclosed halls: saves a full-screen pass). `glow`: strength of the horizon band / nebula. `planet`: distant ringed gas giant. `city`: far towers above a sea of clouds. `sea`: deep water with light shafts. `dusk`: direction of a low sun over table mountains. `ash`: ash clouds lit from below, a vent in the middle open to the stars. */
+  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean };
   fog: { color: number; near: number; far: number };
   hemi: { sky: number; ground: number; intensity: number };
   sun: { color: number; intensity: number; dir: Vec3T };
@@ -247,6 +247,33 @@ const caravan: Theme = {
   },
 };
 
+/** DEEP CALDERA: black basalt, obsidian and scorched pale heat shields. Lit from the lake below: red at the shore, blue at the crown. */
+const caldera: Theme = {
+  id: 'caldera',
+  sky: { top: 0x070b18, horizon: 0x2a2030, bottom: 0x1a0a08, stars: true, dome: true, glow: 0, ash: true },
+  fog: { color: 0x2c2230, near: 14, far: 90 },
+  hemi: { sky: 0xd4e0ff, ground: 0xc09488, intensity: 0.62 },
+  sun: { color: 0xa8c4ff, intensity: 0.42, dir: [-0.35, -0.86, -0.37] },
+  bake: { base: [0.62, 0.68, 0.86], ao: 0.7, reach: 14, shade: 0.4, spread: 0.12, gain: 1.15, cool: [0.72, 0.86, 1.3], away: 0.82, ceiling: 0.7 },
+  accent: 0x6cff3a, secondary: 0xffb070, padColor: 0x6cff3a,
+  exposure: 1.05,
+  envIntensity: 0.3,
+  anim: 'lava',
+  surfaces: { ...SURFACES, metal: 'metal', dark: 'metal', grate: 'grate' },
+  materials: {
+    floor: { color: 0x5a5a64, roughness: 0.8, metalness: 0.05, pattern: 'asphalt' },
+    grate: { color: 0x6c6a70, roughness: 0.6, metalness: 0.4, pattern: 'grate' },
+    wall: { color: 0x4a4a54, roughness: 0.62, metalness: 0.1, pattern: 'plain' },
+    metal: { color: 0xc4bdb0, roughness: 0.55, metalness: 0.2, pattern: 'panels' },
+    dark: { color: 0x4a4c54, roughness: 0.55, metalness: 0.45, pattern: 'alloy' },
+    trim: { color: 0xffc890, roughness: 0.5, metalness: 0.0, emissive: 0xffc890, emissiveIntensity: 0.8, pattern: 'plain' },
+    accent: { color: 0x6cff3a, roughness: 0.5, metalness: 0.0, emissive: 0x6cff3a, emissiveIntensity: 1.0, pattern: 'plain' },
+    hazard: { color: 0x707070, roughness: 0.85, metalness: 0.0, pattern: 'plain' },
+    // Not a pad: lava, see `crust` and `melt` in builders/steelwork.ts.
+    pad: { color: 0xff6a24, roughness: 0.6, metalness: 0.0, emissive: 0xff6a24, emissiveIntensity: 1.0, pattern: 'plain' },
+  },
+};
+
 /** Lobby: ready room of dark metal, lit by its own fixtures (baked), cyan light lines, stars behind the windows. */
 const lobby: Theme = {
   id: 'lobby',
@@ -273,4 +300,4 @@ const lobby: Theme = {
   },
 };
 
-export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, caravan, lobby };
+export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, caravan, caldera, lobby };

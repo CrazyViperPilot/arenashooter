@@ -22,7 +22,7 @@ export function setLevelTime(seconds: number): void {
   LEVEL_TIME.value = seconds;
 }
 
-const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4, neon: 6, sea: 8, ion: 12 };
+const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4, neon: 6, sea: 8, ion: 12, lava: 14 };
 
 // One shared GLSL function for all themes (the style is a per-material uniform) so every theme reuses one
 // glow program instead of compiling one variant per arena.

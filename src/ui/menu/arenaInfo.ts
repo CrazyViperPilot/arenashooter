@@ -13,6 +13,7 @@ export const TAGLINES: Readonly<Record<MapId, MessageKey>> = {
   district: 'Neon streets, wet roofs.',
   archive: 'Book canyons under the sea.',
   caravan: 'A broken freighter at dusk.',
+  caldera: 'Six levels over boiling lava.',
 };
 
 /** Arenas in menu order; `?debug=1` adds the greybox at the end. */
@@ -39,5 +40,5 @@ export function arenaFacts(id: MapId): ArenaFacts {
 
 /** Signature colour of an arena in the menus (the light that carries it), readable on dark plates. */
 export const ARENA_COLOR: Readonly<Record<MapId, string>> = {
-  proto: '#35d6ff', foundry: '#ff8a3c', reactor: '#8fe0ff', spire: '#f07be0', temple: '#e9c877', district: '#c79bff', archive: '#7db4ff', caravan: '#ffa25e',
+  proto: '#35d6ff', foundry: '#ff8a3c', reactor: '#8fe0ff', spire: '#f07be0', temple: '#e9c877', district: '#c79bff', archive: '#7db4ff', caravan: '#ffa25e', caldera: '#ff5a3c',
 };

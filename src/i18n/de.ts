@@ -72,6 +72,7 @@ export const DE = {
   'Neon streets, wet roofs.': 'Neonstraßen, nasse Dächer.',
   'Book canyons under the sea.': 'Bücherschluchten im Meer.',
   'A broken freighter at dusk.': 'Frachterwrack im Abendrot.',
+  'Six levels over boiling lava.': 'Sechs Ebenen über Lava.',
   'Greybox test arena: ramp, stairs, steps, a pillar, a tower and two jump pads.': 'Graue Testarena: Rampe, Treppe, Stufen, Säule, Turm und zwei Sprungpads.',
   'Smelting hall: a slag pit under a high bridge, a catwalk ring, ramps and jump pads.': 'Schmelzhalle: Schlackegrube unter hoher Brücke, Laufstege ringsum, Rampen und Sprungpads.',
   'Octagonal reactor hall: a coolant trench around a glowing core, a balcony ring and a core cap reached by bridge-ramps or jump pads.':

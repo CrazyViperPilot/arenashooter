@@ -107,7 +107,14 @@ Wie weit du selbst kommst, sagt keine Simulation. Wenn eine Stufe zu schnell ode
 
 ## Prüfungen
 
-Die abschließenden Browser-Prüfungen laufen noch, die Ergebnisse folgen hier.
+Auf dem fertigen Stand, im Container (Software-Renderer), nicht auf einer Quest 3:
+
+- typecheck, `npm test` (1543 bestanden, 20 übersprungene Langläufer), build
+- Deathmatch-Vergleich 96 von 96 gleich, Balance-Sweep 3/3, Dauerlauf 16 × 30 Minuten ohne hängenden Bot
+- `npm run smoke`, `npm run test:lighting`, `npm run smoke -- --firefight --perf`: bestanden, keine verlorenen Partikel. DEEP CALDERA rechnete im Feuergefecht einmal 419 ms je Spielsekunde. Zwei Wiederholungen gegen den alten Stand: 22,7 und 16,3 ms neu, 23,1 und 15,5 ms alt, also ein Hänger im Container.
+- `scripts/menu-flow.mjs` mit Maus, Tastatur und simuliertem VR-Laser, je 20 Matches, acht davon Überlebensläufe: kein Leck, Läufe getrennt vom Deathmatch gespeichert, am PC auch nach dem Neuladen der Seite
+- `scripts/final-audit/leaks.mjs`, `scripts/audio-lifecycle.mjs`: bestanden
+- Unter dreifacher Last fielen einzelne Tests durch Zeitüberschreitung aus. Allein und im normalen Aufruf sind alle grün. Den eigenen, zu langen Texttest habe ich deshalb in vier kurze geteilt.
 
 ## Offen (nur auf der Quest 3 prüfbar)
 

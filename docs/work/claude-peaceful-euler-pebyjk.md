@@ -1,7 +1,7 @@
 # Überlebensmodus
 
 - Branch: `claude/peaceful-euler-pebyjk` · Basis: `898ca51` · Datum: 2026-12-24
-- Status: in Arbeit, Abschlussprüfungen laufen
+- Status: bereit zur Integration
 
 ## Ziel
 Neuer Spielmodus: ein Spieler gegen Wellen von Bots, in allen acht Arenen, Desktop und VR. Mit Leben, Sonderwellen, eigenem Ende, eigenen Bestwerten und Texten in drei Sprachen. Deathmatch und seine Balance bleiben bitgleich.
@@ -26,7 +26,7 @@ Neuer Spielmodus: ein Spieler gegen Wellen von Bots, in allen acht Arenen, Deskt
 - Stolperfalle: Bots zogen sich auf VOID SPIRE an Sprungpads fest, weil niemand sie dort abschießt. Im Überlebensmodus halten sie deshalb in jeder Arena die Flugbahn (`inFlight`).
 
 ## Prüfungen
-Die abschließenden Browser-Prüfungen laufen noch, die Ergebnisse folgen hier.
+typecheck, `npm test` (1543 bestanden, 20 übersprungen), build, smoke, `smoke -- --firefight --perf`, `test:lighting`, Menü-Durchlauf (Maus, Tastatur, simuliertes XR), Lecktest, Audio-Lebenslauf, Balance-Sweep (3/3), Dauerlauf (16 × 30 min), Deathmatch-Vergleich (96/96 gleich) → alle bestanden. Spielcode auf `aa06463`.
 
 ## Offen
 - Quest 3: siehe Bericht.

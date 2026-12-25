@@ -1,5 +1,6 @@
 // Repeated full round trips through a production build with real input events (build first):
-// The language is switched in every menu on the way. One arena of every round is a survival run that ends with the last life.
+// The language is switched in every menu on the way. One arena of every round is a survival run that ends with the last life, and
+// every round has a climb against the clock.
 //   start -> lobby -> arena -> rules -> match -> pause -> settings -> match -> results -> rematch -> pause -> lobby -> ...
 //   node scripts/menu-flow.mjs [--device=mouse|keyboard|xr] [--rounds=3] [--port=4223]
 // Fails when an input does not do what the button says, when one press triggers twice, when settings are not restored after a
@@ -14,8 +15,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const value = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const DEVICE = value('device', 'mouse'), ROUNDS = Number(value('rounds', 3));
 if (!['mouse', 'keyboard', 'xr'].includes(DEVICE) || !(ROUNDS >= 3)) throw Error('Expected --device=mouse|keyboard|xr and at least 3 rounds');
-const ARENAS = ['reactor', 'foundry', 'temple'];
-const SURVIVAL = 'temple', VARIANT = { reactor: 'lowGravity', foundry: 'oneHit', temple: 'powerRush' };
+const ARENAS = ['reactor', 'foundry', 'highline', 'temple'];
+const SURVIVAL = 'temple', CLIMB = 'highline', VARIANT = { reactor: 'lowGravity', foundry: 'oneHit', temple: 'powerRush', highline: 'classic' };
 /** Heap noise after forced garbage collection (MB); a leaked match (level geometry, nav graph) is far above it. */
 const HEAP_TOLERANCE = 1.5;
 /** In a match every sound that is still playing holds one listener (AudioEngine `onended`); in the lobby none may be left. */
@@ -137,6 +138,14 @@ try {
     });
   };
 
+  /** Up and down the tower: from the last checkpoint back to the terrace. */
+  const endClimb = async () => {
+    for (const at of [[8, 6.01, -8], [0, 51.01, 19.8], [0, 0.01, 25]]) {
+      await page.evaluate((p) => window.__game.teleport(...p), at);
+      await settle(250);
+    }
+  };
+
   // ---- title screen ------------------------------------------------------------------------------------------------
   check(await page.getByTestId('overlay').isVisible(), 'title screen is not visible');
   check((await page.evaluate(() => window.__game.uiPoint('start') !== null)) === true, 'home menu is not prepared behind the title');
@@ -196,15 +205,23 @@ try {
   for (let round = 1; round <= ROUNDS; round++) for (const arena of ARENAS) {
     const at = `round ${round} ${arena}`;
     await expectButton('start', at + ' home');
-    await press('arena');
-    await press('map:' + arena, 2); // a double click chooses, it does not start
-    check((await app()) === 'menu', at + ': double click on a card started a match');
-    await press('back');
+    const survival = arena === SURVIVAL, climb = arena === CLIMB;
+    await press('mode:' + (climb ? 'climb' : survival ? 'survival' : 'deathmatch'));
+    if (climb) {
+      check(!(await has('arena')), at + ': an arena is offered for the climb');
+      await press('clock');
+      await press('clock');
+    } else {
+      await press('arena');
+      await press('map:' + arena, 2); // a double click chooses, it does not start
+      check((await app()) === 'menu', at + ': double click on a card started a match');
+      await press('back');
+    }
     await press('rules');
-    const survival = arena === SURVIVAL;
-    await press('mode:' + (survival ? 'survival' : 'deathmatch'));
-    await press('variant:' + VARIANT[arena]);
-    if (survival) {
+    check(!(await has('mode:climb')), at + ': the mode is offered twice');
+    if (!climb) await press('variant:' + VARIANT[arena]);
+    if (climb) for (const id of ['clock:on', 'speed:standard']) await press(id);
+    else if (survival) {
       for (const id of ['bots:3', 'variant:oneHit', 'variant:rockets']) check(!(await has(id)), `${at}: ${id} is offered in survival`);
       await press('lives:3');
     } else await press('bots:3');
@@ -216,7 +233,7 @@ try {
     await until('match');
     await settle(500);
     const picked = await page.evaluate(() => [window.__fx.world.map.id, window.__fx.world.actors.length, window.__fx.world.config.variant]);
-    check(picked[0] === arena && picked[1] === (survival ? 11 : 4) && picked[2] === VARIANT[arena], `${at}: match runs with ${picked.join(', ')}`);
+    check(picked[0] === arena && picked[1] === (climb ? 1 : survival ? 11 : 4) && picked[2] === VARIANT[arena], `${at}: match runs with ${picked.join(', ')}`);
     await page.evaluate(() => { window.__fx.world.actors[0].god = true; });
     if (!(await page.evaluate(() => window.__game.getState().paused))) await pauseKey();
     check(await page.evaluate(() => window.__game.getState().paused), at + ': pause key does not pause');
@@ -229,7 +246,7 @@ try {
     check(!(await page.evaluate(() => window.__game.getState().paused)), at + ': resume does not resume');
     await measure(round, 'match ' + arena);
     await page.waitForFunction(() => window.__fx.world.match.phase === 'playing', null, { timeout: 20000 });
-    await (survival ? endRun() : finishMatch());
+    await (climb ? endClimb() : survival ? endRun() : finishMatch());
     await until('results');
     await settle(900);
     await press('lang:de');
@@ -261,6 +278,10 @@ try {
     await settle(500);
   }
   const turned = await measure('presets', 'lobby after ' + ARENAS.at(-1));
+
+  // The climb keeps its own book, with the best run as a ghost.
+  const climbs = await page.evaluate(() => JSON.parse(localStorage.getItem('arenashooter.climb.v1') ?? '{}'));
+  check(climbs.standard?.runs === ROUNDS && climbs.standard.ghost.length > 0, 'climb records: ' + JSON.stringify(climbs).slice(0, 200));
 
   // ---- records: runs have a book of their own beside the deathmatch, both survive a reload ---------------------------------
   if (DEVICE !== 'xr') await open();

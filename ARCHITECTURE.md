@@ -18,6 +18,7 @@ Conventions used below: units are **metres, seconds, radians** (degrees only whe
 ### 1.1 Product
 - Deathmatch vs. 1–10 bots on 8 original arenas (plus a greybox test map), difficulty Easy / Medium / Hard / Nightmare, frag limit and/or time limit, rematch.
 - Survival: the player alone against waves of bots, with lives instead of limits (§4.9b).
+- Climb: a course of its own (HIGHLINE), alone against the clock or without one, no enemies (§4.9c).
 - 5 weapons (Pulse Rifle, Shotgun, Plasma Gun, Rocket Launcher, Railgun), pickups (health, mega health, 3 armor tiers, weapons, ammo) with respawn timers, jump pads, multi-level arenas.
 - Bots with nav-graph pathfinding, item seeking, strafing, skill-scaled aim.
 - VR comfort: snap/smooth turn (snap blink), comfort vignette, seated mode with height calibration, left-handed mode, selectable locomotion speed, reduced knockback by default, colour-blind bot palette.
@@ -168,11 +169,14 @@ src/
     powerups.ts              Random power-ups: times, strengths, colours (§4.9).
     variants.ts              Match variants: the one table of what each of them changes (§4.9a).
     survival.ts              Survival: lives, pauses, pace per difficulty, special waves, bot traits, skill ladder (§4.9b).
+    climb.ts                 Climb: map, fall, target bonus, medal times per move speed (§4.9c).
     difficulty.ts            DifficultyProfile + DIFFICULTY table (§8.6).
     match.ts                 MatchConfig defaults, option lists, validateMatchConfig().
     settings.ts              Settings type, defaults, load/save/validate (localStorage adapter).
     records.ts               Best values per arena, difficulty and variant (§4.15a).
     survivalRecords.ts       Best survival runs, a store of their own (§4.15a).
+    climbRecords.ts          Best climb per move speed with its times at the checkpoints and its ghost (§4.15a).
+    ghost.ts                 Recorder and player of a way: five positions a second, 7 bytes each, base64.
     botNames.ts              Original bot names + identity colours.
     announcer.ts             Announcer line ids → text (used by Announcer and scripts/gen-announcer.mjs).
     announcerLocales.ts      German and Polish announcer texts with their level trims.
@@ -199,6 +203,8 @@ src/
     spawns.ts                Spawn point selection, respawnActor().
     status.ts                Decay, pulse ammo regen, spawn protection expiry, kill volume, respawn timers.
     survival.ts              Waves, reinforcements, lives, end of a run; `hostile` (§4.9b).
+    climb.ts                 Checkpoints, clock, falls, targets, flight back down (§4.9c).
+    lifts.ts                 Platforms that move their brushes and carry whoever stands on them.
     waveSpawns.ts            Spawn choice in survival: out of the player's sight, never beside them.
     match.ts                 Match phases, scoring, kill bookkeeping, multi-kills/sprees/lead/frags-left events.
   ai/
@@ -226,6 +232,7 @@ src/
     archive.ts               Arena "SUNKEN ARCHIVE".
     caravan.ts               Arena "LAST CARAVAN".
     caldera.ts               Arena "DEEP CALDERA".
+    highline.ts              Course "HIGHLINE" of the climb: decks, railings, checkpoints, targets as tables.
     validate.ts              validateMap(map, col): structural checks used by tests and ?debug.
     builders/colliders.ts    MapDef → Brush[].
     builders/geometry.ts     MapDef → merged BufferGeometry per MatSlot (uv, normals, vertex colours, edge glow).
@@ -243,6 +250,7 @@ src/
     builders/archive*.ts     SUNKEN ARCHIVE visuals: Details (entry, railings, pedestals), Hall (floors, walls, studies, dome, sea), Shelves, Globe (with bridges and tables), Parts.
     builders/caravan*.ts     LAST CARAVAN visuals: Details (entry), Rock (canyon, cliffs, grass), Wreck (hulls, spine, engine, cockpit), Post (market, towers, bridges, pads), Skin (rock strata, shadow-aligned grid), Parts.
     builders/caldera*.ts     DEEP CALDERA visuals: Details (entry), Rock (vent, islands, needle), Skin (basalt columns, hexagonal paving), Lava (lake and fall), Station (shields, girders, pumps, laboratory, crystals), Parts (railings, pads, numerals, signs).
+    builders/highline*.ts    HIGHLINE visuals: Details (tower, roofs, decks, railings, cranes), Parts (bars, lattice, slabs, rings).
   render/
     Renderer.ts              GameRenderer: WebGLRenderer, scene, camera, quality, stats, precompile.
     themes.ts                Theme table per ThemeId (palette, fog, lights, material specs).
@@ -251,6 +259,8 @@ src/
     environment.ts           Lights, fog, shared PMREM env map (from three's RoomEnvironment), per theme; exposure.
     Sky.ts                   Gradient sky dome ShaderMaterial (+ stars, nebula, ringed planet for spire, city skyline for the district, light shafts and surface for the archive, low sun and mesas for the caravan, moon behind ash clouds for the caldera; no dome in the roofed arenas).
     LevelView.ts             Builds / disposes the arena meshes from MapDef + theme.
+    course/SkylineView.ts    City below HIGHLINE: one mesh, one shader without textures (§9.12).
+    course/CourseView.ts     Hoist, balloons, light over the next checkpoint, glass panes, ghost.
     LobbyView.ts             Ready room around the menus: display with the chosen arena, weapon rack, floor plan hologram.
     lobby/                   Its construction, pure: kit (finishes, plates, bars), room, fittings, build (geometry + baked
                              light), armory (the five weapons merged into two draw calls).
@@ -322,6 +332,7 @@ src/
     Scoreboard.ts            Hold-to-show scoreboard.
     ResultsScreen.ts         Match end: outcome, how it was decided, table, own summary with new records, Rematch / Lobby.
     SurvivalResults.ts       End of a survival run: wave, frags, time, hit rate, new records.
+    ClimbResults.ts          End of a climb: time, medal, falls, targets, distance to the best run.
     HitIndicators.ts         Damage direction crescents (light / heavy).
     EnemyLocator.ts          Survival: arrow or marker to the last enemy of a wave.
     minimap.ts               Top-down map thumbnail drawn from MapDef.
@@ -363,6 +374,8 @@ scripts/
   spire-soak.mjs             Five-minute bot simulation compared tick by tick with a reference checkout.
   survival-screenshots.mjs   Every state of the survival mode, desktop and simulated XR (options in the file).
   survival-perf.mjs          Cost of wave starts, draw calls and constant programs during waves, per arena (build first).
+  highline-screenshots.mjs   Fixed views along the course, menus, flight and end of a climb, desktop and simulated XR.
+  highline-perf.mjs          Budgets of HIGHLINE at every checkpoint in all presets, a fall and the flight (build first).
 public/audio/announcer/*.ogg Generated announcer clips (35 files per language, Ogg Opus, mono, 36 kbps).
 tests/                       Vitest, mirrors src/ (tests/sim/…, tests/ai/…, tests/balance/… incl. gated soak / sweep), environment "node".
 docs/                        HANDOFF.md (state, open work), INTEGRATION_NOTES.md (M1–M5 change log), work/ (one note per branch), one report folder per graphics package.
@@ -829,7 +842,7 @@ The initial delay counts from `world.time` 0, i.e. it includes the 3 s countdown
 - HUD, gun plate and weapon wheel show the endless sign instead of the ammo count (`endless`).
 
 ### 4.9b Survival — `config/survival.ts`, `sim/survival.ts`, `ai/pressure.ts` (report `docs/survival`)
-- `MatchConfig.mode` is `'deathmatch'` or `'survival'`. `World.survival` holds the state and is null in a deathmatch; every branch in sim, bots and HUD asks for that. A deathmatch computes exactly what it did before (`tests/balance/fingerprint.test.ts`, gated: 96 matches bit by bit against another checkout).
+- `MatchConfig.mode` is `'deathmatch'`, `'survival'` or `'climb'` (§4.9c). `World.survival` holds the state and is null in a deathmatch; every branch in sim, bots and HUD asks for that. A deathmatch computes exactly what it did before (`tests/balance/fingerprint.test.ts`, gated: 96 matches bit by bit against another checkout).
 - `actors[0]` is the survivor, all others are one team. `hostile(world, a, b)` is the only place that knows: perception, damage, knockback and credit read it.
 - All `MAX_BOTS` bot actors exist from the start. A wave only respawns them, so its start creates nothing: no mesh, program or texture. What a bot is this time (`BotTrait`: level, health, armor, speed, damage, size, weapons) is set on the actor right before the respawn. `scale` enlarges body and hit shape, not the movement hull, so a boss fits through every door.
 - Flow: 1 s after the countdown wave 1, then per wave `waveDef(wave, difficulty, seed)`. Bots appear one by one (`SPAWN_GAP`), the rest moves up when a place is free (`REINFORCE_DELAY`), nobody while the player is down. After the last kill `WAVE_PAUSE` 8 s; ordinary items lie there again, Mega Health, heavy armor and power-ups keep their timers.
@@ -838,6 +851,15 @@ The initial delay counts from `world.time` 0, i.e. it includes the 3 s countdown
 - `pickBotSpawn` leaves out places within 9 m or in view (130° around the gaze with a free line of sight; in VR the head counts, not the weapon). When only such places are free the bot waits up to 3 s and then takes the farthest.
 - No limit of frags or time. The last life ends the match (`endMatch`), `SurvivalResults` shows the run. The variants oneHit and rockets are not offered (reason at `SURVIVAL_VARIANTS`).
 - Tuning: `SURVIVAL_SWEEP=easy,medium npx vitest run tests/survival/sweep.test.ts --disableConsoleIntercept` plays whole runs with a bot in the player's place.
+
+### 4.9c Climb — `config/climb.ts`, `sim/climb.ts`, `sim/lifts.ts` (report `docs/highline`)
+- `MatchConfig.mode` `'climb'` always runs on `CLIMB_MAP` (`mapOf`), and no other mode ever does. `World.climb` holds the state and is null otherwise; `MapDef.course` marks such a map. It is not in `MENU_MAPS`, has one spawn, no items, no bots and an empty navigation graph.
+- The clock starts when the player leaves `course.start`. Standing in a checkpoint sets it; one may be skipped, but the finish needs the last one before it. `clock: false`: no time, the way starts again at the finish.
+- **Fall**: more than `FALL_DEPTH` (3.5 m) below the last floor (or the target of a pad). The view fades to black, after `FALL_TIME` (0.35 s) the player stands at the last checkpoint. No life, no damage. Falls into the void do not exist here.
+- **Flight** (`course.glides`): inside the box the sink rate is capped, so the leap from the jib ends softly on the terrace and never counts as a fall.
+- **Lifts** move the planes of their own brushes, which `colliders.ts` appends behind those of the map. A lift goes up when somebody stands on it and comes back down when it is empty.
+- **Targets** are hit by hitscan only (`hitTarget`), do nothing and take `TARGET_BONUS` (2 s) off the clock.
+- Medal times per move speed are tied to a perfect run of the pilot in `tests/climb/pilot.ts`, which climbs both ways of every fork in every speed.
 
 ### 4.10 Damage — `sim/damage.ts`
 ```ts
@@ -949,6 +971,7 @@ export interface MapDef {
   nav?: NavHints;
   minimapTop?: number;                  // menu thumbnail: leaves out prims that start at or above this height
   recommendedBots: readonly [number, number];
+  course?: CourseDef;                   // climb only (§4.9c): start, checkpoints, targets, lifts, glides, height of the street
 }
 ```
 Jump-pad launch velocity (`sim/jumpPads.ts`, `export function computeLaunch(from: Vector3, to: Vector3, apex: number, g: number, out: Vector3): Vector3`):
@@ -969,7 +992,8 @@ export interface MatchConfig {
   dummies: number;                         // debug: target dummies at map.dummySpots
   powerups: boolean;                       // random power-ups (§4.9), default true
   variant: VariantId;                      // §4.9a, default 'classic'
-  mode: ModeId;                            // §4.9b, default 'deathmatch'; survival ignores botCount and both limits
+  mode: ModeId;                            // §4.9b, §4.9c, default 'deathmatch'; survival ignores botCount and both limits
+  clock: boolean;                          // climb: against the clock (default) or without
   lives: number;                           // survival: 0 = default of the difficulty (10 / 5 / 3 / 3)
 }
 export const DEFAULT_MATCH: MatchConfig;   // foundry, 4 bots, medium, 15 frags, 10 min, standard, seed 1, 0.5, false, 0, true, classic
@@ -1119,6 +1143,7 @@ export function saveLastMatch(c: MatchConfig, store: KeyValueStore | null): void
 - One `RecordEntry` per arena, difficulty and variant (`recordKey`): matches, wins, best streak in one life, best accuracy, best frags per minute, frags per weapon. Stored under `arenashooter.records.v1` in the same store as the settings, so none with `?autotest=1`. `validateRecords` drops broken or unknown entries.
 - `MatchTally` counts streak and weapons from the events of a match. `App.showResults` adds the match once with `addMatch`, which returns the values beaten. A match that was left does not count, nor do matches as spectator, with `god` or on `proto`.
 - Survival runs have their own book `arenashooter.survival.v1` (`config/survivalRecords.ts`): runs, best wave, frags, time, accuracy. A run with more lives than the default of its difficulty is not entered. A run the player leaves counts as far as it got, from wave 2.
+- Climbs have `arenashooter.climb.v1` (`config/climbRecords.ts`): one entry per move speed with runs, best time, fewest falls, most targets, the times at the checkpoints and the ghost of the best run. Only finished climbs against the clock count.
 - The first match of an entry sets the values without calling them a record. Accuracy needs 20 shots (`RECORD_MIN_SHOTS`), frags per minute 60 s (`RECORD_MIN_SECONDS`).
 
 ### 4.16 Theme — `render/themes.ts`
@@ -1232,11 +1257,12 @@ export interface GameDebugApi {
   setSettings(partial: Partial<Settings>): void;             // like a menu change (quality applies to the next match / the lobby)
   audioStats(), audioReady();
   nextWave(n), survival();                                   // survival: jump to a wave during a pause, read its state
+  climb();                                                   // climb: phase, seconds, checkpoint, falls, targets
   sceneReport(), programReport();                            // diagnostics: matrix cost, compiled programs and their materials
 }
 declare global { interface Window { __game?: GameDebugApi; __fx?: …; __perfMark?: (label: string) => void } }
 ```
-URL parameters (`debug/params.ts`): `autotest=1` (mute, no menu, start a match directly with `spectate` unless `player=1`, 3 bots, seed 1, no localStorage), `player=1`, `map=<MapId>`, `bots=<n>`, `difficulty=<id>`, `mode=survival`, `lives=<n>`, `seed=<n>`, `dummies=<n>`, `mute=1` (master 0, all audio code still runs), `stats=1`, `nav=1` (draw nav graph), `god=1`, `debug=1` (proto map selectable in the menu, collider wireframe, key F spawns every effect, key G plays every sound). The map / bots / difficulty / seed / dummies parameters also set the default match config of the menu.
+URL parameters (`debug/params.ts`): `autotest=1` (mute, no menu, start a match directly with `spectate` unless `player=1`, 3 bots, seed 1, no localStorage), `player=1`, `map=<MapId>`, `bots=<n>`, `difficulty=<id>`, `mode=survival|climb`, `lives=<n>`, `seed=<n>`, `dummies=<n>`, `mute=1` (master 0, all audio code still runs), `stats=1`, `nav=1` (draw nav graph), `god=1`, `debug=1` (proto map selectable in the menu, collider wireframe, key F spawns every effect, key G plays every sound). The map / bots / difficulty / seed / dummies parameters also set the default match config of the menu.
 
 `runSmoke` behaviour: `map: 'proto'` keeps the scripted run (player present, 1 dummy, aim at the dummy and fire for 6 s → `kills ≥ 1`, plus pickup / jump pad / projectile events). Arena runs use `map` (default `foundry`), `bots` (default 3), `seconds` (default 5 via the API, 90 s in `npm run smoke`), spectate → `frags ≥ 1`; the smoke script loads each arena twice for the leak check. Always renders at the end to fill draw-call stats. `npm run smoke -- --perf` runs 7 Nightmare bots per arena for 60 s with a render every 0.5 sim-s.
 
@@ -1754,6 +1780,14 @@ SW [L3]==/R2 B/===== L2 south ======[L2] SE
 - The arena menu shows two rows of four cards since this arena (`ArenaSelect.ts`), the text of the selected one stands below them.
 - Nine static draws. Balanced and Quality use 48,168 triangles, Performance 30,807. The commissioned targets are 55,000 and 35,000. See the [report](docs/deep-caldera/README.md) for captures, bot usage and open points.
 
+### 9.12 Course — HIGHLINE (`highline`, theme `highline`)
+- A tower under construction, 113 m from the street to the tip of the crane. Morning light, pale concrete, yellow railings, red beams, turquoise only for the way (light over the next checkpoint, arrows, landing ring).
+- **Two ways** at every fork: broad with railings, or narrow and faster. Railings stand on the broad way; the narrow one has none on purpose. Gaps are at most 2 m.
+- **City** (`SkylineView`): 430 m of streets, river, houses and traffic in one mesh and one program. The fragment shader paints everything from the world position; every line fades before it gets finer than a pixel (`fwidth`). A thin sheet of cloud at −17 m opens right below the climber. Values that go into a hash are rounded first, an interpolated constant is not constant.
+- `SEAM` below a roof the level geometry ends and the city's walls begin, so the baked light needs no 60 m high walls.
+- `CourseView` shares the level materials. Panes and ghost use the parameters of the fader (no fog, no tone curve, normals present), so they add no program. 23 programs in all, one more than an arena.
+- The baked light of moving parts is a constant (`LIT`).
+
 ---
 
 ## 10. Audio
@@ -1816,6 +1850,7 @@ Only the fight passes the compressor (−15 dB, 3:1), so it never pumps the anno
 | balance (`tests/balance/`) | always-on `balance.test.ts` (~30 s, `runTournament` harness: difficulty ladder, weapon share, item control, accuracy bands, pooled over seeds 11-13; stuck time per run); gated `BALANCE_SWEEP=1` sweep and `SOAK=1` long soak (`SOAK_SECONDS` default 1800 per arena); a short soak runs in `npm test` |
 | render / ui / xr | effects (billboard rotation, own-flash follow, particle drop / steal), bot views, grip contact, bore alignment, armour masks and palettes, themes, update ranges, controller models, vignette and fader math, panel redraw gate and widgets |
 | survival | `tests/sim/survival.test.ts` (waves, lives, team, spawns), `tests/ai/pressure.test.ts`, `tests/config/survival*.test.ts`, `tests/ui/survivalUi.test.ts`; gated: `tests/survival/sweep.test.ts` (whole runs), `tests/balance/fingerprint.test.ts` (deathmatch unchanged) |
+| climb | `tests/climb/*.test.ts`: a pilot climbs both ways at every speed, falls, hoist, targets, flight, records, ghost, menus, budgets |
 | audio dsp | recipes render finite samples, peak ≤ 1, expected lengths; biquad stability |
 | vignette | `vignetteTarget` monotonic and level-capped |
 

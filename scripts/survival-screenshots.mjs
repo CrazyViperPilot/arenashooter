@@ -50,9 +50,8 @@ async function capture({ mapId, xr, only, quality, prefix }) {
   run(20); await turn(); run(20);
   shot('home');
   if (['rules', 'rules-deathmatch', 'rules-lives', 'records', 'home-survival'].some(want)) {
-    click('rules');
-    click('mode:deathmatch'); shot('rules-deathmatch');
-    click('mode:survival'); click('difficulty:easy'); shot('rules');
+    click('mode:deathmatch'); click('rules'); shot('rules-deathmatch'); click('back');
+    click('mode:survival'); click('rules'); click('difficulty:easy'); shot('rules');
     click('lives:20'); shot('rules-lives'); click('difficulty:medium');
     click('back'); shot('home-survival');
     click('records'); click('mode:survival'); click('difficulty:easy'); shot('records'); click('back');

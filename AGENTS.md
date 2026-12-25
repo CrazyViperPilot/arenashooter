@@ -103,6 +103,7 @@ Eingabe (xr | input) → InputActions → ActorCommand ┐
 | Simulation, Bewegung, Schaden | `src/sim`, `src/core` | `tests/sim`, `tests/core` | ARCH §4–5, §7 |
 | Bots, Navigation | `src/ai`, `src/config/difficulty.ts` | `tests/ai`, `tests/balance` | ARCH §8 |
 | Überlebensmodus | `src/{config,sim}/survival.ts`, `src/sim/waveSpawns.ts`, `src/ai/pressure.ts`, `src/ui/hud/survival.ts` | `tests/survival`, `tests/{sim,config}/survival*` | ARCH §4.9b, `docs/survival` |
+| Klettern | `src/{config,sim}/climb.ts`, `src/sim/lifts.ts`, `src/config/{ghost,climbRecords}.ts`, `src/maps/highline.ts`, `builders/highline*.ts`, `src/render/course` | `tests/climb` | ARCH §4.9c, §9.12, `docs/highline` |
 | Balance | `src/config/{weapons,pickups,match}.ts` | `tests/balance` | ARCH §4.8–4.9 |
 | SLAGWORKS | `src/maps/foundry.ts`, `builders/foundry*.ts` | `tests/maps/foundry*` | ARCH §9.3, `docs/slagworks` |
 | CRYO REACTOR | `src/maps/reactor.ts`, `builders/reactor*.ts` | `tests/maps/reactor*` | ARCH §9.4, `docs/cryo-reactor` |

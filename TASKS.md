@@ -446,6 +446,12 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Player alone against waves of bots in all arenas: lives, special waves with a boss, limited number of shooters, own HUD, announcements, results and records, three languages. Paced with simulated runs, deathmatch bit-identical. [Report](docs/survival/README.md).
 - [ ] On Quest 3: 90 Hz with ten bots and at the start of a wave, wrist panel in motion, arrow and marker to the last enemy, announcer by ear, and whether the pace fits a human, above all on Easy.
 
+## Climb
+
+- [x] HIGHLINE, a tower above the city as a third mode: 15 checkpoints, two ways, hoist, crane, flight back down, targets, medals, best run as a ghost, a walk without a clock. The mode is chosen on the home screen. [Report](docs/highline/README.md).
+- [ ] On Quest 3: frame rate with the view straight down, height and flight for the stomach, hoist, beams with real steps, wind, and whether the medal times fit a human.
+- [ ] Ideas: enemies on the tower, a second course.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

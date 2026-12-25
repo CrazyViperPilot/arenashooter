@@ -44,7 +44,7 @@ try {
   await page.goto(server.resolvedUrls.local[0] + '?autotest=1');
   await page.waitForFunction(() => window.__game?.ready);
   const rows = [];
-  const MAPS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera'];
+  const MAPS = ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'highline'];
   for (const quality of ['balanced', 'performance', 'quality', 'balanced', 'balanced']) {
     for (const map of MAPS) {
       const row = await page.evaluate(async ([quality, mapId]) => {
@@ -52,14 +52,15 @@ try {
         game.holdSim(true);
         game.setSettings({ quality });
         const t = performance.now();
-        await game.startMatch({ mapId, botCount: 10, seed: 3, difficulty: 'nightmare', spectate: false, dummies: 0 });
+        const climb = mapId === 'highline'; // the course of the climb: a mode of its own, without bots
+        await game.startMatch({ mapId, mode: climb ? 'climb' : 'deathmatch', botCount: 10, seed: 3, difficulty: 'nightmare', spectate: false, dummies: 0 });
         const loadMs = Math.round(performance.now() - t);
         game.renderFrame();
         const initial = game.getState().programs;
         game.step(5);
         game.renderFrame();
         const { drawCalls, triangles, programs, textures, geometries, actors } = game.getState();
-        if (actors.filter(a => a.kind === 'bot').length !== 10) throw Error('Expected ten bots');
+        if (actors.filter(a => a.kind === 'bot').length !== (climb ? 0 : 10)) throw Error('Expected ten bots, on the climb none');
         return { mapId, quality, loadMs, initial, drawCalls, triangles, programs, textures, geometries, bytes: window.textureBytes() };
       }, [quality, map]);
       console.log(JSON.stringify(row));

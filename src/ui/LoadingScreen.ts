@@ -3,12 +3,14 @@
 import { Vector3, type Object3D, type PerspectiveCamera, type PlaneGeometry } from 'three';
 import type { MapId } from '../core/types';
 import { t, tr, type MessageKey } from '../i18n/i18n';
+import { chapterStory } from '../i18n/story';
 import { MAPS } from '../maps/registry';
 import { blade } from './hud/shapes';
 import { LEAN, rgba } from './hud/tokens';
 import { drawText } from './hud/type';
 import { ARENA_COLOR, factList } from './menu/arenaInfo';
 import { drawEmblem } from './menu/brand';
+import { chapterText, chapterTitle } from './menu/chapters';
 import { body, caption, fact, label, MENU, MENU_COLORS, MenuScreen, PAD } from './menu/kit';
 import { drawPreview, type ArenaPreviews } from './menu/previews';
 import type { ModeId } from '../config/survival';
@@ -36,6 +38,8 @@ export class LoadingScreen extends MenuScreen {
   private readonly dir = new Vector3();
   private mapId: MapId = 'foundry';
   private line = '';
+  /** Campaign: its chapter, else 0. */
+  private chapter = 0;
   private tip = '';
   private current: LoadStep = 'clear';
 
@@ -96,7 +100,8 @@ export class LoadingScreen extends MenuScreen {
   }
 
   /** `line` describes the match, `seed` picks the tip. */
-  begin(mapId: MapId, line: string, vr: boolean, seed: number, mode: ModeId = 'deathmatch'): void {
+  begin(mapId: MapId, line: string, vr: boolean, seed: number, mode: ModeId = 'deathmatch', chapter = 0): void {
+    this.chapter = mode === 'campaign' ? chapter : 0;
     this.mapId = mapId;
     this.line = line;
     this.tip = tipFor(vr, seed, mode);
@@ -139,8 +144,10 @@ export class LoadingScreen extends MenuScreen {
 
     drawEmblem(ctx, W - 178, 40, 72);
     const x = PAD + 30, top = 604;
-    label(ctx, MAPS[id].name, x, top, 62, 900, C.ink, { weight: 0.2, outline: 0.05 });
-    body(ctx, tr(MAPS[id].description), x - 8, top + 44, 18, 830, C.ink, 2);
+    const story = this.chapter > 0;
+    if (story) caption(ctx, `${chapterText(this.chapter)} / ${MAPS[id].name}`, x + 2, top - 84, C.self, 20);
+    label(ctx, story ? chapterTitle(this.chapter) : MAPS[id].name, x, top, 62, 900, C.ink, { weight: 0.2, outline: 0.05 });
+    body(ctx, story ? chapterStory(this.chapter).goal : tr(MAPS[id].description), x - 8, top + 44, 18, 830, C.ink, 2);
     let fx = x - 20;
     for (const [icon, value, name] of factList(id)) fx += fact(ctx, icon, value, name, fx, top + 128, 20) + 30;
 

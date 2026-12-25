@@ -19,6 +19,12 @@ const BRIEF: Readonly<Partial<Record<ModeId, readonly MessageKey[]>>> = {
     'It begins with two easy bots. Then more come, and better ones. A few seconds to stock up lie between the waves.',
     'Every fifth wave is special and gives a lost life back, three times in a run at most.',
   ],
+  campaign: [
+    'Eight chapters, one after the other. Each one opens the next, and what is done can be played again.',
+    'All robots are after you, a few at a time. When only the last one is left, the commander comes.',
+    'When you fall you come back, as long as you have a life left. Every chapter gives you all of them again.',
+    'In the volcano the Core waits: destroy its three anchors, then hit it while it is open.',
+  ],
   climb: [
     'Up the outside of a tower, over beams, gratings and glass, and at the end down again in one flight.',
     'A fall costs only seconds: it goes dark at once, and you stand at the last checkpoint.',
@@ -95,7 +101,7 @@ export class MatchRules extends MenuScreen {
     this.syncMode();
     const C = MENU_COLORS, { config, settings } = this.draft, { rows, back, start } = this.layout;
     menuFrame(ctx, 0, 0, MENU.w, MENU.h);
-    menuTitle(ctx, 'rules', t('MATCH RULES'), t(config.mode === 'climb' ? 'Climb, only you and the tower.' : config.mode === 'survival' ? 'Survival, all bots against you.' : 'Deathmatch, everyone for themselves.'));
+    menuTitle(ctx, 'rules', t('MATCH RULES'), t(config.mode === 'campaign' ? 'Campaign, all robots against you.' : config.mode === 'climb' ? 'Climb, only you and the tower.' : config.mode === 'survival' ? 'Survival, all bots against you.' : 'Deathmatch, everyone for themselves.'));
     drawLanguages(ctx, this.widgets, 'code', (id) => this.look(id));
     const bots = arenaFacts(config.mapId).bots;
     rows.forEach((row, i) => {

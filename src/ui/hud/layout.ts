@@ -18,13 +18,15 @@ export const HUD_SIZES = {
   feed: { w: 520, h: 200 },
   announce: { w: 760, h: 176 },
   power: { w: 410, h: 64 },
+  /** Radio of the campaign: speaker and up to two lines. */
+  radio: { w: 780, h: 108 },
 } as const satisfies Record<string, Size>;
 export type HudPanelId = keyof typeof HUD_SIZES;
 export type DesktopLayout = Record<HudPanelId, Rect> & { scale: number; width: number };
 
 export function createLayout(): DesktopLayout {
   const r = (): Rect => ({ x: 0, y: 0, w: 0, h: 0 });
-  return { vitals: r(), weapon: r(), match: r(), feed: r(), announce: r(), power: r(), scale: 1, width: 0 };
+  return { vitals: r(), weapon: r(), match: r(), feed: r(), announce: r(), power: r(), radio: r(), scale: 1, width: 0 };
 }
 
 function put(out: Rect, s: Size, k: number, x: number, y: number): void {
@@ -67,6 +69,15 @@ function placeAll(W: number, H: number, k: number, out: DesktopLayout): void {
     const f = Math.min(k, beside);
     put(out.feed, S.feed, f, right - S.feed.w * f, HUD_MARGIN);
   } else put(out.feed, S.feed, k, right - S.feed.w * k, out.announce.y + out.announce.h + 8);
+  // Radio: the place of subtitles, above the power-up; on narrow screens above both lower corners, below the feed or on its left.
+  const rw = Math.min(k, (gap - 24) / S.radio.w);
+  if (rw >= k * 0.7) put(out.radio, S.radio, rw, from + (gap - S.radio.w * rw) / 2, H - HUD_MARGIN - ph - 12 - S.radio.h * rw);
+  else {
+    const floor = Math.min(out.weapon.y, out.power.y < out.vitals.y ? out.power.y : out.vitals.y) - 8, roof = out.feed.y + out.feed.h + 8;
+    const below = Math.min(k, (W - inset * 2) / S.radio.w, (floor - roof) / S.radio.h), left = Math.min(k, (out.feed.x - inset - 8) / S.radio.w);
+    if (below >= left) put(out.radio, S.radio, below, (W - S.radio.w * below) / 2, floor - S.radio.h * below);
+    else put(out.radio, S.radio, left, inset, floor - S.radio.h * left);
+  }
 }
 
 /** Scoreboard while held: as large as possible between the header and the vitals. Returns scale and height at 1 m. */

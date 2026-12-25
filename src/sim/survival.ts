@@ -1,6 +1,7 @@
 // Survival (docs/survival): waves, reinforcements, lives and the end of a run. `actors[0]` is the survivor, everybody else is on
 // the other team. All bots are created before the match, a wave only brings them to life, so its start costs no more than a respawn.
 import { MAX_ACTORS } from '../config/constants';
+import { chapterTrait, chapterWave } from '../config/campaign';
 import type { MatchConfig } from '../config/match';
 import { PICKUPS } from '../config/pickups';
 import {
@@ -40,15 +41,16 @@ export interface SurvivalState {
 }
 
 export function createSurvivalState(c: MatchConfig): SurvivalState | null {
-  if (c.mode !== 'survival') return null;
-  const lives = startLives(c);
+  const chapter = c.mode === 'campaign';
+  if (c.mode !== 'survival' && !chapter) return null;
+  const lives = startLives(c), def = chapter ? chapterWave(c.chapter, c.difficulty) : waveDef(1, c.difficulty, c.seed);
   return {
-    phase: 'pause', wave: 0, def: waveDef(1, c.difficulty, c.seed), waiting: 0, down: 0, lives, livesAtStart: lives, livesBack: 0,
+    phase: chapter ? 'fight' : 'pause', wave: chapter ? c.chapter : 0, def, waiting: chapter ? def.count : 0, down: 0, lives, livesAtStart: lives, livesBack: 0,
     nextAt: FIRST_WAVE_DELAY, waitingSince: -1, lastSent: false, alive: new Uint8Array(MAX_ACTORS), rng: new Rng(c.seed).fork(RNG_SALT),
   };
 }
 
-/** Whether these two may hurt and hunt each other: everybody in a deathmatch, only the survivor and the bots in survival. */
+/** Whether these two may hurt and hunt each other: everybody in a deathmatch, else only the survivor and all the others. */
 export function hostile(world: Pick<World, 'survival'>, a: number, b: number): boolean {
   return world.survival === null || (a === 0) !== (b === 0);
 }
@@ -78,14 +80,13 @@ export function respawnSurvivor(world: World, a: Actor): void {
   a.spawnProtectUntil = world.time + SURVIVOR_PROTECTION;
 }
 
-/** After the tick's kills: counts who fell, sends reinforcements, starts and ends waves. */
-export function stepSurvival(world: World): void {
-  const s = world.survival, m = world.match, actors = world.actors, me = actors[0];
-  if (s === null || me === undefined || m.phase !== 'playing') return;
-  const now = world.time;
+/** Counts who fell in this tick and takes the life of the survivor. Returns the bots still standing, -1 when the last life is gone. */
+export function takeLosses(world: World, s: SurvivalState, me: Actor): number {
+  const actors = world.actors;
   let lost = false, standing = 0;
   for (let i = 0; i < actors.length; i++) {
     const a = actors[i]!, was = s.alive[i] === 1;
+    if (a.orb > 0) continue; // the Core and its anchors are no part of the crowd
     if (was && !a.alive) {
       if (i === 0) lost = true;
       else s.down++;
@@ -99,9 +100,18 @@ export function stepSurvival(world: World): void {
     if (s.lives <= 0) {
       me.respawnAt = Infinity; // nobody comes back, and the HUD does not count down to it
       endMatch(world, -1, false);
-      return;
+      return -1;
     }
   }
+  return standing;
+}
+
+/** After the tick's kills: counts who fell, sends reinforcements, starts and ends waves. */
+export function stepSurvival(world: World): void {
+  const s = world.survival, m = world.match, me = world.actors[0];
+  if (s === null || me === undefined || m.phase !== 'playing') return;
+  const now = world.time, standing = takeLosses(world, s, me);
+  if (standing < 0) return;
   if (s.phase === 'pause') {
     // Nobody misses the start of a wave because of a death in the last second.
     if (now >= (s.wave === 0 ? m.phaseStart + s.nextAt : s.nextAt) && me.alive) startWave(world, s);
@@ -139,19 +149,22 @@ function freeBot(world: World): Actor | null {
   return best;
 }
 
-function sendBot(world: World, s: SurvivalState, me: Actor, standing: number): void {
-  const bot = freeBot(world);
-  if (bot === null) return;
+/** Brings the next bot to life if one is free and there is a place for it; returns it. */
+export function sendBot(world: World, s: SurvivalState, me: Actor, standing: number): Actor | null {
+  const bot = freeBot(world), { difficulty, chapter } = world.config;
+  if (bot === null) return null;
   if (s.waitingSince < 0) s.waitingSince = world.time;
   const at = pickBotSpawn(world, me, s.rng, world.time - s.waitingSince >= SPAWN_PATIENCE);
-  if (at === null) return; // all free places are in sight: try again next tick
-  bot.trait = botTrait(s.def, world.config.difficulty, s.def.count - s.waiting, s.rng.float());
+  if (at === null) return null; // all free places are in sight: try again next tick
+  const index = s.def.count - s.waiting, spread = s.rng.float();
+  bot.trait = world.campaign === null ? botTrait(s.def, difficulty, index, spread) : chapterTrait(chapter, s.def, difficulty, index, spread);
   respawnActor(world, bot, at);
   s.alive[bot.id] = 1;
   s.waiting--;
   s.waitingSince = -1;
   // The first ones come quickly, later ones step into the places of the fallen after a moment.
   s.nextAt = world.time + (s.down === 0 && standing + 1 < s.def.together ? SPAWN_GAP : REINFORCE_DELAY);
+  return bot;
 }
 
 function clearWave(world: World, s: SurvivalState): void {

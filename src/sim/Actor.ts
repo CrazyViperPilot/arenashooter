@@ -68,6 +68,8 @@ export class Actor {
   maxHealth = MAX_HEALTH;
   /** Factor on body and hit shape (a boss is larger). The movement hull stays, so it fits through every door. */
   scale = 1;
+  /** Radius of a ball that floats (the Core of the campaign and its anchors), 0 for everybody with legs. `pos` is its lowest point. */
+  orb = 0;
   // Score / stats
   frags = 0;
   deaths = 0;
@@ -141,11 +143,11 @@ export class Actor {
   }
 
   get hitRadius(): number {
-    return HIT_RADIUS * this.scale;
+    return this.orb > 0 ? this.orb : HIT_RADIUS * this.scale;
   }
 
   hullCenter(out: Vector3): Vector3 {
-    return out.set(this.pos.x, this.pos.y + HULL_HEIGHT / 2, this.pos.z);
+    return out.set(this.pos.x, this.pos.y + (this.orb > 0 ? this.orb : HULL_HEIGHT / 2), this.pos.z);
   }
 
   /** Hit capsule segment endpoints (radius r = hitRadius): a = pos + (0, r, 0); b = pos + (0, eyeHeight + 0.1 - r, 0). */

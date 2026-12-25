@@ -1,7 +1,7 @@
 // GameSession: everything that lives for one match (ARCHITECTURE §5): collision, world, event bus, views, fx.
 // App owns the renderer, rig, input and the frame loop; the session owns the match and its presentation objects.
 import { Vector3, type Object3D } from 'three';
-import { MAX_ACTORS, MAX_BOTS, MAX_STEPS_PER_FRAME, SIM_DT } from '../config/constants';
+import { MAX_ACTORS, MAX_STEPS_PER_FRAME, SIM_DT } from '../config/constants';
 import { BotManager } from '../ai/BotManager';
 import { Acoustics } from '../audio/acoustics';
 import { GameAudio } from '../audio/GameAudio';
@@ -39,7 +39,7 @@ import { Hud, hudResolution } from '../ui/Hud';
 import { placeBoard, placeRect } from '../ui/hud/layout';
 import { createHudStyle } from '../ui/hud/tokens';
 import { KillFeed } from '../ui/KillFeed';
-import type { PanelSurface } from '../ui/Panel';
+import type { Panel, PanelSurface } from '../ui/Panel';
 import { matchText, runText } from '../ui/MatchSetup';
 import { decisionText, ResultsScreen, type OwnSummary } from '../ui/ResultsScreen';
 import { SCORE_SIZE, Scoreboard } from '../ui/Scoreboard';
@@ -50,10 +50,14 @@ import { SurvivalResults } from '../ui/SurvivalResults';
 import { ClimbResults } from '../ui/ClimbResults';
 import { t } from '../i18n/i18n';
 import { WeaponWheel } from '../ui/WeaponWheel';
+import type { CampaignResults } from '../ui/CampaignResults';
+import type { ArenaPreviews } from '../ui/menu/previews';
+import { CampaignSession } from './CampaignSession';
 import type { Actor } from '../sim/Actor';
 import type { GameEvent } from '../sim/events';
 import { CollisionWorld } from '../sim/collision/CollisionWorld';
 import { autoSwitchOnPickup } from '../sim/weapons';
+import { addCore, botSlots, campaignGuide } from '../sim/campaign';
 import { climbTime } from '../sim/climb';
 import { lastEnemy } from '../sim/survival';
 import { World } from '../sim/World';
@@ -91,6 +95,8 @@ export interface SessionDeps {
   audio: AppAudio | null;
   /** Canvas and texture shared by all menus (results screen); an own one without it. */
   menuSurface?: PanelSurface;
+  /** Pictures of the arenas, for the briefing after a chapter. */
+  previews?: ArenaPreviews;
 }
 
 /** Per-map data that survives rematches: static collision and the bot navigation graph (generated once per map load). */
@@ -124,6 +130,8 @@ const PANEL_ORDER = 50;
 interface FollowedPanel { yaw: number; pitch: number; dist: number; scale: number }
 const MESSAGES_XR: FollowedPanel = { yaw: 0, pitch: 0.24, dist: 2, scale: 1.35 };
 const FEED_XR: FollowedPanel = { yaw: -0.39, pitch: 0.17, dist: 2, scale: 1.6 };
+/** The radio stands where subtitles do, below the line of sight. */
+const RADIO_XR: FollowedPanel = { yaw: 0, pitch: -0.34, dist: 2, scale: 1.15 };
 /** Announcer lines whose sim event has no on-screen announcement (`announcementFor`): shown as a subtitle when enabled. */
 
 /** Debug override for the weapon wheel (desktop has no wheel input). */
@@ -166,6 +174,8 @@ export class GameSession {
   readonly course: CourseView | null;
   private readonly skyline: SkylineView | null;
   readonly climbResults: ClimbResults | null;
+  /** Campaign only: radio, the Core and the screen after a chapter. */
+  readonly campaign: CampaignSession | null;
   private readonly ghost = new GhostRecorder();
   readonly hitIndicators: HitIndicators;
   readonly vignette: Vignette;
@@ -249,7 +259,7 @@ export class GameSession {
     const botPalette = deps.getSettings().botPalette; // arena-aware identity colours (T5.3), fixed for the match
     setBotPalette(botPalette, map.theme);
     this.bots = new BotManager(world, assets.nav, config.difficulty, config.seed);
-    this.bots.addBots(survival ? MAX_BOTS : world.climb !== null ? 0 : config.botCount); // a wave only wakes them up, nothing is built during a run
+    this.bots.addBots(botSlots(config)); // a wave only wakes them up, nothing is built during a run
     const spots = map.dummySpots ?? [];
     const nd = Math.min(config.dummies, spots.length, Math.max(0, MAX_ACTORS - world.actors.length));
     for (let i = 0; i < nd; i++) {
@@ -267,6 +277,7 @@ export class GameSession {
     if (this.skyline !== null) gr.scene.add(this.skyline.mesh);
     this.climbResults = world.climb === null ? null : new ClimbResults(deps.menuSurface);
     if (world.climb !== null) this.announcements.climb = { splits: [], clock: config.clock, targets: world.climb.hit.length };
+    if (world.campaign !== null) addCore(world, world.campaign); // before the views: they need every actor
     this.debugDraw = new DebugDraw(gr.scene);
     this.debugDraw.setMap(map);
     this.debugDraw.setNav(assets.nav);
@@ -276,6 +287,10 @@ export class GameSession {
     this.viewmodel = new Viewmodel(this.bus);
     this.reticle = new Reticle(gr.scene, gr.camera);
     this.fx = new FxDirector(gr.scene, gr.camera, this.bus, christmas);
+    this.campaign = world.campaign === null ? null : new CampaignSession({
+      scene: gr.scene, camera: gr.camera, world, bus: this.bus, audio: deps.audio, getSettings: deps.getSettings, style: this.hudStyle, resolution: ss,
+      menuSurface: deps.menuSurface, previews: deps.previews ?? null, announcements: this.announcements, fx: this.fx,
+    });
     this.fx.setQuality(deps.getSettings().quality); // before the precompile: the pooled light changes the light count
     this.fx.playerMuzzle = (out, frame): boolean => this.viewmodel.getMuzzleWorld(out, frame);
     this.fx.actorMuzzle = (id, out, frame): boolean => this.botViews.getMuzzleWorld(id, out, frame);
@@ -284,11 +299,11 @@ export class GameSession {
     const audio = deps.audio;
     this.gameAudio = audio === null ? null : new GameAudio(audio.engine, this.bus, world, { getOwnMuzzle: (o): boolean => this.viewmodel.getMuzzleWorld(o), acoustics: new Acoustics(world.map, world.col) });
     this.hitIndicators = new HitIndicators(gr.camera, this.bus, 0);
-    this.locator = survival ? new EnemyLocator(gr.camera) : null;
+    this.locator = survival || world.campaign !== null ? new EnemyLocator(gr.camera) : null;
     this.vignette = new Vignette(deps.getSettings().vignette);
     this.vignette.attachTo(gr.camera);
     this.fader.attachTo(gr.camera);
-    for (const p of [this.killFeed, this.announcements, this.scoreboard]) {
+    for (const p of this.panels()) {
       p.mesh.renderOrder = PANEL_ORDER;
       p.setDepthTest(false);
     }
@@ -493,7 +508,7 @@ export class GameSession {
    */
   private mountPanels(xr: boolean): void {
     const { gr } = this.deps;
-    for (const p of [this.killFeed, this.announcements, this.scoreboard]) {
+    for (const p of this.panels()) {
       p.mesh.removeFromParent();
       if (xr) gr.scene.add(p.mesh);
       else gr.camera.add(p.mesh);
@@ -505,6 +520,12 @@ export class GameSession {
     this.followInit = false;
     this.scoreboardShown = false;
     this.scoreboard.setVisible(false);
+  }
+
+  private panels(): Panel[] {
+    const list: Panel[] = [this.killFeed, this.announcements, this.scoreboard];
+    if (this.campaign !== null) list.push(this.campaign.panel);
+    return list;
   }
 
   /** Per frame: panel placement, scoreboard hold, redraws. */
@@ -531,11 +552,13 @@ export class GameSession {
       // Above and to the upper right of the line of sight: the central field stays free for the fight.
       this.placeFollowed(this.announcements.mesh, MESSAGES_XR);
       this.placeFollowed(this.killFeed.mesh, FEED_XR);
+      if (this.campaign !== null) this.placeFollowed(this.campaign.panel.mesh, RADIO_XR);
     } else {
       if (this.hud.placeDesktop(cam.fov, cam.aspect) || !this.placed) {
         this.placed = true;
         placeRect(this.announcements.mesh, 'announce', this.hud.layout, cam.fov);
         placeRect(this.killFeed.mesh, 'feed', this.hud.layout, cam.fov);
+        if (this.campaign !== null) placeRect(this.campaign.panel.mesh, 'radio', this.hud.layout, cam.fov);
         placeBoard(this.scoreboard.mesh, SCORE_SIZE, this.hud.layout, cam.fov);
       }
     }
@@ -573,6 +596,11 @@ export class GameSession {
     // Empty panels cost no draw call.
     this.killFeed.mesh.visible = this.killFeed.active;
     this.announcements.mesh.visible = this.announcements.active && !this.menuOpen && !held;
+    if (this.campaign !== null) {
+      this.campaign.radio.update(dt);
+      this.campaign.panel.update(dt);
+      this.campaign.panel.mesh.visible = this.campaign.panel.active && !this.menuOpen && !held;
+    }
   }
 
   /** Footer of the scoreboard in survival: the wave and what is left of it. */
@@ -582,7 +610,7 @@ export class GameSession {
     const key = s.shownWave * 1000 + s.enemies;
     if (key === this.lineKey) return;
     this.lineKey = key;
-    this.scoreHeader.line = `${t('WAVE {n}', { n: s.shownWave })} - ${t('{n} ENEMY|{n} ENEMIES', { n: s.enemies })}`;
+    this.scoreHeader.line = `${s.title} - ${t('{n} ENEMY|{n} ENEMIES', { n: s.enemies })}`;
   }
 
   /** The same on the climb: how far, how many falls, how many targets. */
@@ -607,6 +635,7 @@ export class GameSession {
     if (open) this.gameHaptics?.clear();
     this.hud.setVisible(!open);
     this.announcements.mesh.visible = !open && this.announcements.active;
+    if (this.campaign !== null) this.campaign.panel.mesh.visible = !open && this.campaign.panel.active;
     if (open) this.scoreboard.setVisible(false);
     this.scoreboardShown = false;
   }
@@ -640,8 +669,8 @@ export class GameSession {
   }
 
   /** The screen after the end of this match. */
-  get endScreen(): ResultsScreen | SurvivalResults | ClimbResults {
-    return this.climbResults ?? this.runResults ?? this.results;
+  get endScreen(): ResultsScreen | SurvivalResults | ClimbResults | CampaignResults {
+    return this.campaign?.results ?? this.climbResults ?? this.runResults ?? this.results;
   }
 
   private fillRun(screen: SurvivalResults): void {
@@ -656,6 +685,11 @@ export class GameSession {
   /** Fills the results panel from the final standings. */
   fillResults(): void {
     const climb = this.world.climb;
+    if (this.campaign !== null) {
+      const r = this.runResult();
+      this.campaign.fill(r?.kills ?? 0, r?.accuracy ?? 0);
+      return;
+    }
     if (this.climbResults !== null && climb !== null) {
       this.climbResults.setClimb({
         place: MAPS[this.config.mapId].name, speed: this.config.moveSpeed, time: climbTime(climb), falls: climb.falls, targets: climb.hits, total: climb.hit.length,
@@ -680,7 +714,7 @@ export class GameSession {
   redrawTexts(): void {
     this.hud.redraw();
     this.lineKey = -1;
-    for (const p of [this.wheel, this.killFeed, this.announcements, this.scoreboard]) p.markDirty();
+    for (const p of [this.wheel, ...this.panels()]) p.markDirty();
     if (this.matchEnded !== null) this.fillResults();
   }
 
@@ -701,7 +735,7 @@ export class GameSession {
       Object.assign(now, look);
       this.hud.applyStyle(st.hudScale);
       this.placed = false;
-      for (const p of [this.wheel, this.killFeed, this.announcements, this.scoreboard, this.results]) p.markDirty();
+      for (const p of [this.wheel, ...this.panels(), this.results]) p.markDirty();
     }
     this.world.config.playerKnockbackScale = st.knockback === 'full' ? 1 : st.knockback === 'reduced' ? 0.5 : 0;
   }
@@ -779,6 +813,7 @@ export class GameSession {
     this.botViews.update(dt);
     this.viewmodel.update(dt);
     // after both weapon views: projectiles, tracers and flashes start at the muzzles as drawn in this very frame
+    this.campaign?.boss?.sync(alpha, dt, world.time);
     this.fx.sync(world, alpha);
     this.fx.update(dt);
     const pk = this.peaks;
@@ -849,7 +884,7 @@ export class GameSession {
 
   /** The way to the last enemy, as long as the player is alive to go there. */
   private locateLast(locator: EnemyLocator, player: Actor | null, dt: number): void {
-    const id = player !== null && player.alive && !this.menuOpen ? lastEnemy(this.world) : -1, a = id < 0 ? null : this.world.actors[id]!;
+    const id = player !== null && player.alive && !this.menuOpen ? (this.world.campaign !== null ? campaignGuide(this.world, this.world.campaign) : lastEnemy(this.world)) : -1, a = id < 0 ? null : this.world.actors[id]!;
     if (a !== null) interpVec3(this.o, a.prevPos, a.pos, this.stepper.alpha);
     locator.update(dt, a === null ? null : this.o, a?.eyeHeight ?? 0, this.hudStyle.reducedMotion);
   }
@@ -905,6 +940,7 @@ export class GameSession {
     this.results.dispose();
     this.runResults?.dispose();
     this.climbResults?.dispose();
+    this.campaign?.dispose();
     this.course?.dispose();
     this.skyline?.mesh.removeFromParent();
     this.skyline?.dispose();

@@ -154,7 +154,7 @@ describe('settings persistence (T5.3)', () => {
   it('the last match config persists every field', () => {
     const st = memStore();
     const c = validateMatchConfig({
-      mapId: 'reactor', mode: 'survival', lives: 7, clock: false, botCount: 6, difficulty: 'hard', variant: 'lowGravity', fragLimit: 20, timeLimitMin: 5, moveSpeed: 'fast',
+      mapId: 'reactor', mode: 'survival', lives: 7, chapter: 3, clock: false, botCount: 6, difficulty: 'hard', variant: 'lowGravity', fragLimit: 20, timeLimitMin: 5, moveSpeed: 'fast',
       seed: 987654, playerKnockbackScale: 1, spectate: true, dummies: 2, powerups: false,
     });
     for (const k of Object.keys(DEFAULT_MATCH) as (keyof typeof DEFAULT_MATCH)[]) expect(c[k], k).not.toEqual(DEFAULT_MATCH[k]);

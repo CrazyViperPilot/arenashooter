@@ -1,5 +1,7 @@
 // Best values of the player (docs/variants-records, docs/survival): one table over all arenas for the chosen mode, difficulty
 // and variant.
+import { chapterDef, LAST_CHAPTER } from '../config/campaign';
+import { chapterEntry, type CampaignBook } from '../config/campaignRecords';
 import { MEDAL_TIMES, MEDALS, medalOf } from '../config/climb';
 import { climbRecordOf, type ClimbBook } from '../config/climbRecords';
 import { favouriteWeapon, recordOf, type RecordBook, type RecordEntry } from '../config/records';
@@ -10,6 +12,7 @@ import { WEAPONS } from '../config/weapons';
 import { DIFFICULTY_IDS, MOVE_SPEED_IDS, type DifficultyId, type MapId, type MoveSpeedId } from '../core/types';
 import { decimal, t, type MessageKey } from '../i18n/i18n';
 import { MAPS, MENU_MAPS } from '../maps/registry';
+import { chapterTitle } from './menu/chapters';
 import { LEAN, rgba } from './hud/tokens';
 import { drawText } from './hud/type';
 import { drawMedal, MEDAL_COLOR, MEDAL_TEXT } from './ClimbResults';
@@ -36,6 +39,10 @@ const SURVIVAL_COLUMNS: readonly Column[] = [
 const CLIMB_COLUMNS: readonly Column[] = [
   { head: 'BEST TIME', right: 800, w: 200 }, { head: 'FEWEST FALLS', right: 1010, w: 190 }, { head: 'TARGETS', right: 1200, w: 170 }, { head: 'RUNS', right: 1384, w: 160 },
 ];
+/** One row per chapter, on the chosen difficulty. */
+const CAMPAIGN_COLUMNS: readonly Column[] = [
+  { head: 'BEST TIME', right: 960, w: 200 }, { head: 'LIVES LEFT', right: 1200, w: 200 }, { head: 'WINS', right: 1384, w: 160 },
+];
 /** The climb knows neither difficulty nor variant: one tall row per move speed right below the modes. */
 const CLIMB_HEAD_Y = 236, CLIMB_Y = 252, CLIMB_PITCH = 156;
 
@@ -50,7 +57,7 @@ export function recordsLayout(mode: ModeId = 'deathmatch'): { modes: Widget[]; d
   return {
     modes: cells('mode', MODE_IDS, ROWS_Y[0]),
     difficulties: mode === 'climb' ? [] : cells('difficulty', DIFFICULTY_IDS, ROWS_Y[1]),
-    variants: mode === 'climb' ? [] : cells('variant', variantsOf(mode), ROWS_Y[2]),
+    variants: mode === 'climb' || mode === 'campaign' ? [] : cells('variant', variantsOf(mode), ROWS_Y[2]),
     back: { id: 'back', x: PAD, y: 768, w: 280, h: 92 },
   };
 }
@@ -62,6 +69,7 @@ export class RecordsScreen extends MenuScreen {
   private book: RecordBook = {};
   private runs: SurvivalBook = {};
   private climbs: ClimbBook = {};
+  private campaign: CampaignBook = {};
   private mode: ModeId = 'deathmatch';
   private difficulty: DifficultyId = 'medium';
   private variant: VariantId = 'classic';
@@ -102,6 +110,11 @@ export class RecordsScreen extends MenuScreen {
     this.markDirty();
   }
 
+  setCampaign(campaign: CampaignBook): void {
+    this.campaign = campaign;
+    this.markDirty();
+  }
+
   onBack(): void {
     this.onClose();
   }
@@ -116,7 +129,7 @@ export class RecordsScreen extends MenuScreen {
   }
 
   protected draw(ctx: CanvasRenderingContext2D): void {
-    const C = MENU_COLORS, { modes, difficulties, variants, back } = this.layout, columns = this.mode === 'survival' ? SURVIVAL_COLUMNS : COLUMNS;
+    const C = MENU_COLORS, { modes, difficulties, variants, back } = this.layout, columns = this.mode === 'survival' ? SURVIVAL_COLUMNS : this.mode === 'campaign' ? CAMPAIGN_COLUMNS : COLUMNS;
     menuFrame(ctx, 0, 0, MENU.w, MENU.h);
     menuTitle(ctx, 'records', t('RECORDS'), t('Saved on this device.'));
     drawLanguages(ctx, this.widgets, 'code', (id) => this.look(id));
@@ -128,13 +141,14 @@ export class RecordsScreen extends MenuScreen {
       return;
     }
     label(ctx, t(RULE_LABEL.difficulty), PAD + 20, ROWS_Y[1] + 42, 22, CELLS_X - PAD - 40, C.ink, { weight: 0.18 });
-    label(ctx, t(RULE_LABEL.variant), PAD + 20, ROWS_Y[2] + 42, 22, CELLS_X - PAD - 40, C.ink, { weight: 0.18 });
+    if (variants.length > 0) label(ctx, t(RULE_LABEL.variant), PAD + 20, ROWS_Y[2] + 42, 22, CELLS_X - PAD - 40, C.ink, { weight: 0.18 });
     DIFFICULTY_IDS.forEach((id, i) => option(ctx, difficulties[i]!, t(DIFFICULTY_LABEL[id]), id === this.difficulty, this.look(difficulties[i]!.id)));
-    variantsOf(this.mode).forEach((id, i) => option(ctx, variants[i]!, t(VARIANT_LABEL[id]), id === this.variant, this.look(variants[i]!.id)));
+    if (variants.length > 0) variantsOf(this.mode).forEach((id, i) => option(ctx, variants[i]!, t(VARIANT_LABEL[id]), id === this.variant, this.look(variants[i]!.id)));
 
-    label(ctx, t('ARENA'), PAD + 20, HEAD_Y, 15, 200, C.inkDim, { weight: 0.155 });
+    label(ctx, t(this.mode === 'campaign' ? 'CHAPTER' : 'ARENA'), PAD + 20, HEAD_Y, 15, 200, C.inkDim, { weight: 0.155 });
     for (const c of columns) label(ctx, t(c.head), c.right, HEAD_Y, 15, c.w, C.inkDim, { align: 'right', weight: 0.155 });
-    MENU_MAPS.forEach((id, i) => this.drawRow(ctx, id, i));
+    if (this.mode === 'campaign') for (let n = 1; n <= LAST_CHAPTER; n++) this.drawRow(ctx, chapterDef(n).map, n - 1);
+    else MENU_MAPS.forEach((id, i) => this.drawRow(ctx, id, i));
   }
 
   private drawClimbs(ctx: CanvasRenderingContext2D): void {
@@ -159,19 +173,25 @@ export class RecordsScreen extends MenuScreen {
 
   private drawRow(ctx: CanvasRenderingContext2D, id: MapId, i: number): void {
     const C = MENU_COLORS, y = TABLE_Y + i * PITCH, base = y + PITCH / 2 + 7;
-    const scope = { mapId: id, difficulty: this.difficulty, variant: this.variant }, survival = this.mode === 'survival';
-    const texts = survival ? this.runTexts(survivalRecordOf(this.runs, scope)) : this.matchTexts(recordOf(this.book, scope)), played = texts !== null;
+    const scope = { mapId: id, difficulty: this.difficulty, variant: this.variant }, survival = this.mode === 'survival', chapter = this.mode === 'campaign' ? i + 1 : 0;
+    const texts = chapter > 0 ? this.chapterTexts(chapter) : survival ? this.runTexts(survivalRecordOf(this.runs, scope)) : this.matchTexts(recordOf(this.book, scope)), played = texts !== null;
     if (i % 2 === 0) {
       ctx.fillStyle = rgba(C.steel, 0.07);
       ctx.fillRect(PAD, y, MENU.w - PAD * 2, PITCH - 2);
     }
     ctx.fillStyle = ARENA_COLOR[id];
     ctx.fillRect(PAD, y, 5, PITCH - 2);
-    label(ctx, MAPS[id].name, PAD + 20, base, 20, 400, played ? C.ink : C.inkDim, { weight: 0.18 });
-    (survival ? SURVIVAL_COLUMNS : COLUMNS).forEach((c, k) => {
+    if (chapter > 0) drawText(ctx, String(chapter), PAD + 20, base, 20, C.inkDim, { lean: LEAN, weight: 0.17 });
+    label(ctx, chapter > 0 ? chapterTitle(chapter) : MAPS[id].name, chapter > 0 ? PAD + 60 : PAD + 20, base, 20, chapter > 0 ? 620 : 400, played ? C.ink : C.inkDim, { weight: 0.18 });
+    (chapter > 0 ? CAMPAIGN_COLUMNS : survival ? SURVIVAL_COLUMNS : COLUMNS).forEach((c, k) => {
       const text = texts?.[k] ?? '-';
       drawText(ctx, text, c.right, base, 20, text === '-' ? rgba(C.inkDim, 0.6) : C.ink, { lean: LEAN, weight: 0.17, align: 'right' });
     });
+  }
+
+  private chapterTexts(chapter: number): string[] | null {
+    const e = chapterEntry(this.campaign, chapter, this.difficulty);
+    return e === null ? null : [formatClock(e.bestSeconds), String(e.mostLives), String(e.wins)];
   }
 
   private runTexts(e: SurvivalEntry | null): string[] | null {

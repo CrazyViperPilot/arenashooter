@@ -23,6 +23,13 @@ const SURVIVAL: readonly Tip[] = [
   ['Every wave that {n} divides is special: other weapons, other opponents, and every tenth belongs to a giant.', { n: SPECIAL_EVERY }],
   ['A fall costs a life. You come back protected for {s} seconds, until you fire.', { s: SURVIVOR_PROTECTION }],
 ];
+const CAMPAIGN: readonly Tip[] = [
+  ['Only some of the robots shoot at the same time. The others go around you, so keep moving and watch your back.'],
+  ['The commander is taller than the others and takes far more. Keep a good weapon for the end of the chapter.'],
+  ['The robots never take the mega health from you. Save it for the commander.'],
+  ['When the last robot hides, an arrow shows the way to it.'],
+  ['The beam of the Core follows you and then stands still for a moment. That is when you step aside.'],
+];
 const CLIMB: readonly Tip[] = [
   ['Look at the edge you want to reach, not at the depth below it.'],
   ['A fall is no drama: it goes dark at once, and you stand at the last checkpoint.'],
@@ -51,10 +58,10 @@ const DESKTOP: readonly Tip[] = [
 
 /** The same in English. */
 const english = (list: readonly Tip[]): readonly string[] => list.map(([text, params]) => formatMessage(text, params ?? {}, 'en'));
-export const TIPS = english([...ALL, ...DEATHMATCH]), TIPS_SURVIVAL = english([...ALL, ...SURVIVAL]), TIPS_CLIMB = english(CLIMB), TIPS_VR = english(VR), TIPS_DESKTOP = english(DESKTOP);
+export const TIPS = english([...ALL, ...DEATHMATCH]), TIPS_SURVIVAL = english([...ALL, ...SURVIVAL]), TIPS_CLIMB = english(CLIMB), TIPS_CAMPAIGN = english([...ALL, ...CAMPAIGN]), TIPS_VR = english(VR), TIPS_DESKTOP = english(DESKTOP);
 
 /** One tip per match, in the current language; the seed only spreads them. */
 export function tipFor(vr: boolean, seed: number, mode: ModeId = 'deathmatch'): string {
-  const list = mode === 'climb' ? CLIMB : [...ALL, ...(mode === 'survival' ? SURVIVAL : DEATHMATCH), ...(vr ? VR : DESKTOP)], [text, params] = list[Math.abs(Math.trunc(seed)) % list.length]!;
+  const list = mode === 'climb' ? CLIMB : [...ALL, ...(mode === 'survival' ? SURVIVAL : mode === 'campaign' ? CAMPAIGN : DEATHMATCH), ...(vr ? VR : DESKTOP)], [text, params] = list[Math.abs(Math.trunc(seed)) % list.length]!;
   return t(text, params);
 }

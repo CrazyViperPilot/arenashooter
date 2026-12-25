@@ -4,6 +4,10 @@ import { Group, Vector3, type PlaneGeometry } from 'three';
 import type { App, AppState } from '../app/App';
 import type { ScriptedInput } from '../app/GameSession';
 import type { MatchConfig } from '../config/match';
+import { CORE_STAGES } from '../config/campaign';
+import { campaignGuide } from '../sim/campaign';
+import { anchorsLeft } from '../sim/core';
+import { applyDamage, createDamageInfo } from '../sim/damage';
 import { enemiesLeft } from '../sim/survival';
 import { nextFocus } from '../ui/menu/focus';
 import { validateSettings, type Settings } from '../config/settings';
@@ -63,6 +67,13 @@ export interface GameDebugApi {
   nextWave(n: number): void;
   /** Survival: wave, enemies left, lives, phase and what the arrow to the last enemy does; null in a deathmatch. */
   survival(): { wave: number; phase: string; enemies: number; lives: number; locator: string } | null;
+  /** Campaign: how far the chapter is, null in every other mode. */
+  campaign(): {
+    chapter: number; down: number; count: number; standing: number; lives: number; commander: number; guide: number;
+    core: { stage: number; open: boolean; anchors: number; health: number; attack: string | null; phase: string } | null;
+  } | null;
+  /** Campaign: the player destroys these at once, whatever stands in between: standing robots, anchors, or a third of the open Core. */
+  campaignHit(what: 'robots' | 'anchors' | 'core'): void;
   /** Climb: state of the run, null in every other mode. */
   climb(): { phase: string; seconds: number; checkpoint: number; falls: number; hits: number; ghost: boolean } | null;
   renderFrame(): void;
@@ -71,7 +82,7 @@ export interface GameDebugApi {
   /** Scene root children and camera pose (diagnostics). */
   sceneInfo(): { camera: number[]; pitch: number; children: string[] };
   getUi(): { state: AppState; top: string | null; depth: number };
-  /** Presses a widget of the top screen (results: 'rematch' | 'menu'). Returns false when nothing handled it. */
+  /** Presses a widget of the top screen (results: 'rematch' | 'menu', in the campaign also 'next'). Returns false when nothing handled it. */
   uiClick(widget: string): boolean;
   /** Centre of a widget of the top screen in client pixels (desktop view), for clicks with the real mouse. */
   uiPoint(widget: string): { x: number; y: number } | null;
@@ -203,6 +214,22 @@ export function installDebugHook(app: App): GameDebugApi {
       const s = app.session, v = s?.world.survival;
       return s === null || v === null || v === undefined ? null : { wave: v.wave, phase: v.phase, enemies: enemiesLeft(v), lives: v.lives, locator: s.locator?.mode ?? 'off' };
     },
+    campaign() {
+      const w = app.session?.world, s = w?.survival, c = w?.campaign;
+      if (w === undefined || !s || !c) return null;
+      const core = c.core;
+      return {
+        chapter: c.chapter, down: s.down, count: s.def.count, standing: enemiesLeft(s) - s.waiting, lives: s.lives, commander: c.commander, guide: campaignGuide(w, c),
+        core: core === null ? null : { stage: core.stage, open: core.open, anchors: anchorsLeft(core), health: core.actor.health, attack: core.attack, phase: core.phase },
+      };
+    },
+    campaignHit(what): void {
+      const w = needSession().world, core = w.campaign?.core ?? null, hit = { ...createDamageInfo(), attacker: 0, cause: 'pulse' as const, amount: 5000 };
+      if (what === 'core') {
+        if (core !== null) applyDamage(w, core.actor, { ...hit, amount: core.actor.maxHealth / CORE_STAGES + 1 });
+      } else if (what === 'anchors') for (const a of core?.anchors ?? []) applyDamage(w, a, hit);
+      else for (const a of w.actors) if (a.kind === 'bot' && a.alive) { a.spawnProtectUntil = 0; applyDamage(w, a, hit); }
+    },
     climb() {
       const s = app.session, c = s?.world.climb;
       return s === null || c === null || c === undefined ? null : { phase: c.phase, seconds: c.seconds, checkpoint: c.checkpoint, falls: c.falls, hits: c.hits, ghost: s.course?.track != null };
@@ -223,6 +250,7 @@ export function installDebugHook(app: App): GameDebugApi {
       if (app.state === 'results' && s !== null) {
         if (widget === 'rematch') { s.endScreen.onRematch(); return true; }
         if (widget === 'menu') { s.endScreen.onMenu(); return true; }
+        if (widget === 'next' && s.campaign !== null) { s.campaign.results.onClick('next'); return true; }
         return false;
       }
       const top = app.ui.top;

@@ -1,4 +1,5 @@
 // Game events emitted by the simulation (ARCHITECTURE §4.11).
+import type { CoreAttack } from '../config/campaign';
 import type { WaveKind } from '../config/survival';
 import type { ActorId, DamageCause, MatchPhase, PickupKind, PowerKind, SurfaceKind, Vec3T, WeaponId } from '../core/types';
 
@@ -14,6 +15,11 @@ export type GameEvent =
   | { type: 'waveClear'; wave: number; lifeBack: boolean; lives: number }
   | { type: 'lastEnemy'; actor: ActorId } // the only one left of a wave of several
   | { type: 'lifeLost'; lives: number } // lives left
+  // Campaign (sim/campaign.ts, sim/core.ts)
+  | { type: 'chapter'; part: 'start' | 'half' | 'commander' | 'won' | 'lost'; chapter: number }
+  | { type: 'core'; part: 'closed' | 'open' | 'dead'; stage: number; pos: Vec3T } // its shield shut, fell, or it is gone
+  | { type: 'anchor'; actor: ActorId; left: number; pos: Vec3T } // one fell
+  | { type: 'coreAttack'; attack: CoreAttack; pos: Vec3T } // its eye begins to glow
   // Climb (sim/climb.ts)
   | { type: 'courseStart' }
   | { type: 'checkpoint'; index: number; time: number } // seconds on the clock, targets taken off

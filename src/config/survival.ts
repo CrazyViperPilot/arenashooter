@@ -5,11 +5,13 @@ import { MAX_BOTS, MAX_HEALTH } from './constants';
 import { DIFFICULTY, type DifficultyProfile } from './difficulty';
 import type { VariantId } from './variants';
 
-export type ModeId = 'deathmatch' | 'survival' | 'climb';
-export const MODE_IDS: readonly ModeId[] = ['deathmatch', 'survival', 'climb'];
+export type ModeId = 'deathmatch' | 'survival' | 'climb' | 'campaign';
+export const MODE_IDS: readonly ModeId[] = ['deathmatch', 'survival', 'climb', 'campaign'];
 
 /** Lives of a run when the player did not choose a number. */
 export const DEFAULT_LIVES: Readonly<Record<DifficultyId, number>> = { easy: 10, medium: 5, hard: 3, nightmare: 3 };
+/** Lives of a chapter of the campaign. There they are part of the difficulty, not a choice. */
+export const CAMPAIGN_LIVES: Readonly<Record<DifficultyId, number>> = { easy: 10, medium: 7, hard: 5, nightmare: 5 };
 export const LIVES_OPTIONS = [1, 2, 3, 5, 7, 10, 15, 20] as const;
 /**
  * Variants that go with waves. Left out: one hit (whoever sees the player first ends a life, and a boss would fall to a single
@@ -157,6 +159,6 @@ export function levelProfile(level: number): DifficultyProfile {
 }
 
 /** Lives a run starts with; 0 in the config means the default of the difficulty. */
-export function startLives(c: { lives: number; difficulty: DifficultyId }): number {
-  return c.lives > 0 ? c.lives : DEFAULT_LIVES[c.difficulty];
+export function startLives(c: { lives: number; difficulty: DifficultyId; mode?: ModeId }): number {
+  return c.mode === 'campaign' ? CAMPAIGN_LIVES[c.difficulty] : c.lives > 0 ? c.lives : DEFAULT_LIVES[c.difficulty];
 }

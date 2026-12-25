@@ -131,6 +131,8 @@ export class FxDirector {
    * Returns false when unavailable (tracer then starts at the event origin).
    */
   playerMuzzle: MuzzleSource | null = null;
+  /** One more owner of glow quads (the Core of the campaign, render/BossView.ts); called between begin and end. */
+  moreGlow: ((glow: GlowSprites) => void) | null = null;
   /** Same for the weapon in another actor's hands (BotViews.getMuzzleWorld). */
   actorMuzzle: ActorMuzzleSource | null = null;
 
@@ -795,6 +797,7 @@ export class FxDirector {
     this.pickups.write(glow, this.discs);
     this.jumpPads.write(this.discs, glow);
     this.auras.write(dt, glow);
+    this.moreGlow?.(glow);
     // impacts / flashes / shock rings
     const cq = this.camera.getWorldQuaternion(this.cq);
     const cam = this.camera.getWorldPosition(this.camPos);
@@ -862,6 +865,11 @@ export class FxDirector {
   /** Debug / screenshots: one rocket explosion at a point with a surface normal (default blast radius). */
   debugExplosion(x: number, y: number, z: number, nx: number, ny: number, nz: number): void {
     this.explosion(x, y, z, nx, ny, nz, WEAPONS.rocket.splashRadius > 0 ? WEAPONS.rocket.splashRadius : 3);
+  }
+
+  /** A blast in the air that belongs to no weapon. */
+  blast(x: number, y: number, z: number, radius: number): void {
+    this.explosion(x, y, z, 0, 1, 0, radius, true);
   }
 
   /**

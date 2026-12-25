@@ -9,7 +9,9 @@ import { Ambience } from '../audio/Ambience';
 import { AudioEngine, volumeTaper } from '../audio/AudioEngine';
 import { MusicPlayer } from '../audio/MusicPlayer';
 import type { SongId } from '../audio/songs';
+import { RadioPlayer } from '../audio/Radio';
 import type { AnnouncerLineId } from '../config/announcer';
+import type { RadioId } from '../config/radio';
 import type { ThemeId } from '../core/types';
 
 /** Christmas mode: the lobby has its own carol, a match starts with the arena's song and then goes through the others. */
@@ -32,6 +34,9 @@ export class AppAudio {
   readonly ambience: Ambience;
   /** Null until the AudioContext exists (first gesture). */
   announcer: Announcer | null = null;
+  /** Radio of the campaign; exists as long as the announcer. */
+  radio: RadioPlayer | null = null;
+  private radioLines: readonly RadioId[] = [];
   /** Subtitle sink (the running session's announcement panel); null between matches. */
   onSubtitle: ((text: string, id: AnnouncerLineId) => void) | null = null;
 
@@ -91,6 +96,15 @@ export class AppAudio {
       language: () => this.getSettings().language,
       onSubtitle: (text, id): void => this.onSubtitle?.(text, id),
     });
+    this.radio = new RadioPlayer(ctx, bus);
+    if (this.radioLines.length > 0) this.setRadio(this.radioLines);
+  }
+
+  /** The radio lines of the running chapter, none in any other match. */
+  setRadio(lines: readonly RadioId[]): void {
+    this.radioLines = lines;
+    if (lines.length === 0) this.radio?.stop();
+    void this.radio?.prepare(lines, this.getSettings().language);
   }
 
   setVolumes(s: Settings = this.getSettings()): void {
@@ -101,6 +115,7 @@ export class AppAudio {
   /** The announcer speaks the language of the settings. */
   syncLanguage(): void {
     this.player?.setLanguage(this.getSettings().language);
+    if (this.radioLines.length > 0) this.setRadio(this.radioLines);
   }
 
   setTheme(theme: ThemeId | null): void {
@@ -125,7 +140,9 @@ export class AppAudio {
   /** Match pause: duck sfx / ambience and drop queued announcer lines. */
   setPaused(paused: boolean): void {
     this.engine.setPaused(paused);
-    if (paused) this.announcer?.reset();
+    if (!paused) return;
+    this.announcer?.reset();
+    this.radio?.stop();
   }
 
   /** XR visibility / tab hidden. */
@@ -141,14 +158,18 @@ export class AppAudio {
   /** Per frame (menus and matches): engine voices, announcer queue, ambience wander. */
   update(dt: number): void {
     this.engine.update(dt);
+    const radio = this.radio?.playing ?? false;
+    if (this.announcer !== null) this.announcer.muted = radio; // two voices at once and nobody understands either
     this.announcer?.update();
-    this.engine.setVoiceOver(this.announcer !== null && this.announcer.currentLine !== null);
+    this.engine.setVoiceOver(radio || (this.announcer !== null && this.announcer.currentLine !== null));
     this.ambience.update(dt);
   }
 
   dispose(): void {
     this.announcer?.dispose();
     this.announcer = null;
+    this.radio?.stop();
+    this.radio = null;
     this.player = null;
     this.music?.stop();
     this.ambience.dispose();

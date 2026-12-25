@@ -1,4 +1,5 @@
 // Match configuration as the menus see it: option lists, stepping rules and the values handed to a new match. Pure, Node-safe.
+import { CAMPAIGN_VARIANTS } from '../config/campaign';
 import { MAX_BOTS } from '../config/constants';
 import { CLIMB_VARIANTS, MEDAL_TIMES } from '../config/climb';
 import { DEFAULT_MATCH, FRAG_LIMIT_OPTIONS, TIME_LIMIT_OPTIONS, validateMatchConfig, type MatchConfig } from '../config/match';
@@ -28,6 +29,7 @@ const ROWS: Readonly<Record<ModeId, readonly RuleKey[]>> = {
   deathmatch: ['variant', 'bots', 'difficulty', 'frag', 'time', 'speed', 'knockback'],
   survival: ['variant', 'difficulty', 'lives', 'speed', 'knockback'],
   climb: ['clock', 'speed'],
+  campaign: ['difficulty', 'speed', 'knockback'],
 };
 /** The rows that mean something in a mode. The mode itself is chosen on the home screen. */
 export function ruleKeys(mode: ModeId): readonly RuleKey[] {
@@ -35,12 +37,12 @@ export function ruleKeys(mode: ModeId): readonly RuleKey[] {
 }
 /** The variants a mode offers. */
 export function variantsOf(mode: ModeId): readonly VariantId[] {
-  return mode === 'survival' ? SURVIVAL_VARIANTS : mode === 'climb' ? CLIMB_VARIANTS : VARIANT_IDS;
+  return mode === 'survival' ? SURVIVAL_VARIANTS : mode === 'climb' ? CLIMB_VARIANTS : mode === 'campaign' ? CAMPAIGN_VARIANTS : VARIANT_IDS;
 }
 
-export const MODE_LABEL: Readonly<Record<ModeId, MessageKey>> = { deathmatch: 'Deathmatch', survival: 'Survival', climb: 'Climb' };
+export const MODE_LABEL: Readonly<Record<ModeId, MessageKey>> = { deathmatch: 'Deathmatch', survival: 'Survival', climb: 'Climb', campaign: 'Campaign' };
 /** The same for the switch on the home screen. */
-export const MODE_TITLE: Readonly<Record<ModeId, MessageKey>> = { deathmatch: 'DEATHMATCH', survival: 'SURVIVAL', climb: 'CLIMB' };
+export const MODE_TITLE: Readonly<Record<ModeId, MessageKey>> = { deathmatch: 'DEATHMATCH', survival: 'SURVIVAL', climb: 'CLIMB', campaign: 'CAMPAIGN' };
 export const CLOCK_LABEL: Readonly<Record<'on' | 'off', MessageKey>> = { on: 'Against the clock', off: 'No clock' };
 
 export const DIFFICULTY_LABEL: Readonly<Record<DifficultyId, MessageKey>> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', nightmare: 'Nightmare' };
@@ -156,7 +158,10 @@ const VARIANT_NOTE: Readonly<Record<VariantId, MessageKey>> = {
   classic: 'All weapons, all items.', oneHit: 'Railgun only, every hit is a frag.', rockets: 'Endless rockets, health to pick up.',
   lowGravity: 'Half the gravity, twice the jump.', powerRush: 'One power-up after the other.',
 };
-const MODE_NOTE: Readonly<Record<ModeId, MessageKey>> = { deathmatch: 'Everyone for themselves.', survival: 'You alone against wave after wave.', climb: 'Nobody shoots, only the depth waits.' };
+const MODE_NOTE: Readonly<Record<ModeId, MessageKey>> = {
+  deathmatch: 'Everyone for themselves.', survival: 'You alone against wave after wave.', climb: 'Nobody shoots, only the depth waits.',
+  campaign: 'Eight chapters on the way to the Core.',
+};
 const PACE_NOTE: Readonly<Record<DifficultyId, MessageKey>> = {
   easy: 'The waves grow slowly.', medium: 'The waves grow steadily.', hard: 'The waves grow fast.', nightmare: 'The waves explode.',
 };
@@ -178,7 +183,7 @@ export function ruleNote(row: RuleKey, c: MatchConfig, s: Settings, bots: string
     case 'clock': return c.clock ? t('Gold takes {time} or less.', { time: formatClock(MEDAL_TIMES[c.moveSpeed].gold) }) : t('Look around, take your time.');
     case 'lives': return runCounts(c) ? t('For the whole run.') : t('Over {n}: does not count as a record.', { n: DEFAULT_LIVES[c.difficulty] });
     case 'bots': return t('This arena plays best with {bots} bots.', { bots });
-    case 'difficulty': return t((c.mode === 'survival' ? PACE_NOTE : DIFFICULTY_NOTE)[c.difficulty]);
+    case 'difficulty': return c.mode === 'campaign' ? t('{n} lives for every chapter.', { n: startLives(c) }) : t((c.mode === 'survival' ? PACE_NOTE : DIFFICULTY_NOTE)[c.difficulty]);
     case 'frag': return c.fragLimit === 0 ? t('Only the clock ends the match.') : t('First to {n} frags wins.', { n: c.fragLimit });
     case 'time': return c.timeLimitMin === 0 ? t('Only frags end the match.') : t('{n} minutes, a tie goes on.', { n: c.timeLimitMin });
     case 'speed': return c.mode === 'climb' ? t('Every speed has times of its own.') : t(SPEED_NOTE[c.moveSpeed]);
@@ -188,9 +193,9 @@ export function ruleNote(row: RuleKey, c: MatchConfig, s: Settings, bots: string
 
 type ModeOf = Partial<Pick<MatchConfig, 'mode' | 'lives' | 'clock'>>;
 
-/** "15 frags or 10 min"; in survival "5 lives", on the climb "Against the clock" */
+/** "15 frags or 10 min"; in survival and in the campaign "5 lives", on the climb "Against the clock" */
 export function limitsText(c: Pick<MatchConfig, 'fragLimit' | 'timeLimitMin'> & ModeOf & Partial<Pick<MatchConfig, 'difficulty'>>): string {
-  if (c.mode === 'survival') return t('{n} life|{n} lives', { n: startLives({ lives: c.lives ?? 0, difficulty: c.difficulty ?? 'medium' }) });
+  if (c.mode === 'survival' || c.mode === 'campaign') return t('{n} life|{n} lives', { n: startLives({ mode: c.mode, lives: c.lives ?? 0, difficulty: c.difficulty ?? 'medium' }) });
   if (c.mode === 'climb') return t(CLOCK_LABEL[c.clock === false ? 'off' : 'on']);
   const f = c.fragLimit > 0 ? t('{n} frag|{n} frags', { n: c.fragLimit }) : '', time = c.timeLimitMin > 0 ? t('{n} min', { n: c.timeLimitMin }) : '';
   return f !== '' && time !== '' ? t('{frags} or {time}', { frags: f, time }) : f + time;
@@ -203,14 +208,14 @@ export function rulesText(c: Pick<MatchConfig, 'variant' | 'fragLimit' | 'timeLi
 
 /** "4 bots - Medium"; in survival "Survival - Medium", on the climb just that */
 export function opponentsText(c: Pick<MatchConfig, 'botCount' | 'difficulty'> & ModeOf): string {
-  if (c.mode === 'survival') return `${t(MODE_LABEL.survival)} - ${t(DIFFICULTY_LABEL[c.difficulty])}`;
+  if (c.mode === 'survival' || c.mode === 'campaign') return `${t(MODE_LABEL[c.mode])} - ${t(DIFFICULTY_LABEL[c.difficulty])}`;
   if (c.mode === 'climb') return t(MODE_LABEL.climb);
   return `${t('{n} bot|{n} bots', { n: c.botCount })} - ${t(DIFFICULTY_LABEL[c.difficulty])}`;
 }
 
 /** Label of the big button. */
 export function startText(mode: ModeId): string {
-  return t(mode === 'climb' ? 'START RUN' : 'START MATCH');
+  return t(mode === 'climb' ? 'START RUN' : mode === 'campaign' ? 'START MISSION' : 'START MATCH');
 }
 
 /** The config handed to a new match: validated, knockback scale from Settings, practice dummies on proto in debug. */

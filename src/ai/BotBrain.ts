@@ -397,7 +397,7 @@ export class BotBrain {
     let best: ActorId = -1, bestScore = -Infinity, curScore = -Infinity;
     for (let i = 0; i < actors.length; i++) {
       const o = actors[i]!;
-      if (o === a || !o.alive || !per.canSee(a.id, i) || !hostile(ctx.world, a.id, i)) continue;
+      if (o === a || !o.alive || !per.canSee(a.id, i) || !hostile(ctx.world, a.id, i) || (o.orb > 0 && o.god)) continue; // nothing hurts the closed Core
       const d = Math.max(1, a.pos.distanceTo(o.pos));
       let s = 10 / d;
       if (per.sinceDamage(a.id, i, now) < 2) s += 1.2;

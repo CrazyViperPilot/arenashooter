@@ -12,6 +12,8 @@ import type { Language } from '../config/language';
 import { loadLastMatch, saveLastMatch, saveSettings, type KeyValueStore, type Settings } from '../config/settings';
 import { addMatch, loadRecords, pace, saveRecords, type RecordBook } from '../config/records';
 import { addClimb, climbRecordOf, loadClimbRecords, saveClimbRecords, type ClimbBook } from '../config/climbRecords';
+import { addChapter, loadCampaign, saveCampaign, type CampaignBook } from '../config/campaignRecords';
+import { chapterDef, LAST_CHAPTER } from '../config/campaign';
 import { climbTime } from '../sim/climb';
 import { addRun, loadSurvivalRecords, runCounts, saveSurvivalRecords, type SurvivalBook } from '../config/survivalRecords';
 import { VARIANTS } from '../config/variants';
@@ -23,6 +25,7 @@ import { StatsPanel } from '../debug/StatsPanel';
 import { DesktopInput } from '../input/DesktopInput';
 import type { InputActions } from '../input/InputActions';
 import { getLanguage, setLanguage, t } from '../i18n/i18n';
+import { chapterStory } from '../i18n/story';
 import { LevelView } from '../render/LevelView';
 import { LOBBY_SPAWN, LobbyView } from '../render/LobbyView';
 import { GameRenderer } from '../render/Renderer';
@@ -109,6 +112,7 @@ export class App {
   private records: RecordBook;
   private runs: SurvivalBook;
   private climbs: ClimbBook;
+  private campaign: CampaignBook;
   private readonly appFader = new Fader();
   private readonly notice = new ControllerNotice();
   private readonly frameWaiters: (() => void)[] = [];
@@ -135,6 +139,7 @@ export class App {
     this.records = loadRecords(this.store);
     this.runs = loadSurvivalRecords(this.store);
     this.climbs = loadClimbRecords(this.store);
+    this.campaign = loadCampaign(this.store);
     this.settings = startSettings(params, this.store);
     setLanguage(this.settings.language); // before anything draws a text
     document.documentElement.lang = this.settings.language;
@@ -214,7 +219,7 @@ export class App {
       },
       this.lastConfig,
       this.settings,
-      { debug: params.debug, surface: this.menuSurface, previews: this.previews },
+      { debug: params.debug, surface: this.menuSurface, previews: this.previews, campaign: this.campaign },
     );
     this.mainMenu.setRecords(this.records);
     this.mainMenu.setClimbs(this.climbs);
@@ -240,7 +245,7 @@ export class App {
     this.ui.reducedMotion = this.lobby.still = this.settings.reducedMotion;
 
     // Menus draw over everything else (lobby, announcements, HUD) and are never hidden by nearby walls.
-    for (const m of [this.mainMenu, this.mainMenu.arenas, this.mainMenu.rules, this.mainMenu.records, this.settingsMenu, this.pauseMenu]) {
+    for (const m of [this.mainMenu, this.mainMenu.arenas, this.mainMenu.chapters, this.mainMenu.briefing, this.mainMenu.rules, this.mainMenu.records, this.settingsMenu, this.pauseMenu]) {
       this.makeModal(m.mesh);
       m.onLanguage = (language): void => this.changeLanguage(language);
     }
@@ -300,6 +305,7 @@ export class App {
       ...base,
       mapId: p.map ?? base.mapId,
       mode: p.mode ?? base.mode,
+      chapter: p.chapter ?? base.chapter,
       lives: p.lives ?? base.lives,
       botCount: p.bots ?? (p.autotest ? 3 : base.botCount),
       difficulty: p.difficulty ?? base.difficulty,
@@ -477,7 +483,7 @@ export class App {
 
   private disposeSession(): void {
     this.ui.clear();
-    if (this.session !== null && this.session.matchEnded === null && (this.session.world.survival?.wave ?? 0) > 1) this.storeRun(this.session); // a run that was left counts as far as it got
+    if (this.session !== null && this.session.matchEnded === null && this.session.config.mode === 'survival' && (this.session.world.survival?.wave ?? 0) > 1) this.storeRun(this.session); // a run that was left counts as far as it got
     this.session?.dispose();
     this.session = null;
   }
@@ -505,7 +511,7 @@ export class App {
       this.paused = false;
       this.ui.clear();
       if (!this.params.autotest) {
-        this.loading.begin(config.mapId, `${opponentsText(config)}, ${rulesText(config)}`, this.xr.presenting, config.seed, config.mode);
+        this.loading.begin(config.mapId, `${opponentsText(config)}, ${rulesText(config)}`, this.xr.presenting, config.seed, config.mode, config.chapter);
         this.loading.show(this.gr.camera, this.xr.presenting ? this.rig.offset : null);
       }
       await this.fade(1, FADE_OUT);
@@ -536,6 +542,7 @@ export class App {
           getOffhandGrip: () => this.offhandGrip(),
           audio: this.audio,
           menuSurface: this.menuSurface,
+          previews: this.previews,
         },
         config,
         this.mapAssets,
@@ -645,6 +652,14 @@ export class App {
 
   private pauseInfo(s: GameSession): PauseInfo {
     const st = this.standing, k = this.matchClock, r = st.rival, run = s.world.survival;
+    if (run !== null && s.world.campaign !== null) {
+      readClock(s.world, k);
+      const { chapter, core } = s.world.campaign, lives = t('{n} life left|{n} lives left', { n: run.lives });
+      return {
+        mapId: s.config.mapId, opponents: matchText(s.config), limits: chapterStory(chapter).goal, placeLabel: t('CHAPTER {n}', { n: chapter }), place: core !== null ? t('THE CORE') : `${run.down} / ${run.def.count}`,
+        score: lives, clockLabel: t('TIME PLAYED'), clock: formatClock(k.seconds),
+      };
+    }
     if (run !== null) {
       readClock(s.world, k);
       const kills = t('{n} frag|{n} frags', { n: s.world.player()?.frags ?? 0 }), lives = t('{n} life left|{n} lives left', { n: run.lives });
@@ -707,6 +722,23 @@ export class App {
     s.ownClimb = { best: entry, news, before };
   }
 
+  /** A chapter of the campaign: a won one opens the next. Lost ones and cheats leave no trace. */
+  private storeChapter(s: GameSession): void {
+    const w = s.world, { chapter, difficulty } = s.config;
+    if (s.campaign === null || w.match.winner !== 0) return;
+    if (!this.params.god) {
+      const { book, entry, news } = addChapter(this.campaign, chapter, difficulty, { seconds: w.match.playTime, lives: w.survival?.lives ?? 0 });
+      this.campaign = book;
+      saveCampaign(book, this.store);
+      this.mainMenu.setCampaign(book);
+      s.campaign.own = { best: entry, news };
+    }
+    if (chapter < LAST_CHAPTER) {
+      this.lastConfig = { ...this.lastConfig, chapter: chapter + 1, mapId: chapterDef(chapter + 1).map }; // the lobby waits with the next one
+      saveLastMatch(this.lastConfig, this.store);
+    }
+  }
+
   private showResults(): void {
     const s = this.session;
     if (s === null) return;
@@ -715,6 +747,7 @@ export class App {
     this.audio.announcer?.reset();
     s.builder.setSuppressed({ fire: true, move: true, weapons: true });
     if (s.config.mode === 'climb') this.storeClimb(s);
+    else if (s.config.mode === 'campaign') this.storeChapter(s);
     else if (s.config.mode === 'survival') this.storeRun(s);
     else this.storeResult(s);
     s.fillResults();
@@ -722,6 +755,11 @@ export class App {
     const end = s.endScreen;
     this.makeModal(end.mesh);
     end.onRematch = (): void => void this.rematch();
+    if (s.campaign !== null) {
+      const { chapter } = s.config;
+      s.campaign.results.onRematch = (): void => void this.loadMatch({ chapter, seed: (s.config.seed + 1) >>> 0 });
+      s.campaign.results.onNext = (): void => void this.loadMatch({ chapter: chapter + 1, seed: (s.config.seed + 1) >>> 0 });
+    }
     end.onMenu = (): void => void this.goMenu();
     end.onLanguage = (language): void => this.changeLanguage(language);
     document.exitPointerLock?.();

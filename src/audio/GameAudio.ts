@@ -117,6 +117,10 @@ export class GameAudio {
       bus.on('spawn', (e) => this.onSpawn(e)),
       bus.on('countdown', (e) => this.onCountdown(e)),
       bus.on('matchEnd', () => this.onMatchEnd()),
+      bus.on('coreAttack', (e) => this.onCoreAttack(e)),
+      bus.on('anchor', (e) => { this.at3('explosion', this.at(e.pos), 1.1, 1.15, PRI_EXPLOSION); }),
+      bus.on('core', (e) => this.onCore(e)),
+      bus.on('chapter', (e) => { if (e.part === 'commander') this.flat('countdown_beep', 'ui', undefined, 1.1, 0.55, true); }),
       bus.on('checkpoint', () => { this.flat('checkpoint', 'ui', undefined, undefined, 1, true); }),
       bus.on('courseEnd', () => { this.flat('checkpoint', 'ui', undefined, undefined, 1.26, true); }),
       bus.on('target', (e) => { this.at3('balloon_pop', this.at(e.pos)); }),
@@ -450,6 +454,25 @@ export class GameAudio {
 
   private onWeaponReady(e: Extract<GameEvent, { type: 'weaponReady' }>): void {
     if (e.actor === this.playerId()) this.playOwn('rail_ready', null, 60);
+  }
+
+  // ---- the Core ---------------------------------------------------------------------------------------------
+
+  /** Heard across the whole shaft: what comes next can be told by ear. The beam whines higher and longer than the volleys. */
+  private onCoreAttack(e: Extract<GameEvent, { type: 'coreAttack' }>): void {
+    this.big(e.attack === 'beam' ? 'rail_charge' : 'plasma_fire', e.pos, e.attack === 'beam' ? 1.6 : 1.2, e.attack === 'beam' ? 0.8 : e.attack === 'lobs' ? 0.35 : 0.5);
+  }
+
+  private onCore(e: Extract<GameEvent, { type: 'core' }>): void {
+    if (e.part === 'dead') { this.big('explosion_near', e.pos, 1.5, 0.6); this.big('death_bot', e.pos, 1.6, 0.4); }
+    else if (e.part === 'open') { this.big('explosion', e.pos, 1.3, 0.75); this.big('rail_ready', e.pos, 1.5, 0.5); }
+    else this.big('match_start', e.pos, 1, 0.5);
+  }
+
+  private big(id: SfxId, pos: Vec3T, volume: number, rate: number): void {
+    const o = this.o();
+    o.pos = this.at(pos); o.volume = volume; o.rate = rate; o.ref = 14; o.priority = 75;
+    this.engine.play(id, o as PlayOptions);
   }
 
   // ---- match ------------------------------------------------------------------------------------------------

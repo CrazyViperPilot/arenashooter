@@ -196,7 +196,7 @@ export interface ClockState { mode: ClockMode; seconds: number }
 
 /** Clock of the match header: remaining time, elapsed time without a limit, time left until a draw in overtime. */
 export function readClock(world: Pick<World, 'match' | 'config' | 'time'>, out: ClockState): void {
-  const m = world.match, limit = world.config.mode === 'survival' || world.config.mode === 'climb' ? 0 : world.config.timeLimitMin * 60;
+  const m = world.match, limit = world.config.mode === 'survival' || world.config.mode === 'climb' || world.config.mode === 'campaign' ? 0 : world.config.timeLimitMin * 60;
   if (m.phase === 'overtime') {
     out.mode = 'overtime';
     out.seconds = Math.max(0, Math.ceil(OVERTIME_MAX - (world.time - m.phaseStart) - 1e-6));

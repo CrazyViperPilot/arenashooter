@@ -7,15 +7,15 @@ import {
 import { KNEE, ANKLE } from './BotLegIK';
 import { buildArmorAtlas, panelUV, CUFF, HELM, KNUCKLE, PISTON, PLAIN, PLATE, SHIELD, VENT } from './botSurface';
 
-type Point = [number, number, number];
-type Ring = Point[];
+export type Point = [number, number, number];
+export type Ring = Point[];
 type Paint = number | number[];
-const RECESS = 0x10151c, JOINT = 0x1d242e, IRON = 0x343d49, STEEL = 0x46525f;
+export const RECESS = 0x10151c, JOINT = 0x1d242e, IRON = 0x343d49, STEEL = 0x46525f;
 const EDGE = 0x758594, NICKEL = 0x596875;
 const FELT = 0xc4122c, FUR = 0xf4f7ff; // Santa hat
 // Negative entries are paint reflectances, resolved against the instance colour.
 export const BASE_DARKEN = 0.55;
-const PAINT = -BASE_DARKEN, SHADE = -0.27, LIP = -0.92;
+export const PAINT = -BASE_DARKEN, SHADE = -0.27, LIP = -0.92;
 
 function oct(y: number, w: number, d: number, z = 0, cut = 0.38): Ring {
   const x = w * (1 - cut), t = d * (1 - cut);
@@ -26,7 +26,7 @@ function hex(y: number, w: number, d: number, z = 0): Ring {
   return [[-x, y, z - d], [x, y, z - d], [w, y, z], [x, y, z + d], [-x, y, z + d], [-w, y, z]];
 }
 
-class Shell {
+export class Shell {
   joint = 0; // 0 rigid, 1 shin, 2 boot
   private positions: number[] = [];
   private normals: number[] = [];

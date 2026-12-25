@@ -9,6 +9,8 @@ export interface Params {
   player: boolean;
   map: MapId | null;
   mode: ModeId | null;
+  /** With mode=campaign: 1..8. */
+  chapter: number | null;
   lives: number | null;
   bots: number | null;
   difficulty: DifficultyId | null;
@@ -48,6 +50,7 @@ export function parseParams(search: string): Params {
     player: flag(p, 'player'),
     map: oneOf(p.get('map'), MAP_IDS),
     mode: oneOf(p.get('mode'), MODE_IDS),
+    chapter: int(p, 'chapter'),
     lives: int(p, 'lives'),
     bots: int(p, 'bots'),
     difficulty: oneOf(p.get('difficulty'), DIFFICULTY_IDS),

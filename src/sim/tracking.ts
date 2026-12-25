@@ -131,7 +131,7 @@ function resolveTracked(world: World, a: Actor): void {
 }
 
 function resolveUntracked(a: Actor): void {
-  a.eyeHeight = BOT_EYE_HEIGHT * a.scale;
+  a.eyeHeight = a.orb > 0 ? 2 * a.orb - 0.1 : BOT_EYE_HEIGHT * a.scale; // a ball: both ends of the hit capsule in its middle
   a.eyePos.set(a.pos.x, a.pos.y + a.eyeHeight, a.pos.z);
   a.aimOrigin.copy(a.eyePos);
   a.aimDir.copy(a.cmd.aimDir);

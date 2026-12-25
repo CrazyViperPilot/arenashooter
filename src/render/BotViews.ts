@@ -252,7 +252,7 @@ export class BotViews {
     const actors = world.actors;
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i]!;
-      if (a.kind === 'player' || n >= MAX_ACTORS || a.id < 0 || a.id >= STATE_CAP) continue;
+      if (a.kind === 'player' || a.orb > 0 || n >= MAX_ACTORS || a.id < 0 || a.id >= STATE_CAP) continue;
       const id = a.id, scale = a.scale;
       let dyingLeft = 0;
       if (!a.alive) {

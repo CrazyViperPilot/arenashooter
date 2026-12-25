@@ -330,7 +330,7 @@ export class WebAudioAnnouncerPlayer implements AnnouncerPlayer {
 }
 
 /** Playback chain of the clips: rumble out, consonants up a little. They have to be read through explosions, not beside them. */
-function presence(ctx: AudioContext, destination: AudioNode): AudioNode {
+export function presence(ctx: AudioContext, destination: AudioNode): AudioNode {
   if (typeof ctx.createBiquadFilter !== 'function') return destination;
   const cut = ctx.createBiquadFilter(), lift = ctx.createBiquadFilter();
   cut.type = 'highpass';

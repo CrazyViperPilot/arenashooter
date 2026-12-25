@@ -8,6 +8,7 @@ import type { ActorId, PickupKind, WeaponId } from '../core/types';
 import type { MapDef } from '../maps/MapDef';
 import { Actor, type ActorKind } from './Actor';
 import { clearEdges } from './ActorCommand';
+import { addCore, createCampaignState, stepCampaign, type CampaignState } from './campaign';
 import { createClimbState, moveClimb, startClimb, stepClimb, type ClimbState } from './climb';
 import type { CollisionWorld } from './collision/CollisionWorld';
 import type { GameEvent } from './events';
@@ -69,7 +70,8 @@ export class World {
   readonly powerup: PowerupState;
   readonly pads: JumpPadState[];
   readonly match: MatchState;
-  readonly survival: SurvivalState | null; // null in a deathmatch
+  readonly survival: SurvivalState | null; // one against all: survival and campaign, null otherwise
+  readonly campaign: CampaignState | null; // null unless the mode is the campaign
   readonly climb: ClimbState | null; // null unless the mode is a climb
   readonly events: GameEvent[] = []; // appended during step(); drained by the caller after each tick
 
@@ -93,6 +95,7 @@ export class World {
     this.pads = createPadStates(map, this.gravity);
     this.match = createMatchState();
     this.survival = createSurvivalState(config);
+    this.campaign = createCampaignState(config);
     this.climb = createClimbState(map, col, config);
   }
 
@@ -119,6 +122,7 @@ export class World {
         d.homeYaw = spot.yawDeg * DEG;
       }
     }
+    if (this.campaign !== null) addCore(this, this.campaign);
     this.match.phase = 'countdown';
     this.match.phaseStart = this.time;
     if (this.climb !== null) startClimb(this, this.climb);
@@ -147,7 +151,7 @@ export class World {
     for (let i = 0; i < n; i++) {
       const a = actors[i]!;
       resolveView(this, a, frozen);
-      if (a.alive && !frozen) moveActor(this, a);
+      if (a.alive && !frozen && a.orb === 0) moveActor(this, a);
     }
     if (!frozen) {
       updateJumpPads(this);
@@ -155,12 +159,13 @@ export class World {
       updatePickups(this);
       for (let i = 0; i < n; i++) {
         const a = actors[i]!;
-        if (a.alive) updateWeapon(this, a);
+        if (a.alive && a.orb === 0) updateWeapon(this, a);
       }
       updateProjectiles(this);
     }
     updateStatus(this, frozen);
     if (this.climb !== null) stepClimb(this, this.climb);
+    else if (this.campaign !== null) stepCampaign(this, this.campaign);
     else if (this.survival === null) postStepMatch(this);
     else stepSurvival(this);
     for (let i = 0; i < n; i++) clearEdges(actors[i]!.cmd);

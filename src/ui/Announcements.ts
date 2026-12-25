@@ -2,10 +2,12 @@
 // (hud/messages.ts), so messages never overlap. Redraws only when a text or a quantized fade step changes.
 import type { AnnouncerLineId } from '../config/announcer';
 import { announcerVoice } from '../config/announcerLocales';
+import { LAST_CHAPTER } from '../config/campaign';
 import { TARGET_BONUS } from '../config/climb';
 import { WAVE_PAUSE, type WaveKind } from '../config/survival';
 import type { DamageCause, PowerKind } from '../core/types';
 import { decimal, getLanguage, t } from '../i18n/i18n';
+import { chapterStory } from '../i18n/story';
 import { drawIcon } from './hud/icons';
 import { HUD_SIZES } from './hud/layout';
 import { MESSAGE_FADE, MessageLane, messageMeta, type MessageMeta, type MessageTone } from './hud/messages';
@@ -133,6 +135,26 @@ export function killMessage(e: { type: string; [k: string]: unknown }, nameOf: (
   return null;
 }
 
+/** What the campaign says in its own words; null = nothing, undefined = the same as in survival. `orbs`: first actor that is no robot. */
+export function campaignMessage(e: { type: string; [k: string]: unknown }, run: { readonly chapter: number; readonly orbs: number }): ClimbMessage | null | undefined {
+  const meta = (tone: MessageTone, icon: MessageMeta['icon'], priority: number, group: string): MessageMeta => ({ tone, icon, priority, group });
+  switch (e.type) {
+    case 'chapter':
+      if (e['part'] === 'start') return { text: chapterStory(run.chapter).goal, style: 'small', seconds: 4, meta: meta('warn', 'target', 8, 'goal') };
+      return e['part'] === 'commander' ? { text: t('THE COMMANDER'), style: 'big', seconds: 3, ticker: t('THE LAST ROBOT OF THE SECTOR'), meta: meta('warn', 'hazard', 9, 'boss') } : null;
+    case 'core':
+      if (e['part'] === 'open') return { text: t('THE SHELL IS OPEN'), style: 'big', seconds: 2.6, ticker: t('HIT THE CORE'), meta: meta('danger', 'hazard', 9, 'boss') };
+      return e['part'] === 'closed' && (e['stage'] as number) > 0 ? { text: t('THE CORE CLOSES'), style: 'big', seconds: 2.6, ticker: t('THREE NEW ANCHORS, FURTHER UP'), meta: meta('warn', 'target', 9, 'boss') } : null;
+    case 'anchor': return e['left'] === 0 ? null : { text: t('{n} ANCHOR LEFT|{n} ANCHORS LEFT', { n: e['left'] as number }), style: 'small', seconds: 2, meta: meta('self', 'target', 8, 'anchor') };
+    case 'coreAttack': return e['attack'] === 'beam' ? { text: t('THE BEAM: STEP ASIDE'), style: 'small', seconds: 1.6, meta: meta('danger', 'hazard', 8, 'beam') } : null;
+    case 'kill': return (e['victim'] as number) >= run.orbs ? null : undefined;
+    case 'firstBlood': return null; // everybody here is against one
+    case 'matchEnd': return e['winner'] === 0 ? { text: run.chapter === LAST_CHAPTER ? t('THE CORE IS SILENT') : t('SECTOR CLEAR'), style: 'big', seconds: 4, meta: meta('self', 'lead', 10, 'end') }
+      : { text: t('MISSION FAILED'), style: 'big', seconds: 4, meta: meta('danger', null, 10, 'end') };
+    default: return undefined;
+  }
+}
+
 interface ClimbMessage extends AnnounceSpec { ticker?: string; meta: MessageMeta }
 
 /** What the climb shows for an event; null = nothing, undefined = the same as in a match. */
@@ -168,6 +190,8 @@ export class Announcements extends Panel {
   readonly small = new MessageLane();
   /** On the climb: clock of the best run at each checkpoint, to show how far this one is ahead or behind. */
   climb: { readonly splits: readonly number[]; readonly clock: boolean; readonly targets: number } | null = null;
+  /** In the campaign: the chapter, and the first actor id that is no robot. */
+  campaign: { readonly chapter: number; readonly orbs: number } | null = null;
   private readonly ss: number;
 
   constructor(private readonly style: HudStyle = createHudStyle(), ss = 1, private readonly lava = false) {
@@ -189,7 +213,8 @@ export class Announcements extends Panel {
 
   /** Routes a sim event through `announcementFor` / `killMessage` into its lane. */
   onEvent(e: { type: string; [k: string]: unknown }, nameOf: (id: number) => string, playerId: number): void {
-    if (this.climb !== null && this.onClimb(e, this.climb)) return;
+    if (this.climb !== null && this.own(climbMessage(e, this.climb))) return;
+    if (this.campaign !== null && this.own(campaignMessage(e, this.campaign))) return;
     const a = announcementFor(e, nameOf, playerId) ?? killMessage(e, nameOf, playerId, this.lava);
     if (a === null) return;
     // The countdown, sudden death and the result stand alone: nothing from before stays next to them.
@@ -200,9 +225,8 @@ export class Announcements extends Panel {
     this.markDirty();
   }
 
-  /** The climb has words of its own for the few things that happen there. True = the event is dealt with. */
-  private onClimb(e: { type: string; [k: string]: unknown }, run: NonNullable<Announcements['climb']>): boolean {
-    const m = climbMessage(e, run);
+  /** The climb and the campaign have words of their own. True = the event is dealt with. */
+  private own(m: ClimbMessage | null | undefined): boolean {
     if (m === undefined) return false;
     if (m === null) return true;
     if (m.style === 'big') this.small.clear();

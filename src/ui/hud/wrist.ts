@@ -6,6 +6,7 @@ import { clockLook, gapIcon, type MatchState } from './header';
 import { drawIcon } from './icons';
 import { gapText, ordinal } from './model';
 import { blade, plate } from './shapes';
+import { drawClimbWrist } from './climb';
 import { drawSurvivalWrist } from './survival';
 import { HUD_COLORS, LEAN, rgba, type HudStyle } from './tokens';
 import { drawText, fitText, textWidth } from './type';
@@ -25,6 +26,10 @@ export class WristPanel extends Panel {
   }
 
   protected draw(ctx: CanvasRenderingContext2D): void {
+    if (this.match.climb.on) {
+      drawClimbWrist(ctx, this.style, this.match.climb);
+      return;
+    }
     drawVitals(ctx, this.style, this.vitals, WRIST_VITALS, 'none');
     this.drawMatch(ctx);
   }

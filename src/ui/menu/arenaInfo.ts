@@ -1,7 +1,9 @@
 // What the menus tell about an arena: taglines for the cards, facts read from the map data. Pure, Node-safe.
 import type { MapId } from '../../core/types';
 import type { MessageKey } from '../../i18n/i18n';
+import { t } from '../../i18n/i18n';
 import { MAPS, MENU_MAPS } from '../../maps/registry';
+import type { MenuIconId } from './icons';
 
 /** One line for an arena card. */
 export const TAGLINES: Readonly<Record<MapId, MessageKey>> = {
@@ -14,6 +16,7 @@ export const TAGLINES: Readonly<Record<MapId, MessageKey>> = {
   archive: 'Book canyons under the sea.',
   caravan: 'A broken freighter at dusk.',
   caldera: 'Six levels over boiling lava.',
+  highline: 'A tower above the clouds.',
 };
 
 /** Arenas in menu order; `?debug=1` adds the greybox at the end. */
@@ -38,7 +41,16 @@ export function arenaFacts(id: MapId): ArenaFacts {
   };
 }
 
+export type ArenaFact = readonly [icon: MenuIconId, value: string, name: string];
+/** The three facts shown beside a name: for an arena bots, size and pads, for the climb what waits on the way. */
+export function factList(id: MapId): readonly ArenaFact[] {
+  const { course, bounds } = MAPS[id], f = arenaFacts(id);
+  if (course === undefined) return [['bots', f.bots, t('BOTS')], ['size', f.size, t('M')], ['pads', String(f.pads), t('JUMP PADS')]];
+  const top = Math.max(...course.checkpoints.map((c) => c.spawn.pos[1]));
+  return [['size', String(Math.round(top - bounds.min[1])), t('M HIGH')], ['check', String(course.checkpoints.length - 2), t('STAGES')], ['records', String(course.targets.length), t('TARGETS')]];
+}
+
 /** Signature colour of an arena in the menus (the light that carries it), readable on dark plates. */
 export const ARENA_COLOR: Readonly<Record<MapId, string>> = {
-  proto: '#35d6ff', foundry: '#ff8a3c', reactor: '#8fe0ff', spire: '#f07be0', temple: '#e9c877', district: '#c79bff', archive: '#7db4ff', caravan: '#ffa25e', caldera: '#ff5a3c',
+  proto: '#35d6ff', foundry: '#ff8a3c', reactor: '#8fe0ff', spire: '#f07be0', temple: '#e9c877', district: '#c79bff', archive: '#7db4ff', caravan: '#ffa25e', caldera: '#ff5a3c', highline: '#ffc21f',
 };

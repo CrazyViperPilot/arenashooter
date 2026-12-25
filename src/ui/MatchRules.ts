@@ -1,7 +1,7 @@
 // Match rules (docs/menu-lobby, docs/survival): the rows of the chosen mode, every value directly selectable, one line on what the current value means.
-import { t, tr } from '../i18n/i18n';
+import { t, tr, type MessageKey } from '../i18n/i18n';
 import { MAPS } from '../maps/registry';
-import { opponentsText, RULE_LABEL, ruleKeys, ruleNote, ruleOptions, ruleValue, setRule, type MatchDraft, type RuleKey, type RuleOption } from './MatchSetup';
+import { opponentsText, startText, RULE_LABEL, ruleKeys, ruleNote, ruleOptions, ruleValue, setRule, type MatchDraft, type RuleKey, type RuleOption } from './MatchSetup';
 import type { ModeId } from '../config/survival';
 import { arenaFacts } from './menu/arenaInfo';
 import { body, button, caption, label, MENU, MENU_COLORS, menuFrame, MenuScreen, menuTitle, option, PAD } from './menu/kit';
@@ -13,8 +13,20 @@ import type { Widget } from './widgets';
 export interface RuleRow { key: RuleKey; rect: Widget; cells: { widget: Widget; option: RuleOption }[] }
 
 const TOP = 118, PITCH = 80, CELL_H = 64, CELLS_X = 474;
-/** What a run is like, below the rows of survival. */
-const BRIEF = { y: TOP + 6 * PITCH + 14, h: 126 } as const;
+/** What a run is like, below the rows. */
+const BRIEF: Readonly<Partial<Record<ModeId, readonly MessageKey[]>>> = {
+  survival: [
+    'It begins with two easy bots. Then more come, and better ones. A few seconds to stock up lie between the waves.',
+    'Every fifth wave is special and gives a lost life back, three times in a run at most.',
+  ],
+  climb: [
+    'Up the outside of a tower, over beams, gratings and glass, and at the end down again in one flight.',
+    'A fall costs only seconds: it goes dark at once, and you stand at the last checkpoint.',
+    'Where the way forks, the wide one has railings and the narrow one is faster.',
+    'Balloons are targets. Each one takes two seconds off the clock.',
+    'The clock starts when you leave the terrace. Your best run climbs with you as a ghost.',
+  ],
+};
 
 export function matchRulesLayout(debug: boolean, mode: ModeId = 'deathmatch'): { rows: RuleRow[]; back: Widget; start: Widget } {
   const right = MENU.w - PAD - 14;
@@ -59,7 +71,8 @@ export class MatchRules extends MenuScreen {
   }
 
   get focusStart(): string {
-    return `mode:${this.draft.config.mode}`;
+    const first = this.layout.rows[0]!.key;
+    return `${first}:${ruleValue(first, this.draft.config, this.draft.settings)}`;
   }
 
   onBack(): void {
@@ -82,7 +95,7 @@ export class MatchRules extends MenuScreen {
     this.syncMode();
     const C = MENU_COLORS, { config, settings } = this.draft, { rows, back, start } = this.layout;
     menuFrame(ctx, 0, 0, MENU.w, MENU.h);
-    menuTitle(ctx, 'rules', t('MATCH RULES'), t(config.mode === 'survival' ? 'Survival, all bots against you.' : 'Deathmatch, everyone for themselves.'));
+    menuTitle(ctx, 'rules', t('MATCH RULES'), t(config.mode === 'climb' ? 'Climb, only you and the tower.' : config.mode === 'survival' ? 'Survival, all bots against you.' : 'Deathmatch, everyone for themselves.'));
     drawLanguages(ctx, this.widgets, 'code', (id) => this.look(id));
     const bots = arenaFacts(config.mapId).bots;
     rows.forEach((row, i) => {
@@ -95,19 +108,19 @@ export class MatchRules extends MenuScreen {
       body(ctx, ruleNote(row.key, config, settings, bots), rect.x + 18, rect.y + 59, 15, CELLS_X - rect.x - 30, C.inkDim, 1);
       for (const c of row.cells) option(ctx, c.widget, tr(c.option.text), c.option.value === value, this.look(c.widget.id), row.cells.length > 5 ? 22 : 20);
     });
-    if (config.mode === 'survival') this.drawBrief(ctx);
+    const brief = BRIEF[config.mode];
+    if (brief !== undefined) this.drawBrief(ctx, brief, TOP + rows.length * PITCH + 14);
     button(ctx, back, { label: t('BACK'), icon: 'back', kind: 'quiet', size: 26 }, this.look('back'));
-    button(ctx, start, { label: t('START MATCH'), icon: 'play', kind: 'primary', size: 32, sub: `${MAPS[config.mapId].name} - ${opponentsText(config)}` }, this.look('start'));
+    button(ctx, start, { label: startText(config.mode), icon: 'play', kind: 'primary', size: 32, sub: `${MAPS[config.mapId].name} - ${opponentsText(config)}` }, this.look('start'));
   }
 
-  private drawBrief(ctx: CanvasRenderingContext2D): void {
-    const C = MENU_COLORS, { y, h } = BRIEF, w = MENU.w - PAD * 2;
+  private drawBrief(ctx: CanvasRenderingContext2D, lines: readonly MessageKey[], y: number): void {
+    const C = MENU_COLORS, h = 66 + lines.length * 30, w = MENU.w - PAD * 2;
     ctx.fillStyle = rgba(C.self, 0.07);
     ctx.fillRect(PAD, y, w, h);
     ctx.fillStyle = C.self;
     ctx.fillRect(PAD, y, 5, h);
     caption(ctx, t('HOW A RUN GOES'), PAD + 20, y + 34);
-    body(ctx, t('It begins with two easy bots. Then more come, and better ones. A few seconds to stock up lie between the waves.'), PAD + 20, y + 66, 16, w - 40, C.ink, 1);
-    body(ctx, t('Every fifth wave is special and gives a lost life back, three times in a run at most.'), PAD + 20, y + 96, 16, w - 40, C.ink, 1);
+    lines.forEach((line, i) => body(ctx, t(line), PAD + 20, y + 66 + i * 30, 16, w - 40, C.ink, 1));
   }
 }

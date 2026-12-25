@@ -10,8 +10,10 @@ export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon' | '
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
 export interface Theme {
   id: ThemeId;
-  /** `dome`: draw the sky sphere (false for enclosed halls: saves a full-screen pass). `glow`: strength of the horizon band / nebula. `planet`: distant ringed gas giant. `city`: far towers above a sea of clouds. `sea`: deep water with light shafts. `dusk`: direction of a low sun over table mountains. `ash`: ash clouds lit from below, a vent in the middle open to the stars. */
-  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean };
+  /** `dome`: draw the sky sphere (false for enclosed halls: saves a full-screen pass). `glow`: strength of the horizon band / nebula. `planet`: distant ringed gas giant. `city`: far towers above a sea of clouds. `sea`: deep water with light shafts. `dusk`: direction of a low sun over table mountains. `day`: direction of a morning sun over haze. `ash`: ash clouds lit from below, a vent in the middle open to the stars. */
+  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; day?: Vec3T };
+  /** How far the camera sees in metres (CAMERA_FAR without). */
+  view?: number;
   fog: { color: number; near: number; far: number };
   hemi: { sky: number; ground: number; intensity: number };
   sun: { color: number; intensity: number; dir: Vec3T };
@@ -302,4 +304,31 @@ const lobby: Theme = {
   },
 };
 
-export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, caravan, caldera, lobby };
+/** HIGHLINE: raw concrete and painted steel in clear morning light, high above a hazy city. The light turquoise (accent, pad) shows the way only. */
+const highline: Theme = {
+  id: 'highline',
+  sky: { top: 0x2f74b8, horizon: 0xdfe3df, bottom: 0xc3cdd3, stars: false, dome: true, glow: 0, day: [0.78, 0.4, 0.44] },
+  view: 420,
+  fog: { color: 0xd3d9da, near: 45, far: 420 },
+  hemi: { sky: 0xe4f0ff, ground: 0xb7b4ac, intensity: 0.5 },
+  sun: { color: 0xffe3bd, intensity: 1.2, dir: [-0.78, -0.62, -0.44] },
+  bake: { base: [1.62, 1.52, 1.38], ao: 0.6, reach: 26, shade: 0.62, spread: 0.02, gain: 1, cool: [0.8, 0.98, 1.36], away: 0.6, ceiling: 0.66 },
+  accent: 0x19c8c0, secondary: 0xffb347, padColor: 0x19c8c0,
+  exposure: 1.0,
+  envIntensity: 0.32,
+  anim: 'pulse',
+  surfaces: { ...SURFACES, hazard: 'metal', dark: 'grate' },
+  materials: {
+    floor: { color: 0x97948d, roughness: 0.92, metalness: 0.0, pattern: 'tiles' },
+    grate: { color: 0x8b9399, roughness: 0.55, metalness: 0.5, pattern: 'alloy' },
+    wall: { color: 0xa9a59c, roughness: 0.94, metalness: 0.0, pattern: 'tiles' },
+    metal: { color: 0x98a1a8, roughness: 0.48, metalness: 0.55, pattern: 'alloy' },
+    dark: { color: 0x4d555c, roughness: 0.6, metalness: 0.45, pattern: 'alloy' },
+    trim: { color: 0xffffff, roughness: 0.5, metalness: 0.0, emissive: 0xffffff, emissiveIntensity: 0.8, pattern: 'plain' },
+    accent: { color: 0x19c8c0, roughness: 0.5, metalness: 0.0, emissive: 0x19c8c0, emissiveIntensity: 1.1, pattern: 'plain' },
+    hazard: { color: 0x8c8c8c, roughness: 0.78, metalness: 0.0, pattern: 'plain' },
+    pad: { color: 0x19c8c0, roughness: 0.5, metalness: 0.0, emissive: 0x19c8c0, emissiveIntensity: 1.1, pattern: 'plain' },
+  },
+};
+
+export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, caravan, caldera, highline, lobby };

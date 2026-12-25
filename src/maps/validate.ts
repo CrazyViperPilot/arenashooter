@@ -105,7 +105,7 @@ export function validateMap(map: MapDef, col: CollisionWorld = new CollisionWorl
   });
 
   const minSpawns = map.id === 'proto' ? 4 : MIN_SPAWNS;
-  if (map.spawns.length < minSpawns) out.push(`map has ${map.spawns.length} spawns, needs at least ${minSpawns}`);
+  if (map.course === undefined && map.spawns.length < minSpawns) out.push(`map has ${map.spawns.length} spawns, needs at least ${minSpawns}`);
   map.spawns.forEach((s, i) => checkSpot(col, s.pos, `spawn ${i}`, SPAWN_GROUND_TOLERANCE, out));
   (map.dummySpots ?? []).forEach((s, i) => checkSpot(col, s.pos, `dummy spot ${i}`, SPAWN_GROUND_TOLERANCE, out));
 

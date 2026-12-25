@@ -277,7 +277,7 @@ describe('weapon panel state', () => {
 describe('match header', () => {
   const actor = (id: number, frags: number, deaths = 0, kind = 'bot') => ({ id, name: `N${id}`, color: 0, kind, frags, deaths });
   const world = (actors: ReturnType<typeof actor>[], match = {}, config = {}) =>
-    ({ actors, time: 0, survival: null, match: { phase: 'live', playTime: 0, phaseStart: 0, ...match }, config: { timeLimitMin: 10, fragLimit: 20, ...config } }) as unknown as Parameters<MatchState['sync']>[0];
+    ({ actors, time: 0, survival: null, climb: null, match: { phase: 'live', playTime: 0, phaseStart: 0, ...match }, config: { timeLimitMin: 10, fragLimit: 20, ...config } }) as unknown as Parameters<MatchState['sync']>[0];
 
   it('own place, ties and the relevant opponent', () => {
     const s = createStanding();

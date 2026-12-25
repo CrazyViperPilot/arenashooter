@@ -2,6 +2,7 @@
 // drains its first events (countdown 3 / spawn) or those are missed. The player's own weapon sounds are spatialised at
 // the muzzle (controller), the player's footsteps are −12 dB, hit marker / kill confirm are non-spatial, damage comes from
 // the side it was dealt from.
+import { LIFT_RETURN_SPEED } from '../config/climb';
 import { Vector3 } from 'three';
 import type { EventBus } from '../core/events';
 import type { PickupKind, SurfaceKind, Vec3T, WeaponId } from '../core/types';
@@ -83,6 +84,8 @@ export class GameAudio {
   private pump: VoiceHandle = -1;
   private charge: VoiceHandle = -1;
 
+  private readonly liftPos = new Vector3();
+
   constructor(
     private readonly engine: AudioEngine,
     bus: EventBus<GameEvent>,
@@ -114,6 +117,10 @@ export class GameAudio {
       bus.on('spawn', (e) => this.onSpawn(e)),
       bus.on('countdown', (e) => this.onCountdown(e)),
       bus.on('matchEnd', () => this.onMatchEnd()),
+      bus.on('checkpoint', () => { this.flat('checkpoint', 'ui', undefined, undefined, 1, true); }),
+      bus.on('courseEnd', () => { this.flat('checkpoint', 'ui', undefined, undefined, 1.26, true); }),
+      bus.on('target', (e) => { this.at3('balloon_pop', this.at(e.pos)); }),
+      bus.on('lift', (e) => { if (e.moving) this.onLift(e.index); }),
       bus.on('waveClear', () => { this.flat('item_respawn', 'ui', undefined, undefined, 0.75, true); }),
     );
   }
@@ -123,6 +130,7 @@ export class GameAudio {
   /** Per frame after the sim events were drained, before `engine.update`. */
   update(_dt: number): void {
     this.refreshOwnPos();
+    this.followLift();
     // rocket flight loops end with their projectile
     for (let i = this.loops.length - 1; i >= 0; i--) {
       const l = this.loops[i]!;
@@ -143,6 +151,25 @@ export class GameAudio {
     this.pendingKill = false;
     this.pendingArmor = false;
     this.pendingHit = 0;
+  }
+
+  /** The hoist takes its sound along; on the way down it runs faster, so higher. */
+  private onLift(index: number): void {
+    const l = this.world.climb?.lifts[index];
+    if (l === undefined) return;
+    const o = this.o();
+    o.followPos = this.liftPos;
+    o.rate = l.phase === 'falling' ? LIFT_RETURN_SPEED : 1;
+    o.noJitter = true;
+    this.followLift();
+    this.engine.play('hoist_run', o as PlayOptions);
+  }
+
+  private followLift(): void {
+    const l = this.world.climb?.lifts[0];
+    if (l === undefined) return;
+    const { min, max } = l.def.floor;
+    this.liftPos.set((min[0] + max[0]) / 2, max[1] + l.y, (min[2] + max[2]) / 2);
   }
 
   /** Stops loops and unsubscribes. */

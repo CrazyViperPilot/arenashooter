@@ -26,6 +26,7 @@ uniform float uCity;
 uniform float uSea;
 uniform float uAsh;
 uniform vec3 uSun;
+uniform vec3 uDay;
 uniform float uTime;
 varying vec3 vDir;
 
@@ -181,6 +182,24 @@ vec3 dusk(vec3 d, vec3 col) {
   return mix(col, plain * (0.86 + 0.28 * dune), smoothstep(-0.02, -0.045, h));
 }
 
+// Clear morning over haze: a warm side towards the sun, thin high cloud, and far below the horizon nothing but bright air.
+vec3 day(vec3 d) {
+  float h = d.y, s = max(0.0, dot(d, uDay)), side = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(uDay.xz));
+  vec3 low = mix(uHorizon * vec3(0.9, 0.98, 1.06), uHorizon * vec3(1.1, 0.99, 0.84), side * side);
+  vec3 col = mix(low, uTop, smoothstep(0.0, 0.75, pow(max(0.0, h), 0.8)));
+  if (h > 0.03) {
+    vec2 w = d.xz / (h + 0.12);
+    // Combed streaks, stretched along the wind.
+    vec2 q = vec2(w.x * 0.5 + w.y * 0.25, w.y * 1.5 - w.x * 0.6) + 0.004 * uTime;
+    float streak = vnoise(vec3(q * 1.3, 2.0)) * 0.55 + vnoise(vec3(q * vec2(3.0, 5.0), 5.0)) * 0.3 + vnoise(vec3(q * vec2(7.0, 15.0), 9.0)) * 0.15;
+    float veil = smoothstep(0.46, 0.8, streak) * smoothstep(0.03, 0.2, h);
+    col = mix(col, vec3(1.0, 0.97, 0.92) + vec3(0.25, 0.13, 0.0) * s * s, veil * 0.7);
+  }
+  col += vec3(1.0, 0.66, 0.34) * (pow(s, 5.0) * 0.16 + pow(s, 48.0) * 0.4);
+  col = mix(col, vec3(4.0, 3.5, 2.7), smoothstep(0.9992, 0.9995, s));
+  return mix(col, uBottom, smoothstep(0.0, -0.25, h));
+}
+
 // Night above the vent: a cool moon behind torn banks of ash, which the lava lights from below. Stars show through the gaps.
 vec3 ash(vec3 d, vec3 col) {
   float h = max(d.y, 0.0);
@@ -220,6 +239,7 @@ void main() {
   if (uCity > 0.5) col = city(d, col);
   if (uSea > 0.5) col = sea(d);
   if (uAsh > 0.5) col = ash(d, col);
+  if (dot(uDay, uDay) > 0.0) col = day(d);
   if (dot(uSun, uSun) > 0.0) col = dusk(d, col);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -229,7 +249,7 @@ void main() {
 /** Behind all solid meshes (0..100), before the laser dot (1000), the one opaque mesh that ignores depth. Transparent ones come later anyway. */
 export const SKY_ORDER = 900;
 
-export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean }
+export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; day?: Vec3T }
 
 export class Sky {
   readonly mesh: Mesh;
@@ -252,6 +272,7 @@ export class Sky {
         uSea: { value: 0 },
         uAsh: { value: 0 },
         uSun: { value: new Vector3() },
+        uDay: { value: new Vector3() },
         uTime: LEVEL_TIME,
         uTint: { value: new Color(0x6a2aa8) },
       },
@@ -283,6 +304,8 @@ export class Sky {
     u.uAsh!.value = p.ash === true ? 1 : 0;
     (u.uSun!.value as Vector3).set(...(p.dusk ?? [0, 0, 0]));
     if (p.dusk) (u.uSun!.value as Vector3).normalize();
+    (u.uDay!.value as Vector3).set(...(p.day ?? [0, 0, 0]));
+    if (p.day) (u.uDay!.value as Vector3).normalize();
     this.mesh.visible = p.dome === true;
   }
 

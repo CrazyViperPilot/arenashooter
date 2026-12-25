@@ -4,7 +4,7 @@ import type { MapId } from '../core/types';
 import { t, tr } from '../i18n/i18n';
 import { MAPS } from '../maps/registry';
 import { opponentsText, type MatchDraft } from './MatchSetup';
-import { arenaFacts, ARENA_COLOR, menuMaps, TAGLINES } from './menu/arenaInfo';
+import { ARENA_COLOR, factList, menuMaps, TAGLINES } from './menu/arenaInfo';
 import { drawMenuIcon } from './menu/icons';
 import { body, button, caption, fact, label, MENU, MENU_COLORS, menuFrame, MenuScreen, menuTitle, PAD, type Look } from './menu/kit';
 import { drawLanguages, languageOf, titleLanguages } from './menu/languages';
@@ -116,15 +116,13 @@ export class ArenaSelect extends MenuScreen {
   }
 
   private drawInfo(ctx: CanvasRenderingContext2D, w: Widget, id: MapId): void {
-    const C = MENU_COLORS, f = arenaFacts(id), x = w.x + 22;
+    const C = MENU_COLORS, x = w.x + 22;
     ctx.fillStyle = ARENA_COLOR[id];
     ctx.fillRect(w.x, w.y, 6, w.h);
     caption(ctx, t('YOUR CHOICE'), x, w.y + 28);
     label(ctx, MAPS[id].name, x, w.y + 76, 30, 380, C.ink, { weight: 0.18 });
     body(ctx, tr(MAPS[id].description), x + 416, w.y + 27, 16, 590, C.inkDim, 4);
     const right = x + 1050;
-    fact(ctx, 'bots', f.bots, t('BOTS'), right, w.y + 27, 19);
-    fact(ctx, 'size', f.size, t('M'), right, w.y + 62, 19);
-    fact(ctx, 'pads', String(f.pads), t('JUMP PADS'), right, w.y + 97, 19);
+    factList(id).forEach(([icon, value, name], i) => fact(ctx, icon, value, name, right, w.y + 27 + i * 35, 19));
   }
 }

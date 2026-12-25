@@ -23,6 +23,7 @@ export const MIX: Readonly<Partial<Record<SfxId, Entry>>> = {
   kill_confirm: ['feedback', -13.5], hurt: ['feedback', -14], hurt_armor: ['feedback', -14.5], hit_marker: ['feedback', -17], hit_armor: ['feedback', -17.5],
   death_bot: ['weapon', -15.5], death_lava: ['weapon', -15.5], shotgun_pump: ['weapon', -18.5], rail_ready: ['weapon', -19], reload_end: ['weapon', -19.5], weapon_raise: ['weapon', -20.5], reload_start: ['weapon', -21.5], rail_charge: ['weapon', -23], dry_fire: ['weapon', -23], weapon_switch: ['weapon', -24.5],
   pickup_mega: ['event', -15], pickup_weapon: ['event', -17.5], pickup_armor: ['event', -18], pickup_health: ['event', -18], jumppad: ['event', -15.5], respawn: ['event', -17], plasma_impact: ['event', -21],
+  balloon_pop: ['event', -15], hoist_run: ['event', -22], checkpoint: ['feedback', -17],
   pickup_ammo: ['detail', -20.5], pickup_shard: ['detail', -21.5], item_respawn: ['detail', -20.5], impact_armor: ['detail', -22.5], impact_energy: ['detail', -23], ricochet: ['detail', -24],
   impact_metal: ['detail', -24.5], impact_ceramic: ['detail', -25], impact_stone: ['detail', -24.5], impact_wood: ['detail', -24.5],
   land: ['body', -18.5], land_grate: ['body', -18.5], land_stone: ['body', -18.5], jump: ['body', -24.5],

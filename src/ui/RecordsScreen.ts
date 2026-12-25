@@ -1,21 +1,24 @@
 // Best values of the player (docs/variants-records, docs/survival): one table over all arenas for the chosen mode, difficulty
 // and variant.
+import { MEDAL_TIMES, MEDALS, medalOf } from '../config/climb';
+import { climbRecordOf, type ClimbBook } from '../config/climbRecords';
 import { favouriteWeapon, recordOf, type RecordBook, type RecordEntry } from '../config/records';
 import { MODE_IDS, type ModeId } from '../config/survival';
 import { survivalRecordOf, type SurvivalBook, type SurvivalEntry } from '../config/survivalRecords';
 import type { VariantId } from '../config/variants';
 import { WEAPONS } from '../config/weapons';
-import { DIFFICULTY_IDS, type DifficultyId, type MapId } from '../core/types';
+import { DIFFICULTY_IDS, MOVE_SPEED_IDS, type DifficultyId, type MapId, type MoveSpeedId } from '../core/types';
 import { decimal, t, type MessageKey } from '../i18n/i18n';
 import { MAPS, MENU_MAPS } from '../maps/registry';
 import { LEAN, rgba } from './hud/tokens';
 import { drawText } from './hud/type';
-import { DIFFICULTY_LABEL, MODE_LABEL, RULE_LABEL, VARIANT_LABEL, variantsOf } from './MatchSetup';
+import { drawMedal, MEDAL_COLOR, MEDAL_TEXT } from './ClimbResults';
+import { DIFFICULTY_LABEL, MODE_LABEL, MOVE_SPEED_LABEL, RULE_LABEL, VARIANT_LABEL, variantsOf } from './MatchSetup';
 import { ARENA_COLOR } from './menu/arenaInfo';
 import { button, label, MENU, MENU_COLORS, menuFrame, MenuScreen, menuTitle, option, PAD } from './menu/kit';
 import { drawLanguages, languageOf, titleLanguages } from './menu/languages';
 import type { PanelSurface } from './Panel';
-import { formatClock } from './theme';
+import { formatClock, formatTime } from './theme';
 import type { Widget } from './widgets';
 
 const CELLS_X = 330, CELL_H = 64, ROWS_Y = [116, 184, 252] as const, HEAD_Y = 342, TABLE_Y = 352, PITCH = 50;
@@ -30,6 +33,12 @@ const SURVIVAL_COLUMNS: readonly Column[] = [
   { head: 'HIT RATE', right: 1200, w: 160 }, { head: 'RUNS', right: 1384, w: 160 },
 ];
 
+const CLIMB_COLUMNS: readonly Column[] = [
+  { head: 'BEST TIME', right: 800, w: 200 }, { head: 'FEWEST FALLS', right: 1010, w: 190 }, { head: 'TARGETS', right: 1200, w: 170 }, { head: 'RUNS', right: 1384, w: 160 },
+];
+/** The climb knows neither difficulty nor variant: one tall row per move speed right below the modes. */
+const CLIMB_HEAD_Y = 236, CLIMB_Y = 252, CLIMB_PITCH = 156;
+
 const orDash = (v: number, text: string): string => (v > 0 ? text : '-');
 
 function cells(prefix: string, ids: readonly string[], y: number): Widget[] {
@@ -40,8 +49,8 @@ function cells(prefix: string, ids: readonly string[], y: number): Widget[] {
 export function recordsLayout(mode: ModeId = 'deathmatch'): { modes: Widget[]; difficulties: Widget[]; variants: Widget[]; back: Widget } {
   return {
     modes: cells('mode', MODE_IDS, ROWS_Y[0]),
-    difficulties: cells('difficulty', DIFFICULTY_IDS, ROWS_Y[1]),
-    variants: cells('variant', variantsOf(mode), ROWS_Y[2]),
+    difficulties: mode === 'climb' ? [] : cells('difficulty', DIFFICULTY_IDS, ROWS_Y[1]),
+    variants: mode === 'climb' ? [] : cells('variant', variantsOf(mode), ROWS_Y[2]),
     back: { id: 'back', x: PAD, y: 768, w: 280, h: 92 },
   };
 }
@@ -52,6 +61,7 @@ export class RecordsScreen extends MenuScreen {
   private layout = recordsLayout();
   private book: RecordBook = {};
   private runs: SurvivalBook = {};
+  private climbs: ClimbBook = {};
   private mode: ModeId = 'deathmatch';
   private difficulty: DifficultyId = 'medium';
   private variant: VariantId = 'classic';
@@ -87,6 +97,11 @@ export class RecordsScreen extends MenuScreen {
     this.markDirty();
   }
 
+  setClimbs(climbs: ClimbBook): void {
+    this.climbs = climbs;
+    this.markDirty();
+  }
+
   onBack(): void {
     this.onClose();
   }
@@ -106,16 +121,40 @@ export class RecordsScreen extends MenuScreen {
     menuTitle(ctx, 'records', t('RECORDS'), t('Saved on this device.'));
     drawLanguages(ctx, this.widgets, 'code', (id) => this.look(id));
     label(ctx, t(RULE_LABEL.mode), PAD + 20, ROWS_Y[0] + 42, 22, CELLS_X - PAD - 40, C.ink, { weight: 0.18 });
+    MODE_IDS.forEach((id, i) => option(ctx, modes[i]!, t(MODE_LABEL[id]), id === this.mode, this.look(modes[i]!.id)));
+    button(ctx, back, { label: t('BACK'), icon: 'back', kind: 'quiet', size: 26 }, this.look('back'));
+    if (this.mode === 'climb') {
+      this.drawClimbs(ctx);
+      return;
+    }
     label(ctx, t(RULE_LABEL.difficulty), PAD + 20, ROWS_Y[1] + 42, 22, CELLS_X - PAD - 40, C.ink, { weight: 0.18 });
     label(ctx, t(RULE_LABEL.variant), PAD + 20, ROWS_Y[2] + 42, 22, CELLS_X - PAD - 40, C.ink, { weight: 0.18 });
-    MODE_IDS.forEach((id, i) => option(ctx, modes[i]!, t(MODE_LABEL[id]), id === this.mode, this.look(modes[i]!.id)));
     DIFFICULTY_IDS.forEach((id, i) => option(ctx, difficulties[i]!, t(DIFFICULTY_LABEL[id]), id === this.difficulty, this.look(difficulties[i]!.id)));
     variantsOf(this.mode).forEach((id, i) => option(ctx, variants[i]!, t(VARIANT_LABEL[id]), id === this.variant, this.look(variants[i]!.id)));
 
     label(ctx, t('ARENA'), PAD + 20, HEAD_Y, 15, 200, C.inkDim, { weight: 0.155 });
     for (const c of columns) label(ctx, t(c.head), c.right, HEAD_Y, 15, c.w, C.inkDim, { align: 'right', weight: 0.155 });
     MENU_MAPS.forEach((id, i) => this.drawRow(ctx, id, i));
-    button(ctx, back, { label: t('BACK'), icon: 'back', kind: 'quiet', size: 26 }, this.look('back'));
+  }
+
+  private drawClimbs(ctx: CanvasRenderingContext2D): void {
+    label(ctx, t(RULE_LABEL.speed), PAD + 20, CLIMB_HEAD_Y, 15, 300, MENU_COLORS.inkDim, { weight: 0.155 });
+    for (const c of CLIMB_COLUMNS) label(ctx, t(c.head), c.right, CLIMB_HEAD_Y, 15, c.w, MENU_COLORS.inkDim, { align: 'right', weight: 0.155 });
+    MOVE_SPEED_IDS.forEach((id, i) => this.drawClimb(ctx, id, CLIMB_Y + i * CLIMB_PITCH));
+  }
+
+  private drawClimb(ctx: CanvasRenderingContext2D, speed: MoveSpeedId, y: number): void {
+    const C = MENU_COLORS, h = CLIMB_PITCH - 12, e = climbRecordOf(this.climbs, speed), medal = e === null ? null : medalOf(speed, e.bestTime), base = y + 62;
+    ctx.fillStyle = rgba(C.steel, 0.07);
+    ctx.fillRect(PAD, y, MENU.w - PAD * 2, h);
+    ctx.fillStyle = medal === null ? rgba(C.steel, 0.5) : MEDAL_COLOR[medal];
+    ctx.fillRect(PAD, y, 5, h);
+    label(ctx, t(MOVE_SPEED_LABEL[speed]), PAD + 24, base, 28, 300, e === null ? C.inkDim : C.ink, { weight: 0.18 });
+    drawMedal(ctx, medal, 510, y + 78, 40);
+    const texts = e === null ? null : [formatTime(e.bestTime), String(e.fewestFalls), String(e.mostTargets), String(e.runs)];
+    CLIMB_COLUMNS.forEach((c, k) => drawText(ctx, texts?.[k] ?? '-', c.right, base, k === 0 ? 34 : 26, texts === null ? rgba(C.inkDim, 0.6) : C.ink, { lean: LEAN, weight: 0.17, align: 'right' }));
+    const goals = [...MEDALS].reverse().map((m) => `${t(MEDAL_TEXT[m])} ${formatClock(MEDAL_TIMES[speed][m])}`).join('   ');
+    label(ctx, goals, 1384, y + 116, 17, 780, C.inkDim, { align: 'right', weight: 0.155 });
   }
 
   private drawRow(ctx: CanvasRenderingContext2D, id: MapId, i: number): void {

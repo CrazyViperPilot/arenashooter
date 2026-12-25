@@ -25,6 +25,7 @@ const SHOTS = {
   archive: { eye: [9.4, 9.4, -9.4], at: [0, 4.9, 0], fov: 78 }, // globe over the flooded reading room, dome
   caravan: { eye: [-17.6, 6.4, 17.2], at: [-0.6, 6.6, 0], fov: 66 }, // broken freighter, wind wheel, torn engine
   caldera: { eye: [7.2, 5.4, 13.2], at: [0.5, 7, 0], fov: 76 }, // rock needle with the lava fall, six levels around the shaft
+  highline: { eye: [-14, 45.7, 12.5], at: [3, 45.5, -4], fov: 72 }, // roof, beam over the abyss, crane, city
 };
 const candidates = value('try');
 const jobs = Object.entries(candidates ? JSON.parse(readFileSync(candidates, 'utf8')) : Object.fromEntries(Object.entries(SHOTS).map(([m, s]) => [m, { [m]: s }])));
@@ -55,6 +56,12 @@ try {
     const { EventBus } = await load('/src/core/events.ts');
     const { MAPS } = await load('/src/maps/registry.ts');
     const { THEMES } = await load('/src/render/themes.ts');
+    const { SkylineView } = await load('/src/render/course/SkylineView.ts');
+    const { CourseView } = await load('/src/render/course/CourseView.ts');
+    const { createClimbState } = await load('/src/sim/climb.ts');
+    const { DEFAULT_MATCH } = await load('/src/config/match.ts');
+    const { CollisionWorld } = await load('/src/sim/collision/CollisionWorld.ts');
+    const { buildColliders } = await load('/src/maps/builders/colliders.ts');
     const { setLevelTime } = await load('/src/render/materials.ts');
     const gr = new GameRenderer(document.body), cam = gr.camera;
     gr.scene.onBeforeRender = () => {}; // manual clock
@@ -62,13 +69,21 @@ try {
     small.width = w; small.height = h;
     const ctx = small.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
-    let level;
+    let level, course = [];
     window.loadArena = async (id) => {
       gr.releasePrograms();
       level?.dispose();
+      for (const c of course) c.dispose();
+      course = [];
       gr.setEnvironment(THEMES[id]);
       level = new LevelView(MAPS[id], 'quality');
       gr.scene.add(level.group);
+      if (MAPS[id].course) {
+        const sky = new SkylineView(THEMES[id].sky.day), way = new CourseView(gr.scene, createClimbState(MAPS[id], new CollisionWorld(buildColliders(MAPS[id])), { ...DEFAULT_MATCH, mode: 'climb', mapId: id }), 'quality');
+        gr.scene.add(sky.mesh);
+        way.sync(1, 0, cam.position);
+        course = [sky, way];
+      }
       await gr.precompile();
     };
     window.plate = ({ eye, at, fov, time }) => {

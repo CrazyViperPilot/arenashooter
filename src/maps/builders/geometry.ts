@@ -10,6 +10,7 @@ import { archiveDetails } from './archiveDetails';
 import { calderaDetails } from './calderaDetails';
 import { caravanDetails } from './caravanDetails';
 import { districtDetails } from './districtDetails';
+import { highlineDetails } from './highlineDetails';
 import { reactorDetails } from './reactorDetails';
 import { separateCoplanar } from './separate';
 import type { Face } from './steelwork';
@@ -497,6 +498,7 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
     if (map.id === 'archive') archiveDetails(map, detailWriter(slots), cellSize < 2);
     if (map.id === 'caravan') caravanDetails(map, detailWriter(slots), cellSize < 2, solidWorld ?? buildSolidWorld(map), solidWorld !== null);
     if (map.id === 'caldera') calderaDetails(map, detailWriter(slots), cellSize < 2, solidWorld ?? buildSolidWorld(map), solidWorld !== null);
+    if (map.id === 'highline') highlineDetails(detailWriter(slots), cellSize < 2);
     // District, archive, caravan and caldera bring their own pedestals: the same three discs without their hidden faces.
     if (map.id !== 'district' && map.id !== 'archive' && map.id !== 'caravan' && map.id !== 'caldera') for (const spot of map.pickups) if (slopeAt(map, spot.pos) === null) addPedestal(slots, spot);
   } finally {
@@ -504,6 +506,13 @@ export function buildMapGeometry(map: MapDef, opts: GeometryOptions = {}): Map<M
     solidWorld = null;
   }
   separateCoplanar(slots.values()); // flush parts must not flicker
+  return finish(slots);
+}
+
+/** Loose parts that move (hoist, balloons): what `draw` emits, one geometry per slot, without the bake. */
+export function buildDetailGeometry(draw: (emit: Face) => void): Map<MatSlot, BufferGeometry> {
+  const slots = new Map<MatSlot, Acc>();
+  draw(detailWriter(slots));
   return finish(slots);
 }
 

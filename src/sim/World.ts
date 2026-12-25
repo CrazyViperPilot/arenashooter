@@ -8,6 +8,7 @@ import type { ActorId, PickupKind, WeaponId } from '../core/types';
 import type { MapDef } from '../maps/MapDef';
 import { Actor, type ActorKind } from './Actor';
 import { clearEdges } from './ActorCommand';
+import { createClimbState, moveClimb, startClimb, stepClimb, type ClimbState } from './climb';
 import type { CollisionWorld } from './collision/CollisionWorld';
 import type { GameEvent } from './events';
 import { createPadStates, updateJumpPads } from './jumpPads';
@@ -69,6 +70,7 @@ export class World {
   readonly pads: JumpPadState[];
   readonly match: MatchState;
   readonly survival: SurvivalState | null; // null in a deathmatch
+  readonly climb: ClimbState | null; // null unless the mode is a climb
   readonly events: GameEvent[] = []; // appended during step(); drained by the caller after each tick
 
   constructor(map: MapDef, col: CollisionWorld, config: MatchConfig) {
@@ -91,6 +93,7 @@ export class World {
     this.pads = createPadStates(map, this.gravity);
     this.match = createMatchState();
     this.survival = createSurvivalState(config);
+    this.climb = createClimbState(map, col, config);
   }
 
   addActor(kind: ActorKind, name: string, color: number): Actor {
@@ -118,7 +121,8 @@ export class World {
     }
     this.match.phase = 'countdown';
     this.match.phaseStart = this.time;
-    if (this.survival === null) for (const a of this.actors) respawnActor(this, a);
+    if (this.climb !== null) startClimb(this, this.climb);
+    else if (this.survival === null) for (const a of this.actors) respawnActor(this, a);
     else if (this.actors[0] !== undefined) respawnSurvivor(this, this.actors[0]); // the bots come with the first wave
     for (const a of this.actors) resolveView(this, a, true);
     this.emit({ type: 'matchPhase', phase: 'countdown' });
@@ -139,6 +143,7 @@ export class World {
     }
     updateMatch(this);
     const frozen = this.match.phase === 'countdown' || this.match.phase === 'ended';
+    if (this.climb !== null && !frozen) moveClimb(this, this.climb);
     for (let i = 0; i < n; i++) {
       const a = actors[i]!;
       resolveView(this, a, frozen);
@@ -155,7 +160,8 @@ export class World {
       updateProjectiles(this);
     }
     updateStatus(this, frozen);
-    if (this.survival === null) postStepMatch(this);
+    if (this.climb !== null) stepClimb(this, this.climb);
+    else if (this.survival === null) postStepMatch(this);
     else stepSurvival(this);
     for (let i = 0; i < n; i++) clearEdges(actors[i]!.cmd);
   }

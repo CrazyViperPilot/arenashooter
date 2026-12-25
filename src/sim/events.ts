@@ -14,6 +14,13 @@ export type GameEvent =
   | { type: 'waveClear'; wave: number; lifeBack: boolean; lives: number }
   | { type: 'lastEnemy'; actor: ActorId } // the only one left of a wave of several
   | { type: 'lifeLost'; lives: number } // lives left
+  // Climb (sim/climb.ts)
+  | { type: 'courseStart' }
+  | { type: 'checkpoint'; index: number; time: number } // seconds on the clock, targets taken off
+  | { type: 'fall'; falls: number }
+  | { type: 'target'; index: number; left: number; pos: Vec3T }
+  | { type: 'courseEnd'; time: number }
+  | { type: 'lift'; index: number; moving: boolean; pos: Vec3T }
   | { type: 'spawn'; actor: ActorId; pos: Vec3T }
   | { type: 'fire'; actor: ActorId; weapon: WeaponId; origin: Vec3T; dir: Vec3T }
   | { type: 'hitscan'; actor: ActorId; weapon: WeaponId; from: Vec3T; to: Vec3T; hitActor: ActorId; normal: Vec3T; surface: SurfaceKind | null }

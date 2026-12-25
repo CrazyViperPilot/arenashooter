@@ -1,10 +1,11 @@
 // Arena preview images (public/previews, made by scripts/arena-previews.mjs) for cards, lobby viewport and loading screen.
 // They load in the background after start; until one is there, its place shows the arena's floor plan.
 import type { MapId } from '../../core/types';
+import { CLIMB_MAP } from '../../config/climb';
 import { MAPS, MENU_MAPS } from '../../maps/registry';
 import { getMinimapCanvas } from '../minimap';
 
-const FILES: ReadonlySet<MapId> = new Set(MENU_MAPS);
+const FILES: ReadonlySet<MapId> = new Set([...MENU_MAPS, CLIMB_MAP]);
 
 export class ArenaPreviews {
   private readonly images = new Map<MapId, HTMLImageElement>();

@@ -2,8 +2,8 @@
 
 export type Vec3T = readonly [number, number, number];
 export type ActorId = number; // index into World.actors; -1 = none / world
-export type MapId = 'proto' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera';
-export type ThemeId = 'grey' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera' | 'lobby';
+export type MapId = 'proto' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera' | 'highline';
+export type ThemeId = 'grey' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera' | 'highline' | 'lobby';
 export type WeaponId = 'pulse' | 'shotgun' | 'plasma' | 'rocket' | 'rail';
 export const WEAPON_ORDER: readonly WeaponId[] = ['pulse', 'shotgun', 'plasma', 'rocket', 'rail']; // slots 1..5
 export type DifficultyId = 'easy' | 'medium' | 'hard' | 'nightmare';
@@ -22,7 +22,7 @@ export type MatchPhase = 'countdown' | 'playing' | 'overtime' | 'ended';
 export const GAME_TITLE = 'ArenaShooter';
 
 // Convenience lists (additions to §4.1) for validation and menus.
-export const MAP_IDS: readonly MapId[] = ['proto', 'foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera'];
-export const THEME_IDS: readonly ThemeId[] = ['grey', 'foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'lobby'];
+export const MAP_IDS: readonly MapId[] = ['proto', 'foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'highline'];
+export const THEME_IDS: readonly ThemeId[] = ['grey', 'foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'highline', 'lobby'];
 export const DIFFICULTY_IDS: readonly DifficultyId[] = ['easy', 'medium', 'hard', 'nightmare'];
 export const MOVE_SPEED_IDS: readonly MoveSpeedId[] = ['comfort', 'standard', 'fast'];

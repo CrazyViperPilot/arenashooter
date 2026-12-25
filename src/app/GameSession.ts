@@ -6,12 +6,15 @@ import { BotManager } from '../ai/BotManager';
 import { Acoustics } from '../audio/acoustics';
 import { GameAudio } from '../audio/GameAudio';
 import { generateNavGraph } from '../ai/navgraph/generate';
-import type { NavGraph } from '../ai/navgraph/NavGraph';
+import { NavGraph } from '../ai/navgraph/NavGraph';
 import { PLAYER_COLOR, setBotPalette } from '../config/botNames';
 import { PICKUPS } from '../config/pickups';
 import type { MatchConfig } from '../config/match';
 import type { Settings } from '../config/settings';
 import type { MatchResult } from '../config/records';
+import type { ClimbEntry, ClimbRecord, ClimbResult } from '../config/climbRecords';
+import { FALL_TIME } from '../config/climb';
+import { GhostRecorder, GhostTrack } from '../config/ghost';
 import type { RunRecord, RunResult, SurvivalEntry } from '../config/survivalRecords';
 import { VARIANTS, type VariantId } from '../config/variants';
 import { EventBus } from '../core/events';
@@ -22,6 +25,8 @@ import { DebugDraw } from '../debug/DebugDraw';
 import { buildColliders } from '../maps/builders/colliders';
 import { MAPS } from '../maps/registry';
 import { BotViews } from '../render/BotViews';
+import { CourseView } from '../render/course/CourseView';
+import { SkylineView } from '../render/course/SkylineView';
 import { FxDirector } from '../render/effects/FxDirector';
 import { interpVec3 } from '../render/interp';
 import { LevelView } from '../render/LevelView';
@@ -42,12 +47,14 @@ import { yawOfForward } from '../ui/Pointer';
 import { HitIndicators } from '../ui/HitIndicators';
 import { EnemyLocator } from '../ui/EnemyLocator';
 import { SurvivalResults } from '../ui/SurvivalResults';
+import { ClimbResults } from '../ui/ClimbResults';
 import { t } from '../i18n/i18n';
 import { WeaponWheel } from '../ui/WeaponWheel';
 import type { Actor } from '../sim/Actor';
 import type { GameEvent } from '../sim/events';
 import { CollisionWorld } from '../sim/collision/CollisionWorld';
 import { autoSwitchOnPickup } from '../sim/weapons';
+import { climbTime } from '../sim/climb';
 import { lastEnemy } from '../sim/survival';
 import { World } from '../sim/World';
 import { FADE_BLACK, Fader } from '../xr/Fader';
@@ -101,7 +108,7 @@ export function buildMapAssets(mapId: MapId, variant: VariantId): MapAssets {
   const map = MAPS[mapId];
   const col = new CollisionWorld(buildColliders(map));
   const t0 = performance.now();
-  const nav = generateNavGraph(map, col, { variant });
+  const nav = map.course === undefined ? generateNavGraph(map, col, { variant }) : new NavGraph([], []); // nobody else finds a way up the course
   return { mapId, gravity: VARIANTS[variant].gravity, col, nav, navMs: performance.now() - t0 };
 }
 
@@ -155,6 +162,11 @@ export class GameSession {
   /** Survival only: the end of the run, and the arrow to the last enemy of a wave. */
   readonly runResults: SurvivalResults | null;
   readonly locator: EnemyLocator | null;
+  /** Climb only: what moves on the course, the city below, and the screen at the end. */
+  readonly course: CourseView | null;
+  private readonly skyline: SkylineView | null;
+  readonly climbResults: ClimbResults | null;
+  private readonly ghost = new GhostRecorder();
   readonly hitIndicators: HitIndicators;
   readonly vignette: Vignette;
   readonly fader = new Fader();
@@ -176,6 +188,8 @@ export class GameSession {
   /** The same for a survival run; `extraLives`: it had too many lives to count. */
   ownRun: { best: SurvivalEntry; news: readonly RunRecord[] } | null = null;
   extraLives = false;
+  /** The same for a climb; `before`: best time until then. */
+  ownClimb: { best: ClimbEntry; news: readonly ClimbRecord[]; before: number | null } | null = null;
   private overtime = false;
   /** Kill events / suicides seen on the bus (smoke test). */
   killCount = 0;
@@ -235,7 +249,7 @@ export class GameSession {
     const botPalette = deps.getSettings().botPalette; // arena-aware identity colours (T5.3), fixed for the match
     setBotPalette(botPalette, map.theme);
     this.bots = new BotManager(world, assets.nav, config.difficulty, config.seed);
-    this.bots.addBots(survival ? MAX_BOTS : config.botCount); // a wave only wakes them up, nothing is built during a run
+    this.bots.addBots(survival ? MAX_BOTS : world.climb !== null ? 0 : config.botCount); // a wave only wakes them up, nothing is built during a run
     const spots = map.dummySpots ?? [];
     const nd = Math.min(config.dummies, spots.length, Math.max(0, MAX_ACTORS - world.actors.length));
     for (let i = 0; i < nd; i++) {
@@ -248,6 +262,11 @@ export class GameSession {
     gr.setEnvironment(THEMES[map.theme]);
     this.level = level ?? new LevelView(map, deps.getSettings().quality);
     gr.scene.add(this.level.group);
+    this.course = world.climb === null ? null : new CourseView(gr.scene, world.climb, deps.getSettings().quality);
+    this.skyline = world.climb === null ? null : new SkylineView(THEMES[map.theme].sky.day!);
+    if (this.skyline !== null) gr.scene.add(this.skyline.mesh);
+    this.climbResults = world.climb === null ? null : new ClimbResults(deps.menuSurface);
+    if (world.climb !== null) this.announcements.climb = { splits: [], clock: config.clock, targets: world.climb.hit.length };
     this.debugDraw = new DebugDraw(gr.scene);
     this.debugDraw.setMap(map);
     this.debugDraw.setNav(assets.nav);
@@ -281,7 +300,10 @@ export class GameSession {
     this.unsubs.push(
       this.bus.onAny((e) => this.announcements.onEvent(e, nameOf, this.world.player()?.id ?? -1)),
       this.bus.on('kill', (e) => this.killFeed.pushKill(e, this.world.actors, this.world.player()?.id ?? -1)),
-      this.bus.onAny((e) => audio?.announcer?.onEvent(e, this.world.player()?.id ?? -1)),
+      this.bus.onAny((e) => {
+        const id = this.world.player()?.id ?? -1;
+        audio?.announcer?.onEvent(world.climb !== null && e.type === 'matchEnd' ? { ...e, winner: id } : e, id); // whoever is back down has won
+      }),
       this.bus.on('kill', (e) => this.tally.onKill(e, this.world.player()?.id ?? -1, this.world.player()?.spree ?? 0)),
       this.bus.on('matchEnd', (e) => {
         this.matchEnded = { winner: e.winner, draw: e.draw };
@@ -302,6 +324,8 @@ export class GameSession {
         // Respawn blink (not for the match-start spawn: the App fade-in covers that).
         if (this.started) void this.fader.respawn();
       }),
+      this.bus.on('fall', () => void this.fader.fadeTo(FADE_BLACK, 1, FALL_TIME * 0.8)), // the depth never comes closer than this
+      this.bus.on('courseStart', () => this.ghost.clear()),
       this.bus.on('kill', (e) => {
         const p = this.world.player();
         if (p !== null && e.victim === p.id) void this.fader.death();
@@ -418,7 +442,21 @@ export class GameSession {
       this.bots.update();
       world.step();
       this.drain();
+      this.recordWay();
     }
+  }
+
+  /** The way of this climb, kept as the ghost if it becomes the best one. */
+  private recordWay(): void {
+    const s = this.world.climb, p = this.world.actors[0];
+    if (s !== null && p !== undefined && s.phase === 'run') this.ghost.add(s.seconds, p.pos.x, p.pos.y, p.pos.z, p.viewYaw);
+  }
+
+  /** The best climb so far: its ghost climbs along, its times stand beside the checkpoints. */
+  setBestClimb(best: ClimbEntry | null): void {
+    if (this.course === null || best === null || !this.config.clock) return;
+    this.course.track = GhostTrack.unpack(best.ghost);
+    this.announcements.climb = { splits: best.splits, clock: true, targets: this.world.climb!.hit.length };
   }
 
   /** Real-time advance: frameDt → ticks via the fixed stepper. Returns the tick count. */
@@ -502,7 +540,7 @@ export class GameSession {
       }
     }
 
-    const held = !this.menuOpen && (this.scoreboardOverride ?? (actions !== null && actions.scoreboardHeld));
+    const held = !this.menuOpen && this.world.climb === null && (this.scoreboardOverride ?? (actions !== null && actions.scoreboardHeld));
     if (held !== this.scoreboardShown) {
       this.scoreboardShown = held;
       this.scoreboard.setVisible(held);
@@ -522,8 +560,9 @@ export class GameSession {
       const world = this.world;
       const m = world.match;
       this.scoreHeader.title = MAPS[this.config.mapId].name;
-      this.scoreHeader.fragLimit = world.survival === null ? this.config.fragLimit : 0;
+      this.scoreHeader.fragLimit = this.config.mode === 'deathmatch' ? this.config.fragLimit : 0;
       this.syncSurvivalLine();
+      this.syncClimbLine();
       this.scoreHeader.overtime = m.phase === 'overtime';
       this.scoreHeader.clock = this.hud.match.clock.seconds;
       this.scoreboard.sync(world.actors, world.player()?.id ?? -1, this.scoreHeader);
@@ -544,6 +583,22 @@ export class GameSession {
     if (key === this.lineKey) return;
     this.lineKey = key;
     this.scoreHeader.line = `${t('WAVE {n}', { n: s.shownWave })} - ${t('{n} ENEMY|{n} ENEMIES', { n: s.enemies })}`;
+  }
+
+  /** The same on the climb: how far, how many falls, how many targets. */
+  private syncClimbLine(): void {
+    const s = this.world.climb;
+    if (s === null) return;
+    const key = (s.checkpoint * 1000 + s.falls) * 100 + s.hits;
+    if (key === this.lineKey) return;
+    this.lineKey = key;
+    // nobody to compare with on a climb: no scoreboard there
+  }
+
+  /** "Checkpoint 4/15, 2 falls" */
+  climbLine(): string {
+    const s = this.world.climb;
+    return s === null ? '' : `${t('Checkpoint {n}/{all}', { n: s.checkpoint, all: s.course.checkpoints.length - 1 })}, ${t('{n} fall|{n} falls', { n: s.falls })}`;
   }
 
   /** A modal menu (pause / results) is up: HUD, announcements and scoreboard step aside, the kill feed stays. */
@@ -577,9 +632,16 @@ export class GameSession {
     return { wave: s.wave, kills: r.frags, seconds: r.seconds, shots: r.shots, accuracy: r.accuracy };
   }
 
+  /** The finished climb; null on a walk, before the end and for anybody without a body. */
+  climbResult(): ClimbResult | null {
+    const s = this.world.climb;
+    if (s === null || s.phase !== 'done' || this.world.player() === null) return null;
+    return { time: climbTime(s), falls: s.falls, targets: s.hits, splits: Array.from(s.splits), ghost: this.ghost.pack() };
+  }
+
   /** The screen after the end of this match. */
-  get endScreen(): ResultsScreen | SurvivalResults {
-    return this.runResults ?? this.results;
+  get endScreen(): ResultsScreen | SurvivalResults | ClimbResults {
+    return this.climbResults ?? this.runResults ?? this.results;
   }
 
   private fillRun(screen: SurvivalResults): void {
@@ -593,6 +655,14 @@ export class GameSession {
 
   /** Fills the results panel from the final standings. */
   fillResults(): void {
+    const climb = this.world.climb;
+    if (this.climbResults !== null && climb !== null) {
+      this.climbResults.setClimb({
+        place: MAPS[this.config.mapId].name, speed: this.config.moveSpeed, time: climbTime(climb), falls: climb.falls, targets: climb.hits, total: climb.hit.length,
+        news: this.ownClimb?.news ?? [], best: this.ownClimb?.best ?? null, before: this.ownClimb?.before ?? null,
+      });
+      return;
+    }
     if (this.runResults !== null) {
       this.fillRun(this.runResults);
       return;
@@ -717,6 +787,10 @@ export class GameSession {
     pk.beams = Math.max(pk.beams, this.fx.beams.activeCount);
 
     gr.camera.getWorldPosition(this.head);
+    if (this.course !== null) {
+      this.course.sync(alpha, dt, this.head);
+      this.deps.audio?.ambience.setLevel(Math.min(1, Math.max(0, (this.head.y - world.map.bounds.min[1] - 50) / 65))); // the wind grows with the height
+    }
     if (player !== null) {
       if (this.xr) {
         const ray = this.deps.getDominantRay();
@@ -755,7 +829,7 @@ export class GameSession {
 
     // Comfort: vignette from player horizontal speed / turn rate / airborne; fader.
     if (player !== null) {
-      const speed = Math.hypot(player.vel.x, player.vel.z);
+      const speed = world.climb === null ? Math.hypot(player.vel.x, player.vel.z) : player.vel.length(); // the way down is the fast one there
       let turnRate = 0;
       if (actions !== null && dt > 0) {
         if (actions.snapTurn && actions.turnDelta !== 0) {
@@ -830,6 +904,10 @@ export class GameSession {
     this.scoreboard.dispose();
     this.results.dispose();
     this.runResults?.dispose();
+    this.climbResults?.dispose();
+    this.course?.dispose();
+    this.skyline?.mesh.removeFromParent();
+    this.skyline?.dispose();
     this.locator?.dispose();
     this.hud.dispose();
     this.wheel.dispose();

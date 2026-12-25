@@ -72,6 +72,8 @@ export class GameRenderer {
 
   setEnvironment(p: EnvironmentParams): void {
     this.renderer.toneMappingExposure = this.environment.apply(p);
+    this.camera.far = p.view ?? CAMERA_FAR; // a headset takes it over with the next frame
+    this.camera.updateProjectionMatrix();
   }
 
   /** Desktop canvas sizing; while presenting, three manages the XR framebuffer. */

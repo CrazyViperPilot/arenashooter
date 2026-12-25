@@ -45,6 +45,22 @@ export interface NavHints {
   exclude?: { min: Vec3T; max: Vec3T }[];
   holdFlight?: boolean; // bots keep the line of a jump pad until they land, also in a fight: for pads that throw across a deadly gap
 }
+type Box3T = { min: Vec3T; max: Vec3T };
+/** Standing in the box reaches it; `spawn` is where a fall brings the climber back to. The last one of a course is its finish. */
+export interface CheckpointDef extends Box3T { spawn: SpawnDef }
+/** Platform that carries whoever stands on `floor` straight up by `rise` metres. `prims` move together, drawn and collided at the lower stop. */
+export interface LiftDef { prims: BoxPrim[]; floor: Box3T; rise: number; seconds: number }
+/** Air that slows a fall to `sink` m/s and leads to the middle of the box. */
+export interface GlideDef extends Box3T { sink: number }
+/** A climb instead of an arena (sim/climb.ts). */
+export interface CourseDef {
+  start: Box3T; // the clock starts when the climber leaves it
+  checkpoints: CheckpointDef[]; // in order; the first is the start
+  targets: Vec3T[];
+  lifts: LiftDef[];
+  glides: GlideDef[];
+  street: number; // height of the street, for the number on the HUD
+}
 export interface MapDef {
   id: MapId;
   name: string;
@@ -62,4 +78,5 @@ export interface MapDef {
   lights: BakeLight[];
   nav?: NavHints;
   recommendedBots: readonly [number, number];
+  course?: CourseDef;
 }

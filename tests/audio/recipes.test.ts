@@ -17,7 +17,7 @@ const SPEC_IDS: SfxId[] = [
   'dry_fire', 'reload_start', 'reload_end', 'footstep_metal', 'footstep_grate', 'footstep_concrete', 'jump', 'land',
   'jumppad', 'pickup_health', 'pickup_mega', 'pickup_armor', 'pickup_shard', 'pickup_weapon', 'pickup_ammo',
   'item_respawn', 'hit_marker', 'kill_confirm', 'hurt', 'death_bot', 'respawn', 'ui_hover', 'ui_click', 'ui_back',
-  'countdown_beep', 'match_start', 'match_end', 'ambience_foundry', 'ambience_reactor', 'ambience_spire', 'ambience_temple', 'ambience_district', 'ambience_archive', 'ambience_caravan', 'ambience_caldera', 'ambience_lobby',
+  'countdown_beep', 'match_start', 'match_end', 'ambience_foundry', 'ambience_reactor', 'ambience_spire', 'ambience_temple', 'ambience_district', 'ambience_archive', 'ambience_caravan', 'ambience_caldera', 'ambience_highline', 'ambience_lobby',
   // package 11: distances, materials, armour and the machines of the first three arenas
   'explosion_near', 'explosion_far', 'impact_ceramic', 'impact_stone', 'impact_wood', 'impact_armor', 'footstep_ceramic',
   'footstep_wood', 'land_grate', 'land_stone', 'hit_armor', 'hurt_armor', 'arena_furnace', 'arena_slag', 'arena_fan',
@@ -25,6 +25,8 @@ const SPEC_IDS: SfxId[] = [
   'arena_steam', 'arena_arc', 'arena_relay', 'arena_surge',
   // DEEP CALDERA
   'arena_lavafall', 'arena_pump', 'death_lava',
+  // HIGHLINE
+  'checkpoint', 'balloon_pop', 'hoist_run',
 ];
 
 const TARGET = dbToLin(-1);
@@ -47,7 +49,7 @@ describe('recipes: table', () => {
       if (r.gain !== undefined) expect(r.gain).toBeGreaterThan(0);
       if (r.priority !== undefined) expect(r.priority).toBeLessThanOrEqual(100);
     }
-    for (const id of ['rocket_flight', 'ambience_foundry', 'ambience_reactor', 'ambience_spire', 'ambience_temple', 'ambience_district', 'ambience_archive', 'ambience_caravan', 'ambience_caldera', 'ambience_lobby'] as const) {
+    for (const id of ['rocket_flight', 'ambience_foundry', 'ambience_reactor', 'ambience_spire', 'ambience_temple', 'ambience_district', 'ambience_archive', 'ambience_caravan', 'ambience_caldera', 'ambience_highline', 'ambience_lobby'] as const) {
       expect(RECIPES[id].loop).toBe(true);
     }
     expect(RECIPES.rocket_flight.maxVoices).toBe(4);

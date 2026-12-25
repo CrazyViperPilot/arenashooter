@@ -139,9 +139,9 @@ describe('proto and registry', () => {
   it('registry has all map ids with their own theme; arenas are real maps (not proto clones)', () => {
     for (const id of MAP_IDS) {
       expect(MAPS[id].id).toBe(id);
-      expect(MAPS[id].spawns.length).toBeGreaterThanOrEqual(4);
+      expect(MAPS[id].spawns.length).toBeGreaterThanOrEqual(MAPS[id].course === undefined ? 4 : 1); // a course has one climber
     }
-    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera'] as const) {
+    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'highline'] as const) {
       expect(MAPS[id].prims).not.toBe(MAPS.proto.prims);
       expect(MAPS[id].theme).toBe(id);
     }

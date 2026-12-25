@@ -2,9 +2,10 @@
 // (hud/messages.ts), so messages never overlap. Redraws only when a text or a quantized fade step changes.
 import type { AnnouncerLineId } from '../config/announcer';
 import { announcerVoice } from '../config/announcerLocales';
+import { TARGET_BONUS } from '../config/climb';
 import { WAVE_PAUSE, type WaveKind } from '../config/survival';
 import type { DamageCause, PowerKind } from '../core/types';
-import { getLanguage, t } from '../i18n/i18n';
+import { decimal, getLanguage, t } from '../i18n/i18n';
 import { drawIcon } from './hud/icons';
 import { HUD_SIZES } from './hud/layout';
 import { MESSAGE_FADE, MessageLane, messageMeta, type MessageMeta, type MessageTone } from './hud/messages';
@@ -13,6 +14,7 @@ import { blade, plate } from './hud/shapes';
 import { createHudStyle, HUD_COLORS, LEAN, weaponTint, type HudStyle } from './hud/tokens';
 import { drawText, fitText, textWidth } from './hud/type';
 import { WAVE_TITLE } from './hud/survival';
+import { formatTime } from './theme';
 import { causeGlyph } from './KillFeed';
 import { Panel } from './Panel';
 
@@ -131,6 +133,32 @@ export function killMessage(e: { type: string; [k: string]: unknown }, nameOf: (
   return null;
 }
 
+interface ClimbMessage extends AnnounceSpec { ticker?: string; meta: MessageMeta }
+
+/** What the climb shows for an event; null = nothing, undefined = the same as in a match. */
+export function climbMessage(e: { type: string; [k: string]: unknown }, run: { readonly splits: readonly number[]; readonly clock: boolean; readonly targets: number }): ClimbMessage | null | undefined {
+  const meta = (tone: MessageTone, icon: MessageMeta['icon'], priority: number, group: string): MessageMeta => ({ tone, icon, priority, group });
+  switch (e.type) {
+    case 'countdown': return e['seconds'] === 0 ? { text: t('UP YOU GO!'), style: 'big', seconds: 1.5, meta: meta('self', null, 9, 'countdown') } : undefined;
+    case 'courseStart': return run.clock ? { text: t('THE CLOCK IS RUNNING'), style: 'small', seconds: 1.8, meta: meta('self', 'clock', 6, 'time') } : null;
+    case 'checkpoint': {
+      const best = run.splits[e['index'] as number] ?? -1, gap = (e['time'] as number) - best;
+      if (!run.clock || best < 0) return { text: t('CHECKPOINT'), style: 'small', seconds: 1.6, meta: meta('self', 'lead', 7, 'checkpoint') };
+      return { text: `${t('CHECKPOINT')} ${gapTime(gap)}`, style: 'small', seconds: 2, meta: meta(gap <= 0 ? 'self' : 'warn', gap <= 0 ? 'up' : 'down', 7, 'checkpoint') };
+    }
+    case 'target': return { text: run.clock ? t('TARGET: {n} S LESS', { n: TARGET_BONUS }) : t('TARGET {n} OF {all}', { n: run.targets - (e['left'] as number), all: run.targets }), style: 'small', seconds: 1.4, meta: meta('warn', 'target', 6, 'target') };
+    case 'courseEnd': return run.clock ? { text: formatTime(e['time'] as number), style: 'big', seconds: 4, ticker: t('YOU MADE IT'), meta: meta('self', 'clock', 10, 'end') }
+      : { text: t('YOU MADE IT'), style: 'big', seconds: 3, ticker: t('UP AGAIN ANY TIME'), meta: meta('self', 'lead', 10, 'end') };
+    case 'matchEnd': return null;
+    default: return undefined;
+  }
+}
+
+/** "+1.4" or "-0.8" */
+export function gapTime(seconds: number): string {
+  return `${seconds < 0 ? '-' : '+'}${decimal(Math.abs(seconds), 1)}`;
+}
+
 const TONE: Readonly<Record<MessageTone, string>> = {
   neutral: HUD_COLORS.ink, self: HUD_COLORS.self, warn: HUD_COLORS.warn, danger: HUD_COLORS.danger,
 };
@@ -138,6 +166,8 @@ const TONE: Readonly<Record<MessageTone, string>> = {
 export class Announcements extends Panel {
   readonly big = new MessageLane();
   readonly small = new MessageLane();
+  /** On the climb: clock of the best run at each checkpoint, to show how far this one is ahead or behind. */
+  climb: { readonly splits: readonly number[]; readonly clock: boolean; readonly targets: number } | null = null;
   private readonly ss: number;
 
   constructor(private readonly style: HudStyle = createHudStyle(), ss = 1, private readonly lava = false) {
@@ -152,13 +182,14 @@ export class Announcements extends Panel {
     return this.big.active || this.small.active;
   }
 
-  show(text: string, style: AnnounceStyle, seconds: number): void {
-    (style === 'big' ? this.big : this.small).push(text, seconds);
+  show(text: string, style: AnnounceStyle, seconds: number, meta?: MessageMeta): void {
+    (style === 'big' ? this.big : this.small).push(text, seconds, meta);
     this.markDirty();
   }
 
   /** Routes a sim event through `announcementFor` / `killMessage` into its lane. */
   onEvent(e: { type: string; [k: string]: unknown }, nameOf: (id: number) => string, playerId: number): void {
+    if (this.climb !== null && this.onClimb(e, this.climb)) return;
     const a = announcementFor(e, nameOf, playerId) ?? killMessage(e, nameOf, playerId, this.lava);
     if (a === null) return;
     // The countdown, sudden death and the result stand alone: nothing from before stays next to them.
@@ -167,6 +198,17 @@ export class Announcements extends Panel {
     (a.style === 'big' ? this.big : this.small).push(a.text, a.seconds, meta);
     if (second !== null) this.small.push(second.text, second.seconds, { ...meta, priority: 8 });
     this.markDirty();
+  }
+
+  /** The climb has words of its own for the few things that happen there. True = the event is dealt with. */
+  private onClimb(e: { type: string; [k: string]: unknown }, run: NonNullable<Announcements['climb']>): boolean {
+    const m = climbMessage(e, run);
+    if (m === undefined) return false;
+    if (m === null) return true;
+    if (m.style === 'big') this.small.clear();
+    this.show(m.text, m.style, m.seconds, m.meta);
+    if (m.ticker !== undefined) this.show(m.ticker, 'small', m.seconds, m.meta);
+    return true;
   }
 
   clear(): void {

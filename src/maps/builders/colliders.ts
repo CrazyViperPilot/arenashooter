@@ -20,7 +20,8 @@ export function surfaceForMat(mat: MatSlot): SurfaceKind {
  */
 export function buildColliders(map: MapDef): Brush[] {
   const out: Brush[] = [];
-  for (const prim of map.prims) {
+  // Lifts come last: `sim/lifts.ts` finds their brushes at the end of the list.
+  for (const prim of [...map.prims, ...(map.course?.lifts.flatMap((l) => l.prims) ?? [])]) {
     if (prim.collide === false) continue;
     const surface = surfaceForMat(prim.mat);
     switch (prim.kind) {

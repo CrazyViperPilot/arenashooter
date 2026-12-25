@@ -91,6 +91,9 @@ export class GameHaptics {
       bus.on('projectileHit', (e) => { if (e.weapon === 'rocket') this.blast(e.pos[0], e.pos[1], e.pos[2]); }),
       bus.on('countdown', (e) => this.play(e.seconds > 0 ? COUNTDOWN : MATCH_START, 'both')),
       bus.on('waveStart', () => this.play(MATCH_START, 'both')),
+      bus.on('checkpoint', () => this.play(KILL, 'both')),
+      bus.on('target', () => this.play(KILL, 'gun')),
+      bus.on('lift', (e) => { if (e.moving && world.actors[0]?.grounded === true) this.both(0, 0.3, 40, 0.2, 1); }),
       bus.on('matchEnd', () => this.play(MATCH_END, 'both')),
     );
   }

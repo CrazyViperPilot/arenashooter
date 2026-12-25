@@ -4,12 +4,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { BOT_ROSTER } from '../../src/config/botNames';
 import { LANGUAGES, type Language } from '../../src/config/language';
 import { recordKey } from '../../src/config/records';
-import { DEFAULT_MATCH, type MatchConfig } from '../../src/config/match';
+import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../../src/config/match';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/config/settings';
 import { DIFFICULTY_IDS, MOVE_SPEED_IDS, WEAPON_ORDER } from '../../src/core/types';
 import { setLanguage, t } from '../../src/i18n/i18n';
 import { MENU_MAPS } from '../../src/maps/registry';
-import { announcementFor, killMessage, waveTicker } from '../../src/ui/Announcements';
+import { announcementFor, climbMessage, killMessage, waveTicker } from '../../src/ui/Announcements';
+import { ClimbResults } from '../../src/ui/ClimbResults';
+import { ClimbHudState, drawClimbHeader, drawClimbWrist } from '../../src/ui/hud/climb';
 import { createGunPlateState, drawGunPlate } from '../../src/ui/hud/gunPlate';
 import { HUD_SIZES } from '../../src/ui/hud/layout';
 import { fitText, textWidth } from '../../src/ui/hud/type';
@@ -23,7 +25,7 @@ import { SPECIAL_KINDS, SURVIVAL_VARIANTS } from '../../src/config/survival';
 import { drawSurvivalHeader, drawSurvivalWrist, SurvivalHudState } from '../../src/ui/hud/survival';
 import { createHudStyle } from '../../src/ui/hud/tokens';
 import { SurvivalResults } from '../../src/ui/SurvivalResults';
-import { TIPS, TIPS_DESKTOP, TIPS_SURVIVAL, TIPS_VR } from '../../src/ui/menu/tips';
+import { TIPS, TIPS_CLIMB, TIPS_DESKTOP, TIPS_SURVIVAL, TIPS_VR } from '../../src/ui/menu/tips';
 import type { Panel } from '../../src/ui/Panel';
 import { PAUSE_FRAME, PauseMenu } from '../../src/ui/PauseMenu';
 import { decisionText, ResultsScreen } from '../../src/ui/ResultsScreen';
@@ -156,6 +158,52 @@ describe.each(LANGUAGES)('%s', (language: Language) => {
   const best = { runs: 1234, bestWave: 123, bestKills: 9999, bestSeconds: 5999, bestAccuracy: 100 };
   const runs = (lives: readonly number[]): MatchConfig[] => SURVIVAL_VARIANTS.flatMap((variant) => DIFFICULTY_IDS.flatMap((difficulty) =>
     lives.map((n): MatchConfig => ({ ...DEFAULT_MATCH, ...WIDE, mode: 'survival', difficulty, variant, lives: n, mapId: 'archive' }))));
+
+  const bestClimb = { runs: 1234, bestTime: 599.9, fewestFalls: 88, mostTargets: 14, splits: [], ghost: '' };
+  const climbs = MOVE_SPEED_IDS.flatMap((moveSpeed) => [true, false].map((clock) => validateMatchConfig({ ...DEFAULT_MATCH, mode: 'climb', moveSpeed, clock })));
+  inLanguage('climb: menus, loading, pause and results', () => {
+    const pause = new PauseMenu({ onResume: () => {}, onSettings: () => {}, onRestart: () => {}, onQuit: () => {} }), loading = new LoadingScreen(null), end = new ClimbResults();
+    for (const c of climbs) for (const played of [false, true]) {
+      const menu = new MainMenu(cbs, c, DEFAULT_SETTINGS);
+      if (played) menu.setClimbs({ comfort: bestClimb, standard: bestClimb, fast: { ...bestClimb, bestTime: 40 } });
+      readable(menu, 'home, climb');
+      readable(menu.rules, 'rules, climb');
+      menu.records.show('medium', 'classic', 'climb');
+      readable(menu.records, 'records, climb');
+    }
+    climbs.forEach((c, i) => {
+      for (const seed of [i, i + climbs.length]) { loading.begin('highline', `${opponentsText(c)}, ${rulesText(c)}`, i % 2 === 0, seed, 'climb'); readable(loading, 'loading, climb'); }
+      const score = `${t('Checkpoint {n}/{all}', { n: 14, all: 15 })}, ${t('{n} fall|{n} falls', { n: 88 })}`;
+      for (const clockLabel of [t('YOUR TIME'), t('TIME ON THE WAY')]) {
+        pause.setInfo({ mapId: 'highline', opponents: matchText(c), limits: limitsText(c), placeLabel: t('YOUR HEIGHT'), place: `113 ${t('M')}`, score, clockLabel, clock: '99:59' });
+        readable(pause, 'pause, climb', PAUSE_FRAME);
+      }
+      for (const time of [40, 120, 200, 599.9]) for (const [best, before, news] of [[null, null, []], [bestClimb, 5999.9, ['time', 'falls', 'targets']], [bestClimb, 30, []]] as const) {
+        end.setClimb({ place: 'HIGHLINE', speed: c.moveSpeed, time, falls: 88, targets: 14, total: 14, news, best, before });
+        readable(end, `end of a climb, ${time}`);
+      }
+    });
+    expect(climbs.length * 2).toBeGreaterThanOrEqual(TIPS_CLIMB.length);
+  });
+
+  inLanguage('climb: display and messages on the way', () => {
+    const st = createHudStyle(), s = new ClimbHudState();
+    for (const clock of [true, false]) {
+      Object.assign(s, { on: true, running: true, clock, seconds: 5999, height: 113, checkpoint: 14, checkpoints: 15, targets: 14, total: 14 });
+      drawn.length = 0;
+      drawClimbHeader(ctxStub, st, s);
+      check([...drawn], 'header, climb', { x: 0, w: HUD_SIZES.match.w }, 14);
+      drawn.length = 0;
+      drawClimbWrist(ctxStub, st, s);
+      check([...drawn], 'wrist, climb', { x: 0, w: 640 }, 30);
+      for (const e of [{ type: 'countdown', seconds: 0 }, { type: 'courseStart' }, { type: 'checkpoint', index: 1, time: 80 }, { type: 'checkpoint', index: 2, time: 80 }, { type: 'target', left: 0 }, { type: 'courseEnd', time: 599 }]) {
+        const m = climbMessage(e, { splits: [0, 200, -1], clock, targets: 14 });
+        if (m == null) continue;
+        const size = m.style === 'big' ? 40 : 20, room = HUD_SIZES.announce.w - 80;
+        for (const text of [m.text, m.ticker ?? '']) expect(textWidth(text, size), text).toBeLessThan(room);
+      }
+    }
+  });
 
   inLanguage('survival: menus', () => {
     for (const c of runs([0, 1, 20])) {

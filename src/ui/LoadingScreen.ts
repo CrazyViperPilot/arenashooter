@@ -7,7 +7,7 @@ import { MAPS } from '../maps/registry';
 import { blade } from './hud/shapes';
 import { LEAN, rgba } from './hud/tokens';
 import { drawText } from './hud/type';
-import { arenaFacts, ARENA_COLOR } from './menu/arenaInfo';
+import { ARENA_COLOR, factList } from './menu/arenaInfo';
 import { drawEmblem } from './menu/brand';
 import { body, caption, fact, label, MENU, MENU_COLORS, MenuScreen, PAD } from './menu/kit';
 import { drawPreview, type ArenaPreviews } from './menu/previews';
@@ -116,7 +116,7 @@ export class LoadingScreen extends MenuScreen {
   }
 
   protected draw(ctx: CanvasRenderingContext2D): void {
-    const C = MENU_COLORS, W = MENU.w, H = MENU.h, id = this.mapId, f = arenaFacts(id);
+    const C = MENU_COLORS, W = MENU.w, H = MENU.h, id = this.mapId;
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(0, 0);
@@ -142,9 +142,7 @@ export class LoadingScreen extends MenuScreen {
     label(ctx, MAPS[id].name, x, top, 62, 900, C.ink, { weight: 0.2, outline: 0.05 });
     body(ctx, tr(MAPS[id].description), x - 8, top + 44, 18, 830, C.ink, 2);
     let fx = x - 20;
-    fx += fact(ctx, 'bots', f.bots, t('BOTS'), fx, top + 128, 20) + 30;
-    fx += fact(ctx, 'size', f.size, t('M'), fx, top + 128, 20) + 30;
-    fact(ctx, 'pads', String(f.pads), t('JUMP PADS'), fx, top + 128, 20);
+    for (const [icon, value, name] of factList(id)) fx += fact(ctx, icon, value, name, fx, top + 128, 20) + 30;
 
     const tx = 960, tw = W - tx - PAD - 10;
     caption(ctx, t('TIP'), tx, top + 8, C.warn);

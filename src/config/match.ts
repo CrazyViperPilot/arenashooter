@@ -4,6 +4,7 @@ import {
   DIFFICULTY_IDS, MAP_IDS, MOVE_SPEED_IDS,
   type ActorId, type DifficultyId, type MapId, type MatchPhase, type MoveSpeedId,
 } from '../core/types';
+import { CLIMB_MAP, CLIMB_VARIANTS } from './climb';
 import { LIVES_OPTIONS, MODE_IDS, SURVIVAL_VARIANTS, type ModeId } from './survival';
 import { VARIANT_IDS, type VariantId } from './variants';
 
@@ -11,6 +12,7 @@ export interface MatchConfig {
   mapId: MapId;
   mode: ModeId; // survival (config/survival.ts) ignores botCount and both limits
   lives: number; // survival only: 0 = the default of the difficulty
+  clock: boolean; // climb only: against the clock, or a walk without one
   botCount: number; // 0..MAX_BOTS (menu: 1..MAX_BOTS; 0 only for debug)
   difficulty: DifficultyId;
   variant: VariantId; // changed rules (config/variants.ts)
@@ -28,6 +30,7 @@ export const DEFAULT_MATCH: MatchConfig = {
   mapId: 'foundry',
   mode: 'deathmatch',
   lives: 0,
+  clock: true,
   botCount: 4,
   difficulty: 'medium',
   variant: 'classic',
@@ -43,6 +46,11 @@ export const DEFAULT_MATCH: MatchConfig = {
 
 export const FRAG_LIMIT_OPTIONS = [0, 5, 10, 15, 20, 25, 30, 50] as const;
 export const TIME_LIMIT_OPTIONS = [0, 3, 5, 10, 15, 20] as const;
+
+/** The course has a map of its own, and nothing else is played there. */
+function mapOf(id: MapId, mode: ModeId): MapId {
+  return mode === 'climb' ? CLIMB_MAP : id === CLIMB_MAP ? DEFAULT_MATCH.mapId : id;
+}
 
 export interface MatchState {
   phase: MatchPhase;
@@ -76,12 +84,13 @@ export function validateMatchConfig(c: Partial<MatchConfig>): MatchConfig {
   const mode = oneOf(r.mode, MODE_IDS, d.mode);
   const maxDummies = Math.max(0, MAX_ACTORS - botCount - (spectate ? 0 : 1));
   const out: MatchConfig = {
-    mapId: oneOf(r.mapId, MAP_IDS, d.mapId),
+    mapId: mapOf(oneOf(r.mapId, MAP_IDS, d.mapId), mode),
     mode,
+    clock: typeof r.clock === 'boolean' ? r.clock : d.clock,
     lives: num(r.lives, d.lives, 0, LIVES_OPTIONS[LIVES_OPTIONS.length - 1]!, true),
     botCount,
     difficulty: oneOf(r.difficulty, DIFFICULTY_IDS, d.difficulty),
-    variant: oneOf(r.variant, mode === 'survival' ? SURVIVAL_VARIANTS : VARIANT_IDS, d.variant),
+    variant: oneOf(r.variant, mode === 'survival' ? SURVIVAL_VARIANTS : mode === 'climb' ? CLIMB_VARIANTS : VARIANT_IDS, d.variant),
     fragLimit: num(r.fragLimit, d.fragLimit, 0, 999, true),
     timeLimitMin: num(r.timeLimitMin, d.timeLimitMin, 0, 120, true),
     moveSpeed: oneOf(r.moveSpeed, MOVE_SPEED_IDS, d.moveSpeed),

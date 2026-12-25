@@ -118,7 +118,7 @@ describe('appearance', () => {
 
   it('every arena has ammo spots to choose from and places no power-up itself', () => {
     for (const m of Object.values(MAPS)) for (const p of m.pickups) expect(ITEM_KINDS, m.id).toContain(p.kind);
-    for (const m of Object.values(MAPS)) expect(m.pickups.filter((p) => PICKUPS[p.kind].ammo !== undefined).length, m.id).toBeGreaterThanOrEqual(4);
+    for (const m of Object.values(MAPS).filter((map) => map.course === undefined)) expect(m.pickups.filter((p) => PICKUPS[p.kind].ammo !== undefined).length, m.id).toBeGreaterThanOrEqual(4);
   });
 });
 

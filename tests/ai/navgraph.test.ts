@@ -347,7 +347,8 @@ describe('proto: links are traversable with the documented recipe', () => {
 
 // Every map in the registry (arenas are filled in by T3.3–T3.5; re-run after they land).
 describe('registry maps', () => {
-  for (const id of Object.keys(MAPS) as MapId[]) {
+  // A course (highline) is no arena: no bot ever walks there, and it gets no graph (GameSession.buildMapAssets).
+  for (const id of (Object.keys(MAPS) as MapId[]).filter((m) => MAPS[m].course === undefined)) {
     describe(id, () => {
       const map = MAPS[id];
       const col = new CollisionWorld(buildColliders(map));

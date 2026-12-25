@@ -5,8 +5,8 @@ import { MAX_BOTS, MAX_HEALTH } from './constants';
 import { DIFFICULTY, type DifficultyProfile } from './difficulty';
 import type { VariantId } from './variants';
 
-export type ModeId = 'deathmatch' | 'survival';
-export const MODE_IDS: readonly ModeId[] = ['deathmatch', 'survival'];
+export type ModeId = 'deathmatch' | 'survival' | 'climb';
+export const MODE_IDS: readonly ModeId[] = ['deathmatch', 'survival', 'climb'];
 
 /** Lives of a run when the player did not choose a number. */
 export const DEFAULT_LIVES: Readonly<Record<DifficultyId, number>> = { easy: 10, medium: 5, hard: 3, nightmare: 3 };

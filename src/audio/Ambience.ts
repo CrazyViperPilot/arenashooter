@@ -17,6 +17,7 @@ const THEME_SFX: Record<ThemeId, SfxId> = {
   archive: 'ambience_archive',
   caravan: 'ambience_caravan',
   caldera: 'ambience_caldera',
+  highline: 'ambience_highline',
   lobby: 'ambience_lobby',
   grey: 'ambience_lobby',
 };
@@ -31,6 +32,7 @@ const THEME_MOD: Record<string, { fMin: number; fMax: number; gMin: number }> = 
   ambience_archive: { fMin: 420, fMax: 2600, gMin: 0.72 },
   ambience_caravan: { fMin: 700, fMax: 4400, gMin: 0.62 },
   ambience_caldera: { fMin: 380, fMax: 3400, gMin: 0.7 },
+  ambience_highline: { fMin: 700, fMax: 5200, gMin: 0.72 },
   ambience_lobby: { fMin: 1500, fMax: 3500, gMin: 0.85 },
 };
 
@@ -53,6 +55,8 @@ export class Ambience {
   readonly arena: ArenaSound;
   private wanted: ThemeId | null = null;
   private wantedFade = 2;
+  /** 0..1, the wind of a climb: low down it is dull and quiet. 1 everywhere else. */
+  private level = 1;
   private startedFor: ThemeId | null = null;
 
   constructor(private readonly engine: AudioEngine) {
@@ -68,8 +72,17 @@ export class Ambience {
   setTheme(theme: ThemeId | null, fadeSec = 2.0): void {
     this.wanted = theme;
     this.wantedFade = fadeSec;
+    this.level = 1;
     this.arena.setTheme(theme, fadeSec);
     this.sync();
+  }
+
+  /** How much of the bed is heard; small steps are left out, so it costs nothing per frame. */
+  setLevel(level: number): void {
+    if (Math.abs(level - this.level) < 0.04) return;
+    this.level = level;
+    const ctx = this.engine.context;
+    if (ctx !== null && this.current !== null) this.retarget(this.current, ctx.currentTime);
   }
 
   /** Per frame: starts a pending theme once the engine is ready, wanders the modulation, retires old layers. */
@@ -163,8 +176,8 @@ export class Ambience {
     const m = THEME_MOD[l.id]!;
     const f = m.fMin + (m.fMax - m.fMin) * Math.random();
     const g = m.gMin + (1 - m.gMin) * Math.random();
-    l.lp.frequency.setTargetAtTime(f, now, 1.6);
-    l.mod.gain.setTargetAtTime(g, now, 1.4);
+    l.lp.frequency.setTargetAtTime(f * (0.35 + 0.65 * this.level), now, 1.6);
+    l.mod.gain.setTargetAtTime(g * (0.3 + 0.7 * this.level), now, 1.4);
     l.modTimer = 2 + Math.random() * 3.5;
   }
 

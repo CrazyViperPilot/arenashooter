@@ -5,6 +5,7 @@ import { MAX_ACTORS } from '../config/constants';
 import type { WeaponDef } from '../config/weapons';
 import { closestPointOnSegment, rayCapsule } from './collision/capsule';
 import { createTrace } from './collision/trace';
+import { hitTarget } from './climb';
 import { applyDamage, createDamageInfo } from './damage';
 import type { Actor } from './Actor';
 import type { World } from './World';
@@ -64,10 +65,18 @@ export function fireHitscan(world: World, actor: Actor, def: WeaponDef): void {
     _end.set(origin.x + _dir.x * def.range, origin.y + _dir.y * def.range, origin.z + _dir.z * def.range);
     world.col.traceRay(origin, _end, _trace);
     const worldHit = _trace.fraction < 1;
-    const worldDist = worldHit ? _trace.fraction * def.range : def.range;
-    const worldSurface = worldHit ? _trace.surface : null;
+    let worldDist = worldHit ? _trace.fraction * def.range : def.range;
+    let worldSurface = worldHit ? _trace.surface : null;
     if (worldHit) _normal.copy(_trace.normal);
     else _normal.copy(_dir).negate();
+    if (world.climb !== null) {
+      const d = hitTarget(world, origin, _dir, worldDist);
+      if (d >= 0) {
+        worldDist = d;
+        worldSurface = 'energy';
+        _normal.copy(_dir).negate();
+      }
+    }
 
     // Actors: collect hits within worldDist
     let hits = 0;

@@ -1,4 +1,5 @@
 // Tips of the loading screen. Every number comes from the config, so a tip cannot go stale.
+import { TARGET_BONUS } from '../../config/climb';
 import { WEAPONS } from '../../config/weapons';
 import { OVERTIME_MAX } from '../../config/constants';
 import { SPECIAL_EVERY, SURVIVOR_PROTECTION, WAVE_PAUSE, type ModeId } from '../../config/survival';
@@ -22,6 +23,14 @@ const SURVIVAL: readonly Tip[] = [
   ['Every wave that {n} divides is special: other weapons, other opponents, and every tenth belongs to a giant.', { n: SPECIAL_EVERY }],
   ['A fall costs a life. You come back protected for {s} seconds, until you fire.', { s: SURVIVOR_PROTECTION }],
 ];
+const CLIMB: readonly Tip[] = [
+  ['Look at the edge you want to reach, not at the depth below it.'],
+  ['A fall is no drama: it goes dark at once, and you stand at the last checkpoint.'],
+  ['The light above the next checkpoint shows the way, from afar as well.'],
+  ['A target takes {s} seconds off the clock. Shoot while you ride the hoist, it leaves you time.', { s: TARGET_BONUS }],
+  ['No time for the hoist? The stairs around the tower lead to the same floor.'],
+  ['If the depth is too much, take the wide way: it has railings almost everywhere.'],
+];
 /** Tips for everyone. */
 const ALL: readonly Tip[] = [
   ['Heavy armor returns {s} seconds after it was taken. Whoever keeps track of it wins duels.', { s: heavy.respawn }],
@@ -42,10 +51,10 @@ const DESKTOP: readonly Tip[] = [
 
 /** The same in English. */
 const english = (list: readonly Tip[]): readonly string[] => list.map(([text, params]) => formatMessage(text, params ?? {}, 'en'));
-export const TIPS = english([...ALL, ...DEATHMATCH]), TIPS_SURVIVAL = english([...ALL, ...SURVIVAL]), TIPS_VR = english(VR), TIPS_DESKTOP = english(DESKTOP);
+export const TIPS = english([...ALL, ...DEATHMATCH]), TIPS_SURVIVAL = english([...ALL, ...SURVIVAL]), TIPS_CLIMB = english(CLIMB), TIPS_VR = english(VR), TIPS_DESKTOP = english(DESKTOP);
 
 /** One tip per match, in the current language; the seed only spreads them. */
 export function tipFor(vr: boolean, seed: number, mode: ModeId = 'deathmatch'): string {
-  const list = [...ALL, ...(mode === 'survival' ? SURVIVAL : DEATHMATCH), ...(vr ? VR : DESKTOP)], [text, params] = list[Math.abs(Math.trunc(seed)) % list.length]!;
+  const list = mode === 'climb' ? CLIMB : [...ALL, ...(mode === 'survival' ? SURVIVAL : DEATHMATCH), ...(vr ? VR : DESKTOP)], [text, params] = list[Math.abs(Math.trunc(seed)) % list.length]!;
   return t(text, params);
 }

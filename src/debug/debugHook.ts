@@ -63,6 +63,8 @@ export interface GameDebugApi {
   nextWave(n: number): void;
   /** Survival: wave, enemies left, lives, phase and what the arrow to the last enemy does; null in a deathmatch. */
   survival(): { wave: number; phase: string; enemies: number; lives: number; locator: string } | null;
+  /** Climb: state of the run, null in every other mode. */
+  climb(): { phase: string; seconds: number; checkpoint: number; falls: number; hits: number; ghost: boolean } | null;
   renderFrame(): void;
   setPaused(paused: boolean): void;
   /** Menus: `{ state, top }` (top = name of the screen on top of the UI stack). */
@@ -200,6 +202,10 @@ export function installDebugHook(app: App): GameDebugApi {
     survival() {
       const s = app.session, v = s?.world.survival;
       return s === null || v === null || v === undefined ? null : { wave: v.wave, phase: v.phase, enemies: enemiesLeft(v), lives: v.lives, locator: s.locator?.mode ?? 'off' };
+    },
+    climb() {
+      const s = app.session, c = s?.world.climb;
+      return s === null || c === null || c === undefined ? null : { phase: c.phase, seconds: c.seconds, checkpoint: c.checkpoint, falls: c.falls, hits: c.hits, ghost: s.course?.track != null };
     },
     renderFrame: () => app.renderNow(),
     setPaused: (p) => app.setPaused(p),

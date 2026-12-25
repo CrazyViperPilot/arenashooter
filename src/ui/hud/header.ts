@@ -7,6 +7,7 @@ import { drawIcon, type IconId } from './icons';
 import { HUD_SIZES } from './layout';
 import { createStanding, gapText, ordinal, readClock, readStanding, type ClockState } from './model';
 import { blade, plate } from './shapes';
+import { ClimbHudState, drawClimbHeader } from './climb';
 import { drawSurvivalHeader, SurvivalHudState } from './survival';
 import { HUD_COLORS, LEAN, rgba, type HudStyle } from './tokens';
 import { drawText, fitText, textWidth } from './type';
@@ -16,6 +17,7 @@ export class MatchState {
   readonly clock: ClockState = { mode: 'countdown', seconds: 0 };
   fragLimit = 0;
   readonly survival = new SurvivalHudState();
+  readonly climb = new ClimbHudState();
   /** Spectator: the header compares the leader (own side) with the runner-up. */
   spectated: { name: string; color: number } | null = null;
   private key = '';
@@ -31,6 +33,7 @@ export class MatchState {
     } else this.spectated = null;
     readClock(world, this.clock);
     if (world.survival !== null) return this.survival.sync(world); // place and rival mean nothing there
+    if (world.climb !== null) return this.climb.sync(world);
     this.fragLimit = world.config.fragLimit;
     const s = this.standing, l = this.last;
     if (l.rank === s.rank && l.shared === s.shared && l.frags === s.frags && l.rival === s.rival.id && l.rivalFrags === s.rival.frags
@@ -70,6 +73,10 @@ export class MatchPanel extends Panel {
     const { standing: s, clock, fragLimit } = this.state, st = this.style;
     if (this.state.survival.on) {
       drawSurvivalHeader(ctx, st, this.state.survival);
+      return;
+    }
+    if (this.state.climb.on) {
+      drawClimbHeader(ctx, st, this.state.climb);
       return;
     }
     const cx = HUD_SIZES.match.w / 2;

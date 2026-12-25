@@ -11,6 +11,8 @@ import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../config/
 import type { Language } from '../config/language';
 import { loadLastMatch, saveLastMatch, saveSettings, type KeyValueStore, type Settings } from '../config/settings';
 import { addMatch, loadRecords, pace, saveRecords, type RecordBook } from '../config/records';
+import { addClimb, climbRecordOf, loadClimbRecords, saveClimbRecords, type ClimbBook } from '../config/climbRecords';
+import { climbTime } from '../sim/climb';
 import { addRun, loadSurvivalRecords, runCounts, saveSurvivalRecords, type SurvivalBook } from '../config/survivalRecords';
 import { VARIANTS } from '../config/variants';
 import { FpsMeter, FrameClock } from '../core/time';
@@ -106,6 +108,7 @@ export class App {
   private readonly store: KeyValueStore | null;
   private records: RecordBook;
   private runs: SurvivalBook;
+  private climbs: ClimbBook;
   private readonly appFader = new Fader();
   private readonly notice = new ControllerNotice();
   private readonly frameWaiters: (() => void)[] = [];
@@ -131,6 +134,7 @@ export class App {
     this.store = settingsStore(params);
     this.records = loadRecords(this.store);
     this.runs = loadSurvivalRecords(this.store);
+    this.climbs = loadClimbRecords(this.store);
     this.settings = startSettings(params, this.store);
     setLanguage(this.settings.language); // before anything draws a text
     document.documentElement.lang = this.settings.language;
@@ -213,6 +217,7 @@ export class App {
       { debug: params.debug, surface: this.menuSurface, previews: this.previews },
     );
     this.mainMenu.setRecords(this.records);
+    this.mainMenu.setClimbs(this.climbs);
     this.mainMenu.setRuns(this.runs);
     this.settingsMenu = new SettingsMenu(
       { onSettingsChanged: (s): void => this.changeSettings(s, 'settings'), onClose: (): void => void this.ui.pop() },
@@ -537,6 +542,7 @@ export class App {
         level,
       );
       level = null;
+      session.setBestClimb(climbRecordOf(this.climbs, config.moveSpeed));
       session.debugDraw.setVisible(this.params.debug);
       session.debugDraw.setNavVisible(this.params.debug || this.params.nav);
       this.envQuality = this.settings.quality; // LevelView applied the preset to the shared environment
@@ -647,6 +653,13 @@ export class App {
         score: `${kills}, ${lives}`, clockLabel: t('TIME PLAYED'), clock: formatClock(k.seconds),
       };
     }
+    if (s.world.climb !== null) {
+      const c = s.world.climb, high = Math.round((s.world.player()?.pos.y ?? 0) - s.world.map.bounds.min[1]);
+      return {
+        mapId: s.config.mapId, opponents: matchText(s.config), limits: limitsText(s.config), placeLabel: t('YOUR HEIGHT'), place: `${high} ${t('M')}`,
+        score: s.climbLine(), clockLabel: s.config.clock ? t('YOUR TIME') : t('TIME ON THE WAY'), clock: formatClock(climbTime(c)),
+      };
+    }
     readStanding(s.world.actors, s.world.player()?.id ?? -1, st);
     readClock(s.world, k);
     const frags = t('{n} frag|{n} frags', { n: st.frags }), name = r.name;
@@ -683,6 +696,17 @@ export class App {
     s.ownRun = { best: entry, news };
   }
 
+  /** And for a climb against the clock. */
+  private storeClimb(s: GameSession): void {
+    const r = s.climbResult(), speed = s.config.moveSpeed, before = climbRecordOf(this.climbs, speed)?.bestTime ?? null;
+    if (r === null || !s.config.clock || this.params.god) return;
+    const { book, entry, news } = addClimb(this.climbs, speed, r);
+    this.climbs = book;
+    saveClimbRecords(book, this.store);
+    this.mainMenu.setClimbs(book);
+    s.ownClimb = { best: entry, news, before };
+  }
+
   private showResults(): void {
     const s = this.session;
     if (s === null) return;
@@ -690,7 +714,8 @@ export class App {
     this.paused = false;
     this.audio.announcer?.reset();
     s.builder.setSuppressed({ fire: true, move: true, weapons: true });
-    if (s.config.mode === 'survival') this.storeRun(s);
+    if (s.config.mode === 'climb') this.storeClimb(s);
+    else if (s.config.mode === 'survival') this.storeRun(s);
     else this.storeResult(s);
     s.fillResults();
     s.setMenuOpen(true);

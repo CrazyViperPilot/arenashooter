@@ -8,6 +8,7 @@ import {
 } from './dsp';
 import * as arena from './arena';
 import * as caldera from './caldera';
+import * as highline from './highline';
 import * as hit from './impacts';
 import { addShaped, bell, finish, jitter, loopOf, noiseBP, noiseHP, ping, renderWith } from './parts';
 import * as gun from './weapons';
@@ -27,10 +28,12 @@ export type SfxId =
   // ui and match
   | 'ui_hover' | 'ui_click' | 'ui_back' | 'countdown_beep' | 'match_start' | 'match_end'
   // ambience loops
-  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_district' | 'ambience_archive' | 'ambience_caravan' | 'ambience_caldera' | 'ambience_lobby'
+  | 'ambience_foundry' | 'ambience_reactor' | 'ambience_spire' | 'ambience_temple' | 'ambience_district' | 'ambience_archive' | 'ambience_caravan' | 'ambience_caldera' | 'ambience_highline' | 'ambience_lobby'
   // machines and events of the arenas (src/audio/arenaSounds.ts)
   | 'arena_furnace' | 'arena_slag' | 'arena_fan' | 'arena_coolant' | 'arena_core' | 'arena_transformer' | 'arena_coil' | 'arena_beam'
   | 'arena_lavafall' | 'arena_pump'
+  // the climb (synth/highline.ts)
+  | 'checkpoint' | 'balloon_pop' | 'hoist_run'
   | 'arena_press' | 'arena_groan' | 'arena_steam' | 'arena_arc' | 'arena_relay' | 'arena_surge';
 
 export interface Recipe {
@@ -498,6 +501,7 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
   ambience_archive: bed(ambienceArchive, 0.5),
   ambience_caravan: bed(ambienceCaravan, 0.5),
   ambience_caldera: bed(caldera.bedCaldera, 0.5),
+  ambience_highline: bed(highline.bedHighline, 0.5),
   ambience_lobby: bed(ambienceLobby, 0.55),
   arena_furnace: machine(arena.furnace, 0.4),
   arena_slag: machine(arena.slag, 0.4),
@@ -509,6 +513,9 @@ export const RECIPES: Readonly<Record<SfxId, Recipe>> = {
   arena_beam: machine(arena.beam, 0.37),
   arena_lavafall: machine(caldera.lavaFall, 0.42),
   arena_pump: machine(caldera.pump, 0.48),
+  checkpoint: { duration: 0.75, variants: 1, render: highline.checkpointChime, gain: 0.415, priority: 90, maxVoices: 2 },
+  balloon_pop: { duration: 0.34, variants: 2, render: highline.balloonPop, gain: 0.95, priority: 50, ref: 14, maxVoices: 3 },
+  hoist_run: { duration: highline.HOIST_S, variants: 1, render: highline.hoistRun, sampleRate: arena.ARENA_SR, gain: 0.366, priority: 40, ref: 5, maxVoices: 2 },
   arena_press: event(arena.press, 2.2, 0.43),
   arena_groan: event(arena.groan, 2.6, 0.37),
   arena_steam: event(arena.steam, 1.6, 0.27),

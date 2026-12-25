@@ -51,6 +51,7 @@ export class Hud {
   private scale = 1;
   private desktop = true;
   private player = true;
+  private climb = false;
   private visible = true;
   private fov = 0;
   private aspect = 0;
@@ -109,7 +110,7 @@ export class Hud {
 
   private applyVisibility(): void {
     const own = this.visible && this.player;
-    this.vitalsPanel.mesh.visible = own;
+    this.vitalsPanel.mesh.visible = own && !this.climb; // nothing takes health there
     this.weaponPanel.mesh.visible = own;
     this.wrist.mesh.visible = own;
     this.powerPanel.mesh.visible = own && this.power.kind !== null;
@@ -164,6 +165,10 @@ export class Hud {
     }
     if (this.powerPanel.mesh.visible) this.powerPanel.update(dt);
     const match = this.match.sync(world, ownerId);
+    if (this.climb !== this.match.climb.on) {
+      this.climb = this.match.climb.on;
+      this.applyVisibility();
+    }
     if (this.desktop) {
       if (vitals) this.vitalsPanel.markDirty();
       if (weapon) this.weaponPanel.markDirty();

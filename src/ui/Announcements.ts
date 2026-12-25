@@ -143,7 +143,7 @@ export function campaignMessage(e: { type: string; [k: string]: unknown }, run: 
       if (e['part'] === 'start') return { text: chapterStory(run.chapter).goal, style: 'small', seconds: 4, meta: meta('warn', 'target', 8, 'goal') };
       return e['part'] === 'commander' ? { text: t('THE COMMANDER'), style: 'big', seconds: 3, ticker: t('THE LAST ROBOT OF THE SECTOR'), meta: meta('warn', 'hazard', 9, 'boss') } : null;
     case 'core':
-      if (e['part'] === 'open') return { text: t('THE SHELL IS OPEN'), style: 'big', seconds: 2.6, ticker: t('HIT THE CORE'), meta: meta('danger', 'hazard', 9, 'boss') };
+      if (e['part'] === 'open') return { text: t('THE SHELL IS OPEN'), style: 'big', seconds: 1.6, ticker: t('HIT THE CORE'), meta: meta('danger', 'hazard', 9, 'boss') };
       return e['part'] === 'closed' && (e['stage'] as number) > 0 ? { text: t('THE CORE CLOSES'), style: 'big', seconds: 2.6, ticker: t('THREE NEW ANCHORS, FURTHER UP'), meta: meta('warn', 'target', 9, 'boss') } : null;
     case 'anchor': return e['left'] === 0 ? null : { text: t('{n} ANCHOR LEFT|{n} ANCHORS LEFT', { n: e['left'] as number }), style: 'small', seconds: 2, meta: meta('self', 'target', 8, 'anchor') };
     case 'coreAttack': return e['attack'] === 'beam' ? { text: t('THE BEAM: STEP ASIDE'), style: 'small', seconds: 1.6, meta: meta('danger', 'hazard', 8, 'beam') } : null;

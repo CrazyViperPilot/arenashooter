@@ -289,6 +289,7 @@ try {
     await settle(900);
     await press('next', 2);
     check((await app()) === 'results', at + ': the next briefing was skipped');
+    await settle(700);
     await press('next', 2);
     await until('match');
     await settle(500);

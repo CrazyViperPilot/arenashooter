@@ -11,8 +11,10 @@ import { STORY } from '../../src/i18n/story';
 import { anchorGeometry, lightGeometry, petalGeometry, PETALS, ringGeometry, shieldGeometry } from '../../src/render/coreArmor';
 import type { GameEvent } from '../../src/sim/events';
 import { campaignMessage } from '../../src/ui/Announcements';
+import { CampaignResults } from '../../src/ui/CampaignResults';
 import { hasGlyphs } from '../../src/ui/hud/type';
 import { radioLines } from '../../src/ui/RadioPanel';
+import { documentStub } from '../ui/canvasStub';
 
 const CLIPS = Object.keys(import.meta.glob('../../public/audio/radio/**/*.ogg')).map((k) => k.replace('../../public/', ''));
 afterEach(() => setLanguage('en'));
@@ -136,6 +138,22 @@ describe('radio', () => {
 
   it('leaves time to read', () => {
     for (const l of LANGUAGES) for (const id of RADIO_IDS) expect(readingTime(radioText(id, l))).toBeGreaterThan(radioText(id, l).split(' ').length / 5);
+  });
+});
+
+describe('results', () => {
+  it('NEXT CHAPTER shows the briefing first, and a double click does not skip it', () => {
+    vi.stubGlobal('document', documentStub);
+    const end = new CampaignResults(null), next = vi.fn();
+    end.onNext = next;
+    end.setChapter({ chapter: 1, difficulty: 'easy', won: true, seconds: 9, lives: 3, kills: 9, accuracy: 9, left: 0, core: false, news: [], best: null });
+    end.onClick('next');
+    end.onClick('next');
+    expect(next).not.toHaveBeenCalled();
+    end.tick(1);
+    end.onClick('next');
+    expect(next).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 });
 

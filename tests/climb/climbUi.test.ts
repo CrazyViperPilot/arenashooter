@@ -39,8 +39,9 @@ describe('home screen', () => {
     const ids = (mode: (typeof MODE_IDS)[number]): string[] => mainMenuLayout(mode).map((w) => w.id);
     expect(ids('survival')).toEqual(ids('deathmatch'));
     expect(ids('climb')).toEqual(ids('deathmatch').map((id) => (id === 'arena' ? 'clock' : id)));
+    expect(ids('campaign')).toEqual(ids('deathmatch').map((id) => (id === 'arena' ? 'chapters' : id)));
     expect(mainMenuLayout('climb').map((w) => w.y)).toEqual(mainMenuLayout().map((w) => w.y));
-    const { m } = menu({ mode: 'climb' }), w = mainMenuLayout()[4]!, hit = (): string | null => m.hitTest(new Vector2((w.x + 60) / MENU.w, 1 - (w.y + 20) / MENU.h));
+    const { m } = menu({ mode: 'climb' }), w = mainMenuLayout().find((v) => v.id === 'arena')!, hit = (): string | null => m.hitTest(new Vector2((w.x + 60) / MENU.w, 1 - (w.y + 20) / MENU.h));
     expect(hit()).toBe('clock');
     m.setConfig(DEFAULT_MATCH);
     expect(hit()).toBe('arena');

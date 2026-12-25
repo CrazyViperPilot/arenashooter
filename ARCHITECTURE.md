@@ -19,6 +19,7 @@ Conventions used below: units are **metres, seconds, radians** (degrees only whe
 - Deathmatch vs. 1–10 bots on 8 original arenas (plus a greybox test map), difficulty Easy / Medium / Hard / Nightmare, frag limit and/or time limit, rematch.
 - Survival: the player alone against waves of bots, with lives instead of limits (§4.9b).
 - Climb: a course of its own (HIGHLINE), alone against the clock or without one, no enemies (§4.9c).
+- Campaign: eight chapters with a story through the eight arenas, the last one against the Core (§4.9d).
 - 5 weapons (Pulse Rifle, Shotgun, Plasma Gun, Rocket Launcher, Railgun), pickups (health, mega health, 3 armor tiers, weapons, ammo) with respawn timers, jump pads, multi-level arenas.
 - Bots with nav-graph pathfinding, item seeking, strafing, skill-scaled aim.
 - VR comfort: snap/smooth turn (snap blink), comfort vignette, seated mode with height calibration, left-handed mode, selectable locomotion speed, reduced knockback by default, colour-blind bot palette.
@@ -170,18 +171,21 @@ src/
     variants.ts              Match variants: the one table of what each of them changes (§4.9a).
     survival.ts              Survival: lives, pauses, pace per difficulty, special waves, bot traits, skill ladder (§4.9b).
     climb.ts                 Climb: map, fall, target bonus, medal times per move speed (§4.9c).
+    campaign.ts              Campaign: chapters, squads, commanders, scale per difficulty, the Core (§4.9d).
+    radio.ts                 Radio lines in three languages and which moment they belong to.
     difficulty.ts            DifficultyProfile + DIFFICULTY table (§8.6).
     match.ts                 MatchConfig defaults, option lists, validateMatchConfig().
     settings.ts              Settings type, defaults, load/save/validate (localStorage adapter).
     records.ts               Best values per arena, difficulty and variant (§4.15a).
     survivalRecords.ts       Best survival runs, a store of their own (§4.15a).
     climbRecords.ts          Best climb per move speed with its times at the checkpoints and its ghost (§4.15a).
+    campaignRecords.ts       Progress of the campaign: wins, best time and lives per chapter and difficulty (§4.15a).
     ghost.ts                 Recorder and player of a way: five positions a second, 7 bytes each, base64.
     botNames.ts              Original bot names + identity colours.
     announcer.ts             Announcer line ids → text (used by Announcer and scripts/gen-announcer.mjs).
     announcerLocales.ts      German and Polish announcer texts with their level trims.
     language.ts              Language list, own names, detection from the browser.
-  i18n/                      Texts in German and Polish (`de.ts`, `pl.ts`), lookup and plural forms (`i18n.ts`, §4.20).
+  i18n/                      Texts in German and Polish (`de.ts`, `pl.ts`), lookup and plural forms (`i18n.ts`, §4.20), story of the campaign (`story.ts`).
   sim/                       Pure simulation. May import three math classes only (Vector3, Quaternion, Box3…).
     World.ts                 World state + step() orchestration (fixed order, §4.6).
     Actor.ts                 Actor class (player, bot, dummy).
@@ -204,6 +208,8 @@ src/
     status.ts                Decay, pulse ammo regen, spawn protection expiry, kill volume, respawn timers.
     survival.ts              Waves, reinforcements, lives, end of a run; `hostile` (§4.9b).
     climb.ts                 Checkpoints, clock, falls, targets, flight back down (§4.9c).
+    campaign.ts              A chapter on top of the survival rules: commander, moments of the story, end (§4.9d).
+    core.ts                  The Core: circle, stages, anchors, three attacks.
     lifts.ts                 Platforms that move their brushes and carry whoever stands on them.
     waveSpawns.ts            Spawn choice in survival: out of the player's sight, never beside them.
     match.ts                 Match phases, scoring, kill bookkeeping, multi-kills/sprees/lead/frags-left events.
@@ -332,6 +338,8 @@ src/
     Scoreboard.ts            Hold-to-show scoreboard.
     ResultsScreen.ts         Match end: outcome, how it was decided, table, own summary with new records, Rematch / Lobby.
     SurvivalResults.ts       End of a survival run: wave, frags, time, hit rate, new records.
+    ChapterSelect.ts, Briefing.ts, CampaignResults.ts  Campaign: chapters, briefing, end of a chapter with the next briefing.
+    RadioPanel.ts            Who speaks on the radio, and what.
     ClimbResults.ts          End of a climb: time, medal, falls, targets, distance to the best run.
     HitIndicators.ts         Damage direction crescents (light / heavy).
     EnemyLocator.ts          Survival: arrow or marker to the last enemy of a wave.
@@ -363,6 +371,8 @@ src/
 scripts/
   smoke.mjs                  Headless Playwright smoke test (§11.2).
   gen-announcer.mjs          Offline announcer clip generation (espeak-ng + ffmpeg).
+  gen-radio.mjs              The same for the radio of the campaign, two voices.
+  campaign-screenshots.mjs   Every state of the campaign, desktop and simulated XR, with draw calls (options in the file).
   screenshots.mjs            Headless per-arena screenshots (11 PNGs) for visual review.
   lighting-screenshots.mjs   Fixed cameras in the game renderer: arenas, weapons, pickups (label, preset, shot, map filters).
   lighting-budget.mjs        `npm run test:lighting`: 30 loads with 10 bots, asserts draw calls, triangles, programs, texture bytes, no growth.
@@ -842,7 +852,7 @@ The initial delay counts from `world.time` 0, i.e. it includes the 3 s countdown
 - HUD, gun plate and weapon wheel show the endless sign instead of the ammo count (`endless`).
 
 ### 4.9b Survival — `config/survival.ts`, `sim/survival.ts`, `ai/pressure.ts` (report `docs/survival`)
-- `MatchConfig.mode` is `'deathmatch'`, `'survival'` or `'climb'` (§4.9c). `World.survival` holds the state and is null in a deathmatch; every branch in sim, bots and HUD asks for that. A deathmatch computes exactly what it did before (`tests/balance/fingerprint.test.ts`, gated: 96 matches bit by bit against another checkout).
+- `MatchConfig.mode` is `'deathmatch'`, `'survival'`, `'climb'` (§4.9c) or `'campaign'` (§4.9d). `World.survival` holds the state and is null in a deathmatch; every branch in sim, bots and HUD asks for that. A deathmatch computes exactly what it did before (`tests/balance/fingerprint.test.ts`, gated: 96 matches bit by bit against another checkout).
 - `actors[0]` is the survivor, all others are one team. `hostile(world, a, b)` is the only place that knows: perception, damage, knockback and credit read it.
 - All `MAX_BOTS` bot actors exist from the start. A wave only respawns them, so its start creates nothing: no mesh, program or texture. What a bot is this time (`BotTrait`: level, health, armor, speed, damage, size, weapons) is set on the actor right before the respawn. `scale` enlarges body and hit shape, not the movement hull, so a boss fits through every door.
 - Flow: 1 s after the countdown wave 1, then per wave `waveDef(wave, difficulty, seed)`. Bots appear one by one (`SPAWN_GAP`), the rest moves up when a place is free (`REINFORCE_DELAY`), nobody while the player is down. After the last kill `WAVE_PAUSE` 8 s; ordinary items lie there again, Mega Health, heavy armor and power-ups keep their timers.
@@ -860,6 +870,14 @@ The initial delay counts from `world.time` 0, i.e. it includes the 3 s countdown
 - **Lifts** move the planes of their own brushes, which `colliders.ts` appends behind those of the map. A lift goes up when somebody stands on it and comes back down when it is empty.
 - **Targets** are hit by hitscan only (`hitTarget`), do nothing and take `TARGET_BONUS` (2 s) off the clock.
 - Medal times per move speed are tied to a perfect run of the pilot in `tests/climb/pilot.ts`, which climbs both ways of every fork in every speed.
+
+### 4.9d Campaign — `config/campaign.ts`, `sim/campaign.ts`, `sim/core.ts` (report `docs/campaign`)
+- `MatchConfig.mode` `'campaign'` with `chapter` 1–8; the chapter decides the map. A chapter is one long wave: `World.survival` holds lives, reinforcements and sides as in survival, `World.campaign` the rest (commander, half time, Core). Code that is about waves only asks `mode`, code about sides and lives `World.survival`.
+- `CHAPTERS` lists map, robots, how many at once, squad mix, level and the weapons of the commander; `CAMPAIGN_SCALE` what the difficulty makes of it. A chapter starts with two robots at once and grows while they fall. The commander is the last robot and comes when at most one other stands. Lives are fixed per difficulty (`CAMPAIGN_LIVES`), so progress always means the same.
+- The Core (chapter 8) and its three anchors are actors of kind `dummy` with `Actor.orb` > 0 = radius of a ball: hits, splash and the locator work as with bots, they have no movement, weapon or navigation. It circles in the open shaft on `CORE_ORBIT` (test: free along the whole circle). Closed it is `god` until its anchors of this stage (`ANCHOR_SPOTS`) are gone; open it takes damage down to the next third, then it closes and three new anchors stand further up. Attacks: fan of bolts, rockets, beam. The eye always glows `WINDUP` s before, the beam stands still `BEAM_LOCK` s before it fires.
+- Events: `chapter` (start, half, commander, won, lost), `core` (closed, open, dead), `anchor`, `coreAttack`. `app/CampaignRadio.ts` turns them into radio lines: it waits for the announcer, drops lines older than 8 s, and lets important ones cut in. `app/CampaignSession.ts` holds everything a match only has in the campaign.
+- View: `render/BossView.ts` with `coreArmor.ts`: five draw calls, no shader program of its own (twins of the robot armour and glow materials). `BotViews` skips actors with `orb` > 0.
+- Tuning: `CAMPAIGN_SWEEP=medium SURVIVOR=medium npx vitest run tests/campaign/sweep.test.ts --disableConsoleIntercept` plays whole chapters with a bot in the player's place.
 
 ### 4.10 Damage — `sim/damage.ts`
 ```ts
@@ -911,7 +929,12 @@ export type GameEvent =
   | { type: 'waveStart'; wave: number; kind: WaveKind; count: number }
   | { type: 'waveClear'; wave: number; lifeBack: boolean; lives: number }
   | { type: 'lastEnemy'; actor: ActorId }                       // the only one left of a wave of several
-  | { type: 'lifeLost'; lives: number };                        // lives left
+  | { type: 'lifeLost'; lives: number }                         // lives left
+  // campaign only (§4.9d)
+  | { type: 'chapter'; part: 'start' | 'half' | 'commander' | 'won' | 'lost'; chapter: number }
+  | { type: 'core'; part: 'closed' | 'open' | 'dead'; stage: number; pos: Vec3T }
+  | { type: 'anchor'; actor: ActorId; left: number; pos: Vec3T }
+  | { type: 'coreAttack'; attack: CoreAttack; pos: Vec3T };     // its eye begins to glow
 export type GameEventType = GameEvent['type'];
 export type EventOf<T extends GameEventType> = Extract<GameEvent, { type: T }>;
 ```
@@ -992,7 +1015,8 @@ export interface MatchConfig {
   dummies: number;                         // debug: target dummies at map.dummySpots
   powerups: boolean;                       // random power-ups (§4.9), default true
   variant: VariantId;                      // §4.9a, default 'classic'
-  mode: ModeId;                            // §4.9b, §4.9c, default 'deathmatch'; survival ignores botCount and both limits
+  chapter: number;                         // campaign (§4.9d): 1–8, decides mapId
+  mode: ModeId;                            // §4.9b–§4.9d, default 'deathmatch'; survival ignores botCount and both limits
   clock: boolean;                          // climb: against the clock (default) or without
   lives: number;                           // survival: 0 = default of the difficulty (10 / 5 / 3 / 3)
 }
@@ -1144,6 +1168,7 @@ export function saveLastMatch(c: MatchConfig, store: KeyValueStore | null): void
 - `MatchTally` counts streak and weapons from the events of a match. `App.showResults` adds the match once with `addMatch`, which returns the values beaten. A match that was left does not count, nor do matches as spectator, with `god` or on `proto`.
 - Survival runs have their own book `arenashooter.survival.v1` (`config/survivalRecords.ts`): runs, best wave, frags, time, accuracy. A run with more lives than the default of its difficulty is not entered. A run the player leaves counts as far as it got, from wave 2.
 - Climbs have `arenashooter.climb.v1` (`config/climbRecords.ts`): one entry per move speed with runs, best time, fewest falls, most targets, the times at the checkpoints and the ghost of the best run. Only finished climbs against the clock count.
+- The campaign has `arenashooter.campaign.v1` (`config/campaignRecords.ts`): wins, best time and most lives left per chapter and difficulty. Only won chapters are entered. A chapter is open when the one before it was won on any difficulty.
 - The first match of an entry sets the values without calling them a record. Accuracy needs 20 shots (`RECORD_MIN_SHOTS`), frags per minute 60 s (`RECORD_MIN_SECONDS`).
 
 ### 4.16 Theme — `render/themes.ts`
@@ -1258,11 +1283,12 @@ export interface GameDebugApi {
   audioStats(), audioReady();
   nextWave(n), survival();                                   // survival: jump to a wave during a pause, read its state
   climb();                                                   // climb: phase, seconds, checkpoint, falls, targets
+  campaign(), campaignHit('robots' | 'anchors' | 'core');    // campaign: read its state, destroy what stands
   sceneReport(), programReport();                            // diagnostics: matrix cost, compiled programs and their materials
 }
 declare global { interface Window { __game?: GameDebugApi; __fx?: …; __perfMark?: (label: string) => void } }
 ```
-URL parameters (`debug/params.ts`): `autotest=1` (mute, no menu, start a match directly with `spectate` unless `player=1`, 3 bots, seed 1, no localStorage), `player=1`, `map=<MapId>`, `bots=<n>`, `difficulty=<id>`, `mode=survival|climb`, `lives=<n>`, `seed=<n>`, `dummies=<n>`, `mute=1` (master 0, all audio code still runs), `stats=1`, `nav=1` (draw nav graph), `god=1`, `debug=1` (proto map selectable in the menu, collider wireframe, key F spawns every effect, key G plays every sound). The map / bots / difficulty / seed / dummies parameters also set the default match config of the menu.
+URL parameters (`debug/params.ts`): `autotest=1` (mute, no menu, start a match directly with `spectate` unless `player=1`, 3 bots, seed 1, no localStorage), `player=1`, `map=<MapId>`, `bots=<n>`, `difficulty=<id>`, `mode=survival|climb|campaign`, `chapter=<n>`, `lives=<n>`, `seed=<n>`, `dummies=<n>`, `mute=1` (master 0, all audio code still runs), `stats=1`, `nav=1` (draw nav graph), `god=1`, `debug=1` (proto map selectable in the menu, collider wireframe, key F spawns every effect, key G plays every sound). The map / bots / difficulty / seed / dummies parameters also set the default match config of the menu.
 
 `runSmoke` behaviour: `map: 'proto'` keeps the scripted run (player present, 1 dummy, aim at the dummy and fire for 6 s → `kills ≥ 1`, plus pickup / jump pad / projectile events). Arena runs use `map` (default `foundry`), `bots` (default 3), `seconds` (default 5 via the API, 90 s in `npm run smoke`), spectate → `frags ≥ 1`; the smoke script loads each arena twice for the leak check. Always renders at the end to fill draw-call stats. `npm run smoke -- --perf` runs 7 Nightmare bots per arena for 60 s with a render every 0.5 sim-s.
 
@@ -1824,6 +1850,9 @@ Only the fight passes the compressor (−15 dB, 3:1), so it never pumps the anno
 - Generation (`scripts/gen-announcer.mjs`, `npm run gen:announcer`, run locally, output committed): `espeak-ng -v en-us+m3 -s 145 -p 30 -w tmp.wav "<text>"` → `ffmpeg` filter chain (pitch down ≈ 0.9, `highpass`, EQ, `acompressor`, short `aecho` arena slap, trim, `loudnorm` −16 LUFS), encoded to `public/audio/announcer/<id>.ogg` (Ogg Opus, mono, 36 kbps; 27 clips, 0.46–1.65 s, ≈ 131 KB total). The script skips existing files unless `--force`; it is the only place that needs espeak-ng / ffmpeg.
 - Playback (`audio/Announcer.ts`, `WebAudioAnnouncerPlayer`): clips are fetched and decoded at `AppAudio.unlock()` (`import.meta.env.BASE_URL + 'audio/announcer/' + id + '.ogg'`) on the announcer bus; missing clips fall back to `speechSynthesis` (rate 1.0, pitch 0.6, volume from the settings); a clip that takes longer than 0.7 s to load is skipped. Each line has a level trim (`gainDb`), because the clips differ by 3.4 dB. Mapping (`announcerLineFor`): countdown 3/2/1/0 → three / two / one / engage; first blood, multi-kills and sprees only for the player; lead taken / lost / tied relative to the player (silent when bots trade the lead); frags left and time warnings direct; overtime → sudden_death; match end → victory / defeat / draw from the player's view. `prepare` and `respawn_ready` are not mapped to events. Queue with priority, `MAX_QUEUE` 4, drop lines older than 2 s (countdown 0.6 s), min gap 0.3 s. A new line replaces queued ones of its group (kills, streak, lead, frags left), a higher multi-kill cuts the lower one that is playing, and the result clears the queue. The announcer is reset on pause / results / dispose. Subtitles are shown only for lines without on-screen text (sudden_death, prepare, respawn_ready) when `Settings.subtitles`; the big centre text for the other events comes from `Announcements`.
 
+### 10.5 Radio of the campaign
+- 34 lines per language in `public/audio/radio/<language>/<id>.ogg`, texts in `config/radio.ts`, generated with `node scripts/gen-radio.mjs` (two voices with filter chains of their own: Mara through a narrow channel, HALCYON low and with a hall). `audio/Radio.ts` loads only the lines of the current chapter and plays one at a time on the announcer bus. The announcer is silent while the radio speaks, and the radio waits for the announcer.
+
 ---
 
 ## 11. Testing strategy
@@ -1851,6 +1880,7 @@ Only the fight passes the compressor (−15 dB, 3:1), so it never pumps the anno
 | render / ui / xr | effects (billboard rotation, own-flash follow, particle drop / steal), bot views, grip contact, bore alignment, armour masks and palettes, themes, update ranges, controller models, vignette and fader math, panel redraw gate and widgets |
 | survival | `tests/sim/survival.test.ts` (waves, lives, team, spawns), `tests/ai/pressure.test.ts`, `tests/config/survival*.test.ts`, `tests/ui/survivalUi.test.ts`; gated: `tests/survival/sweep.test.ts` (whole runs), `tests/balance/fingerprint.test.ts` (deathmatch unchanged) |
 | climb | `tests/climb/*.test.ts`: a pilot climbs both ways at every speed, falls, hoist, targets, flight, records, ghost, menus, budgets |
+| campaign | `tests/campaign/*.test.ts`: chapters, commander, lives, places and circle of the Core, stages, attacks, progress, radio, texts, model; gated: `sweep.test.ts` (whole chapters) |
 | audio dsp | recipes render finite samples, peak ≤ 1, expected lengths; biquad stability |
 | vignette | `vignetteTarget` monotonic and level-capped |
 

@@ -452,6 +452,12 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [ ] On Quest 3: frame rate with the view straight down, height and flight for the stomach, hoist, beams with real steps, wind, and whether the medal times fit a human.
 - [ ] Ideas: enemies on the tower, a second course.
 
+## Campaign
+
+- [x] Eight chapters with a story through all arenas, commanders, the Core as final boss with three stages and three attacks, radio in three languages, briefing, progress. [Report](docs/campaign/README.md).
+- [ ] On Quest 3: frame rate in the fight against the Core, whether its beam can be dodged by walking, reading the radio panel in motion, voices by ear, difficulty for a human from chapter 5 on.
+- [ ] A native speaker reads and listens to the Polish radio lines.
+
 ## Backlog (post-v1 ideas, not scheduled)
 - Teleporters, hazard volumes, more arenas, team deathmatch, bot taunts/emotes, per-weapon alt-fire, music tracks, replay/kill-cam (desktop only), multiview renderer spike.
 

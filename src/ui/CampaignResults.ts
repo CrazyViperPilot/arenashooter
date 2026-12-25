@@ -48,6 +48,8 @@ export class CampaignResults extends MenuScreen {
   private s: ChapterSummary = EMPTY;
   /** The briefing of the next chapter is on display. */
   private page: 'end' | 'next' = 'end';
+  /** s the page still ignores presses after it was turned: the button stays where it is, and a second press must not skip the briefing. */
+  private lock = 0;
 
   constructor(private readonly previews: ArenaPreviews | null, surface?: PanelSurface) {
     super({ name: 'campaignResults', surface });
@@ -79,7 +81,12 @@ export class CampaignResults extends MenuScreen {
     this.markDirty();
   }
 
+  tick(dt: number): void {
+    this.lock = Math.max(0, this.lock - dt);
+  }
+
   onClick(widget: string): void {
+    if (this.lock > 0) return;
     const language = languageOf(widget);
     if (language !== null) this.onLanguage(language);
     else if (widget === 'rematch') this.onRematch();
@@ -87,6 +94,7 @@ export class CampaignResults extends MenuScreen {
     else if (widget === 'next' && this.page === 'next') this.onNext();
     else if (widget === 'next') {
       this.page = 'next';
+      this.lock = RESULTS_PRESS_DELAY;
       this.place();
       this.markDirty();
     }

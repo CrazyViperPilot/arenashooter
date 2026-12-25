@@ -37,7 +37,7 @@ export function chaptersDone(book: CampaignBook): number {
 
 /** Adds a won chapter to a copy of the book. `news`: best values beaten; the first win only sets them. */
 export function addChapter(book: CampaignBook, chapter: number, difficulty: DifficultyId, r: { seconds: number; lives: number }): { book: CampaignBook; entry: ChapterEntry; news: ChapterRecord[] } {
-  const old = chapterEntry(book, chapter, difficulty), news: ChapterRecord[] = [], seconds = Math.max(1, Math.round(r.seconds));
+  const old = chapterEntry(book, chapter, difficulty), news: ChapterRecord[] = [], seconds = Math.max(1, Math.floor(r.seconds));
   if (old !== null && seconds < old.bestSeconds) news.push('time');
   if (old !== null && r.lives > old.mostLives) news.push('lives');
   const entry: ChapterEntry = {

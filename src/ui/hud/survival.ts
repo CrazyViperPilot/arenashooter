@@ -137,6 +137,7 @@ function drawCoreBar(ctx: CanvasRenderingContext2D, st: HudStyle, s: SurvivalHud
     blade(ctx, at, y - 4, w, 9, rgba(HUD_COLORS.track, 0.9));
     if (full > 0) blade(ctx, at, y - 5, w * full, 11, open ? HUD_COLORS.danger : rgba(HUD_COLORS.inkDim, 0.7));
   }
+  if (s.boss === 0) return; // it is over
   drawText(ctx, open ? t('HIT THE CORE') : t('DESTROY THE ANCHORS'), cx, y + 27, 15, open ? HUD_COLORS.danger : HUD_COLORS.warn, { lean: LEAN, align: 'center', weight: 0.17, outline: st.outline * 1.3 });
 }
 

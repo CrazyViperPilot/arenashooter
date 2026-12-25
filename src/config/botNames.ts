@@ -23,7 +23,7 @@ export const BOT_ROSTER: readonly BotIdentity[] = [
   { name: 'Patina', color: 0x34d6c4 },
   { name: 'Shim', color: 0xffd23a },
   { name: 'Ostra-9', color: 0xff5fb7 },
-  { name: 'Halcyon', color: 0x5ab8ff },
+  { name: 'Alder', color: 0x5ab8ff },
   { name: 'Lichen', color: 0x7be05a },
   { name: 'Scoria', color: 0xff5a4a },
   { name: 'Ferrule', color: 0xe83cff },

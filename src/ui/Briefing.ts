@@ -1,8 +1,8 @@
 // Before a chapter (docs/campaign): where it plays, what has happened, what to do. START MISSION begins it.
 import { t } from '../i18n/i18n';
-import { opponentsText, type MatchDraft } from './MatchSetup';
+import type { MatchDraft } from './MatchSetup';
 import { MAPS } from '../maps/registry';
-import { chapterText, drawBriefing } from './menu/chapters';
+import { drawBriefing, levelText } from './menu/chapters';
 import { button, MENU, menuFrame, MenuScreen, menuTitle, PAD } from './menu/kit';
 import { drawLanguages, languageOf, titleLanguages } from './menu/languages';
 import type { ArenaPreviews } from './menu/previews';
@@ -35,6 +35,6 @@ export class Briefing extends MenuScreen {
     drawLanguages(ctx, this.widgets, 'code', (id) => this.look(id));
     drawBriefing(ctx, this.previews, config, config.chapter, 136);
     button(ctx, this.widget('back'), { label: t('BACK'), icon: 'back', kind: 'quiet', size: 26 }, this.look('back'));
-    button(ctx, this.widget('start'), { label: t('START MISSION'), icon: 'play', kind: 'primary', size: 32, sub: `${chapterText(config.chapter)}: ${MAPS[config.mapId].name} - ${opponentsText(config)}` }, this.look('start'));
+    button(ctx, this.widget('start'), { label: t('START MISSION'), icon: 'play', kind: 'primary', size: 32, sub: `${MAPS[config.mapId].name} - ${levelText(config.difficulty)}` }, this.look('start'));
   }
 }

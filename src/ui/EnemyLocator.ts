@@ -8,6 +8,8 @@ import { HUD_COLORS } from './hud/tokens';
 const IN_VIEW = { desktop: 0.62, xr: 0.5 } as const;
 /** Ring of the arrow as tangent of the angle: outside the hit indicators, inside what both eyes see. */
 const RING = { desktop: 0.36, xr: 0.53 } as const;
+/** Desktop: upwards the ring is flatter, the messages stand there. */
+const FLAT_TOP = 0.66;
 const ARROW_DISTANCE = { desktop: 1, xr: 2 } as const;
 const SIZE = { arrow: 0.055, marker: 0.032 } as const; // tangent of the angle
 const ABOVE = 0.55; // m over the eyes
@@ -76,7 +78,7 @@ export class EnemyLocator {
       const y = ahead > 0 ? p.y : Math.min(p.y, 0) - Math.abs(ahead), l = Math.hypot(p.x, y);
       const ux = l < 1e-4 ? 0 : p.x / l, uy = l < 1e-4 ? -1 : y / l;
       const d = ARROW_DISTANCE[view], r = RING[view] * (1 + bob * 0.15) * d, s = SIZE.arrow * d;
-      this.write(ux * r, uy * r, -d, ux * s, uy * s);
+      this.write(ux * r, uy * r * (uy > 0 && !this.xr ? FLAT_TOP : 1), -d, ux * s, uy * s);
     }
     this.posAttr.needsUpdate = true;
     this.mesh.visible = true;

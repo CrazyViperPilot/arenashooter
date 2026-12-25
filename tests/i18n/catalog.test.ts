@@ -12,7 +12,7 @@ import { ruleOptions, RULE_KEYS } from '../../src/ui/MatchSetup';
 import { SETTINGS_ROWS, SETTINGS_TABS } from '../../src/ui/SettingsMenu';
 import { ordinal } from '../../src/ui/hud/model';
 import { hasGlyphs } from '../../src/ui/hud/type';
-import { TIPS, TIPS_CLIMB, TIPS_DESKTOP, tipFor, TIPS_SURVIVAL, TIPS_VR } from '../../src/ui/menu/tips';
+import { TIPS, TIPS_CAMPAIGN, TIPS_CLIMB, TIPS_DESKTOP, tipFor, TIPS_SURVIVAL, TIPS_VR } from '../../src/ui/menu/tips';
 
 // Files via Vite (no Node typings needed), keys relative to this file.
 const CLIPS = Object.keys(import.meta.glob('../../public/audio/announcer/**/*.ogg')).map((k) => k.replace('../../public/', ''));
@@ -51,7 +51,7 @@ describe('catalogues', () => {
     for (const m of Object.values(MAPS)) known(m.description, m.id);
     for (const row of RULE_KEYS) for (const o of ruleOptions(row, false)) known(o.text, row);
     for (const tab of SETTINGS_TABS) for (const row of SETTINGS_ROWS[tab]) if (row.kind === 'choice') for (const o of row.options) if (!/Hz$/.test(o.text)) known(o.text, row.key);
-    const english = [...TIPS, ...TIPS_SURVIVAL, ...TIPS_CLIMB, ...TIPS_VR, ...TIPS_DESKTOP];
+    const english = [...TIPS, ...TIPS_SURVIVAL, ...TIPS_CLIMB, ...TIPS_CAMPAIGN, ...TIPS_VR, ...TIPS_DESKTOP];
     for (const l of ['de', 'pl'] as const) {
       setLanguage(l);
       for (const mode of MODE_IDS) for (const vr of [false, true]) for (let i = 0; i < TIPS_SURVIVAL.length + 2; i++) {

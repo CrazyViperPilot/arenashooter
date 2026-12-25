@@ -12,6 +12,7 @@ import {
   Vector3,
   type Object3D,
 } from 'three';
+import { CORE_COLOR } from '../../config/campaign';
 import { WEAPONS } from '../../config/weapons';
 import type { EventBus } from '../../core/events';
 import type { WeaponId } from '../../core/types';
@@ -43,6 +44,9 @@ const STYLE_RAIL: BeamStyle = { color: WEAPONS.rail.color, width: 0.012, life: 0
 const STYLE_RAIL_GLOW: BeamStyle = { color: WEAPONS.rail.color, width: 0.05, life: 0.5, speed: 0, streakLen: 0, alpha: 0.75, core: 0.1, fade: 2.4 };
 const STYLE_OTHER: BeamStyle = { color: 0xffffff, width: 0.02, life: 0.3, speed: 160, streakLen: 3, alpha: 0.8 };
 
+/** The beam of the Core (campaign): thicker than any weapon's, and in its own colour. */
+const STYLE_CORE: BeamStyle = { color: CORE_COLOR, width: 0.07, life: 0.22, speed: 0, streakLen: 0, alpha: 1, core: 0.85 };
+const STYLE_CORE_GLOW: BeamStyle = { color: CORE_COLOR, width: 0.3, life: 0.6, speed: 0, streakLen: 0, alpha: 0.8, core: 0.15, fade: 2.2 };
 /** Christmas mode: faint powder streak behind a hitscan snowball, and the powder a rail shot leaves hanging in the air. */
 const STYLE_SNOW: BeamStyle = { color: SNOW_COLOR, width: 0.025, life: 2, speed: SNOWBALL_SPEED, streakLen: 2.2, alpha: 0.4, core: 0.6 };
 const STYLE_SNOW_RAIL: BeamStyle = { color: SNOW_COLOR, width: 0.04, life: 0.5, speed: 0, streakLen: 0, alpha: 0.45, core: 0.4, fade: 2.4 };
@@ -345,7 +349,7 @@ export class FxDirector {
       const mat = impactMaterialAt(this.world?.map ?? null, e.to[0], e.to[1], e.to[2], e.normal[1], e.surface);
       this.surfaceHit(e.to[0], e.to[1], e.to[2], e.normal[0], e.normal[1], e.normal[2], mat, e.weapon);
     }
-    if (e.weapon === 'rail') this.railSparkles(fx, fy, fz, e.to[0], e.to[1], e.to[2]);
+    if (e.weapon === 'rail') this.railSparkles(fx, fy, fz, e.to[0], e.to[1], e.to[2], this.fromCore(e.actor) ? CORE_COLOR : WEAPONS.rail.color);
   }
 
   private incidence(dx: number, dy: number, dz: number): void {
@@ -360,13 +364,22 @@ export class FxDirector {
       if (w !== 'shotgun') this.beams.spawn(ax, ay, az, bx, by, bz, w === 'rail' ? STYLE_SNOW_RAIL : STYLE_SNOW, actor);
       return;
     }
+    if (this.fromCore(actor)) {
+      this.beams.spawn(ax, ay, az, bx, by, bz, STYLE_CORE);
+      this.beams.spawn(ax, ay, az, bx, by, bz, STYLE_CORE_GLOW);
+      return;
+    }
     const style = w === 'pulse' ? STYLE_PULSE : w === 'shotgun' ? STYLE_SHOTGUN : w === 'rail' ? STYLE_RAIL : STYLE_OTHER;
     this.beams.spawn(ax, ay, az, bx, by, bz, style, actor);
     if (w === 'rail' && this.beams.activeCount < 20) this.beams.spawn(ax, ay, az, bx, by, bz, STYLE_RAIL_GLOW, actor);
   }
 
+  private fromCore(actor: number): boolean {
+    return actor >= 0 && (this.world?.actors[actor]?.orb ?? 0) > 0;
+  }
+
   /** Short dashes peeling off the rail beam in a loose spiral: they carry the direction of the shot, not brightness. */
-  private railSparkles(ax: number, ay: number, az: number, bx: number, by: number, bz: number): void {
+  private railSparkles(ax: number, ay: number, az: number, bx: number, by: number, bz: number, color: number = WEAPONS.rail.color): void {
     const dx = bx - ax, dy = by - ay, dz = bz - az;
     const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (len < 0.5) return;
@@ -375,7 +388,7 @@ export class FxDirector {
     this.u.set(Math.abs(this.n.y) < 0.9 ? 0 : 1, Math.abs(this.n.y) < 0.9 ? 1 : 0, 0).cross(this.n).normalize();
     this.v.copy(this.n).cross(this.u);
     const count = Math.min(this.amount(MAX_RAIL_SPARKLES), Math.floor(len * 1.2));
-    hexRgb(this.snow ? SNOW_COLOR : WEAPONS.rail.color, this.rgb);
+    hexRgb(this.snow ? SNOW_COLOR : color, this.rgb);
     for (let i = 0; i < count; i++) {
       const t = 0.06 + (0.94 * (i + 0.4 + fxRand() * 0.5)) / count; // free of the muzzle
       const ang = t * len * 2.6;

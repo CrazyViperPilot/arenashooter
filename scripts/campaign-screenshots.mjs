@@ -65,7 +65,7 @@ async function capture({ xr, only, quality, prefix }) {
     document.dispatchEvent(new Event('pointerlockchange'));
     game.step(3.02);
     run(10);
-    await turn();
+    await real(2500);
   };
   /** Turns the player towards a place. */
   const face = ([x, y, z], down = 0) => {
@@ -73,6 +73,14 @@ async function capture({ xr, only, quality, prefix }) {
     game.setYaw(Math.atan2(-dx, -dz));
     game.setPitch(Math.atan2(dy, Math.hypot(dx, dz)) - down);
   };
+  const V = (x, y, z) => me().pos.clone().set(x, y, z);
+  const trace = (a, b) => {
+    const out = { fraction: 1, endPos: V(0, 0, 0), normal: V(0, 0, 0), startSolid: false, allSolid: false, hit: false, brush: null, surface: null };
+    world().col.traceRay(a, b, out);
+    return out.startSolid ? 0 : out.fraction;
+  };
+  /** What the page's real clock runs (voices) catches up with the captured one. */
+  const real = (ms) => new Promise((r) => setTimeout(r, ms));
   const mid = () => { const a = core().actor; return [a.pos.x, a.pos.y + a.orb, a.pos.z]; };
   const say = (seconds) => { for (let t = 0; t < seconds; t += 0.05) { game.step(0.05); run(1, 50); } };
   /** Until the Core does this. */
@@ -88,13 +96,18 @@ async function capture({ xr, only, quality, prefix }) {
     for (let i = 0; i < 300 && s().commander < 0; i++) { game.campaignHit('robots'); game.step(0.25); }
     const b = world().actors[s().commander], p = me().pos;
     game.step(0.3);
-    const yaw = Math.atan2(-(0 - p.x), -(0 - p.z));
-    game.teleportActor(b.id, p.x - Math.sin(yaw) * 6, p.y + 0.05, p.z - Math.cos(yaw) * 6);
+    let yaw = 0, far = 0;
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2, x = p.x - Math.sin(a) * 6, z = p.z - Math.cos(a) * 6, d = trace(V(p.x, p.y + 1, p.z), V(p.x - Math.sin(a) * 40, p.y + 1, p.z - Math.cos(a) * 40));
+      if (d > far && trace(V(x, p.y + 1, z), V(x, p.y - 0.4, z)) < 1) { far = d; yaw = a; }
+    }
+    game.teleportActor(b.id, p.x - Math.sin(yaw) * 5, p.y + 0.05, p.z - Math.cos(yaw) * 5);
     game.step(0.05); face([b.pos.x, b.pos.y + 1.6, b.pos.z]); say(0.9); face([b.pos.x, b.pos.y + 1.6, b.pos.z]); shot('commander');
     Object.assign(me(), { frags: 10, kills: 10, shotsFired: 210, shotsHit: 88, damageDealt: 1300 });
     world().match.playTime = 214;
     b.god = false;
     game.campaignHit('robots'); game.step(0.2); run(6);
+    game.setPitch(null);
     game.holdSim(false);
     for (let i = 0; i < 40 && game.getState().appState !== 'results'; i++) { cap.frame(200); await turn(); }
     game.holdSim(true);
@@ -102,20 +115,26 @@ async function capture({ xr, only, quality, prefix }) {
     if (want('next')) { game.uiClick('next'); run(12); shot('next'); }
   }
 
-  if (['core-closed', 'core-aim', 'core-lock', 'core-open', 'core-fan', 'core-ring', 'core-dead', 'core-end', 'anchor', 'epilogue', 'wrist'].some(want)) {
+  if (['core-closed', 'core-aim', 'core-lock', 'core-beam', 'core-open', 'core-fan', 'core-ring', 'core-dead', 'core-end', 'anchor', 'epilogue', 'wrist'].some(want)) {
     await begin(8);
     // The gallery of the first level, with the shaft in front.
     const stand = () => { game.teleport(...window.__spot); };
-    const best = world().map.spawns.map((s) => s.pos).sort((a, b) => Math.abs(Math.hypot(a[0], a[2]) - 17) - Math.abs(Math.hypot(b[0], b[2]) - 17))[0];
-    window.__spot = [best[0], best[1] + 0.02, best[2]];
-    stand(); say(2); face(mid(), 0.05); run(8); shot('core-closed');
+    // Spawns the Core comes to with nothing between it and the player.
+    let near = 1e9;
+    for (const { pos: [x, y, z] } of world().map.spawns) {
+      game.teleport(x, y + 0.02, z); game.step(4); game.teleport(x, y + 0.02, z);
+      const [cx, cy, cz] = mid(), d = Math.hypot(cx - x, cy - y, cz - z);
+      if (d < near && trace(V(x, y + 1.6, z), V(cx, cy, cz)) >= 1) { near = d; window.__spot = [x, y + 0.02, z]; }
+    }
+    await begin(8); stand(); say(3.4); stand(); face(mid(), 0.05); run(8); shot('core-closed');
     say(1); const a = core().anchors[0].pos; game.teleport(a.x > 0 ? a.x - 4.2 : a.x + 4.2, a.y + 0.6, a.z + 3.4); game.step(0.3); face([a.x, a.y + 0.5, a.z]); run(8); shot('anchor');
     if (xr) { stand(); game.step(0.05); face(mid()); pose(WRIST); run(30); shot('wrist'); pose(COMBAT); }
     stand();
-    if (['core-aim', 'core-lock'].some(want)) {
+    if (['core-aim', 'core-lock', 'core-beam'].some(want)) {
       game.campaignHit('anchors'); say(0.4); game.campaignHit('core'); say(3); stand();
       until(() => core().attack === 'beam' && core().phase === 'windup'); game.step(0.8); face(mid(), 0.03); run(6); shot('core-aim');
-      until(() => core().phase === 'lock'); game.step(0.3); face(mid(), 0.03); run(6); shot('core-lock');
+      until(() => core().phase === 'lock'); game.step(0.05); face(mid(), 0.03); run(2); shot('core-lock');
+      until(() => core().phase === 'rest'); face(mid(), 0.03); run(2); shot('core-beam');
     }
     game.campaignHit('anchors'); game.step(0.05); face(mid(), 0.05); run(5); say(0.6); stand(); face(mid(), 0.05); shot('core-open');
     until(() => core().phase === 'windup' && core().attack !== 'beam'); game.step(0.4); face(mid()); run(6); shot('core-ring');
@@ -124,6 +143,7 @@ async function capture({ xr, only, quality, prefix }) {
     say(2.5); game.campaignHit('anchors'); say(1.5); stand(); face(mid());
     game.campaignHit('core'); game.step(1 / 60); run(1); for (let i = 0; i < 12; i++) run(1, 90); shot('core-dead');
     for (let i = 0; i < 8; i++) run(1, 90); shot('core-end');
+    game.setPitch(null);
     game.holdSim(false);
     for (let i = 0; i < 60 && game.getState().appState !== 'results'; i++) { cap.frame(200); await turn(); }
     run(40); await turn(); run(20); shot('epilogue');
@@ -135,6 +155,7 @@ async function capture({ xr, only, quality, prefix }) {
     world().survival.lives = 1;
     world().match.playTime = 131;
     me().god = false; me().health = 1; me().armor = 0; game.teleport(0, -300, 0); game.step(1 / 60); run(8); 
+    game.setPitch(null);
     game.holdSim(false);
     for (let i = 0; i < 60 && game.getState().appState !== 'results'; i++) { cap.frame(200); await turn(); }
     run(40); await turn(); run(20); shot('failed');

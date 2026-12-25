@@ -63,7 +63,7 @@ export class CampaignSession {
     const { world } = this.d, s = world.survival!, core = world.campaign!.core;
     this.results.setChapter({
       chapter: world.config.chapter, difficulty: world.config.difficulty, won: world.match.winner === 0, seconds: world.match.playTime,
-      lives: s.lives, kills, accuracy, left: core === null ? s.def.count - s.down : Math.max(1, Math.ceil((core.actor.health / core.actor.maxHealth) * 100)), core: core !== null,
+      lives: s.lives, kills: Math.max(0, kills), accuracy, left: core === null ? s.def.count - s.down : Math.max(1, Math.ceil((core.actor.health / core.actor.maxHealth) * 100)), core: core !== null,
       news: this.own?.news ?? [], best: this.own?.best ?? null,
     });
   }

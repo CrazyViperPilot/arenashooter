@@ -36,6 +36,7 @@ import { readClock, readStanding, createStanding, ordinal, type ClockState } fro
 import { LoadingScreen, type LoadStep } from '../ui/LoadingScreen';
 import { MainMenu } from '../ui/MainMenu';
 import { knockbackScale, limitsText, matchText, opponentsText, rulesText } from '../ui/MatchSetup';
+import { levelText } from '../ui/menu/chapters';
 import { MENU } from '../ui/menu/kit';
 import { menuKeyOf } from '../ui/menu/focus';
 import { ArenaPreviews } from '../ui/menu/previews';
@@ -656,7 +657,7 @@ export class App {
       readClock(s.world, k);
       const { chapter, core } = s.world.campaign, lives = t('{n} life left|{n} lives left', { n: run.lives });
       return {
-        mapId: s.config.mapId, opponents: matchText(s.config), limits: chapterStory(chapter).goal, placeLabel: t('CHAPTER {n}', { n: chapter }), place: core !== null ? t('THE CORE') : `${run.down} / ${run.def.count}`,
+        mapId: s.config.mapId, opponents: levelText(s.config.difficulty), limits: '', goal: chapterStory(chapter).goal, placeLabel: t('CHAPTER {n}', { n: chapter }), place: core !== null ? t('THE CORE') : `${run.down} / ${run.def.count}`,
         score: lives, clockLabel: t('TIME PLAYED'), clock: formatClock(k.seconds),
       };
     }

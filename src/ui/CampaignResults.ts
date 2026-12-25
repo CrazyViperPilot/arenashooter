@@ -9,7 +9,7 @@ import { chapterStory, epilogue } from '../i18n/story';
 import { drawIcon, type IconId } from './hud/icons';
 import { blade } from './hud/shapes';
 import { HUD_COLORS, LEAN, rgba } from './hud/tokens';
-import { drawText } from './hud/type';
+import { drawText, textWidth } from './hud/type';
 import { chapterText, chapterTitle, CORE_INK, drawBriefing, levelText, paragraphs } from './menu/chapters';
 import { button, caption, label, MENU, MENU_COLORS, menuFrame, MenuScreen, menuTitle, PAD } from './menu/kit';
 import { drawLanguages, languageOf, languageWidgets } from './menu/languages';
@@ -165,7 +165,7 @@ export class CampaignResults extends MenuScreen {
       drawText(ctx, value, x + 84, y + 64, 42, won ? C.inkDark : C.ink, { lean: LEAN, weight: 0.19 });
       const second = won ? t('NEW BEST') : best === '' ? '' : `${t('BEST')} ${best}`;
       label(ctx, name, x + 20, y + 104, 17, second === '' ? w - 40 : w * 0.52, won ? C.inkDark : C.inkDim, { weight: 0.16 });
-      if (second !== '') label(ctx, second, x + w - 14, y + 104, 16, w * 0.36, won ? C.inkDark : C.inkDim, { align: 'right', weight: 0.155 });
+      if (second !== '') label(ctx, second, x + w - 14, y + 104, 16, w - 48 - Math.min(w * 0.52, textWidth(name, 17)), won ? C.inkDark : C.inkDim, { align: 'right', weight: 0.155 });
     });
   }
 }

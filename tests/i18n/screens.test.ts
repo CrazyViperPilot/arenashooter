@@ -3,13 +3,16 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { BOT_ROSTER } from '../../src/config/botNames';
 import { LANGUAGES, type Language } from '../../src/config/language';
+import { LAST_CHAPTER } from '../../src/config/campaign';
 import { recordKey } from '../../src/config/records';
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../../src/config/match';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/config/settings';
 import { DIFFICULTY_IDS, MOVE_SPEED_IDS, WEAPON_ORDER } from '../../src/core/types';
 import { setLanguage, t } from '../../src/i18n/i18n';
+import { chapterStory } from '../../src/i18n/story';
 import { MENU_MAPS } from '../../src/maps/registry';
-import { announcementFor, climbMessage, killMessage, waveTicker } from '../../src/ui/Announcements';
+import { announcementFor, campaignMessage, climbMessage, killMessage, waveTicker } from '../../src/ui/Announcements';
+import { CampaignResults } from '../../src/ui/CampaignResults';
 import { ClimbResults } from '../../src/ui/ClimbResults';
 import { ClimbHudState, drawClimbHeader, drawClimbWrist } from '../../src/ui/hud/climb';
 import { createGunPlateState, drawGunPlate } from '../../src/ui/hud/gunPlate';
@@ -20,12 +23,13 @@ import { LOAD_STEPS, LoadingScreen } from '../../src/ui/LoadingScreen';
 import { MainMenu, type MainMenuCallbacks } from '../../src/ui/MainMenu';
 import { VARIANT_IDS } from '../../src/config/variants';
 import { limitsText, matchText, opponentsText, rulesText, runText } from '../../src/ui/MatchSetup';
+import { chapterText, levelText } from '../../src/ui/menu/chapters';
 import { MENU, MIN_CAP, MIN_TARGET, type MenuScreen } from '../../src/ui/menu/kit';
 import { SPECIAL_KINDS, SURVIVAL_VARIANTS } from '../../src/config/survival';
 import { drawSurvivalHeader, drawSurvivalWrist, SurvivalHudState } from '../../src/ui/hud/survival';
 import { createHudStyle } from '../../src/ui/hud/tokens';
 import { SurvivalResults } from '../../src/ui/SurvivalResults';
-import { TIPS, TIPS_CLIMB, TIPS_DESKTOP, TIPS_SURVIVAL, TIPS_VR } from '../../src/ui/menu/tips';
+import { TIPS, TIPS_CAMPAIGN, TIPS_CLIMB, TIPS_DESKTOP, TIPS_SURVIVAL, TIPS_VR } from '../../src/ui/menu/tips';
 import type { Panel } from '../../src/ui/Panel';
 import { PAUSE_FRAME, PauseMenu } from '../../src/ui/PauseMenu';
 import { decisionText, ResultsScreen } from '../../src/ui/ResultsScreen';
@@ -205,6 +209,69 @@ describe.each(LANGUAGES)('%s', (language: Language) => {
     }
   });
 
+  inLanguage('campaign: menus, briefing, loading, pause and records', () => {
+    const pause = new PauseMenu({ onResume: () => {}, onSettings: () => {}, onRestart: () => {}, onQuit: () => {} }), loading = new LoadingScreen(null), entry = { wins: 99, bestSeconds: 5999, mostLives: 10 };
+    let seed = 0;
+    for (const difficulty of DIFFICULTY_IDS) for (let chapter = 1; chapter <= LAST_CHAPTER; chapter++) {
+      const c = validateMatchConfig({ ...DEFAULT_MATCH, mode: 'campaign', difficulty, chapter }), menu = new MainMenu(cbs, c, DEFAULT_SETTINGS);
+      const book = Object.fromEntries(Array.from({ length: chapter }, (_, i) => [`${i + 1}:${difficulty}`, entry]));
+      for (const b of [{}, book]) {
+        menu.setCampaign(b);
+        readable(menu, `home, chapter ${chapter}`);
+        readable(menu.chapters, `chapters ${chapter}`);
+        menu.records.show(difficulty, 'classic', 'campaign');
+        readable(menu.records, 'records, campaign');
+      }
+      readable(menu.rules, 'rules, campaign');
+      readable(menu.briefing, `briefing ${chapter}`);
+      for (const vr of [false, true]) {
+        loading.begin(c.mapId, `${opponentsText(c)}, ${rulesText(c)}`, vr, seed++, 'campaign', chapter);
+        readable(loading, `loading, chapter ${chapter}`);
+      }
+      for (const place of [t('THE CORE'), '40 / 40']) {
+        pause.setInfo({ mapId: c.mapId, opponents: levelText(difficulty), limits: '', goal: chapterStory(chapter).goal, placeLabel: chapterText(chapter), place, score: t('{n} life left|{n} lives left', { n: 10 }), clockLabel: t('TIME PLAYED'), clock: '99:59' });
+        readable(pause, 'pause, campaign', PAUSE_FRAME);
+      }
+    }
+    expect(seed).toBeGreaterThanOrEqual(TIPS_CAMPAIGN.length);
+  });
+
+  inLanguage('campaign: results', () => {
+    const end = new CampaignResults(null), entry = { wins: 9, bestSeconds: 5999, mostLives: 10 };
+    for (let chapter = 1; chapter <= LAST_CHAPTER; chapter++) for (const won of [true, false]) for (const [best, news] of [[null, []], [entry, []], [entry, ['time', 'lives']]] as const) {
+      end.setChapter({ chapter, difficulty: 'nightmare', won, seconds: 5999, lives: 10, kills: 99, accuracy: 100, left: chapter === LAST_CHAPTER ? 100 : 40, core: chapter === LAST_CHAPTER, best, news });
+      readable(end, `end of chapter ${chapter}, ${won}`);
+      if (!won || chapter === LAST_CHAPTER) continue;
+      end.onClick('next');
+      readable(end, `on to chapter ${chapter + 1}`);
+    }
+  });
+
+  inLanguage('campaign: display and messages', () => {
+    const st = createHudStyle(), s = new SurvivalHudState();
+    Object.assign(s, { on: true, campaign: true, lives: 10, enemies: 40, count: 40, pause: 0, special: false });
+    for (const over of [{ wave: 3, boss: -1, anchors: -1 }, { wave: 3, boss: 20, anchors: -1 }, { wave: 8, boss: 20, anchors: 3 }, { wave: 8, boss: 20, anchors: 0 }, { wave: 8, boss: 0, anchors: 0 }]) {
+      Object.assign(s, over);
+      drawn.length = 0;
+      drawSurvivalHeader(ctxStub, st, s);
+      check([...drawn], 'header, campaign', { x: 0, w: HUD_SIZES.match.w }, 14);
+      drawn.length = 0;
+      drawSurvivalWrist(ctxStub, st, s, 220, 92);
+      check([...drawn], 'wrist, campaign', { x: 0, w: 640 }, 14);
+    }
+    const room = HUD_SIZES.announce.w;
+    for (let chapter = 1; chapter <= LAST_CHAPTER; chapter++) for (const e of [
+      { type: 'chapter', part: 'start' }, { type: 'chapter', part: 'commander' }, { type: 'core', part: 'open', stage: 0 }, { type: 'core', part: 'closed', stage: 1 }, { type: 'anchor', left: 2 }, { type: 'anchor', left: 1 },
+      { type: 'coreAttack', attack: 'beam' }, { type: 'matchEnd', winner: 0 }, { type: 'matchEnd', winner: -1 },
+    ]) {
+      const m = campaignMessage(e, { chapter, orbs: 9 })!;
+      for (const text of [m.text, m.ticker ?? '']) expect(text).not.toMatch(/[{}|]|undefined/);
+      if (m.style === 'small') expect(textWidth(m.text, 23), m.text).toBeLessThanOrEqual(room - 190);
+      else expect(textWidth(m.text, 36, 0.17), m.text).toBeLessThanOrEqual(room - 196);
+      expect(textWidth(m.ticker ?? '', 23), m.ticker).toBeLessThanOrEqual(room - 190);
+    }
+  });
+
   inLanguage('survival: menus', () => {
     for (const c of runs([0, 1, 20])) {
       const menu = new MainMenu(cbs, c, DEFAULT_SETTINGS);
@@ -364,7 +431,8 @@ describe('language switch', () => {
   const screens = (): [string, MenuScreen][] => {
     const home = new MainMenu(cbs), settings = new SettingsMenu({ onSettingsChanged: () => {}, onClose: () => {} }, DEFAULT_SETTINGS);
     const pause = new PauseMenu({ onResume: () => {}, onSettings: () => {}, onRestart: () => {}, onQuit: () => {} });
-    return [['home', home], ['arenas', home.arenas], ['rules', home.rules], ['records', home.records], ['settings', settings], ['pause', pause], ['results', new ResultsScreen()]];
+    return [['home', home], ['arenas', home.arenas], ['rules', home.rules], ['records', home.records], ['settings', settings], ['pause', pause], ['results', new ResultsScreen()],
+      ['chapters', home.chapters], ['briefing', home.briefing], ['campaign results', new CampaignResults(null)]];
   };
 
   it('is on every menu, one click per language, within reach of the pointer', () => {

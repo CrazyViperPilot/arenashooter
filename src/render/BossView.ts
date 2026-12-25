@@ -24,7 +24,7 @@ const FLASH = 0.14;
 /** Petals fold back this far (rad) when the Core lies open, and a little while an attack builds up. */
 const OPEN_ANGLE = 1.02, BREATHE = 0.2;
 const HINGE = new Vector3(0, CORE_RADIUS * 0.96, 0); // on the equator, in the frame of an upright petal
-const SHIELD_R = 1.78;
+const SHIELD_R = 1.85;
 /** s after the last hit until nothing is left of it, and the blasts before. */
 const DEATH = 1.7;
 const BLASTS: readonly (readonly [number, number, number, number, number])[] = [
@@ -93,6 +93,7 @@ export class BossView {
     this.cages = this.instanced('core.anchors', anchorGeometry(), armor, ANCHORS, true);
     this.lights = this.instanced('core.light', lightGeometry(), light, 2 + ANCHORS, false);
     this.shieldMaterial = glowMaterial();
+    this.shieldMaterial.color.setRGB(1, 0.2, 0.1);
     this.shield = this.mesh('core.shield', shieldGeometry(), this.shieldMaterial, 5);
     const geometry = new BufferGeometry(), index: number[] = [];
     for (let r = 0; r < RIBBONS; r++) for (let i = 0; i < SEG; i++) {
@@ -180,7 +181,7 @@ export class BossView {
     this.shield.position.copy(this.mid);
     this.shield.quaternion.setFromAxisAngle(Y, this.time * 0.25).multiply(this.q.setFromAxisAngle(X, this.time * 0.17));
     this.shield.scale.setScalar(SHIELD_R * (1 + 0.05 * this.ripple) * (0.75 + 0.25 * strength));
-    this.shieldMaterial.opacity = strength * (0.3 + 0.7 * this.ripple + 0.05 * Math.sin(this.time * 3));
+    this.shieldMaterial.opacity = strength * (0.6 + 0.4 * this.ripple + 0.05 * Math.sin(this.time * 3));
     this.beams(build);
   }
 
@@ -214,7 +215,7 @@ export class BossView {
     for (let i = 0; i < 2; i++) {
       this.q.setFromAxisAngle(Z, i === 0 ? this.spin : -this.spin);
       if (i === 1) this.q.premultiply(this.q2.setFromAxisAngle(X, 1.15 + 0.12 * Math.sin(this.time * 0.6)));
-      this.v.setScalar((i === 0 ? 1 : 1.24) * (1 + fly));
+      this.v.setScalar((i === 0 ? 1 : 1.5) * (1 + fly));
       this.m.compose(this.w.set(0, 0, 0), this.q, this.v);
       this.rings.setMatrixAt(i, this.m2.multiplyMatrices(this.frame, this.m));
       this.responses[1]!.setXY(i, f, 1);
@@ -262,7 +263,7 @@ export class BossView {
       any = true;
       this.v.set(a.pos.x, a.pos.y + ANCHOR_RADIUS, a.pos.z);
       this.w.copy(this.mid).addScaledVector(this.side.copy(this.v).sub(this.mid).normalize(), SHIELD_R);
-      this.ribbon(i, this.v, this.w, 0.11, 0.5 * this.risen[i]!, 1, 0.24, 0.1, 1);
+      this.ribbon(i, this.v, this.w, 0.16, 0.95 * this.risen[i]!, 1, 0.12, 0.05, 1);
     }
     const aiming = this.dead < 0 && c.attack === 'beam' && (c.phase === 'windup' || c.phase === 'lock');
     if (aiming) {
@@ -272,7 +273,7 @@ export class BossView {
       this.hit.copy(from).addScaledVector(this.eye, RAY_RANGE * this.trace.fraction);
       // It gets brighter while it follows, and stands still, thick and pale, before it burns.
       const lock = c.phase === 'lock';
-      this.ribbon(RAY, from, this.hit, lock ? 0.13 : 0.035, lock ? 0.95 : 0.25 + 0.35 * build, 1, lock ? 0.55 : 0.2, lock ? 0.35 : 0.1, 0);
+      this.ribbon(RAY, from, this.hit, lock ? 0.13 : 0.035, lock ? 0.95 : 0.25 + 0.35 * build, 1, lock ? 0.35 : 0.08, lock ? 0.2 : 0.04, 0);
     } else this.blank(RAY);
     this.ribbons.visible = any;
     if (!any) return;
@@ -300,7 +301,7 @@ export class BossView {
       const pulse = run > 0 ? 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin((t * 3 - this.time * 1.4) * Math.PI * 2), 3) : 1, alpha = strength * pulse * clamp((dist - 0.4) / 2.5, 0, 1);
       for (let e = 0; e < 3; e++) {
         const mid = e === 1, o = k + e * 4;
-        rayColors[o] = red; rayColors[o + 1] = mid ? Math.min(1, green + 0.4) : green; rayColors[o + 2] = mid ? Math.min(1, blue + 0.35) : blue; rayColors[o + 3] = mid ? alpha : 0;
+        rayColors[o] = red; rayColors[o + 1] = mid ? Math.min(1, green + 0.22) : green; rayColors[o + 2] = mid ? Math.min(1, blue + 0.12) : blue; rayColors[o + 3] = mid ? alpha : 0;
       }
     }
   }

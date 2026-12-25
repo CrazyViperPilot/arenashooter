@@ -27,6 +27,8 @@ export interface PauseInfo {
   /** e.g. "7 bots - Hard" and "20 frags or 10 min" */
   opponents: string;
   limits: string;
+  /** Campaign: what to do, in place of the limits. */
+  goal?: string;
   /** e.g. "2ND of 8", empty for spectators. */
   place: string;
   /** Caption above `place`; default "YOUR PLACE". */
@@ -163,7 +165,7 @@ export class PauseMenu extends MenuScreen {
     ctx.restore();
     label(ctx, MAPS[i.mapId].name, x + 20, top + ih - 18, 28, w - 40, C.ink, { weight: 0.18 });
     let y = top + ih + 40;
-    body(ctx, `${i.opponents}, ${i.limits}`, x + 2, y, 16, w, C.inkDim, 1);
+    body(ctx, i.goal !== undefined ? `${i.opponents}: ${i.goal}` : `${i.opponents}, ${i.limits}`, x + 2, y, 16, w, C.inkDim, 1);
     y += 34;
     ctx.fillStyle = C.line;
     ctx.fillRect(x, y, w, 2);

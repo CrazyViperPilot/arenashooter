@@ -1,6 +1,6 @@
 // Repeated full round trips through a production build with real input events (build first):
 // The language is switched in every menu on the way. One arena of every round is a survival run that ends with the last life, and
-// every round has a climb against the clock.
+// every round has a climb against the clock. Then the first chapter of the campaign, won and followed by the second one.
 //   start -> lobby -> arena -> rules -> match -> pause -> settings -> match -> results -> rematch -> pause -> lobby -> ...
 //   node scripts/menu-flow.mjs [--device=mouse|keyboard|xr] [--rounds=3] [--port=4223]
 // Fails when an input does not do what the button says, when one press triggers twice, when settings are not restored after a
@@ -262,6 +262,46 @@ try {
     await settle(500);
     await measure(round, 'lobby after ' + arena);
   }
+  // ---- campaign: chapter 1 is won, its next chapter begins from the results, then back to the lobby -----------------------------
+  const finishChapter = () => page.waitForFunction(() => {
+    if (window.__game.getState().appState !== 'match') return true;
+    window.__game.campaignHit('robots');
+    return false;
+  }, null, { timeout: 60000, polling: 50 });
+  for (let round = 1; round <= ROUNDS; round++) {
+    const at = `campaign ${round}`;
+    await press('mode:campaign');
+    check(!(await has('arena')), at + ': an arena is offered');
+    await press('chapters');
+    await press('chapter:1');
+    if (round === 1) check(await page.evaluate(() => window.__game.uiRoute('chapter:2') === null), at + ': chapter 2 is open from the start');
+    await press('back');
+    await press('start', 2);
+    check((await app()) === 'menu', at + ': the briefing was skipped');
+    await press('start', 2);
+    await until('match');
+    await page.waitForFunction(() => window.__fx.world.match.phase === 'playing', null, { timeout: 20000 });
+    check(await page.evaluate(() => window.__fx.world.map.id === 'foundry' && window.__game.campaign()?.chapter === 1), at + ': chapter 1 does not run');
+    await page.evaluate(() => { window.__fx.world.actors[0].god = true; });
+    await measure(round, 'match campaign');
+    await finishChapter();
+    await until('results');
+    await settle(900);
+    await press('next', 2);
+    check((await app()) === 'results', at + ': the next briefing was skipped');
+    await press('next', 2);
+    await until('match');
+    await settle(500);
+    check(await page.evaluate(() => window.__game.campaign()?.chapter === 2), at + ': chapter 2 does not follow');
+    if (!(await page.evaluate(() => window.__game.getState().paused))) await pauseKey();
+    await press('quit');
+    await press('quit');
+    await until('menu');
+    await settle(500);
+    await measure(round, 'lobby after campaign');
+  }
+  await press('mode:climb');
+
   // ---- presets: one full turn must end with the same resources -----------------------------------------------------------
   const base = rows.at(-1);
   await page.evaluate(() => { for (const q of ['performance', 'quality', 'balanced']) window.__game.setSettings({ quality: q }); });
@@ -277,11 +317,14 @@ try {
     await until('menu');
     await settle(500);
   }
-  const turned = await measure('presets', 'lobby after ' + ARENAS.at(-1));
+  const turned = await measure('presets', 'lobby after the presets');
 
   // The climb keeps its own book, with the best run as a ghost.
   const climbs = await page.evaluate(() => JSON.parse(localStorage.getItem('arenashooter.climb.v1') ?? '{}'));
   check(climbs.standard?.runs === ROUNDS && climbs.standard.ghost.length > 0, 'climb records: ' + JSON.stringify(climbs).slice(0, 200));
+
+  const campaign = await page.evaluate(() => JSON.parse(localStorage.getItem('arenashooter.campaign.v1') ?? '{}'));
+  check(Object.keys(campaign).length === 1 && Object.values(campaign)[0].wins === ROUNDS, 'campaign progress: ' + JSON.stringify(campaign));
 
   // ---- records: runs have a book of their own beside the deathmatch, both survive a reload ---------------------------------
   if (DEVICE !== 'xr') await open();
@@ -302,7 +345,7 @@ try {
   }
   for (const k of KEYS) check(turned[k] <= base[k], `presets: ${k} grow from ${base[k]} to ${turned[k]}`);
   console.table(rows);
-  console.log(`${DEVICE}: ${ROUNDS} rounds over ${ARENAS.length} arenas, ${ROUNDS * ARENAS.length * 2 + 2} matches in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  console.log(`${DEVICE}: ${ROUNDS} rounds over ${ARENAS.length} arenas, ${ROUNDS * ARENAS.length * 2 + ROUNDS * 2 + 2} matches in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 } finally {
   await browser?.close();
   await server.close();

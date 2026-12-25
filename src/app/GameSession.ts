@@ -8,6 +8,7 @@ import { GameAudio } from '../audio/GameAudio';
 import { generateNavGraph } from '../ai/navgraph/generate';
 import { NavGraph } from '../ai/navgraph/NavGraph';
 import { PLAYER_COLOR, setBotPalette } from '../config/botNames';
+import { ANCHOR_RADIUS } from '../config/campaign';
 import { PICKUPS } from '../config/pickups';
 import type { MatchConfig } from '../config/match';
 import type { Settings } from '../config/settings';
@@ -131,7 +132,7 @@ interface FollowedPanel { yaw: number; pitch: number; dist: number; scale: numbe
 const MESSAGES_XR: FollowedPanel = { yaw: 0, pitch: 0.24, dist: 2, scale: 1.35 };
 const FEED_XR: FollowedPanel = { yaw: -0.39, pitch: 0.17, dist: 2, scale: 1.6 };
 /** The radio stands where subtitles do, below the line of sight. */
-const RADIO_XR: FollowedPanel = { yaw: 0, pitch: -0.34, dist: 2, scale: 1.15 };
+const RADIO_XR: FollowedPanel = { yaw: 0, pitch: -0.34, dist: 2, scale: 1.35 };
 /** Announcer lines whose sim event has no on-screen announcement (`announcementFor`): shown as a subtitle when enabled. */
 
 /** Debug override for the weapon wheel (desktop has no wheel input). */
@@ -314,9 +315,13 @@ export class GameSession {
     const nameOf = (id: number): string => this.world.actors[id]?.name ?? '?';
     this.unsubs.push(
       this.bus.onAny((e) => this.announcements.onEvent(e, nameOf, this.world.player()?.id ?? -1)),
-      this.bus.on('kill', (e) => this.killFeed.pushKill(e, this.world.actors, this.world.player()?.id ?? -1)),
+      this.bus.on('kill', (e) => { if (this.world.actors[e.victim]?.orb === ANCHOR_RADIUS) return; this.killFeed.pushKill(e, this.world.actors, this.world.player()?.id ?? -1); }),
       this.bus.onAny((e) => {
         const id = this.world.player()?.id ?? -1;
+        if (world.campaign !== null) {
+          if (e.type === 'chapter' && e.part === 'commander') audio?.announcer?.enqueue('wave_boss');
+          if (e.type === 'matchEnd' && e.winner < 0) { audio?.announcer?.onEvent({ ...e, winner: id + 1 }, id); return; } // a defeat, not a run
+        }
         audio?.announcer?.onEvent(world.climb !== null && e.type === 'matchEnd' ? { ...e, winner: id } : e, id); // whoever is back down has won
       }),
       this.bus.on('kill', (e) => this.tally.onKill(e, this.world.player()?.id ?? -1, this.world.player()?.spree ?? 0)),

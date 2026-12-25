@@ -13,10 +13,17 @@ Uhr mit Medaillen und Geist des besten Laufs, oder ohne Uhr. Zielscheiben geben 
 ## Dateien
 
 - Neu: `src/config/climb.ts`, `src/config/climbRecords.ts`, `src/sim/{climb,lifts}.ts`, `src/maps/highline.ts`, `src/maps/builders/highline*.ts`,
-  `src/render/{SkylineView,LiftView,GhostView,CourseView}.ts`, `src/ui/ClimbResults.ts`, `src/ui/hud/climb.ts`, `tests/climb/*`, `docs/highline/`
+  `src/config/ghost.ts`, `src/render/course/{SkylineView,CourseView}.ts`, `scripts/highline-{screenshots,perf}.mjs`, `src/ui/ClimbResults.ts`, `src/ui/hud/climb.ts`, `tests/climb/*`, `docs/highline/`
 - Geteilt, nur additiv: `core/types.ts`, `config/{match,survival}.ts`, `maps/{MapDef,registry}.ts`, `sim/{World,events,status,weapons}.ts`,
   `render/{themes,Sky}.ts`, `app/{App,GameSession}.ts`, `debug/{params,debugHook}.ts`, Menü, HUD, Audio, `i18n/{de,pl}.ts`
 
 ## Unverändert
 
 Deathmatch, Überleben, Balance, die acht Arenen und Bots.
+
+## Erkenntnisse
+
+- Ein über das Dreieck interpolierter Wert ist nicht exakt konstant. Geht er in eine Hash-Funktion, flackern die Fenster: vorher runden.
+- Ein neues Material kostet kein Shader-Programm, wenn Nebel, Tonwertkurve, Seiten und Normalen mit einem vorhandenen übereinstimmen.
+- Der Modus steht auf der Startseite statt in den Spielregeln. Skripte, die ihn wählen, klicken `mode:<id>` dort.
+- `gl.finish` reicht im Software-Renderer nicht zum Messen, erst `readPixels` wartet auf das Bild.

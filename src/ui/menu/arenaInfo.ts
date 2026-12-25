@@ -47,7 +47,7 @@ export function factList(id: MapId): readonly ArenaFact[] {
   const { course, bounds } = MAPS[id], f = arenaFacts(id);
   if (course === undefined) return [['bots', f.bots, t('BOTS')], ['size', f.size, t('M')], ['pads', String(f.pads), t('JUMP PADS')]];
   const top = Math.max(...course.checkpoints.map((c) => c.spawn.pos[1]));
-  return [['size', String(Math.round(top - bounds.min[1])), t('M HIGH')], ['check', String(course.checkpoints.length - 2), t('STAGES')], ['records', String(course.targets.length), t('TARGETS')]];
+  return [['size', String(Math.round(top - bounds.min[1])), t('M HIGH')], ['check', String(course.checkpoints.length - 1), t('STAGES')], ['records', String(course.targets.length), t('TARGETS')]];
 }
 
 /** Signature colour of an arena in the menus (the light that carries it), readable on dark plates. */

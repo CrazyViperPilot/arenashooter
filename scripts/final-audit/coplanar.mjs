@@ -38,6 +38,7 @@ for (const id of ids) for (const quality of ['balanced', 'performance']) {
   level.dispose();
   const nav = generateNavGraph(map, new CollisionWorld(buildColliders(map))), step = Math.max(1, Math.floor(nav.nodes.length / 260));
   const eyes = nav.nodes.filter((_, i) => i % step === 0).map((n) => [n.pos.x, n.pos.y + 1.6, n.pos.z]);
+  for (const c of map.course?.checkpoints ?? []) eyes.push([c.spawn.pos[0], c.spawn.pos[1] + 1.6, c.spawn.pos[2]]);
   for (const p of map.jumpPads) eyes.push([(p.pos[0] + p.target[0]) / 2, Math.max(p.pos[1], p.target[1]) + p.apex + 1.6, (p.pos[2] + p.target[2]) / 2]);
   const hit = createTrace(), a = { x: 0, y: 0, z: 0 }, b = { x: 0, y: 0, z: 0 };
   const watched = (f) => {

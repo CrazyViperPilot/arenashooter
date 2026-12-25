@@ -55,8 +55,9 @@ npm run dev                         # https dev server with --host (open on the 
 - Branches: `main` is the only current state. As of 2026-12-22 every other remote branch is an ancestor of `main`. A fresh session can still start on an older commit: fast-forward to `origin/main` (lower case) first. Integration rules: `AGENTS.md` §3.
 - Debug URL params: `?debug=1` (keys F = spawn all FX, G = play all sounds), `?stats=1`, `?perf=1` (developer view for headset tests, `docs/final-graphics-audit/QUEST-TEST.md`), `?nav=1`, `?mute=1`, `?lang=en|de|pl`, `?mode=survival`, `?mode=climb`, `?lives=<n>`, `?autotest=1` (starts in English directly in a match, used by smoke).
 
-## 3. Current state (verified 2026-12-24 on `claude/peaceful-euler-pebyjk` with the survival mode, based on `main` at `898ca51`)
+## 3. Current state (verified 2026-12-25 on `claude/peaceful-euler-pebyjk` with the climb, based on `main` at `41472c9`)
 
+- Climb, HIGHLINE (`claude/peaceful-euler-pebyjk`, 2026-12-25, based on `41472c9`, [report](highline/README.md)): typecheck and build pass, 1,583 unit tests pass (20 gated skipped), smoke with firefight and perf, lighting budget, layout comparison, menu flow (26 matches per device), leak test and audio lifecycle pass. Deathmatch bit-identical (96 matches), survival runs equal. At most 28 draw calls, 37,360 triangles and 23 programs.
 - Survival mode (`claude/peaceful-euler-pebyjk`, 2026-12-24, based on `898ca51`, [report](survival/README.md)): typecheck and build pass, 1,543 unit tests pass (20 gated skipped), smoke with firefight and perf, lighting budget, menu flow, leak test, audio lifecycle, balance sweep and long soak pass. Deathmatch bit-identical (96 matches). Waves with ten bots: at most 35 draw calls and 77,362 triangles, 22 programs. Simulated runs reach wave 10 / 8 / 6 / 4 (median, Easy to Nightmare) with a stand-in one level above the difficulty.
 - Match variants and records (`claude/nifty-planck-wl3pke`, 2026-12-24, based on `6d30f6a`, [report](variants-records/README.md)): typecheck and build pass, 1,473 unit tests pass (19 gated skipped), smoke with firefight and perf, lighting budget, menu flow and balance sweep pass, long soak clean for every variant with seeds 1 and 500. No new shader program.
 - Random power-ups (`claude/nifty-planck-wl3pke`, 2026-12-24, based on `584ae93`, [report](powerups/README.md)): typecheck and build pass, 1,430 unit tests pass (19 gated skipped), smoke with firefight and perf, lighting budget, balance sweep and long soak (16 x 1800 s, none pinned) pass. No new shader program, one more draw call only while the player has an effect.
@@ -71,7 +72,7 @@ npm run dev                         # https dev server with --host (open on the 
 
   | Budget | Used | Left |
   |---|---|---|
-  | Shader programs (24) | at most 22 in every preset | 2 (the lobby has no program of its own any more): share an existing program where possible. Reticle, hit markers, damage crescents and beams share one: keep their material parameters identical |
+  | Shader programs (24) | at most 22 in every preset, 23 on HIGHLINE | 1 (2 in the arenas; the lobby has no program of its own any more): share an existing program where possible. Reticle, hit markers, damage crescents and beams share one: keep their material parameters identical |
   | Static triangles SLAGWORKS (60,000 / 38,000 Performance) | 54,898 / 34,094 | 5,102 / 3,906 |
   | Static triangles CRYO REACTOR | 58,514 / 35,828 | 1,486 / 2,172: replace or simplify, do not add |
   | Static triangles VOID SPIRE | 40,838 / 30,938 | 19,162 / 7,062 |

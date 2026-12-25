@@ -1,7 +1,7 @@
 # HIGHLINE: Höhenparcours ohne Gegner
 
 - Branch: `claude/peaceful-euler-pebyjk`, Basis `41472c9`
-- Status: in Arbeit
+- Status: fertig, Übernahme in `main` wartet auf den Eigentümer. Bericht: `docs/highline/README.md`
 - Auftrag (2026-12-25): „bau den Turm, erstmal ohne Gegner“. Ein Ort nur für die Höhe, spannend mit Höhenangst, nicht zu schwer.
 
 ## Ziel

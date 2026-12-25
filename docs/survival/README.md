@@ -1,6 +1,6 @@
 # Überlebensmodus
 
-Auftrag des Eigentümers: allein gegen Wellen von Bots, in allen acht Arenen, am PC und in VR. Zu wählen unter **Spielregeln → Modus → Überleben**.
+Auftrag des Eigentümers: allein gegen Wellen von Bots, in allen acht Arenen, am PC und in VR. Zu wählen auf der **Startseite → Überleben**.
 
 ![Spielregeln, besondere Welle, Boss und Ende eines Laufs](ueberblick.jpg)
 

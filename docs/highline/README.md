@@ -24,7 +24,7 @@ Ein Hochhaus im Rohbau, 113 m von der Straße bis zur Spitze des Krans. Start au
 - **Dein bester Lauf** klettert als durchsichtige Figur mit. An jedem Kontrollpunkt steht der Abstand zu ihm.
 - **Wind:** wird mit der Höhe lauter, schiebt aber nie.
 
-| Medaille | Komfort | Standard | Schnell |
+| Medaille | Gemütlich | Standard | Schnell |
 |---|---|---|---|
 | Gold | 1:55 | 1:30 | 1:18 |
 | Silber | 2:45 | 2:15 | 1:58 |
@@ -34,8 +34,9 @@ Ein simulierter Kletterer ohne Fehler und ohne Ziele braucht 1:31, 1:08 und 0:56
 
 ## Menü
 
+![Oben: Startseite vorher (englisch) und jetzt. Unten: Spielregeln und Bestwerte, Zeiten nur als Beispiel](menue.jpg)
 
-- Ganz oben auf der Startseite stehen jetzt die drei Modi: **Deathmatch, Überleben, Klettern**. Die Tasten darunter bleiben an ihrem Platz.
+- Ganz oben auf der Startseite stehen jetzt die drei Modi: **Deathmatch, Überleben, Klettern**. Die Tasten darunter behalten ihre Reihenfolge.
 - Die Spielregeln zeigen nur noch Zeilen, die im gewählten Modus zählen. Die Zeile „Modus“ ist dort weg.
 - Beim Klettern gibt es keine Arena zu wählen. An dieser Stelle steht die Uhr.
 - Anzeige unterwegs: Zeit, Höhe, Ziele, Fortschritt. In VR am Handgelenk. Lebensanzeige und Punktetafel entfallen.
@@ -77,7 +78,21 @@ In VR sind es für beide Augen zusammen höchstens 56 Draw Calls und 76.492 Drei
 
 ## Prüfungen
 
-Die letzten Prüfungen laufen noch.
+| Prüfung | Ergebnis |
+|---|---|
+| Typprüfung, Build | bestanden |
+| Einheitentests | 1.583 bestanden, 20 nur auf Abruf, 0 Fehler |
+| Kletterer im Test, beide Wege, drei Tempi | jeder Lauf ohne Sturz im Ziel |
+| `highline-perf.mjs`: alle Kontrollpunkte, Aufzug, Sturz, Flug, drei Profile | bestanden |
+| Lichttest `test:lighting`, neun Karten | bestanden |
+| Menü und Spiel mit Maus, Tastatur, simuliertem VR-Zeiger | je 26 Partien bestanden, kein Speicherleck |
+| Speichertest über 27 Wechsel (alte Arenen) | bestanden |
+| Smoke mit Gefecht und zehn Bots | bestanden |
+| Ton beim Start, in der Pause, in VR | bestanden |
+| Flimmernde Flächen am Turm | keine gefunden |
+| Kollision, Wege, Sichtlinien der acht Arenen gegen `main` | unverändert |
+| Deathmatch gegen `main`, 96 Partien | Bit für Bit gleich |
+| Überlebensmodus gegen `main`, 8 Läufe auf Schwer | gleiche Ergebnisse |
 
 ## Offen
 

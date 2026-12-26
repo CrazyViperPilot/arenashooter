@@ -23,12 +23,12 @@ export interface MatchDraft {
 }
 
 /** The rows of the match rules screen. `knockback` is a setting of the player, all others belong to the match. */
-export type RuleKey = 'mode' | 'clock' | 'variant' | 'lives' | 'bots' | 'difficulty' | 'frag' | 'time' | 'speed' | 'knockback';
-export const RULE_KEYS: readonly RuleKey[] = ['mode', 'clock', 'variant', 'lives', 'bots', 'difficulty', 'frag', 'time', 'speed', 'knockback'];
+export type RuleKey = 'mode' | 'clock' | 'enemies' | 'variant' | 'lives' | 'bots' | 'difficulty' | 'frag' | 'time' | 'speed' | 'knockback';
+export const RULE_KEYS: readonly RuleKey[] = ['mode', 'clock', 'enemies', 'variant', 'lives', 'bots', 'difficulty', 'frag', 'time', 'speed', 'knockback'];
 const ROWS: Readonly<Record<ModeId, readonly RuleKey[]>> = {
   deathmatch: ['variant', 'bots', 'difficulty', 'frag', 'time', 'speed', 'knockback'],
   survival: ['variant', 'difficulty', 'lives', 'speed', 'knockback'],
-  climb: ['clock', 'speed'],
+  climb: ['clock', 'enemies', 'speed'],
   campaign: ['difficulty', 'speed', 'knockback'],
 };
 /** The rows that mean something in a mode. The mode itself is chosen on the home screen. */
@@ -44,6 +44,7 @@ export const MODE_LABEL: Readonly<Record<ModeId, MessageKey>> = { deathmatch: 'D
 /** The same for the switch on the home screen. */
 export const MODE_TITLE: Readonly<Record<ModeId, MessageKey>> = { deathmatch: 'DEATHMATCH', survival: 'SURVIVAL', climb: 'CLIMB', campaign: 'CAMPAIGN' };
 export const CLOCK_LABEL: Readonly<Record<'on' | 'off', MessageKey>> = { on: 'Against the clock', off: 'No clock' };
+export const ENEMIES_LABEL: Readonly<Record<'on' | 'off', MessageKey>> = { on: 'With enemies', off: 'No enemies' };
 
 export const DIFFICULTY_LABEL: Readonly<Record<DifficultyId, MessageKey>> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', nightmare: 'Nightmare' };
 export const VARIANT_LABEL: Readonly<Record<VariantId, MessageKey>> = {
@@ -87,6 +88,7 @@ export function stepMatchRow(c: MatchConfig, row: RuleKey, dir: 1 | -1, debug: b
     case 'mode': return validateMatchConfig({ ...c, mode: stepOption(MODE_IDS, c.mode, dir) });
     case 'variant': return { ...c, variant: stepOption(variantsOf(c.mode), c.variant, dir) };
     case 'clock': return { ...c, clock: !c.clock };
+    case 'enemies': return { ...c, enemies: !c.enemies };
     case 'lives': return withLives(c, stepOption(LIVES_OPTIONS as readonly number[], startLives(c), dir));
     case 'bots': return { ...c, botCount: stepClamped(c.botCount, dir, debug ? 0 : 1, MAX_BOTS) };
     case 'difficulty': return { ...c, difficulty: stepOption(DIFFICULTY_IDS, c.difficulty, dir), lives: 0 };
@@ -107,6 +109,7 @@ export function ruleOptions(row: RuleKey, debug: boolean, mode: ModeId = 'deathm
     case 'mode': return MODE_IDS.map((v) => ({ value: v, text: MODE_LABEL[v] }));
     case 'variant': return variantsOf(mode).map((v) => ({ value: v, text: VARIANT_LABEL[v] }));
     case 'clock': return (['on', 'off'] as const).map((v) => ({ value: v, text: CLOCK_LABEL[v] }));
+    case 'enemies': return (['on', 'off'] as const).map((v) => ({ value: v, text: ENEMIES_LABEL[v] }));
     case 'lives': return LIVES_OPTIONS.map((v) => ({ value: String(v), text: String(v) }));
     case 'bots': return Array.from({ length: MAX_BOTS + (debug ? 1 : 0) }, (_, i) => String(i + (debug ? 0 : 1))).map((v) => ({ value: v, text: v }));
     case 'difficulty': return DIFFICULTY_IDS.map((v) => ({ value: v, text: DIFFICULTY_LABEL[v] }));
@@ -123,6 +126,7 @@ export function ruleValue(row: RuleKey, c: MatchConfig, s: Settings): string {
     case 'mode': return c.mode;
     case 'variant': return c.variant;
     case 'clock': return c.clock ? 'on' : 'off';
+    case 'enemies': return c.enemies ? 'on' : 'off';
     case 'lives': return String(startLives(c));
     case 'bots': return String(c.botCount);
     case 'difficulty': return c.difficulty;
@@ -140,6 +144,7 @@ export function setRule(row: RuleKey, value: string, c: MatchConfig, s: Settings
     case 'mode': return { config: validateMatchConfig({ ...c, mode: value as ModeId }), settings: s };
     case 'variant': return { config: validateMatchConfig({ ...c, variant: value as VariantId }), settings: s };
     case 'clock': return { config: { ...c, clock: value === 'on' }, settings: s };
+    case 'enemies': return { config: { ...c, enemies: value === 'on' }, settings: s };
     case 'lives': return { config: validateMatchConfig(withLives(c, Number(value))), settings: s };
     case 'bots': return { config: validateMatchConfig({ ...c, botCount: Number(value) }), settings: s };
     case 'difficulty': return { config: validateMatchConfig({ ...c, difficulty: value as DifficultyId, lives: 0 }), settings: s }; // the lives follow the difficulty
@@ -151,7 +156,7 @@ export function setRule(row: RuleKey, value: string, c: MatchConfig, s: Settings
 }
 
 export const RULE_LABEL: Readonly<Record<RuleKey, MessageKey>> = {
-  mode: 'Mode', clock: 'Clock', lives: 'Lives', variant: 'Variant', bots: 'Bots', difficulty: 'Difficulty', frag: 'Frag limit', time: 'Time limit', speed: 'Move speed', knockback: 'Knockback',
+  mode: 'Mode', clock: 'Clock', enemies: 'Enemies', lives: 'Lives', variant: 'Variant', bots: 'Bots', difficulty: 'Difficulty', frag: 'Frag limit', time: 'Time limit', speed: 'Move speed', knockback: 'Knockback',
 };
 
 const VARIANT_NOTE: Readonly<Record<VariantId, MessageKey>> = {
@@ -159,7 +164,7 @@ const VARIANT_NOTE: Readonly<Record<VariantId, MessageKey>> = {
   lowGravity: 'Half the gravity, twice the jump.', powerRush: 'One power-up after the other.',
 };
 const MODE_NOTE: Readonly<Record<ModeId, MessageKey>> = {
-  deathmatch: 'Everyone for themselves.', survival: 'You alone against wave after wave.', climb: 'Nobody shoots, only the depth waits.',
+  deathmatch: 'Everyone for themselves.', survival: 'You alone against wave after wave.', climb: 'Up a tower, over beams and glass.',
   campaign: 'Eight chapters on the way to the Core.',
 };
 const PACE_NOTE: Readonly<Record<DifficultyId, MessageKey>> = {
@@ -181,6 +186,7 @@ export function ruleNote(row: RuleKey, c: MatchConfig, s: Settings, bots: string
     case 'mode': return t(MODE_NOTE[c.mode]);
     case 'variant': return t(VARIANT_NOTE[c.variant]);
     case 'clock': return c.clock ? t('Gold takes {time} or less.', { time: formatClock(MEDAL_TIMES[c.moveSpeed].gold) }) : t('Look around, take your time.');
+    case 'enemies': return t(c.enemies ? 'Guards and drones, own best times.' : 'Nobody shoots, only the depth waits.');
     case 'lives': return runCounts(c) ? t('For the whole run.') : t('Over {n}: does not count as a record.', { n: DEFAULT_LIVES[c.difficulty] });
     case 'bots': return t('This arena plays best with {bots} bots.', { bots });
     case 'difficulty': return c.mode === 'campaign' ? t('{n} lives for every chapter.', { n: startLives(c) }) : t((c.mode === 'survival' ? PACE_NOTE : DIFFICULTY_NOTE)[c.difficulty]);
@@ -191,7 +197,7 @@ export function ruleNote(row: RuleKey, c: MatchConfig, s: Settings, bots: string
   }
 }
 
-type ModeOf = Partial<Pick<MatchConfig, 'mode' | 'lives' | 'clock'>>;
+type ModeOf = Partial<Pick<MatchConfig, 'mode' | 'lives' | 'clock' | 'enemies'>>;
 
 /** "15 frags or 10 min"; in survival and in the campaign "5 lives", on the climb "Against the clock" */
 export function limitsText(c: Pick<MatchConfig, 'fragLimit' | 'timeLimitMin'> & ModeOf & Partial<Pick<MatchConfig, 'difficulty'>>): string {
@@ -206,10 +212,10 @@ export function rulesText(c: Pick<MatchConfig, 'variant' | 'fragLimit' | 'timeLi
   return c.variant === 'classic' ? limitsText(c) : t(VARIANT_LABEL[c.variant]);
 }
 
-/** "4 bots - Medium"; in survival "Survival - Medium", on the climb just that */
+/** "4 bots - Medium"; in survival "Survival - Medium", on the climb "Climb with enemies" or just that */
 export function opponentsText(c: Pick<MatchConfig, 'botCount' | 'difficulty'> & ModeOf): string {
   if (c.mode === 'survival' || c.mode === 'campaign') return `${t(MODE_LABEL[c.mode])} - ${t(DIFFICULTY_LABEL[c.difficulty])}`;
-  if (c.mode === 'climb') return t(MODE_LABEL.climb);
+  if (c.mode === 'climb') return t(c.enemies === true ? 'Climb with enemies' : MODE_LABEL.climb);
   return `${t('{n} bot|{n} bots', { n: c.botCount })} - ${t(DIFFICULTY_LABEL[c.difficulty])}`;
 }
 

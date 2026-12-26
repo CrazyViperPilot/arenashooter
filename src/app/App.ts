@@ -550,7 +550,7 @@ export class App {
         level,
       );
       level = null;
-      session.setBestClimb(climbRecordOf(this.climbs, config.moveSpeed));
+      session.setBestClimb(climbRecordOf(this.climbs, config.moveSpeed, config.enemies));
       session.debugDraw.setVisible(this.params.debug);
       session.debugDraw.setNavVisible(this.params.debug || this.params.nav);
       this.envQuality = this.settings.quality; // LevelView applied the preset to the shared environment
@@ -714,9 +714,9 @@ export class App {
 
   /** And for a climb against the clock. */
   private storeClimb(s: GameSession): void {
-    const r = s.climbResult(), speed = s.config.moveSpeed, before = climbRecordOf(this.climbs, speed)?.bestTime ?? null;
+    const r = s.climbResult(), { moveSpeed: speed, enemies } = s.config, before = climbRecordOf(this.climbs, speed, enemies)?.bestTime ?? null;
     if (r === null || !s.config.clock || this.params.god) return;
-    const { book, entry, news } = addClimb(this.climbs, speed, r);
+    const { book, entry, news } = addClimb(this.climbs, speed, r, enemies);
     this.climbs = book;
     saveClimbRecords(book, this.store);
     this.mainMenu.setClimbs(book);

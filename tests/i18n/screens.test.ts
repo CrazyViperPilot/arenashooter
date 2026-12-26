@@ -164,14 +164,15 @@ describe.each(LANGUAGES)('%s', (language: Language) => {
     lives.map((n): MatchConfig => ({ ...DEFAULT_MATCH, ...WIDE, mode: 'survival', difficulty, variant, lives: n, mapId: 'archive' }))));
 
   const bestClimb = { runs: 1234, bestTime: 599.9, fewestFalls: 88, mostTargets: 14, splits: [], ghost: '' };
-  const climbs = MOVE_SPEED_IDS.flatMap((moveSpeed) => [true, false].map((clock) => validateMatchConfig({ ...DEFAULT_MATCH, mode: 'climb', moveSpeed, clock })));
+  const climbs = MOVE_SPEED_IDS.flatMap((moveSpeed) => [true, false].flatMap((clock) => [true, false].map((enemies) => validateMatchConfig({ ...DEFAULT_MATCH, mode: 'climb', moveSpeed, clock, enemies }))));
   inLanguage('climb: menus, loading, pause and results', () => {
     const pause = new PauseMenu({ onResume: () => {}, onSettings: () => {}, onRestart: () => {}, onQuit: () => {} }), loading = new LoadingScreen(null), end = new ClimbResults();
     for (const c of climbs) for (const played of [false, true]) {
       const menu = new MainMenu(cbs, c, DEFAULT_SETTINGS);
-      if (played) menu.setClimbs({ comfort: bestClimb, standard: bestClimb, fast: { ...bestClimb, bestTime: 40 } });
+      if (played) menu.setClimbs({ comfort: bestClimb, standard: bestClimb, fast: { ...bestClimb, bestTime: 40 }, 'comfort:enemies': bestClimb, 'standard:enemies': bestClimb, 'fast:enemies': bestClimb });
       readable(menu, 'home, climb');
       readable(menu.rules, 'rules, climb');
+      menu.records.enemies = c.enemies;
       menu.records.show('medium', 'classic', 'climb');
       readable(menu.records, 'records, climb');
     }
@@ -183,7 +184,7 @@ describe.each(LANGUAGES)('%s', (language: Language) => {
         readable(pause, 'pause, climb', PAUSE_FRAME);
       }
       for (const time of [40, 120, 200, 599.9]) for (const [best, before, news] of [[null, null, []], [bestClimb, 5999.9, ['time', 'falls', 'targets']], [bestClimb, 30, []]] as const) {
-        end.setClimb({ place: 'HIGHLINE', speed: c.moveSpeed, time, falls: 88, targets: 14, total: 14, news, best, before });
+        end.setClimb({ place: 'HIGHLINE', speed: c.moveSpeed, time, falls: 88, targets: 14, total: 14, kills: c.enemies ? 10 : 0, enemies: c.enemies ? 10 : 0, news, best, before });
         readable(end, `end of a climb, ${time}`);
       }
     });
@@ -197,10 +198,13 @@ describe.each(LANGUAGES)('%s', (language: Language) => {
       drawn.length = 0;
       drawClimbHeader(ctxStub, st, s);
       check([...drawn], 'header, climb', { x: 0, w: HUD_SIZES.match.w }, 14);
-      drawn.length = 0;
-      drawClimbWrist(ctxStub, st, s);
-      check([...drawn], 'wrist, climb', { x: 0, w: 640 }, 30);
-      for (const e of [{ type: 'countdown', seconds: 0 }, { type: 'courseStart' }, { type: 'checkpoint', index: 1, time: 80 }, { type: 'checkpoint', index: 2, time: 80 }, { type: 'target', left: 0 }, { type: 'courseEnd', time: 599 }]) {
+      for (const enemies of [false, true]) {
+        Object.assign(s, { enemies, health: 100 });
+        drawn.length = 0;
+        drawClimbWrist(ctxStub, st, s);
+        check([...drawn], 'wrist, climb', { x: 0, w: 640 }, 30);
+      }
+      for (const e of [{ type: 'countdown', seconds: 0 }, { type: 'courseStart' }, { type: 'checkpoint', index: 1, time: 80 }, { type: 'checkpoint', index: 2, time: 80 }, { type: 'target', left: 0 }, { type: 'kill', killer: 0, victim: 5 }, { type: 'courseEnd', time: 599 }]) {
         const m = climbMessage(e, { splits: [0, 200, -1], clock, targets: 14 });
         if (m == null) continue;
         const size = m.style === 'big' ? 40 : 20, room = HUD_SIZES.announce.w - 80;

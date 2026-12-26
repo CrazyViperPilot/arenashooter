@@ -110,7 +110,7 @@ export class Hud {
 
   private applyVisibility(): void {
     const own = this.visible && this.player;
-    this.vitalsPanel.mesh.visible = own && !this.climb; // nothing takes health there
+    this.vitalsPanel.mesh.visible = own && !(this.climb && !this.match.climb.enemies); // nothing takes health on a climb alone
     this.weaponPanel.mesh.visible = own;
     this.wrist.mesh.visible = own;
     this.powerPanel.mesh.visible = own && this.power.kind !== null;

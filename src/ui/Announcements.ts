@@ -3,7 +3,7 @@
 import type { AnnouncerLineId } from '../config/announcer';
 import { announcerVoice } from '../config/announcerLocales';
 import { LAST_CHAPTER } from '../config/campaign';
-import { TARGET_BONUS } from '../config/climb';
+import { KILL_BONUS, TARGET_BONUS } from '../config/climb';
 import { WAVE_PAUSE, type WaveKind } from '../config/survival';
 import type { DamageCause, PowerKind } from '../core/types';
 import { decimal, getLanguage, t } from '../i18n/i18n';
@@ -169,6 +169,8 @@ export function climbMessage(e: { type: string; [k: string]: unknown }, run: { r
       return { text: `${t('CHECKPOINT')} ${gapTime(gap)}`, style: 'small', seconds: 2, meta: meta(gap <= 0 ? 'self' : 'warn', gap <= 0 ? 'up' : 'down', 7, 'checkpoint') };
     }
     case 'target': return { text: run.clock ? t('TARGET: {n} S LESS', { n: TARGET_BONUS }) : t('TARGET {n} OF {all}', { n: run.targets - (e['left'] as number), all: run.targets }), style: 'small', seconds: 1.4, meta: meta('warn', 'target', 6, 'target') };
+    // seconds off the clock are worth more here than the name; without a clock it is the same line as in a match
+    case 'kill': return run.clock && e['killer'] === 0 && e['victim'] !== 0 ? { text: t('ENEMY DOWN: {n} S LESS', { n: KILL_BONUS }), style: 'small', seconds: 1.6, meta: meta('self', 'target', 6, 'kill') } : undefined;
     case 'courseEnd': return run.clock ? { text: formatTime(e['time'] as number), style: 'big', seconds: 4, ticker: t('YOU MADE IT'), meta: meta('self', 'clock', 10, 'end') }
       : { text: t('YOU MADE IT'), style: 'big', seconds: 3, ticker: t('UP AGAIN ANY TIME'), meta: meta('self', 'lead', 10, 'end') };
     case 'matchEnd': return null;

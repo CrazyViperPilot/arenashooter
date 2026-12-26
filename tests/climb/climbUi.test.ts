@@ -49,7 +49,7 @@ describe('home screen', () => {
 
   it('the tower is no arena, and the rules show only what counts in the mode', () => {
     expect(MENU_MAPS).not.toContain('highline');
-    expect(ruleKeys('climb')).toEqual(['clock', 'speed']);
+    expect(ruleKeys('climb')).toEqual(['clock', 'enemies', 'speed']);
     for (const mode of MODE_IDS) expect(ruleKeys(mode)).not.toContain('mode');
   });
 });
@@ -68,6 +68,13 @@ describe('on the way', () => {
     expect(climbMessage({ type: 'countdown', seconds: 2 }, run)).toBeUndefined();
     expect(climbMessage({ type: 'matchEnd', winner: -1, draw: false }, run)).toBeNull();
     expect(climbMessage({ type: 'courseStart' }, { ...run, clock: false })).toBeNull();
+  });
+
+  it('an enemy down is told in seconds while the clock counts, and as in a match without it', () => {
+    const kill = { type: 'kill', killer: 0, victim: 3, weapon: 'pulse' };
+    expect(climbMessage(kill, run)).toMatchObject({ text: 'ENEMY DOWN: 3 S LESS' });
+    expect(climbMessage(kill, { ...run, clock: false })).toBeUndefined();
+    expect(climbMessage({ ...kill, killer: 3, victim: 0 }, run)).toBeUndefined();
   });
 
   it('times', () => {

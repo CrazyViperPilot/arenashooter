@@ -121,6 +121,7 @@ export class GameAudio {
       bus.on('anchor', (e) => { this.at3('explosion', this.at(e.pos), 1.1, 1.15, PRI_EXPLOSION); }),
       bus.on('core', (e) => this.onCore(e)),
       bus.on('chapter', (e) => { if (e.part === 'commander') this.flat('countdown_beep', 'ui', undefined, 1.1, 0.55, true); }),
+      bus.on('droneAim', (e) => this.big('rail_charge', e.pos, 1, 1.25)),
       bus.on('checkpoint', () => { this.flat('checkpoint', 'ui', undefined, undefined, 1, true); }),
       bus.on('courseEnd', () => { this.flat('checkpoint', 'ui', undefined, undefined, 1.26, true); }),
       bus.on('target', (e) => { this.at3('balloon_pop', this.at(e.pos)); }),

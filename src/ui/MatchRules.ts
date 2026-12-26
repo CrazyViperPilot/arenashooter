@@ -30,6 +30,8 @@ const BRIEF: Readonly<Partial<Record<ModeId, readonly MessageKey[]>>> = {
     'A fall costs only seconds: it goes dark at once, and you stand at the last checkpoint.',
     'Where the way forks, the wide one has railings and the narrow one is faster.',
     'Balloons are targets. Each one takes two seconds off the clock.',
+    'Enemies wait on the roofs and hover beside the beams. Each one you shoot takes three seconds off.',
+    'No hit pushes you off an edge. Every checkpoint heals you, and whoever is knocked out stands there again.',
     'The clock starts when you leave the terrace. Your best run climbs with you as a ghost.',
   ],
 };
@@ -101,7 +103,7 @@ export class MatchRules extends MenuScreen {
     this.syncMode();
     const C = MENU_COLORS, { config, settings } = this.draft, { rows, back, start } = this.layout;
     menuFrame(ctx, 0, 0, MENU.w, MENU.h);
-    menuTitle(ctx, 'rules', t('MATCH RULES'), t(config.mode === 'campaign' ? 'Campaign, all robots against you.' : config.mode === 'climb' ? 'Climb, only you and the tower.' : config.mode === 'survival' ? 'Survival, all bots against you.' : 'Deathmatch, everyone for themselves.'));
+    menuTitle(ctx, 'rules', t('MATCH RULES'), t(config.mode === 'campaign' ? 'Campaign, all robots against you.' : config.mode === 'climb' ? (config.enemies ? 'Climb, and somebody is waiting up there.' : 'Climb, only you and the tower.') : config.mode === 'survival' ? 'Survival, all bots against you.' : 'Deathmatch, everyone for themselves.'));
     drawLanguages(ctx, this.widgets, 'code', (id) => this.look(id));
     const bots = arenaFacts(config.mapId).bots;
     rows.forEach((row, i) => {

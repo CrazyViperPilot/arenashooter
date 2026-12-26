@@ -20,14 +20,19 @@ export class ClimbHudState {
   checkpoints = 0;
   targets = 0;
   total = 0;
+  /** Somebody shoots here: the wrist shows the health as well. */
+  enemies = false;
+  health = 0;
 
   /** Returns true when something visible changed. No allocation. */
   sync(world: World): boolean {
     const s = world.climb, a = world.actors[0];
     if (s === null || a === undefined) return false;
-    const seconds = Math.floor(climbTime(s) + 1e-6), height = Math.max(0, Math.round(a.pos.y - world.map.bounds.min[1])), running = s.phase !== 'ready';
-    if (this.on && this.seconds === seconds && this.height === height && this.running === running && this.checkpoint === s.checkpoint && this.targets === s.hits) return false;
+    const seconds = Math.floor(climbTime(s) + 1e-6), height = Math.max(0, Math.round(a.pos.y - world.map.bounds.min[1])), running = s.phase !== 'ready', health = Math.max(0, Math.ceil(a.health));
+    if (this.on && this.seconds === seconds && this.height === height && this.running === running && this.checkpoint === s.checkpoint && this.targets === s.hits && this.health === health) return false;
     this.on = true;
+    this.enemies = s.posts !== null;
+    this.health = health;
     this.clock = world.config.clock;
     this.seconds = seconds;
     this.height = height;
@@ -66,13 +71,25 @@ export function drawClimbHeader(ctx: CanvasRenderingContext2D, st: HudStyle, s: 
   for (let i = 0; i < n; i++) blade(ctx, tx + i * cell, ty, cell - 4, 7, i < s.checkpoint ? HUD_COLORS.self : rgba(HUD_COLORS.track, 0.9));
 }
 
-/** The whole wrist panel: nothing takes health here, so the clock stands large where the vitals are in a match. */
+/** The whole wrist panel. Alone on the tower nothing takes health, so the clock stands large where the vitals are in a match; with
+ *  enemies both share that place. */
 export function drawClimbWrist(ctx: CanvasRenderingContext2D, st: HudStyle, s: ClimbHudState): void {
   const x = 6, w = 616, top = 14, h = 128;
   plate(ctx, st, x, top, w, h);
   blade(ctx, x, top, 6, h, HUD_COLORS.self);
-  drawIcon(ctx, s.clock ? 'clock' : 'up', 46, top + 32, 64, HUD_COLORS.self);
-  drawText(ctx, s.clock ? formatClock(s.seconds) : heightText(s), 146, top + 102, 78, s.clock && !s.running ? HUD_COLORS.inkDim : HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
+  const ink = s.clock && !s.running ? HUD_COLORS.inkDim : HUD_COLORS.ink, text = s.clock ? formatClock(s.seconds) : heightText(s);
+  if (s.enemies) {
+    const low = s.health <= 30, tone = low ? HUD_COLORS.danger : HUD_COLORS.self, bar = 236;
+    drawIcon(ctx, 'health', 34, top + 24, 48, tone);
+    drawText(ctx, String(s.health), 100, top + 74, 54, low ? HUD_COLORS.danger : HUD_COLORS.ink, { lean: LEAN, weight: 0.18 });
+    blade(ctx, 36, top + 96, bar, 14, rgba(HUD_COLORS.track, 0.9));
+    if (s.health > 0) blade(ctx, 36, top + 96, Math.max(8, bar * Math.min(1, s.health / 100)), 14, tone);
+    drawIcon(ctx, s.clock ? 'clock' : 'up', 324, top + 42, 44, HUD_COLORS.self);
+    drawText(ctx, text, x + w - 28, top + 90, 54, ink, { lean: LEAN, weight: 0.18, align: 'right' });
+  } else {
+    drawIcon(ctx, s.clock ? 'clock' : 'up', 46, top + 32, 64, HUD_COLORS.self);
+    drawText(ctx, text, 146, top + 102, 78, ink, { lean: LEAN, weight: 0.18 });
+  }
 
   const by = top + h + 16, bw = w - 40, n = Math.max(1, s.checkpoints), cell = bw / n;
   for (let i = 0; i < n; i++) blade(ctx, x + 20 + i * cell, by, cell - 6, 18, i < s.checkpoint ? HUD_COLORS.self : rgba(HUD_COLORS.track, 0.9));

@@ -63,6 +63,17 @@ describe('records', () => {
     expect(climbRecordOf(faster.book, 'fast')).toBeNull();
   });
 
+  it('runs with and without enemies are kept apart, and what was stored before there were enemies stays a run without', () => {
+    const old = validateClimbRecords({ standard: { runs: 3, bestTime: 90, fewestFalls: 1, mostTargets: 4 } });
+    expect(climbRecordOf(old, 'standard')).toMatchObject({ bestTime: 90 });
+    expect(climbRecordOf(old, 'standard', true)).toBeNull();
+    const both = addClimb(old, 'standard', run({ time: 140 }), true);
+    expect(both.news).toEqual([]);
+    expect(climbRecordOf(both.book, 'standard', true)).toMatchObject({ runs: 1, bestTime: 140 });
+    expect(climbRecordOf(both.book, 'standard')).toEqual(climbRecordOf(old, 'standard'));
+    expect(validateClimbRecords(JSON.parse(JSON.stringify(both.book)))).toEqual(both.book);
+  });
+
   it('survives the storage, and broken data is dropped', () => {
     const data = new Map<string, string>(), store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
     const { book } = addClimb({}, 'fast', run());

@@ -698,7 +698,7 @@ export class FxDirector {
       this.lavaBurst(a.pos.x, lava, a.pos.z, a.color);
       return;
     }
-    this.deathBurst(a.pos.x, a.pos.y + 1.0, a.pos.z, a.color);
+    this.deathBurst(a.pos.x, a.pos.y + (a.orb > 0 ? a.orb : 1.0), a.pos.z, a.color);
   }
 
   /**

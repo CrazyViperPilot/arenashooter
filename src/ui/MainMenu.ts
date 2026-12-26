@@ -18,7 +18,7 @@ import { ArenaSelect } from './ArenaSelect';
 import { Briefing } from './Briefing';
 import { ChapterSelect } from './ChapterSelect';
 import { MatchRules } from './MatchRules';
-import { buildStartConfig, CLOCK_LABEL, MODE_TITLE, MOVE_SPEED_LABEL, startText, opponentsText, rulesText, type MatchDraft } from './MatchSetup';
+import { buildStartConfig, CLOCK_LABEL, ENEMIES_LABEL, MODE_TITLE, MOVE_SPEED_LABEL, startText, opponentsText, rulesText, type MatchDraft } from './MatchSetup';
 import type { PanelSurface } from './Panel';
 import { RecordsScreen } from './RecordsScreen';
 import { ARENA_COLOR, factList } from './menu/arenaInfo';
@@ -251,6 +251,7 @@ export class MainMenu extends MenuScreen implements MatchDraft {
     else if (widget === 'chapters') this.cb.onOpen(this.chapters);
     else if (widget === 'rules') this.cb.onOpen(this.rules);
     else if (widget === 'records') {
+      this.records.enemies = this.config.enemies;
       this.records.show(this.config.difficulty, this.config.variant, this.config.mode);
       this.cb.onOpen(this.records);
     } else if (widget === 'settings') this.cb.onSettings();
@@ -304,7 +305,7 @@ export class MainMenu extends MenuScreen implements MatchDraft {
     if (this.config.mode === 'climb') button(ctx, at('clock'), { label: t('CLOCK'), icon: this.config.clock ? 'check' : 'restart', sub: t(CLOCK_LABEL[this.config.clock ? 'on' : 'off']) }, this.look('clock'));
     else if (this.config.mode === 'campaign') button(ctx, at('chapters'), { label: t('CHAPTERS'), icon: 'arena', sub: `${this.config.chapter} / ${LAST_CHAPTER}: ${chapterTitle(this.config.chapter)}` }, this.look('chapters'));
     else button(ctx, at('arena'), { label: t('ARENA'), icon: 'arena', sub: map.name }, this.look('arena'));
-    button(ctx, at('rules'), { label: t('MATCH RULES'), icon: 'rules', sub: this.config.mode === 'climb' ? t(MOVE_SPEED_LABEL[this.config.moveSpeed]) : rulesText(this.config) }, this.look('rules'));
+    button(ctx, at('rules'), { label: t('MATCH RULES'), icon: 'rules', sub: this.config.mode === 'climb' ? `${t(ENEMIES_LABEL[this.config.enemies ? 'on' : 'off'])} - ${t(MOVE_SPEED_LABEL[this.config.moveSpeed])}` : rulesText(this.config) }, this.look('rules'));
     button(ctx, at('records'), { label: t('RECORDS'), icon: 'records', sub: this.recordsText() }, this.look('records'));
     button(ctx, at('settings'), { label: t('SETTINGS'), icon: 'settings', sub: t('Graphics, sound, comfort') }, this.look('settings'));
     button(ctx, at('exit'), { label: t(this.vr ? 'LEAVE VR' : 'TITLE SCREEN'), icon: 'exit', kind: 'quiet', size: 24 }, this.look('exit'));
@@ -325,7 +326,7 @@ export class MainMenu extends MenuScreen implements MatchDraft {
   /** In survival the wave to beat with the chosen rules, on the climb the time, else the matches won. */
   private recordsText(): string {
     if (this.config.mode === 'climb') {
-      const best = climbRecordOf(this.climbs, this.config.moveSpeed);
+      const best = climbRecordOf(this.climbs, this.config.moveSpeed, this.config.enemies);
       return best === null ? t('No run here yet') : t('Best time: {time}', { time: formatTime(best.bestTime) });
     }
     if (this.config.mode === 'campaign') return t('{n} of {all} chapters done', { n: chaptersDone(this.campaign), all: LAST_CHAPTER });

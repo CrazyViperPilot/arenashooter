@@ -16,7 +16,7 @@ import { chapterTitle } from './menu/chapters';
 import { LEAN, rgba } from './hud/tokens';
 import { drawText } from './hud/type';
 import { drawMedal, MEDAL_COLOR, MEDAL_TEXT } from './ClimbResults';
-import { DIFFICULTY_LABEL, MODE_LABEL, MOVE_SPEED_LABEL, RULE_LABEL, VARIANT_LABEL, variantsOf } from './MatchSetup';
+import { DIFFICULTY_LABEL, ENEMIES_LABEL, MODE_LABEL, MOVE_SPEED_LABEL, RULE_LABEL, VARIANT_LABEL, variantsOf } from './MatchSetup';
 import { ARENA_COLOR } from './menu/arenaInfo';
 import { button, label, MENU, MENU_COLORS, menuFrame, MenuScreen, menuTitle, option, PAD } from './menu/kit';
 import { drawLanguages, languageOf, titleLanguages } from './menu/languages';
@@ -43,8 +43,8 @@ const CLIMB_COLUMNS: readonly Column[] = [
 const CAMPAIGN_COLUMNS: readonly Column[] = [
   { head: 'BEST TIME', right: 960, w: 200 }, { head: 'LIVES LEFT', right: 1200, w: 200 }, { head: 'WINS', right: 1384, w: 160 },
 ];
-/** The climb knows neither difficulty nor variant: one tall row per move speed right below the modes. */
-const CLIMB_HEAD_Y = 236, CLIMB_Y = 252, CLIMB_PITCH = 156;
+/** The climb knows neither difficulty nor variant, only with or without enemies: below that one tall row per move speed. */
+const CLIMB_HEAD_Y = 284, CLIMB_Y = 298, CLIMB_PITCH = 152;
 
 const orDash = (v: number, text: string): string => (v > 0 ? text : '-');
 
@@ -53,11 +53,12 @@ function cells(prefix: string, ids: readonly string[], y: number): Widget[] {
   return ids.map((id, i) => ({ id: `${prefix}:${id}`, x: CELLS_X + i * (w + gap), y, w, h: CELL_H }));
 }
 
-export function recordsLayout(mode: ModeId = 'deathmatch'): { modes: Widget[]; difficulties: Widget[]; variants: Widget[]; back: Widget } {
+export function recordsLayout(mode: ModeId = 'deathmatch'): { modes: Widget[]; difficulties: Widget[]; variants: Widget[]; enemies: Widget[]; back: Widget } {
   return {
     modes: cells('mode', MODE_IDS, ROWS_Y[0]),
     difficulties: mode === 'climb' ? [] : cells('difficulty', DIFFICULTY_IDS, ROWS_Y[1]),
     variants: mode === 'climb' || mode === 'campaign' ? [] : cells('variant', variantsOf(mode), ROWS_Y[2]),
+    enemies: mode === 'climb' ? cells('enemies', ['on', 'off'], ROWS_Y[1]) : [],
     back: { id: 'back', x: PAD, y: 768, w: 280, h: 92 },
   };
 }
@@ -73,6 +74,8 @@ export class RecordsScreen extends MenuScreen {
   private mode: ModeId = 'deathmatch';
   private difficulty: DifficultyId = 'medium';
   private variant: VariantId = 'classic';
+  /** Which climbs are shown. */
+  enemies = true;
 
   constructor(surface?: PanelSurface) {
     super({ name: 'ui.records', surface });
@@ -81,7 +84,7 @@ export class RecordsScreen extends MenuScreen {
 
   private placeWidgets(): void {
     const l = this.layout = recordsLayout(this.mode);
-    this.widgets = [...l.modes, ...l.difficulties, ...l.variants, l.back, ...titleLanguages()];
+    this.widgets = [...l.modes, ...l.difficulties, ...l.variants, ...l.enemies, l.back, ...titleLanguages()];
   }
 
   /** Shows the table for one mode, difficulty and variant (those of the match setup when the screen opens). */
@@ -125,6 +128,7 @@ export class RecordsScreen extends MenuScreen {
     else if (widget === 'back') this.onBack();
     else if (kind === 'mode') this.show(this.difficulty, this.variant, id as ModeId);
     else if (kind === 'difficulty') this.show(id as DifficultyId, this.variant);
+    else if (kind === 'enemies') { this.enemies = id === 'on'; this.markDirty(); }
     else if (kind === 'variant') this.show(this.difficulty, id as VariantId);
   }
 
@@ -152,13 +156,15 @@ export class RecordsScreen extends MenuScreen {
   }
 
   private drawClimbs(ctx: CanvasRenderingContext2D): void {
+    label(ctx, t(RULE_LABEL.enemies), PAD + 20, ROWS_Y[1] + 42, 22, CELLS_X - PAD - 40, MENU_COLORS.ink, { weight: 0.18 });
+    for (const w of this.layout.enemies) { const on = w.id === 'enemies:on'; option(ctx, w, t(ENEMIES_LABEL[on ? 'on' : 'off']), on === this.enemies, this.look(w.id)); }
     label(ctx, t(RULE_LABEL.speed), PAD + 20, CLIMB_HEAD_Y, 15, 300, MENU_COLORS.inkDim, { weight: 0.155 });
     for (const c of CLIMB_COLUMNS) label(ctx, t(c.head), c.right, CLIMB_HEAD_Y, 15, c.w, MENU_COLORS.inkDim, { align: 'right', weight: 0.155 });
     MOVE_SPEED_IDS.forEach((id, i) => this.drawClimb(ctx, id, CLIMB_Y + i * CLIMB_PITCH));
   }
 
   private drawClimb(ctx: CanvasRenderingContext2D, speed: MoveSpeedId, y: number): void {
-    const C = MENU_COLORS, h = CLIMB_PITCH - 12, e = climbRecordOf(this.climbs, speed), medal = e === null ? null : medalOf(speed, e.bestTime), base = y + 62;
+    const C = MENU_COLORS, h = CLIMB_PITCH - 12, e = climbRecordOf(this.climbs, speed, this.enemies), medal = e === null ? null : medalOf(speed, e.bestTime), base = y + 62;
     ctx.fillStyle = rgba(C.steel, 0.07);
     ctx.fillRect(PAD, y, MENU.w - PAD * 2, h);
     ctx.fillStyle = medal === null ? rgba(C.steel, 0.5) : MEDAL_COLOR[medal];

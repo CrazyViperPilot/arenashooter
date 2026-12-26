@@ -1,5 +1,5 @@
 // Tips of the loading screen. Every number comes from the config, so a tip cannot go stale.
-import { TARGET_BONUS } from '../../config/climb';
+import { KILL_BONUS, TARGET_BONUS } from '../../config/climb';
 import { WEAPONS } from '../../config/weapons';
 import { OVERTIME_MAX } from '../../config/constants';
 import { SPECIAL_EVERY, SURVIVOR_PROTECTION, WAVE_PAUSE, type ModeId } from '../../config/survival';
@@ -35,6 +35,8 @@ const CLIMB: readonly Tip[] = [
   ['A fall is no drama: it goes dark at once, and you stand at the last checkpoint.'],
   ['The light above the next checkpoint shows the way, from afar as well.'],
   ['A target takes {s} seconds off the clock. Shoot while you ride the hoist, it leaves you time.', { s: TARGET_BONUS }],
+  ['Drones glow before they shoot and aim at where you are. Keep moving, and most of it goes past you.'],
+  ['An enemy down takes {s} seconds off the clock, about as long as the fight lasts. Whoever would rather run on may.', { s: KILL_BONUS }],
   ['No time for the hoist? The stairs around the tower lead to the same floor.'],
   ['If the depth is too much, take the wide way: it has railings almost everywhere.'],
 ];

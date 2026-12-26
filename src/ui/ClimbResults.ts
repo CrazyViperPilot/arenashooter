@@ -1,6 +1,6 @@
 // End of a climb (docs/highline): the time as a stage across the top with the medal beside it, below it six large numbers. One that beat
 // an old best is filled and says so itself. New run / Lobby, language switch between them as on the results screen.
-import { MEDAL_TIMES, MEDALS, medalOf, TARGET_BONUS, type Medal } from '../config/climb';
+import { KILL_BONUS, MEDAL_TIMES, MEDALS, medalOf, TARGET_BONUS, type Medal } from '../config/climb';
 import type { ClimbEntry, ClimbRecord } from '../config/climbRecords';
 import type { MoveSpeedId } from '../core/types';
 import { t, type MessageKey } from '../i18n/i18n';
@@ -9,7 +9,7 @@ import { drawIcon, type IconId } from './hud/icons';
 import { blade, bladePath } from './hud/shapes';
 import { HUD_COLORS, LEAN, rgba } from './hud/tokens';
 import { drawText, textWidth } from './hud/type';
-import { MOVE_SPEED_LABEL } from './MatchSetup';
+import { ENEMIES_LABEL, MOVE_SPEED_LABEL } from './MatchSetup';
 import { body, button, label, MENU, menuFrame, MenuScreen, PAD } from './menu/kit';
 import { drawLanguages, languageOf, languageWidgets } from './menu/languages';
 import type { PanelSurface } from './Panel';
@@ -25,6 +25,9 @@ export interface ClimbSummary {
   falls: number;
   targets: number;
   total: number;
+  /** Enemies shot and how many there were; 0 of 0 on a climb alone. */
+  kills: number;
+  enemies: number;
   /** Beaten best values, and the best ones with this run included; null when nothing was stored (cheats). */
   news: readonly ClimbRecord[];
   best: ClimbEntry | null;
@@ -38,7 +41,7 @@ export const MEDAL_TEXT: Readonly<Record<Medal, MessageKey>> = { gold: 'GOLD', s
 const FRAME = { y: 80, h: 740 } as const;
 const STAGE_H = 236, CELLS_Y = STAGE_H + 28, CELL = { w: 440, h: 152, gap: 24 } as const;
 const BUTTON = { w: 430, h: 92, bottom: 28 } as const;
-const EMPTY: ClimbSummary = { place: '', speed: 'standard', time: 0, falls: 0, targets: 0, total: 0, news: [], best: null, before: null };
+const EMPTY: ClimbSummary = { place: '', speed: 'standard', time: 0, falls: 0, targets: 0, total: 0, kills: 0, enemies: 0, news: [], best: null, before: null };
 
 /** Medal of a run: a hanging plate whose shape is the same for all three, its name stands beside it. */
 export function drawMedal(ctx: CanvasRenderingContext2D, medal: Medal | null, x: number, y: number, r: number): void {
@@ -139,7 +142,7 @@ export class ClimbResults extends MenuScreen {
     const tx = x + bw + 50, room = W - 260 - tx;
     label(ctx, record ? t('NEW RECORD!') : t('YOU MADE IT'), tx, y + 46, 34, room, record ? C.self : C.ink, { weight: 0.19 });
     label(ctx, medal === null ? t('NO MEDAL YET') : t(MEDAL_TEXT[medal]), tx - 10, y + 92, 24, room, medal === null ? C.inkDim : MEDAL_COLOR[medal], { weight: 0.18 });
-    body(ctx, `${s.place}, ${t(MOVE_SPEED_LABEL[s.speed])}`, tx - 20, y + 130, 16, room, C.inkDim, 1);
+    body(ctx, `${s.place}, ${t(MOVE_SPEED_LABEL[s.speed])}, ${t(ENEMIES_LABEL[s.enemies > 0 ? 'on' : 'off'])}`, tx - 20, y + 130, 16, room, C.inkDim, 1);
   }
 
   private drawCells(ctx: CanvasRenderingContext2D): void {
@@ -148,11 +151,13 @@ export class ClimbResults extends MenuScreen {
     const cells: [icon: IconId, name: string, value: string, best: string, kind: ClimbRecord | null][] = [
       ['void', t('FALLS'), String(s.falls), b === null ? '' : String(b.fewestFalls), 'falls'],
       ['target', t('TARGETS'), `${s.targets}/${s.total}`, b === null ? '' : String(b.mostTargets), 'targets'],
-      ['down', t('TIME SAVED'), t('{n} s', { n: s.targets * TARGET_BONUS }), '', null],
+      ['down', t('TIME SAVED'), t('{n} s', { n: s.targets * TARGET_BONUS + s.kills * KILL_BONUS }), '', null],
       ['lead', t('BEST TIME'), b === null ? '-' : formatTime(b.bestTime), '', 'time'],
       [gap < 0 ? 'up' : 'clock', t('TO YOUR BEST'), s.before === null ? '-' : gapTime(gap), '', null],
       ['streak', next === undefined ? t('ALL MEDALS') : t('NEXT: {medal}', { medal: t(MEDAL_TEXT[next]) }), next === undefined ? '3/3' : formatClock(times[next]), '', null],
     ];
+    // The best time stands two cells further on anyway: with enemies their number takes the place of the gap.
+    if (s.enemies > 0) { cells.splice(4, 1); cells.splice(2, 0, ['eliminate', t('ENEMIES'), `${s.kills}/${s.enemies}`, '', null]); }
     const left = (MENU.w - CELL.w * 3 - CELL.gap * 2) / 2;
     cells.forEach(([icon, name, value, best, kind], i) => {
       const x = left + (i % 3) * (CELL.w + CELL.gap), y = CELLS_Y + Math.floor(i / 3) * (CELL.h + CELL.gap - 4), won = kind !== null && s.news.includes(kind);

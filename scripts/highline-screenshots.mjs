@@ -85,6 +85,38 @@ async function capture({ xr, only, quality, prefix, views }) {
   for (const [name, view] of Object.entries(views)) if (want(name)) { at(view); shot(name); }
   const reach = (i) => { const s = world().climb.course.checkpoints[i].spawn; game.teleport(...s.pos); game.step(0.1); };
   if (want('checkpoint')) { await begin(); reach(1); game.step(5); reach(2); game.step(2.4); reach(3); run(10); at([-23.2, 6, 0, 40, 4]); shot('checkpoint'); }
+  // Enemies: guards on their roofs, drones from the way they watch. Their sight stays on the climber while the picture waits.
+  if (want('messages')) { await begin(); reach(1); game.campaignHit('robots'); game.step(0.2); run(12); at([2, 6, -8, 80, 4]); shot('messages'); }
+  for (const [name, i, view, wait] of [
+    ['guard', 3, [-33, 9, -7, -40, 0], 0.5], ['guard-roof', 5, [-33.5, 11, -28.5, -145, -2], 0.5], ['guard-terrace', 10, [-26.6, 44, 9.4, 90, 0], 0.5],
+    ['drone', 1, [1.6, 6, -9.4, 8, 14], 0], ['drone-charge', 2, [-13, 6, -8, 20, 14], 1], ['drone-shot', 13, [0.4, 51, 8, -90, 8], 2],
+  ]) if (want(name)) {
+    await begin();
+    reach(1); run(240); reach(i);
+    const posts = world().climb.posts.list, me = [view[0], view[1] + 1.5, view[2]];
+    at(view);
+    if (name.startsWith('guard')) game.step(wait);
+    else {
+      const near = posts.filter((p) => p.def.kind === 'drone').sort((a, b) => Math.hypot(a.actor.pos.x - me[0], a.actor.pos.y - me[1], a.actor.pos.z - me[2]) - Math.hypot(b.actor.pos.x - me[0], b.actor.pos.y - me[1], b.actor.pos.z - me[2]))[0];
+      const aim = () => { const d = near.actor.pos; look((Math.atan2(-(d.x - me[0]), -(d.z - me[2])) * 180) / Math.PI, (Math.atan2(d.y + 0.5 - me[1], Math.hypot(d.x - me[0], d.z - me[2])) * 180) / Math.PI - 3); };
+      game.step(0.6);
+      for (let n = 0; wait > 0 && n < 600 && !(near.phase === 'windup' && near.until - world().time < 0.25); n++) game.step(1 / 60);
+      if (wait > 1) game.step(0.45);
+      aim();
+    }
+    run(6);
+    shot(name);
+  }
+  // The machine itself, nearer than anyone gets on the way: one tick beside it in the air.
+  for (const [name, side, up, ahead] of [['drone-near', 0.5, 0.3, 2.1], ['drone-side', 2, -0.9, 1.2]]) if (want(name)) {
+    await begin();
+    reach(1); run(240); game.step(1.5);
+    const d = world().climb.posts.list.filter((p) => p.def.kind === 'drone')[0].actor.pos, eye = [d.x + side, d.y + 0.5 + up, d.z + ahead];
+    game.teleport(eye[0], eye[1] - 1.6, eye[2]);
+    look((Math.atan2(side, ahead) * 180) / Math.PI, (Math.atan2(-up, Math.hypot(side, ahead)) * 180) / Math.PI);
+    game.step(1 / 60); run(2);
+    shot(name);
+  }
   if (want('ride')) { at([7.7, 20, -14, -60, -24]); game.step(5.2); look(-50, -30); run(4); shot('ride'); }
   if (want('ghost')) { const s = world().climb; s.seconds = 13; at([-9.2, 6, 4, 60, -8]); shot('ghost'); }
   if (want('wrist') && xr) { at([-8, 38, 8, 120, 0]); pose({ ...HANDS, head: { p: [0, 1.6, 0], pitch: -0.42, yaw: 0.22 }, left: { p: [-0.13, 1.33, -0.36], yaw: -0.2, pitch: 0.75 } }); run(30); shot('wrist'); head(0); }
@@ -133,7 +165,7 @@ try {
     if (xr) await page.addInitScript(installFakeXr, { eyeWidth: 1680, eyeHeight: 1760 });
     await page.addInitScript((ghost) => {
       const e = (runs, bestTime, fewestFalls, mostTargets) => ({ runs, bestTime, fewestFalls, mostTargets, splits: [0, 4.1, 7, 14.6, 20, 31, 45, 55, 60, 66, 74, 90, 96, 104, 112, 121], ghost });
-      localStorage.setItem('arenashooter.climb.v1', JSON.stringify({ comfort: e(2, 188.4, 4, 6), standard: e(7, 121.3, 0, 11) }));
+      localStorage.setItem('arenashooter.climb.v1', JSON.stringify({ comfort: e(2, 188.4, 4, 6), standard: e(7, 121.3, 0, 11), 'standard:enemies': e(3, 133.9, 2, 9) }));
     }, ghostText());
     const t0 = Date.now(), tag = xr ? 'xr' : `${width}x${height}`;
     await page.goto(`${server.resolvedUrls.local[0]}?mute=1&lang=${LANG}&debug=0`);

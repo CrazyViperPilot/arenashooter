@@ -27,6 +27,7 @@ import { buildColliders } from '../maps/builders/colliders';
 import { MAPS } from '../maps/registry';
 import { BotViews } from '../render/BotViews';
 import { CourseView } from '../render/course/CourseView';
+import { DroneView } from '../render/course/DroneView';
 import { SkylineView } from '../render/course/SkylineView';
 import { FxDirector } from '../render/effects/FxDirector';
 import { interpVec3 } from '../render/interp';
@@ -60,6 +61,7 @@ import { CollisionWorld } from '../sim/collision/CollisionWorld';
 import { autoSwitchOnPickup } from '../sim/weapons';
 import { addCore, botSlots, campaignGuide } from '../sim/campaign';
 import { climbTime } from '../sim/climb';
+import { addDrones } from '../sim/posts';
 import { lastEnemy } from '../sim/survival';
 import { World } from '../sim/World';
 import { FADE_BLACK, Fader } from '../xr/Fader';
@@ -174,6 +176,7 @@ export class GameSession {
   /** Climb only: what moves on the course, the city below, and the screen at the end. */
   readonly course: CourseView | null;
   private readonly skyline: SkylineView | null;
+  private readonly drones: DroneView | null;
   readonly climbResults: ClimbResults | null;
   /** Campaign only: radio, the Core and the screen after a chapter. */
   readonly campaign: CampaignSession | null;
@@ -278,6 +281,7 @@ export class GameSession {
     if (this.skyline !== null) gr.scene.add(this.skyline.mesh);
     this.climbResults = world.climb === null ? null : new ClimbResults(deps.menuSurface);
     if (world.climb !== null) this.announcements.climb = { splits: [], clock: config.clock, targets: world.climb.hit.length };
+    if (world.climb !== null && world.climb.posts !== null) addDrones(world, world.climb.posts);
     if (world.campaign !== null) addCore(world, world.campaign); // before the views: they need every actor
     this.debugDraw = new DebugDraw(gr.scene);
     this.debugDraw.setMap(map);
@@ -292,6 +296,7 @@ export class GameSession {
       scene: gr.scene, camera: gr.camera, world, bus: this.bus, audio: deps.audio, getSettings: deps.getSettings, style: this.hudStyle, resolution: ss,
       menuSurface: deps.menuSurface, previews: deps.previews ?? null, announcements: this.announcements, fx: this.fx,
     });
+    this.drones = world.climb === null || world.climb.posts === null ? null : new DroneView(gr.scene, gr.camera, world, world.climb.posts, this.bus, this.fx);
     this.fx.setQuality(deps.getSettings().quality); // before the precompile: the pooled light changes the light count
     this.fx.playerMuzzle = (out, frame): boolean => this.viewmodel.getMuzzleWorld(out, frame);
     this.fx.actorMuzzle = (id, out, frame): boolean => this.botViews.getMuzzleWorld(id, out, frame);
@@ -698,6 +703,7 @@ export class GameSession {
     if (this.climbResults !== null && climb !== null) {
       this.climbResults.setClimb({
         place: MAPS[this.config.mapId].name, speed: this.config.moveSpeed, time: climbTime(climb), falls: climb.falls, targets: climb.hits, total: climb.hit.length,
+        kills: climb.posts?.kills ?? 0, enemies: climb.posts?.list.length ?? 0,
         news: this.ownClimb?.news ?? [], best: this.ownClimb?.best ?? null, before: this.ownClimb?.before ?? null,
       });
       return;
@@ -819,6 +825,7 @@ export class GameSession {
     this.viewmodel.update(dt);
     // after both weapon views: projectiles, tracers and flashes start at the muzzles as drawn in this very frame
     this.campaign?.boss?.sync(alpha, dt, world.time);
+    this.drones?.sync(alpha, dt, world.time);
     this.fx.sync(world, alpha);
     this.fx.update(dt);
     const pk = this.peaks;
@@ -949,6 +956,7 @@ export class GameSession {
     this.course?.dispose();
     this.skyline?.mesh.removeFromParent();
     this.skyline?.dispose();
+    this.drones?.dispose();
     this.locator?.dispose();
     this.hud.dispose();
     this.wheel.dispose();

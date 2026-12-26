@@ -75,7 +75,7 @@ export interface GameDebugApi {
   /** Campaign: the player destroys these at once, whatever stands in between: standing robots, anchors, or a third of the open Core. */
   campaignHit(what: 'robots' | 'anchors' | 'core'): void;
   /** Climb: state of the run, null in every other mode. */
-  climb(): { phase: string; seconds: number; checkpoint: number; falls: number; hits: number; ghost: boolean } | null;
+  climb(): { phase: string; seconds: number; checkpoint: number; falls: number; hits: number; ghost: boolean; kills: number } | null;
   renderFrame(): void;
   setPaused(paused: boolean): void;
   /** Menus: `{ state, top }` (top = name of the screen on top of the UI stack). */
@@ -232,7 +232,7 @@ export function installDebugHook(app: App): GameDebugApi {
     },
     climb() {
       const s = app.session, c = s?.world.climb;
-      return s === null || c === null || c === undefined ? null : { phase: c.phase, seconds: c.seconds, checkpoint: c.checkpoint, falls: c.falls, hits: c.hits, ghost: s.course?.track != null };
+      return s === null || c === null || c === undefined ? null : { phase: c.phase, seconds: c.seconds, checkpoint: c.checkpoint, falls: c.falls, hits: c.hits, ghost: s.course?.track != null, kills: c.posts?.kills ?? 0 };
     },
     renderFrame: () => app.renderNow(),
     setPaused: (p) => app.setPaused(p),

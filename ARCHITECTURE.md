@@ -266,6 +266,7 @@ src/
     Sky.ts                   Gradient sky dome ShaderMaterial (+ stars, nebula, ringed planet for spire, city skyline for the district, light shafts and surface for the archive, low sun and mesas for the caravan, moon behind ash clouds for the caldera; no dome in the roofed arenas).
     LevelView.ts             Builds / disposes the arena meshes from MapDef + theme.
     course/SkylineView.ts    City below HIGHLINE: one mesh, one shader without textures (§9.12).
+    course/landmarks.ts      What stands and moves in that city: crowns, neon, three towers, bridge, wheel, airship, birds. Pure geometry.
     course/CourseView.ts     Hoist, balloons, light over the next checkpoint, glass panes, ghost.
     LobbyView.ts             Ready room around the menus: display with the chosen arena, weapon rack, floor plan hologram.
     lobby/                   Its construction, pure: kit (finishes, plates, bars), room, fittings, build (geometry + baked
@@ -1807,9 +1808,11 @@ SW [L3]==/R2 B/===== L2 south ======[L2] SE
 - Nine static draws. Balanced and Quality use 48,168 triangles, Performance 30,807. The commissioned targets are 55,000 and 35,000. See the [report](docs/deep-caldera/README.md) for captures, bot usage and open points.
 
 ### 9.12 Course — HIGHLINE (`highline`, theme `highline`)
-- A tower under construction, 113 m from the street to the tip of the crane. Morning light, pale concrete, yellow railings, red beams, turquoise only for the way (light over the next checkpoint, arrows, landing ring).
+- A tower under construction, 113 m from the street to the tip of the crane. Sunrise: golden light from a low sun, blue shade, lit windows. Pale concrete, yellow railings, red beams, turquoise for the way (light over the next checkpoint, edges of the beams, arrows, rings; elsewhere only on the banner, the flag and signs out of reach).
 - **Two ways** at every fork: broad with railings, or narrow and faster. Railings stand on the broad way; the narrow one has none on purpose. Gaps are at most 2 m.
 - **City** (`SkylineView`): 430 m of streets, river, houses and traffic in one mesh and one program. The fragment shader paints everything from the world position; every line fades before it gets finer than a pixel (`fwidth`). A thin sheet of cloud at −17 m opens right below the climber. Values that go into a hash are rounded first, an interpolated constant is not constant.
+- **Landmarks** (`course/landmarks.ts`) are part of the same mesh. `aData.x` says what a face is: 0 ground, 1 windows, 2 raw storeys, 3 roof, 4 steel, 5 light, 6 airship, 7 bird, 8 wheel; the last three are moved by the vertex shader from `uTime`. Window frames, blinds and joints are drawn only where a pixel is fine enough for them.
+- **Furniture** (`builders/highlineDressing.ts`): what a climber can touch has its box in `PROPS` (`highline.ts`) and stands in corners neither way uses (`tests/climb/looks.test.ts`), so times stay comparable. Scaffolds, banner and signs hang out of reach and have no collision. `plain(frame)` draws on one clean spot of the texture: cloth, thin bars and painted signs carry no plate joints.
 - `SEAM` below a roof the level geometry ends and the city's walls begin, so the baked light needs no 60 m high walls.
 - `CourseView` shares the level materials. Panes and ghost use the parameters of the fader (no fog, no tone curve, normals present), so they add no program. 23 programs in all, one more than an arena.
 - The baked light of moving parts is a constant (`LIT`).

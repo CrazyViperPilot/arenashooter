@@ -41,6 +41,23 @@ Ein simulierter Kletterer ohne Fehler und ohne Ziele braucht 1:31, 1:08 und 0:56
 - Beim Klettern gibt es keine Arena zu wählen. An dieser Stelle steht die Uhr.
 - Anzeige unterwegs: Zeit, Höhe, Ziele, Fortschritt. In VR am Handgelenk. Lebensanzeige und Punktetafel entfallen.
 
+## Grafik
+
+Anlass (2026-12-26): „Es sieht ein bisschen schlicht aus von der Grafik im Vergleich zu den anderen Leveln.“ Links vorher, rechts jetzt:
+
+![Vorher und nachher: Start, Seilplatten, Dach E, Kranspitze](vergleich.jpg)
+
+- **Stimmung:** Sonnenaufgang statt blassem Mittag. Goldenes Licht, blaue Schatten, Wolken von unten beleuchtet.
+- **Stadt:** erleuchtete Fenster mit Rahmen und Rollos, Straßenlaternen, Autos mit Licht, Turmspitzen, Masten, Leuchtreklamen. Dazu drei markante Türme, eine Hängebrücke, ein Riesenrad, ein Luftschiff und drei Vogelschwärme, alle in Bewegung bis auf Türme und Brücke.
+- **Turm:** Gerüste mit Netzen, ein 16 m hohes Banner, spiegelnde und erleuchtete Fenster.
+- **Terrasse:** zweiter Container, Mulde, Generator, Kabeltrommel, Mischer, Pflanzkästen, Flutlicht, Lichterketten.
+- **Dächer:** Leuchttafel, Wassertank, Funkmast, Solarfelder, Beete, ein Pool mit Sonnenschirm.
+- **Flächen:** Bohlen aus Holz, Platten am Boden, Lack mit Gebrauchsspuren.
+
+**Der Weg ist derselbe.** Neue Möbel stehen nur in toten Ecken. Ein Test hält fest, dass keines einem Kontrollpunkt, einem Sprungfeld oder einem der beiden Wege zu nahe kommt. Sechs simulierte Läufe (beide Wege, drei Tempi) dauern Tick für Tick gleich lang wie vorher, Bestwerte gelten also weiter.
+
+![Neue Ecken: Terrasse, Dach B, Dach C, Riesenrad](ecken.jpg)
+
 ## In VR
 
 ![VR, simuliertes Headset: Start, Glasboden, Handgelenk, Flug](vr.jpg)
@@ -58,6 +75,11 @@ Es gibt keine Kamerafahrt: Aufzug und Flug bewegen dich, den Blick nie. Die Komf
 | 2 | Häuser blass, Tiefe kaum zu spüren | dunklere Fassaden, mehr Farbe, Luft erst in der Ferne |
 | 2 | Terrasse leer, kein Maßstab | Baubüro, Bohlen und Träger am Rand |
 | 2 | Kein Vorschaubild | Bild aus dem Spiel |
+| Grafik 1 | Asphalt sah aus wie Tarnmuster, nahe Fassaden flach, Neon blass, Fugen quer durch Banner und Gitter | Platten, Fenster mit Rahmen und Rollos, kräftigere Farben, glatter Stoff |
+| Grafik 1 | Performance-Profil mit 42.391 statischen Dreiecken über der Grenze | einfachere Gerüste und Häuser, 37.850 |
+| Grafik 1 | Beet auf Kontrollpunkt 4, Pool vor der Treppe (vom Test gefunden) | versetzt, eigener Test |
+| Grafik 2 | Stadt verwaschen, Fluss flimmert | weniger Dunst, ruhigeres Wasser |
+| Grafik 2 | Schlitze in den Containern, Mulde schwebt, Büsche wie Steine | Rückwand, auf den Boden gesetzt, dunkler und unregelmäßig |
 
 ![Erster Durchlauf links, Ergebnis rechts](durchlaeufe.jpg)
 
@@ -68,13 +90,22 @@ Am Desktop ohne Grafikkarte gemessen, pro Auge. **Das belegt keine Bildrate auf 
 | | Grenze | Balanced | Performance | Quality |
 |---|---|---|---|---|
 | Draw Calls, höchstens | 80 | 28 | 28 | 28 |
-| Dreiecke im Bild, höchstens | 150.000 | 37.360 | 31.086 | 37.354 |
+| Dreiecke im Bild, höchstens | 150.000 | 54.093 | 41.936 | 54.091 |
+| Statische Dreiecke mit Stadt | 60.000 / 38.000 | 49.995 | 37.850 | 49.995 |
 | Shader-Programme, konstant | 24 | 23 | 23 | 23 |
 | Texturdaten | 48 MB | 32,3 MB | 32,3 MB | 33,7 MB |
-| Rechenzeit je Bild ohne Zeichnen, Median / 99 % | | 0,3 / 4,7 ms | 0,2 / 4,5 ms | 0,3 / 4,6 ms |
-| Laden | | 1,1 bis 1,6 s | | |
+| Rechenzeit je Bild ohne Zeichnen, Median / 99 % | | 0,3 / 4,3 ms | 0,3 / 4,3 ms | 0,3 / 4,1 ms |
+| Laden | | 0,9 bis 2,0 s | | |
 
-In VR sind es für beide Augen zusammen höchstens 56 Draw Calls und 76.492 Dreiecke.
+In VR sind es für beide Augen zusammen höchstens 56 Draw Calls und 109.958 Dreiecke.
+
+Zeit je Bild im Software-Renderer (800 × 800, Balanced, 20 Blicke je Karte), nur als Verhältnis zu lesen:
+
+| HIGHLINE | LAST CARAVAN | RAIN DISTRICT | DEEP CALDERA | SLAGWORKS | GALE TEMPLE |
+|---|---|---|---|---|---|
+| 133 ms | 180 ms | 207 ms | 228 ms | 231 ms | 236 ms |
+
+Gegen den alten Stand kostet die neue Optik an sechs festen Blicken 6 bis 28 % mehr, senkrecht nach unten 18 %.
 
 ## Prüfungen
 
@@ -93,6 +124,20 @@ In VR sind es für beide Augen zusammen höchstens 56 Draw Calls und 76.492 Drei
 | Kollision, Wege, Sichtlinien der acht Arenen gegen `main` | unverändert |
 | Deathmatch gegen `main`, 96 Partien | Bit für Bit gleich |
 | Überlebensmodus gegen `main`, 8 Läufe auf Schwer | gleiche Ergebnisse |
+
+Nach der neuen Grafik (2026-12-26, Basis `6b2ba1e`) wiederholt:
+
+| Prüfung | Ergebnis |
+|---|---|
+| Typprüfung, Build | bestanden |
+| Einheitentests | 1.627 bestanden, 20 nur auf Abruf, 0 Fehler |
+| `highline-perf.mjs`, drei Profile | bestanden, Budgets eingehalten, Programme und Texturen konstant |
+| Lichttest `test:lighting`, neun Karten | bestanden |
+| Smoke mit Gefecht und zehn Bots | bestanden |
+| Kollision, Wege, Sichtlinien der acht Arenen gegen `main` | unverändert |
+| Menü und Spiel mit der Maus, 32 Partien | bestanden (Tastatur und VR-Zeiger nicht wiederholt, am Menü hat sich nur das Vorschaubild geändert) |
+| Simuliertes VR, 37 Ansichten | aufgenommen, höchstens 23 Programme |
+| Flimmernde Flächen am Turm | keine gefunden |
 
 ## Offen
 

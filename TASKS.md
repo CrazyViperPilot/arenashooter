@@ -449,6 +449,7 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 ## Climb
 
 - [x] HIGHLINE, a tower above the city as a third mode: 15 checkpoints, two ways, hoist, crane, flight back down, targets, medals, best run as a ghost, a walk without a clock. The mode is chosen on the home screen. [Report](docs/highline/README.md).
+- [x] HIGHLINE, richer look: sunrise, lit city with landmarks and traffic of its own in the air, scaffolds, banner, furnished terrace and roofs. Course and times unchanged. [Report](docs/highline/README.md#grafik).
 - [ ] On Quest 3: frame rate with the view straight down, height and flight for the stomach, hoist, beams with real steps, wind, and whether the medal times fit a human.
 - [ ] Ideas: enemies on the tower, a second course.
 

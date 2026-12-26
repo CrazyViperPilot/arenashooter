@@ -101,6 +101,22 @@ export const STORES = {
   planks: { x0: 7.7, x1: 9.6, z0: 20, z1: 23.6, y: 0.9 },
   beams: { x0: 7.9, x1: 9.5, z0: 26, z1: 32, y: 0.62 },
 } as const;
+/** Furniture of the roofs in corners the way never needs; the looks are in builders/highlineDressing.ts. `y`: floor, `h`: height. */
+export type PropKind = 'bricks' | 'cabin' | 'generator' | 'skip' | 'drum' | 'mixer' | 'bed' | 'tank' | 'solar' | 'aerial' | 'pool';
+export interface Prop { kind: PropKind; x0: number; x1: number; z0: number; z1: number; y: number; h: number }
+const prop = (kind: PropKind, x0: number, x1: number, z0: number, z1: number, y: number, h: number): Prop => ({ kind, x0, x1, z0, z1, y, h });
+export const PROPS: readonly Prop[] = [
+  // terrace
+  prop('bricks', -9.6, -8.4, 7, 8.1, 0, 1.1), prop('bricks', -9.6, -8.4, 8.4, 9.5, 0, 0.8), prop('cabin', -9.6, -8.4, 10.6, 11.8, 0, 2.3),
+  prop('generator', -9.6, -8.2, 20.2, 22.6, 0, 1.3), prop('skip', -9.6, -7.6, 24, 28, 0, 1.2), prop('drum', -9.5, -8.3, 29.6, 31.2, 0, 1.6),
+  prop('mixer', 8, 9.4, 16.4, 17.8, 0, 1.6), prop('bed', -6, -1.2, 32.9, 33.7, 0, 0.5), prop('bed', 1.2, 6, 32.9, 33.7, 0, 0.5),
+  // roof B: garden below, tank on the upper deck
+  prop('bed', -28.8, -26, -7.8, -6.9, 6, 0.5), prop('bed', -25.8, -23, 6.7, 7.7, 6, 0.5), prop('tank', -32.1, -29.5, -7.7, -5.1, 9, 4.6),
+  // roof C
+  prop('solar', -37.6, -33.4, -39.8, -35.2, 11, 0.95), prop('aerial', -27.7, -26.5, -39.8, -38.6, 11, 4), prop('bed', -37.6, -36.7, -33.6, -29.4, 11, 0.5),
+  // roof E: pool, hedge along the upper deck
+  prop('pool', -35.9, -31, 19.1, 20.9, 42, 0.5), prop('bed', -30.4, -26.3, 12.25, 12.9, 44, 0.4),
+];
 /** Landing cushion on the terrace, right below the tip of the jib. */
 export const CUSHION: Vec3T = [0, 0, 25];
 export const CUSHION_RADIUS = 3.6;
@@ -124,6 +140,7 @@ function buildPrims(): Prim[] {
   // Terrace on the roof of the lower building.
   out.push(box([T.x0, STREET, T.z0], [T.x1, 0, T.z1], 'wall', { bare: true }));
   for (const s of Object.values(STORES)) out.push(box([s.x0, 0, s.z0], [s.x1, s.y, s.z1], 'metal', { bare: true }));
+  for (const p of PROPS) out.push(box([p.x0, p.y, p.z0], [p.x1, p.y + p.h, p.z1], p.kind === 'bed' ? 'dark' : 'metal', { bare: true }));
   // Neighbours, with the upper deck on B and E.
   for (const r of [b, c, e]) out.push(box([r.x0, STREET, r.z0], [r.x1, r.y, r.z1], 'wall', { bare: true }));
   out.push(box([-36, 6, -8], [-29, 9, 0], 'wall', { bare: true }), box([-36, 42, 7], [-26, 44, 13], 'wall', { bare: true }));

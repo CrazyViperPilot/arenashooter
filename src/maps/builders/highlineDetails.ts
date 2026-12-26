@@ -1,7 +1,8 @@
 // Everything that is seen of HIGHLINE: the surfaces of the `bare` prims and the building site around them. Visible faces only: colliders
 // and the course come from `highline.ts` alone. What lies deeper than SEAM below a roof belongs to the city (render/SkylineView.ts).
 import { CORE, CORE_TOP, CUSHION, CUSHION_RADIUS, DECKS, FLIGHTS, highline, JIB_Y, RAIL_HEIGHT, RAILS, ROOFS, SHAFT, SHAFT_FLOOR, SEAM, STORES, TERRACE, type Deck } from '../highline';
-import { bar, grid, hashed, lattice, quad, ring, slab } from './highlineParts';
+import { container, highlineDressing, shaded } from './highlineDressing';
+import { bar, grid, hashed, lattice, plain, quad, ring, slab } from './highlineParts';
 import { Frame, horizontal, type Face, type Finish, type Point } from './steelwork';
 
 const STOREY = 4;
@@ -19,6 +20,7 @@ export function highlineDetails(emit: Face, fine: boolean): void {
   hanging(f);
   hoistMast(f);
   signs(f);
+  highlineDressing(f);
   highline.jumpPads.forEach((p) => {
     const g = new Frame(emit, [...p.pos] as Point, 0, fine), d = horizontal(g, 0);
     const go = Math.atan2(p.target[0] - p.pos[0], p.target[2] - p.pos[2]);
@@ -39,7 +41,7 @@ function chevron(f: Frame, m: Finish, x: number, y: number, z: number, yaw: numb
 // ---- tower -------------------------------------------------------------------------------------------------------------
 
 /** One bay of the shell, front towards +z: concrete frame with a recess that is empty, bricked up, glazed or behind a net. */
-function bay(f: Frame, x: number, y: number, w: number, h: number, kind: number): void {
+function bay(f: Frame, x: number, y: number, w: number, h: number, kind: number, lit: number, sunny: boolean): void {
   const hw = w / 2 - 0.34, y0 = y + 0.16, y1 = y + h - 0.42, d = 0.62;
   f.panel('concrete', x - w / 2 + 0.17, y + h / 2, 0, 0.34, h);
   f.panel('concrete', x + w / 2 - 0.17, y + h / 2, 0, 0.34, h);
@@ -55,7 +57,7 @@ function bay(f: Frame, x: number, y: number, w: number, h: number, kind: number)
   f.face('concrete', P(-hw, y0, 0), P(-hw, y0, -d), P(-hw, y1, -d), P(-hw, y1, 0));
   f.face('concrete', P(hw, y0, -d), P(hw, y0, 0), P(hw, y1, 0), P(hw, y1, -d));
   if (kind === 1) { // glazed, still with its frame
-    f.panel('paneSky', x, (y0 + y1) / 2, -d + 0.1, hw * 2, y1 - y0);
+    pane(f, x, y0, y1, hw, -d + 0.1, lit, sunny);
     for (const k of [-0.33, 0.33]) f.box('siteIronDeep', x + k * hw * 2, (y0 + y1) / 2, -d + 0.14, 0.07, y1 - y0, 0.08, false);
     f.box('siteIronDeep', x, y0 + (y1 - y0) * 0.36, -d + 0.14, hw * 2, 0.07, 0.08, false);
   } else if (kind === 2) f.panel('brick', x, (y0 + y1) / 2, -d + 0.05, hw * 2, y1 - y0);
@@ -65,6 +67,23 @@ function bay(f: Frame, x: number, y: number, w: number, h: number, kind: number)
   }
 }
 
+/** Pane of a finished storey: it mirrors the morning, or somebody inside has the light on. */
+function pane(f: Frame, x: number, y0: number, y1: number, hw: number, z: number, lit: number, sunny: boolean): void {
+  const q = (a: number, b: number, c: number, d: number, dz: number): Point[] => [[x + a, c, z + dz], [x + b, c, z + dz], [x + b, d, z + dz], [x + a, d, z + dz]];
+  if (lit < 0.4) {
+    shaded(f, 'paneWarm', q(-hw, hw, y0, y1, 0), [[0.5, 0.42, 0.36], [0.62, 0.52, 0.46], [1.5, 1.4, 1.2], [1.1, 1, 0.85]]);
+    f.panel('siteLampHot', x - 0.3, y1 - 0.24, z + 0.012, 1.1, 0.07);
+    // Inside: a table with a lamp, a ladder, a plant.
+    f.panel('paneDark', x + 0.75, y0 + 0.42, z + 0.012, 1.3, 0.84);
+    f.panel('paneDark', x - 0.95, y0 + 0.75, z + 0.012, 0.42, 1.5);
+    if (f.fine) { f.beam('paneDark', x - 0.2, y0, x + 0.12, y1 - 0.5, z + 0.012, 0.06, 0); f.beam('paneDark', x + 0.38, y0, x + 0.12, y1 - 0.5, z + 0.012, 0.06, 0); f.panel('paneDark', x + 0.6, y0 + 1.05, z + 0.012, 0.34, 0.42); }
+    return;
+  }
+  const low = sunny ? [3.2, 1.35, 0.62] as const : [1.3, 0.82, 0.8] as const, high = sunny ? [1.05, 0.8, 0.8] as const : [0.42, 0.55, 0.82] as const;
+  shaded(f, 'paneSky', q(-hw, hw, y0, y1, 0), [low, low, high, high]);
+  for (const [a, w] of [[-0.9, 0.5], [-0.15, 0.2]] as const) shaded(f, 'paneSky', [[x + a, y0, z + 0.012], [x + a + w, y0, z + 0.012], [x + a + w + 0.9, y1, z + 0.012], [x + a + 0.9, y1, z + 0.012]], sunny ? [[3.6, 1.7, 0.9], [3.6, 1.7, 0.9], [1.6, 1.15, 1], [1.6, 1.15, 1]] : [[1.6, 1.05, 1], [1.6, 1.05, 1], [0.62, 0.78, 1.05], [0.62, 0.78, 1.05]]);
+}
+
 function tower(f: Frame): void {
   for (let side = 0; side < 4; side++) {
     const out = [[0, 1], [1, 0], [0, -1], [-1, 0]][side]!, g = new Frame(f.emit, [out[0]! * CORE, 0, out[1]! * CORE], side, f.fine);
@@ -72,7 +91,7 @@ function tower(f: Frame): void {
     g.panel('concrete', 0, -SEAM / 2, 0, CORE * 2, SEAM);
     for (let s = 0; s < CORE_TOP / STOREY; s++) for (let b = 0; b < 3; b++) {
       const h = hashed(side * 31 + b, s), top = s >= 9; // the youngest storeys are only frame and nets
-      bay(g, (b - 1) * 4, s * STOREY, 4, STOREY, top ? (h < 0.55 ? 3 : 0) : h < 0.42 ? 1 : h < 0.6 ? 2 : h < 0.72 ? 3 : 0);
+      bay(g, (b - 1) * 4, s * STOREY, 4, STOREY, top ? (h < 0.55 ? 3 : 0) : h < 0.5 ? 1 : h < 0.64 ? 2 : h < 0.72 ? 3 : 0, hashed(s + side * 5, b + 40), side < 2);
     }
     // Inside of the shaft: formwork panels with a light at every other storey.
     const i = new Frame(f.emit, [-out[0]! * SHAFT, 0, -out[1]! * SHAFT], side, f.fine);
@@ -109,21 +128,8 @@ function block(f: Frame, r: { x0: number; x1: number; z0: number; z1: number }, 
 
 /** Loose things on the terrace: they give the flat roof a scale and the start some colour. */
 function stores(f: Frame): void {
-  const { office: o, planks: p, beams: b } = STORES, cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2, w = o.x1 - o.x0, d = o.z1 - o.z0;
-  // Container: ribbed walls, a window strip and a door towards the terrace.
-  grid(f, 'siteWhite', o.x0, o.x1, o.z0, o.z1, o.y, 2);
-  for (const [ox, oz, turn, len] of [[cx, o.z1, 0, w], [o.x1, cz, 1, d], [cx, o.z0, 2, w], [o.x0, cz, 3, d]] as const) {
-    const g = new Frame(f.emit, [ox, 0, oz], turn, f.fine), n = Math.round(len / 0.6);
-    g.box('siteWhite', 0, o.y - 0.09, 0.01, len, 0.18, 0.04, false);
-    g.box('siteIronDeep', 0, 0.07, 0.01, len, 0.14, 0.04, false);
-    for (let i = 0; i < n; i++) g.panel(i === 1 ? 'siteWhite' : 'netBlue', (i + 0.5 - n / 2) * (len / n), o.y / 2, 0, len / n, o.y - 0.32);
-    if (turn === 1) {
-      g.box('siteWhite', 1, 1.5, 0.03, 2.3, 0.95, 0.06, false);
-      for (const k of [-0.52, 0.52]) g.panel('paneSky', 1 + k, 1.5, 0.064, 0.94, 0.75);
-      g.box('siteWhite', -1.7, 1.1, 0.03, 0.95, 2, 0.06, false);
-      g.box('siteIronDeep', -1.38, 1.08, 0.08, 0.06, 0.2, 0.05, false);
-    }
-  }
+  const { office: o, planks: p, beams: b } = STORES;
+  container(f, o, 0, o.y, 'netBlue', 'netBlueDeep', 1, false);
   // Planks in layers on two bearers, a few of them pushed out of line.
   const rows = 5, t = (p.y - 0.12) / rows;
   for (const z of [p.z0 + 0.6, p.z1 - 0.6]) new Frame(f.emit, [(p.x0 + p.x1) / 2, 0.06, z], 0, f.fine).box('board', 0, 0, 0, p.x1 - p.x0, 0.12, 0.14);
@@ -172,11 +178,9 @@ function terrace(f: Frame): void {
   const T = TERRACE;
   block(f, T, 0, SEAM, 'concretePale', 'screed');
   // Air cushion for the leap: rings that are seen from fifty metres up.
-  const d = horizontal(f, 0), n = f.fine ? 32 : 18, R = CUSHION_RADIUS;
+  const d = plain(horizontal(f, 0)), n = f.fine ? 32 : 18, R = CUSHION_RADIUS;
   ([['primer', 0, 0.7], ['siteWhite', 0.7, 1.5], ['primer', 1.5, 2.4], ['siteWhite', 2.4, 3.3], ['route', 3.3, R]] as const).forEach(([m, a, b]) => ring(d, m, CUSHION[0], -CUSHION[2], 0.014, a, b, n));
   for (let i = 0; i < 4; i++) chevron(f, 'route', 7.2, 0.016, 13.5 - i * 1.6, Math.PI, 0, 0.5);
-  // Along the edge: pallets of brick, a skip, barriers. Outside the rail, or flat.
-  for (const [x, z, w, dd] of [[-8.6, 9, 1.6, 1.1], [-8.6, 11, 1.6, 1.1]] as const) quad(f, 'boardPale', x - w / 2, x + w / 2, z - dd / 2, z + dd / 2, 0.02);
 }
 
 // ---- the way -----------------------------------------------------------------------------------------------------------
@@ -201,28 +205,31 @@ function deck(f: Frame, d: Deck): void {
       bar(f, 'siteYellow', foot as Point, alongX ? [p, y - 0.12, s > 0 ? z1 : z0] : [s > 0 ? x1 : x0, y - 0.12, p], 0.06);
     }
   } else if (d.kind === 'beam') {
-    // Rolled girder: broad top flange, web, lower flange; white tips show where the edge is.
+    // Rolled girder: broad top flange, web, lower flange; glowing tips show where the edge is.
     slab(f, 'primer', 'primerDeep', x0, x1, z0, z1, y, 0.05, 2);
     slab(f, 'primerDeep', 'primerDeep', x0, x1, z0, z1, y - 0.31, 0.05, 6);
     if (alongX) slab(f, 'primer', 'primer', x0, x1, cz - 0.04, cz + 0.04, y - 0.05, 0.26, 9);
     else slab(f, 'primer', 'primer', cx - 0.04, cx + 0.04, z0, z1, y - 0.05, 0.26, 9);
-    for (const s of [0, 1]) quad(f, 'siteWhite', alongX ? x0 : s ? x1 - 0.05 : x0, alongX ? x1 : s ? x1 : x0 + 0.05, alongX ? (s ? z1 - 0.05 : z0) : z0, alongX ? (s ? z1 : z0 + 0.05) : z1, y + 0.006);
+    for (const s of [0, 1]) quad(f, 'route', alongX ? x0 : s ? x1 - 0.05 : x0, alongX ? x1 : s ? x1 : x0 + 0.05, alongX ? (s ? z1 - 0.05 : z0) : z0, alongX ? (s ? z1 : z0 + 0.05) : z1, y + 0.006);
+    // Rivets and stiffeners, seen from beside and below.
+    if (f.fine) for (let i = 1, n = Math.round((alongX ? w : l) / 1.5); i < n; i++) { const p = (alongX ? x0 : z0) + ((alongX ? w : l) * i) / n; new Frame(f.emit, alongX ? [p, y - 0.18, cz] : [cx, y - 0.18, p], 0, true).box('primerDeep', 0, 0, 0, alongX ? 0.04 : w - 0.04, 0.26, alongX ? l - 0.04 : 0.04, false); }
   } else if (d.kind === 'glass') {
     // Panes are drawn by CourseView; here the frame that carries them.
     for (let i = 0; i <= 2; i++) { const x = x0 + 0.05 + ((w - 0.1) * i) / 2; slab(f, 'siteWhite', 'galvanised', x - 0.05, x + 0.05, z0, z1, y + 0.004, 0.14, 9); }
     for (const z of [z0 + 0.05, z1 - 0.05]) slab(f, 'siteWhite', 'galvanised', x0, x1, z - 0.05, z + 0.05, y + 0.004, 0.14, 9);
   } else {
+    const mesh = plain(f);
     // Open grating: real bars with air between them, so the street shows through.
     const n = Math.round((alongX ? w : l) / (f.fine ? 0.15 : 0.24)), pitch = (alongX ? w : l) / n, bw = pitch * 0.4;
     for (let i = 0; i < n; i++) {
       const a = (alongX ? x0 : z0) + (i + 0.5) * pitch;
       const q = alongX ? [a - bw / 2, a + bw / 2, z0 + 0.06, z1 - 0.06] as const : [x0 + 0.06, x1 - 0.06, a - bw / 2, a + bw / 2] as const;
-      quad(f, 'grating', ...q, y);
+      quad(mesh, 'grating', ...q, y);
       quad(f, 'galvanisedDeep', ...q, y - 0.03, true);
     }
     for (const s of [0, 0.5, 1]) {
       const c = alongX ? z0 + 0.04 + (l - 0.08) * s : x0 + 0.04 + (w - 0.08) * s;
-      slab(f, s === 0.5 ? 'grating' : 'siteYellow', 'galvanisedDeep', alongX ? x0 : c - 0.04, alongX ? x1 : c + 0.04, alongX ? c - 0.04 : z0, alongX ? c + 0.04 : z1, y + 0.005, s === 0.5 ? 0.05 : 0.16, 9);
+      slab(mesh, s === 0.5 ? 'grating' : 'siteYellow', 'galvanisedDeep', alongX ? x0 : c - 0.04, alongX ? x1 : c + 0.04, alongX ? c - 0.04 : z0, alongX ? c + 0.04 : z1, y + 0.005, s === 0.5 ? 0.05 : 0.16, 9);
     }
   }
 }
@@ -242,7 +249,7 @@ function flight(f: Frame, s: (typeof FLIGHTS)[number]): void {
   for (let i = 0; i < n; i++) {
     const p = back ? a1 - (i + 1) * run : a0 + i * run, y = s.y0 + ((s.y1 - s.y0) * (i + 1)) / n;
     const [x0, x1, z0, z1] = alongX ? [p, p + run, c0 + 0.08, c1 - 0.08] : [c0 + 0.08, c1 - 0.08, p, p + run];
-    slab(f, 'grating', 'galvanisedDeep', x0, x1, z0, z1, y, 0.05, 9);
+    slab(plain(f), 'grating', 'galvanisedDeep', x0, x1, z0, z1, y, 0.05, 9);
     const nose = back ? p + run : p; // light nosing
     quad(f, 'siteYellow', alongX ? Math.min(nose, nose + (back ? -0.05 : 0.05)) : x0, alongX ? Math.max(nose, nose + (back ? -0.05 : 0.05)) : x1, alongX ? z0 : Math.min(nose, nose + (back ? -0.05 : 0.05)), alongX ? z1 : Math.max(nose, nose + (back ? -0.05 : 0.05)), y + 0.005);
   }

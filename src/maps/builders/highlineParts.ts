@@ -1,5 +1,5 @@
 // Small tools of the building site: bars between two points, lattice masts, slabs and flat paint.
-import type { Finish, Frame, Point } from './steelwork';
+import { finishOf, Frame, type Finish, type Point } from './steelwork';
 
 /** 0..1, the same for the same pair. */
 export function hashed(a: number, b: number): number {
@@ -32,6 +32,14 @@ export function lattice(f: Frame, m: Finish, p: Point, q: Point, half: number, p
   }
 }
 
+/** The same frame on one clean spot of every texture: cloth, thin bars and painted signs carry no plate joints. */
+export function plain(f: Frame): Frame {
+  return new Frame((slot, tint, points, tints) => f.emit(slot, tint, points, tints, points.map((): [number, number] => [0.12, 0.12])), f.origin, f.turn, f.fine);
+}
+
+/** Uneven tone of a poured floor, the same wherever two cells meet. */
+const stain = (x: number, z: number): number => 0.84 + 0.26 * hashed(Math.round(x * 4), Math.round(z * 4));
+
 /** Flat rectangle facing up, or down. */
 export function quad(f: Frame, m: Finish, x0: number, x1: number, z0: number, z1: number, y: number, down = false): void {
   const q: Point[] = [[x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0]];
@@ -40,7 +48,12 @@ export function quad(f: Frame, m: Finish, x0: number, x1: number, z0: number, z1
 
 /** The same in cells of about `cell` metres, so that the baked light has corners to live in. */
 export function grid(f: Frame, m: Finish, x0: number, x1: number, z0: number, z1: number, y: number, cell: number, down = false): void {
-  const c = f.fine ? cell : cell * 2, nx = Math.max(1, Math.round((x1 - x0) / c)), nz = Math.max(1, Math.round((z1 - z0) / c));
+  const c = f.fine ? cell : cell * 2, nx = Math.max(1, Math.round((x1 - x0) / c)), nz = Math.max(1, Math.round((z1 - z0) / c)), [slot, tint] = finishOf(m);
+  if (slot === 'floor' && !down) {
+    const at = (i: number, j: number): Point => [x0 + ((x1 - x0) * i) / nx, y, z0 + ((z1 - z0) * j) / nz], tone = (p: Point): Point => { const s = stain(p[0], p[2]); return [tint[0] * s, tint[1] * s, tint[2] * s]; };
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const q = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)]; f.emit(slot, tint, q.map((p) => f.at(...p)), q.map(tone)); }
+    return;
+  }
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) quad(f, m, x0 + ((x1 - x0) * i) / nx, x0 + ((x1 - x0) * (i + 1)) / nx, z0 + ((z1 - z0) * j) / nz, z0 + ((z1 - z0) * (j + 1)) / nz, y, down);
 }
 

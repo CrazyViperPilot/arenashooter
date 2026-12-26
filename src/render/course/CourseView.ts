@@ -117,6 +117,7 @@ export class CourseView {
       this.group.add(g);
     }
     const all = paint((f) => { for (const t of course.targets) balloon(f, [...t] as Point); }).get('hazard')!;
+    (all.getAttribute('uv').array as Float32Array).fill(0.12); // cloth: one clean spot of the painted steel
     this.balloons = mesh(all, 'hazard', this.group, 'balloons');
     this.full = (all.getAttribute('position').array as Float32Array).slice();
     this.perBalloon = this.full.length / 3 / course.targets.length;

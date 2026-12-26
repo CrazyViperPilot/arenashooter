@@ -52,7 +52,7 @@ try {
         game.holdSim(true);
         game.setSettings({ quality });
         const t = performance.now();
-        const climb = mapId === 'highline'; // the course of the climb: a mode of its own, without bots
+        const climb = mapId === 'highline'; // the course of the climb: a mode of its own, with four guards and six drones
         await game.startMatch({ mapId, mode: climb ? 'climb' : 'deathmatch', botCount: 10, seed: 3, difficulty: 'nightmare', spectate: false, dummies: 0 });
         const loadMs = Math.round(performance.now() - t);
         game.renderFrame();
@@ -60,7 +60,8 @@ try {
         game.step(5);
         game.renderFrame();
         const { drawCalls, triangles, programs, textures, geometries, actors } = game.getState();
-        if (actors.filter(a => a.kind === 'bot').length !== (climb ? 0 : 10)) throw Error('Expected ten bots, on the climb none');
+        const bots = actors.filter(a => a.kind === 'bot').length, drones = actors.filter(a => a.kind === 'dummy').length;
+        if (bots !== (climb ? 4 : 10) || drones !== (climb ? 6 : 0)) throw Error('Expected ten bots, on the climb four guards and six drones');
         return { mapId, quality, loadMs, initial, drawCalls, triangles, programs, textures, geometries, bytes: window.textureBytes() };
       }, [quality, map]);
       console.log(JSON.stringify(row));

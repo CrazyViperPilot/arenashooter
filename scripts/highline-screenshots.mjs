@@ -89,7 +89,7 @@ async function capture({ xr, only, quality, prefix, views }) {
   if (want('messages')) { await begin(); reach(1); game.campaignHit('robots'); game.step(0.2); run(12); at([2, 6, -8, 80, 4]); shot('messages'); }
   for (const [name, i, view, wait] of [
     ['guard', 3, [-33, 9, -7, -40, 0], 0.5], ['guard-roof', 5, [-33.5, 11, -28.5, -145, -2], 0.5], ['guard-terrace', 10, [-26.6, 44, 9.4, 90, 0], 0.5],
-    ['drone', 1, [1.6, 6, -9.4, 8, 14], 0], ['drone-charge', 2, [-13, 6, -8, 20, 14], 1], ['drone-shot', 13, [0.4, 51, 8, -90, 8], 2],
+    ['drone', 1, [1.6, 6, -8, 8, 14], 0], ['drone-charge', 2, [-13, 6, -8, 20, 14], 1], ['drone-shot', 13, [0.4, 51, 8, -90, 8], 2],
   ]) if (want(name)) {
     await begin();
     reach(1); run(240); reach(i);
@@ -116,6 +116,18 @@ async function capture({ xr, only, quality, prefix, views }) {
     look((Math.atan2(side, ahead) * 180) / Math.PI, (Math.atan2(-up, Math.hypot(side, ahead)) * 180) / Math.PI);
     game.step(1 / 60); run(2);
     shot(name);
+  }
+  if (want('drone-kill')) { // shot down for real, from the way
+    await begin();
+    reach(1); run(240); at([1.6, 6, -8, 8, 14]);
+    const drone = world().climb.posts.list.filter((p) => p.def.kind === 'drone')[0].actor;
+    for (let n = 0; n < 900 && drone.alive; n++) { game.setPlayerCommand({ aimAt: [drone.pos.x, drone.pos.y + drone.orb, drone.pos.z], fireHeld: true }); game.step(1 / 60); cap.frame(); }
+    if (drone.alive || game.climb().kills !== 1) throw Error('the drone does not fall: ' + JSON.stringify(game.climb()));
+    game.clearPlayerCommand();
+    const d = drone.pos, me = world().actors[0].pos;
+    look((Math.atan2(-(d.x - me.x), -(d.z - me.z)) * 180) / Math.PI, 14);
+    game.step(0.15); run(9);
+    shot('drone-kill');
   }
   if (want('ride')) { at([7.7, 20, -14, -60, -24]); game.step(5.2); look(-50, -30); run(4); shot('ride'); }
   if (want('ghost')) { const s = world().climb; s.seconds = 13; at([-9.2, 6, 4, 60, -8]); shot('ghost'); }

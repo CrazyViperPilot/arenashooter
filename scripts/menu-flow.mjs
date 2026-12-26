@@ -205,7 +205,7 @@ try {
   for (let round = 1; round <= ROUNDS; round++) for (const arena of ARENAS) {
     const at = `round ${round} ${arena}`;
     await expectButton('start', at + ' home');
-    const survival = arena === SURVIVAL, climb = arena === CLIMB;
+    const survival = arena === SURVIVAL, climb = arena === CLIMB, enemies = round > 1; // the first climb is one alone: later rounds are compared with each other
     await press('mode:' + (climb ? 'climb' : survival ? 'survival' : 'deathmatch'));
     if (climb) {
       check(!(await has('arena')), at + ': an arena is offered for the climb');
@@ -220,7 +220,7 @@ try {
     await press('rules');
     check(!(await has('mode:climb')), at + ': the mode is offered twice');
     if (!climb) await press('variant:' + VARIANT[arena]);
-    if (climb) for (const id of ['clock:on', 'speed:standard']) await press(id);
+    if (climb) for (const id of ['clock:on', 'enemies:' + (enemies ? 'on' : 'off'), 'speed:standard']) await press(id);
     else if (survival) {
       for (const id of ['bots:3', 'variant:oneHit', 'variant:rockets']) check(!(await has(id)), `${at}: ${id} is offered in survival`);
       await press('lives:3');
@@ -233,7 +233,7 @@ try {
     await until('match');
     await settle(500);
     const picked = await page.evaluate(() => [window.__fx.world.map.id, window.__fx.world.actors.length, window.__fx.world.config.variant]);
-    check(picked[0] === arena && picked[1] === (climb ? 1 : survival ? 11 : 4) && picked[2] === VARIANT[arena], `${at}: match runs with ${picked.join(', ')}`);
+    check(picked[0] === arena && picked[1] === (climb ? (enemies ? 11 : 1) : survival ? 11 : 4) && picked[2] === VARIANT[arena], `${at}: match runs with ${picked.join(', ')}`);
     await page.evaluate(() => { window.__fx.world.actors[0].god = true; });
     if (!(await page.evaluate(() => window.__game.getState().paused))) await pauseKey();
     check(await page.evaluate(() => window.__game.getState().paused), at + ': pause key does not pause');
@@ -322,7 +322,7 @@ try {
 
   // The climb keeps its own book, with the best run as a ghost.
   const climbs = await page.evaluate(() => JSON.parse(localStorage.getItem('arenashooter.climb.v1') ?? '{}'));
-  check(climbs.standard?.runs === ROUNDS && climbs.standard.ghost.length > 0, 'climb records: ' + JSON.stringify(climbs).slice(0, 200));
+  check(climbs.standard?.runs === 1 && (climbs['standard:enemies']?.runs ?? 0) === ROUNDS - 1 && climbs.standard.ghost.length > 0, 'climb records: ' + JSON.stringify(climbs).slice(0, 200));
 
   const campaign = await page.evaluate(() => JSON.parse(localStorage.getItem('arenashooter.campaign.v1') ?? '{}'));
   check(Object.keys(campaign).length === 1 && Object.values(campaign)[0].wins === ROUNDS, 'campaign progress: ' + JSON.stringify(campaign));

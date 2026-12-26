@@ -1,4 +1,6 @@
 // Walks the course like a careful player: from one way point to the next, a jump where one is marked, still on pads and the hoist.
+import { BotManager } from '../../src/ai/BotManager';
+import { NavGraph } from '../../src/ai/navgraph/NavGraph';
 import { validateMatchConfig, type MatchConfig } from '../../src/config/match';
 import { buildColliders } from '../../src/maps/builders/colliders';
 import { highline } from '../../src/maps/highline';
@@ -42,10 +44,17 @@ export class Pilot {
 
   readonly way: Way[];
 
-  constructor(way: readonly Way[], config: Partial<MatchConfig> = {}, kind: 'player' | 'bot' = 'player') {
+  readonly bots: BotManager | null = null;
+
+  /** Alone on the tower unless `config.enemies` says otherwise; `guards`: bots that take the posts on the roofs. */
+  constructor(way: readonly Way[], config: Partial<MatchConfig> = {}, kind: 'player' | 'bot' = 'player', guards = 0) {
     this.way = [...way];
-    this.world = new World(highline, new CollisionWorld(buildColliders(highline)), validateMatchConfig({ mode: 'climb', seed: 1, ...config }));
+    this.world = new World(highline, new CollisionWorld(buildColliders(highline)), validateMatchConfig({ mode: 'climb', seed: 1, enemies: false, ...config }));
     this.world.addActor(kind, 'YOU', 0xffffff);
+    if (guards > 0) {
+      this.bots = new BotManager(this.world, new NavGraph([], []), 'easy', 1);
+      this.bots.addBots(guards);
+    }
     this.world.start();
   }
 
@@ -76,8 +85,11 @@ export class Pilot {
         c.moveYaw = Math.atan2(-(go[0] - me.pos.x), -(go[1] - me.pos.z)) - me.rigYaw;
       }
     }
+    this.bots?.update();
     world.step();
+    const from = this.events.length;
     world.drainEvents(this.events);
+    this.bots?.onEvents(this.events.slice(from));
     for (; this.seen < this.events.length; this.seen++) {
       if (this.events[this.seen]!.type !== 'jumpPad') continue;
       this.flying = true;

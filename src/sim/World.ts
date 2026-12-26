@@ -10,6 +10,7 @@ import { Actor, type ActorKind } from './Actor';
 import { clearEdges } from './ActorCommand';
 import { addCore, createCampaignState, stepCampaign, type CampaignState } from './campaign';
 import { createClimbState, moveClimb, startClimb, stepClimb, type ClimbState } from './climb';
+import { addDrones } from './posts';
 import type { CollisionWorld } from './collision/CollisionWorld';
 import type { GameEvent } from './events';
 import { createPadStates, updateJumpPads } from './jumpPads';
@@ -123,6 +124,7 @@ export class World {
       }
     }
     if (this.campaign !== null) addCore(this, this.campaign);
+    if (this.climb !== null && this.climb.posts !== null) addDrones(this, this.climb.posts);
     this.match.phase = 'countdown';
     this.match.phaseStart = this.time;
     if (this.climb !== null) startClimb(this, this.climb);

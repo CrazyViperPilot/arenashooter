@@ -69,7 +69,7 @@ export interface BotContext {
   readonly rng: Rng;
   readonly dt: number;
   readonly goals: GoalTables;
-  /** Survival: who may shoot at the player right now; null in a deathmatch. */
+  /** Survival and climb: who may shoot at the player right now; null in a deathmatch. */
   readonly pressure: PressureGate | null;
 }
 
@@ -585,7 +585,7 @@ export class BotBrain {
         return;
       }
       default: {
-        if (ctx.pressure !== null && a.id !== 0 && this.item.score < HUNT_ITEM_MIN) {
+        if (ctx.world.survival !== null && a.id !== 0 && this.item.score < HUNT_ITEM_MIN) {
           this.hunt(ctx, now);
           return;
         }

@@ -16,12 +16,14 @@
 // bot (writes actor.cmd). Deterministic for a given seed: every brain draws from its own Rng fork.
 import { MAX_ACTORS, MAX_LOS_CHECKS_PER_TICK, MAX_PATHS_PER_TICK, MAX_THINKS_PER_TICK, SIM_DT } from '../config/constants';
 import { botIdentity } from '../config/botNames';
+import { CLIMB_SHOOTERS, GUARD_LEASH } from '../config/climb';
 import { DIFFICULTY, type DifficultyProfile } from '../config/difficulty';
 import { levelProfile } from '../config/survival';
 import { Rng } from '../core/rng';
 import type { ActorId, DifficultyId, WeaponId } from '../core/types';
 import type { Actor } from '../sim/Actor';
 import type { GameEvent } from '../sim/events';
+import { awake, postOf } from '../sim/posts';
 import type { World } from '../sim/World';
 import { BotBrain, type BotContext, type BotMetrics, type BotPathService, type BotState, type GoalKind, type MoveMode } from './BotBrain';
 import { GoalTables } from './goals';
@@ -161,7 +163,7 @@ export class BotManager {
   readonly perception: Perception;
   readonly paths: PathQueue;
   readonly goals: GoalTables;
-  /** Survival only: who may shoot. */
+  /** Survival and climb: who may shoot. */
   readonly pressure: PressureGate | null;
   readonly brains: BotBrain[] = [];
   /** Thinks run by the last update() (profiling). */
@@ -180,7 +182,7 @@ export class BotManager {
     this.perception = new Perception(world);
     this.paths = new PathQueue(world, nav);
     this.goals = new GoalTables(nav, world.pickups.length);
-    this.pressure = world.survival === null ? null : new PressureGate();
+    this.pressure = world.survival === null && world.climb === null ? null : new PressureGate();
     for (let i = 0; i < MAX_ACTORS; i++) this.byActor.push(null);
     this.ctx = {
       world, nav, perception: this.perception, paths: this.paths, rng: this.rng, dt: SIM_DT, goals: this.goals, pressure: this.pressure,
@@ -253,18 +255,26 @@ export class BotManager {
     for (let i = 0; i < n; i++) {
       const b = brains[i]!;
       b.tick(ctx, b.actor.cmd);
+      if (this.world.climb !== null) this.keepPost(b.actor);
     }
   }
 
-  /** Hands out the turns to shoot at the survivor. A brain that stands in for the player (tests) needs none. */
+  /** A guard on the climb stays on its roof: no step further away from its post than the leash. */
+  private keepPost(a: Actor): void {
+    const c = a.cmd, dx = a.pos.x - a.home.x, dz = a.pos.z - a.home.z;
+    if (c.moveForward !== 0 && dx * dx + dz * dz > GUARD_LEASH * GUARD_LEASH && -Math.sin(c.moveYaw) * dx - Math.cos(c.moveYaw) * dz > 0) c.moveForward = 0;
+  }
+
+  /** Hands out the turns to shoot at the survivor, or at the climber. A brain that stands in for the player (tests) needs none. */
   private sharePressure(gate: PressureGate, now: number): void {
-    const me = this.world.actors[0];
+    const { climb, survival } = this.world, me = this.world.actors[0], limit = survival?.def.shooters ?? CLIMB_SHOOTERS;
     for (let i = 0; i < this.brains.length; i++) {
       const b = this.brains[i]!, id = b.actor.id;
       if (id === 0 || me === undefined) continue;
-      gate.report(id, b.actor.alive && b.target === 0 && this.perception.canSee(id, 0), b.actor.pos.distanceTo(me.pos), now);
+      const post = climb === null || climb.posts === null ? null : postOf(climb.posts, id), on = post === null || awake(post, climb!.checkpoint);
+      gate.report(id, on && b.actor.alive && b.target === 0 && this.perception.canSee(id, 0), b.actor.pos.distanceTo(me.pos), now);
     }
-    gate.update(this.world.actors.length, this.world.survival!.def.shooters, now);
+    gate.update(this.world.actors.length, limit, now);
   }
 
   /** Survival: the bot that appears may be another one than the one that fell, stronger, faster, tougher. */

@@ -1,6 +1,7 @@
 // Campaign (docs/campaign): a chapter is one long fight against the robots of its sector. Lives, reinforcements and who is on whose
 // side are those of the survival mode; here is what makes it a chapter: the commander at its end, or the Core.
 import { ANCHORS, chapterDef, COMMANDER_AT, togetherNow } from '../config/campaign';
+import { GUARDS } from '../config/climb';
 import { MAX_BOTS } from '../config/constants';
 import type { MatchConfig } from '../config/match';
 import { createCore, openingCore, stepCore, type CoreState } from './core';
@@ -34,7 +35,7 @@ export function botSlots(c: MatchConfig): number {
   switch (c.mode) {
     case 'deathmatch': return c.botCount;
     case 'survival': return MAX_BOTS;
-    case 'climb': return 0;
+    case 'climb': return c.enemies ? GUARDS : 0;
     case 'campaign': return hasCore(c) ? MAX_BOTS - 1 - ANCHORS : MAX_BOTS;
   }
 }

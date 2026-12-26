@@ -55,7 +55,8 @@ export function applyDamage(world: World, victim: Actor, info: DamageInfo): numb
   victim.health -= healthLoss;
 
   if (info.dir !== null && info.knockback > 0) {
-    const scale = victim.kind === 'player' ? world.config.playerKnockbackScale : 1;
+    // On the climb no hit pushes the climber: a shot must never be the reason for a fall.
+    const scale = world.climb !== null && victim.id === 0 && !self ? 0 : victim.kind === 'player' ? world.config.playerKnockbackScale : 1;
     const k = info.knockback * scale;
     if (k > 0) {
       victim.vel.x += info.dir.x * k;

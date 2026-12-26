@@ -50,9 +50,9 @@ export function createSurvivalState(c: MatchConfig): SurvivalState | null {
   };
 }
 
-/** Whether these two may hurt and hunt each other: everybody in a deathmatch, else only the survivor and all the others. */
-export function hostile(world: Pick<World, 'survival'>, a: number, b: number): boolean {
-  return world.survival === null || (a === 0) !== (b === 0);
+/** Whether these two may hurt and hunt each other: everybody in a deathmatch, else only the player and all the others. */
+export function hostile(world: Pick<World, 'survival' | 'climb'>, a: number, b: number): boolean {
+  return (world.survival === null && world.climb === null) || (a === 0) !== (b === 0);
 }
 
 /** Opponents left in this wave, on the way or alive. */

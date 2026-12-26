@@ -7,6 +7,7 @@
 // Every fast way has a broad one beside it. Openings are never wider than 1.4 m; a jump carries 3 m, at "Comfort" 2.
 import type { Vec3T } from '../core/types';
 import { box, platform, stairs } from './helpers';
+import { POSTS } from './highlinePosts';
 import type { BoxPrim, CheckpointDef, LiftDef, MapDef, Prim } from './MapDef';
 
 export const STREET = -62;
@@ -221,5 +222,6 @@ export const highline: MapDef = {
     lifts: [HOIST],
     glides: [{ min: [-7, 0.4, 16], max: [7, JIB_Y - 0.3, 34], sink: 13 }],
     street: STREET,
+    posts: POSTS,
   },
 };

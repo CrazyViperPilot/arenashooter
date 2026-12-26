@@ -1,7 +1,8 @@
-// The climb (docs/highline): clock, checkpoints, falls, targets and the glide at the end. `actors[0]` is the climber and nobody
-// else is there. A fall costs time only: the climber is back at the last checkpoint before the view has cleared.
+// The climb (docs/highline): clock, checkpoints, falls, targets and the glide at the end. `actors[0]` is the climber, everybody else
+// an enemy (sim/posts.ts). A fall costs time only: the climber is back at the last checkpoint before the view has cleared. Being
+// knocked out costs a moment more and counts as a fall.
 import { Vector3 } from 'three';
-import { FALL_DEPTH, FALL_TIME, TARGET_BONUS, TARGET_RADIUS } from '../config/climb';
+import { DOWN_TIME, FALL_DEPTH, FALL_TIME, KILL_BONUS, TARGET_BONUS, TARGET_RADIUS } from '../config/climb';
 import { GRAVITY, SIM_DT } from '../config/constants';
 import type { MatchConfig } from '../config/match';
 import type { Vec3T } from '../core/types';
@@ -10,6 +11,7 @@ import type { Actor } from './Actor';
 import type { CollisionWorld } from './collision/CollisionWorld';
 import { createLifts, updateLift, type LiftState } from './lifts';
 import { endMatch } from './match';
+import { createPosts, placePosts, stepPosts, type PostsState } from './posts';
 import { respawnActor } from './spawns';
 import type { World } from './World';
 
@@ -38,6 +40,8 @@ export interface ClimbState {
   gliding: boolean;
   /** Time at which a fall ends at the checkpoint; -1 = not falling. */
   backAt: number;
+  /** Guards and drones; null on a climb without them. */
+  readonly posts: PostsState | null;
 }
 
 export function createClimbState(map: MapDef, col: CollisionWorld, c: MatchConfig): ClimbState | null {
@@ -46,12 +50,13 @@ export function createClimbState(map: MapDef, col: CollisionWorld, c: MatchConfi
   return {
     course, lifts: createLifts(map, col), phase: 'ready', seconds: 0, checkpoint: 0, falls: 0, hits: 0, hit: new Uint8Array(course.targets.length),
     splits: new Float64Array(course.checkpoints.length).fill(-1), floor: 0, gliding: false, backAt: -1,
+    posts: c.enemies ? createPosts(course.posts, c.seed) : null,
   };
 }
 
-/** What the clock shows: targets take seconds off, but never below zero. */
+/** What the clock shows: targets and enemies take seconds off, but never below zero. */
 export function climbTime(s: ClimbState): number {
-  return Math.max(0, s.seconds - s.hits * TARGET_BONUS);
+  return Math.max(0, s.seconds - s.hits * TARGET_BONUS - (s.posts?.kills ?? 0) * KILL_BONUS);
 }
 
 function toCheckpoint(world: World, s: ClimbState, a: Actor): void {
@@ -65,6 +70,7 @@ function toCheckpoint(world: World, s: ClimbState, a: Actor): void {
 export function startClimb(world: World, s: ClimbState): void {
   const a = world.actors[0];
   if (a !== undefined) toCheckpoint(world, s, a);
+  if (s.posts !== null) placePosts(world, s.posts);
 }
 
 function inside(b: { min: Vec3T; max: Vec3T }, p: Vector3): boolean {
@@ -102,7 +108,13 @@ export function stepClimb(world: World, s: ClimbState): void {
     s.splits[0] = 0;
     world.emit({ type: 'courseStart' });
   } else if (s.phase === 'run') s.seconds += SIM_DT;
+  if (s.posts !== null) stepPosts(world, s.posts, s.checkpoint);
 
+  if (!a.alive && s.backAt < 0) {
+    s.falls++;
+    s.backAt = world.time + DOWN_TIME;
+    return;
+  }
   if (s.backAt >= 0) {
     if (world.time >= s.backAt) toCheckpoint(world, s, a);
     return;
@@ -142,6 +154,7 @@ function reach(world: World, s: ClimbState, i: number, finish: boolean): void {
   const time = climbTime(s);
   s.checkpoint = i;
   s.splits[i] = time;
+  world.actors[0]!.health = Math.max(world.actors[0]!.health, world.actors[0]!.maxHealth); // every checkpoint heals
   if (!finish) {
     world.emit({ type: 'checkpoint', index: i, time });
     return;
@@ -157,6 +170,7 @@ function reach(world: World, s: ClimbState, i: number, finish: boolean): void {
   s.checkpoint = s.seconds = s.hits = 0;
   s.hit.fill(0);
   s.splits.fill(-1);
+  if (s.posts !== null) placePosts(world, s.posts);
 }
 
 /** Distance to the first standing target on a shot, which it takes; -1 = none before `max`. */

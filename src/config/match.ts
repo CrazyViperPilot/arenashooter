@@ -15,6 +15,7 @@ export interface MatchConfig {
   lives: number; // survival only: 0 = the default of the difficulty
   chapter: number; // campaign only: 1..LAST_CHAPTER, decides the arena
   clock: boolean; // climb only: against the clock, or a walk without one
+  enemies: boolean; // climb only: guards and drones on the course
   botCount: number; // 0..MAX_BOTS (menu: 1..MAX_BOTS; 0 only for debug)
   difficulty: DifficultyId;
   variant: VariantId; // changed rules (config/variants.ts)
@@ -34,6 +35,7 @@ export const DEFAULT_MATCH: MatchConfig = {
   lives: 0,
   chapter: 1,
   clock: true,
+  enemies: true,
   botCount: 4,
   difficulty: 'medium',
   variant: 'classic',
@@ -92,6 +94,7 @@ export function validateMatchConfig(c: Partial<MatchConfig>): MatchConfig {
     mapId: mapOf(oneOf(r.mapId, MAP_IDS, d.mapId), mode, chapter),
     mode,
     clock: typeof r.clock === 'boolean' ? r.clock : d.clock,
+    enemies: typeof r.enemies === 'boolean' ? r.enemies : d.enemies,
     lives: num(r.lives, d.lives, 0, LIVES_OPTIONS[LIVES_OPTIONS.length - 1]!, true),
     chapter,
     botCount,

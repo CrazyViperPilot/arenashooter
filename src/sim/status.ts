@@ -24,7 +24,7 @@ export function updateStatus(world: World, frozen: boolean): void {
       if (a.pos.y < killY) killActor(world, a, -1, 'void');
       continue;
     }
-    if (frozen) continue;
+    if (frozen || world.climb !== null) continue; // sim/climb.ts brings the climber back, nobody else returns
     if (world.survival !== null) {
       // Bots come back with the next wave only; a run without lives has ended (`frozen`).
       if (i === 0 && (time >= a.respawnAt || (time >= a.deathTime + PLAYER_RESPAWN_MIN && a.cmd.firePressed))) respawnSurvivor(world, a);

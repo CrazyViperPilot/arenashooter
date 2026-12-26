@@ -26,6 +26,7 @@ export type GameEvent =
   | { type: 'fall'; falls: number }
   | { type: 'target'; index: number; left: number; pos: Vec3T }
   | { type: 'courseEnd'; time: number }
+  | { type: 'droneAim'; actor: ActorId; pos: Vec3T } // its eye begins to glow (sim/posts.ts)
   | { type: 'lift'; index: number; moving: boolean; pos: Vec3T }
   | { type: 'spawn'; actor: ActorId; pos: Vec3T }
   | { type: 'fire'; actor: ActorId; weapon: WeaponId; origin: Vec3T; dir: Vec3T }

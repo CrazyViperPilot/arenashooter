@@ -53,6 +53,11 @@ export interface LiftDef { prims: BoxPrim[]; floor: Box3T; rise: number; seconds
 /** Air that slows a fall to `sink` m/s and leads to the middle of the box. */
 export interface GlideDef extends Box3T { sink: number }
 /** A climb instead of an arena (sim/climb.ts). */
+/** An enemy on the course and the stretch it guards: awake while the last checkpoint is `from`..`to`. */
+export type PostDef = { readonly pos: Vec3T; readonly from: number; readonly to: number } & (
+  | { readonly kind: 'guard'; readonly yawDeg: number }
+  | { readonly kind: 'drone'; readonly along: 'x' | 'y' | 'z'; readonly reach: number }
+);
 export interface CourseDef {
   start: Box3T; // the clock starts when the climber leaves it
   checkpoints: CheckpointDef[]; // in order; the first is the start
@@ -60,6 +65,7 @@ export interface CourseDef {
   lifts: LiftDef[];
   glides: GlideDef[];
   street: number; // height of the street, for the number on the HUD
+  posts: readonly PostDef[]; // enemies, for a climb with them
 }
 export interface MapDef {
   id: MapId;

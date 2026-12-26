@@ -178,7 +178,7 @@ function terrace(f: Frame): void {
   const T = TERRACE;
   block(f, T, 0, SEAM, 'concretePale', 'screed');
   // Air cushion for the leap: rings that are seen from fifty metres up.
-  const d = horizontal(f, 0), n = f.fine ? 32 : 18, R = CUSHION_RADIUS;
+  const d = plain(horizontal(f, 0)), n = f.fine ? 32 : 18, R = CUSHION_RADIUS;
   ([['primer', 0, 0.7], ['siteWhite', 0.7, 1.5], ['primer', 1.5, 2.4], ['siteWhite', 2.4, 3.3], ['route', 3.3, R]] as const).forEach(([m, a, b]) => ring(d, m, CUSHION[0], -CUSHION[2], 0.014, a, b, n));
   for (let i = 0; i < 4; i++) chevron(f, 'route', 7.2, 0.016, 13.5 - i * 1.6, Math.PI, 0, 0.5);
 }

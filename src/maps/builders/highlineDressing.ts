@@ -116,7 +116,9 @@ export function container(f: Frame, p: { x0: number; x1: number; z0: number; z1:
     g.box('siteWhite', 0, h - 0.09, 0.02, len + 0.06, 0.18, 0.05, false);
     g.box('siteIronDeep', 0, 0.07, 0.02, len, 0.14, 0.05, false);
     for (const s of [-1, 1]) g.box('siteWhite', s * (len / 2 - 0.06), h / 2, 0.02, 0.12, h - 0.3, 0.05, false);
-    for (let i = 0; i < n; i++) g.panel(i % 2 ? deep : m, (i + 0.5 - n / 2) * (len / n), h / 2, i % 2 ? -0.03 : 0, len / n, h - 0.3);
+    // One wall behind, every other rib before it: no slit to look through from the side.
+    g.panel(deep, 0, h / 2, -0.03, len, h - 0.3);
+    for (let i = 0; i < n; i += 2) g.panel(m, (i + 0.5 - n / 2) * (len / n), h / 2, 0, len / n, h - 0.3);
     if (turn === side) {
       g.box('siteWhite', 1, 1.5, 0.03, 2.3, 0.95, 0.08, false);
       for (const k of [-0.52, 0.52]) {

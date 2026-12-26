@@ -1,7 +1,7 @@
 # HIGHLINE: Gegner im Turm
 
 - Branch: `claude/peaceful-euler-pebyjk`, Basis `94273ea`
-- Status: in Arbeit
+- Status: bereit zur Integration
 - Auftrag (2026-12-26): „Mach die Gegner jetzt dazu und Push nach main.“ Übernahme in `main` ist damit beauftragt.
 
 ## Ziel
@@ -22,3 +22,14 @@ Abschaltbar: Der ruhige Aufstieg, seine Bestzeiten und Geister bleiben, Läufe m
 ## Unverändert
 
 Arenen, Deathmatch, Überleben, Kampagne, Weg und Zeiten des Aufstiegs ohne Gegner.
+
+## Ergebnis und Hinweise für andere
+
+- `World.climb.posts` hält die Gegner, `null` ohne sie. Drohnen sind Akteure der Art `dummy` mit `orb` > 0 und kommen nach allen Bots dazu.
+- `MatchConfig.enemies` gilt nur beim Klettern, voreingestellt an. Bestwerte mit Gegnern liegen unter `<tempo>:enemies`.
+- `scripts/lighting-budget.mjs` und `scripts/menu-flow.mjs` erwarteten einen leeren Turm und zählen jetzt genau 4 Wachen und 6 Drohnen.
+- HIGHLINE bleibt bei 23 Programmen, 1 ist frei.
+
+## Prüfungen und Offenes
+
+Siehe [Bericht](../highline/README.md#prüfungen). Kein Test auf einer Quest 3.

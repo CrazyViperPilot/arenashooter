@@ -18,7 +18,7 @@ Conventions used below: units are **metres, seconds, radians** (degrees only whe
 ### 1.1 Product
 - Deathmatch vs. 1–10 bots on 8 original arenas (plus a greybox test map), difficulty Easy / Medium / Hard / Nightmare, frag limit and/or time limit, rematch.
 - Survival: the player alone against waves of bots, with lives instead of limits (§4.9b).
-- Climb: a course of its own (HIGHLINE), alone against the clock or without one, no enemies (§4.9c).
+- Climb: a course of its own (HIGHLINE), against the clock or without one, with guards and drones or alone (§4.9c).
 - Campaign: eight chapters with a story through the eight arenas, the last one against the Core (§4.9d).
 - 5 weapons (Pulse Rifle, Shotgun, Plasma Gun, Rocket Launcher, Railgun), pickups (health, mega health, 3 armor tiers, weapons, ammo) with respawn timers, jump pads, multi-level arenas.
 - Bots with nav-graph pathfinding, item seeking, strafing, skill-scaled aim.
@@ -864,12 +864,15 @@ The initial delay counts from `world.time` 0, i.e. it includes the 3 s countdown
 - Tuning: `SURVIVAL_SWEEP=easy,medium npx vitest run tests/survival/sweep.test.ts --disableConsoleIntercept` plays whole runs with a bot in the player's place.
 
 ### 4.9c Climb — `config/climb.ts`, `sim/climb.ts`, `sim/lifts.ts` (report `docs/highline`)
-- `MatchConfig.mode` `'climb'` always runs on `CLIMB_MAP` (`mapOf`), and no other mode ever does. `World.climb` holds the state and is null otherwise; `MapDef.course` marks such a map. It is not in `MENU_MAPS`, has one spawn, no items, no bots and an empty navigation graph.
+- `MatchConfig.mode` `'climb'` always runs on `CLIMB_MAP` (`mapOf`), and no other mode ever does. `World.climb` holds the state and is null otherwise; `MapDef.course` marks such a map. It is not in `MENU_MAPS`, has one spawn, no items and an empty navigation graph.
 - The clock starts when the player leaves `course.start`. Standing in a checkpoint sets it; one may be skipped, but the finish needs the last one before it. `clock: false`: no time, the way starts again at the finish.
 - **Fall**: more than `FALL_DEPTH` (3.5 m) below the last floor (or the target of a pad). The view fades to black, after `FALL_TIME` (0.35 s) the player stands at the last checkpoint. No life, no damage. Falls into the void do not exist here.
 - **Flight** (`course.glides`): inside the box the sink rate is capped, so the leap from the jib ends softly on the terrace and never counts as a fall.
 - **Lifts** move the planes of their own brushes, which `colliders.ts` appends behind those of the map. A lift goes up when somebody stands on it and comes back down when it is empty.
 - **Targets** are hit by hitscan only (`hitTarget`), do nothing and take `TARGET_BONUS` (2 s) off the clock.
+- **Enemies** (`sim/posts.ts`, `maps/highlinePosts.ts`, `MatchConfig.enemies`, on by default; null state and an unchanged climb without them): ten posts. Four guards are ordinary bots on Easy that stand on broad roofs and stay within `GUARD_LEASH` of their post (`BotManager.keepPost`; there is no graph to walk on). Six drones are actors of kind `dummy` with `orb` > 0 like the Core, hover on a line beside a narrow stretch, follow the climber, glow `DRONE.windup` s (`droneAim`) and then fire three bolts.
+- A post may shoot only while the last checkpoint is within its `from..to` or after it was hit. One guard at a time (`CLIMB_SHOOTERS`), never two drones. A hit from an enemy never moves the climber. Knocked out: back at the checkpoint after `DOWN_TIME`, counted as a fall. A new checkpoint heals. An enemy down stays down for the run and takes `KILL_BONUS` (3 s) off the clock.
+- Best runs with enemies are kept apart (`climbRecords.ts`, key `<speed>:enemies`); entries from before are runs without.
 - Medal times per move speed are tied to a perfect run of the pilot in `tests/climb/pilot.ts`, which climbs both ways of every fork in every speed.
 
 ### 4.9d Campaign — `config/campaign.ts`, `sim/campaign.ts`, `sim/core.ts` (report `docs/campaign`)
@@ -935,7 +938,9 @@ export type GameEvent =
   | { type: 'chapter'; part: 'start' | 'half' | 'commander' | 'won' | 'lost'; chapter: number }
   | { type: 'core'; part: 'closed' | 'open' | 'dead'; stage: number; pos: Vec3T }
   | { type: 'anchor'; actor: ActorId; left: number; pos: Vec3T }
-  | { type: 'coreAttack'; attack: CoreAttack; pos: Vec3T };     // its eye begins to glow
+  | { type: 'coreAttack'; attack: CoreAttack; pos: Vec3T }      // its eye begins to glow
+  // climb only (§4.9c)
+  | { type: 'droneAim'; actor: ActorId; pos: Vec3T };           // the eye of a drone begins to glow
 export type GameEventType = GameEvent['type'];
 export type EventOf<T extends GameEventType> = Extract<GameEvent, { type: T }>;
 ```
@@ -1816,6 +1821,7 @@ SW [L3]==/R2 B/===== L2 south ======[L2] SE
 - `SEAM` below a roof the level geometry ends and the city's walls begin, so the baked light needs no 60 m high walls.
 - `CourseView` shares the level materials. Panes and ghost use the parameters of the fader (no fog, no tone curve, normals present), so they add no program. 23 programs in all, one more than an arena.
 - The baked light of moving parts is a constant (`LIT`).
+- **Drones** (`course/DroneView.ts`, `course/droneShape.ts`): hulls, rotors and lamps, three instanced draw calls with twins of the robots' materials, so the climb stays at 23 programs. Magenta, because nothing in the city has that colour. About as large as the ball that is hit.
 
 ---
 

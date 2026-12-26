@@ -1,6 +1,6 @@
 # HIGHLINE: Klettern über der Stadt
 
-Auftrag des Eigentümers: ein Ort nur für die Höhe, spannend mit Höhenangst, nicht zu schwer, erstmal ohne Gegner. Zu wählen auf der **Startseite → Klettern**, am PC und in VR.
+Auftrag des Eigentümers: ein Ort nur für die Höhe, spannend mit Höhenangst, nicht zu schwer. Erst ohne Gegner gebaut, seit dem 26.12.2026 auch mit. Zu wählen auf der **Startseite → Klettern**, am PC und in VR.
 
 ![HIGHLINE: Start, Glasboden, Träger, Kran](ueberblick.jpg)
 
@@ -32,6 +32,23 @@ Ein Hochhaus im Rohbau, 113 m von der Straße bis zur Spitze des Krans. Start au
 
 Ein simulierter Kletterer ohne Fehler und ohne Ziele braucht 1:31, 1:08 und 0:56. **Wie lange ein Mensch braucht, ist geschätzt**, für den ersten Lauf etwa 3 Minuten. Die Zeiten stehen in `src/config/climb.ts`.
 
+## Gegner
+
+Auftrag (2026-12-26): „Mach die Gegner jetzt dazu.“
+
+![Drohne von nah, Wache auf Dach E, Salve am Kran, Abschuss](gegner.jpg)
+
+- **4 Wachen** stehen auf den breiten Dächern, **6 Drohnen** schweben neben den schmalen Stellen.
+- **Nicht zu schwer:** Es schießt höchstens eine Wache und höchstens eine Drohne gleichzeitig, und nur an deinem Abschnitt. Jede Drohne leuchtet fast eine Sekunde auf, bevor sie schießt.
+- **Kein Treffer stößt dich hinunter.** Wer ausgeschaltet wird, steht am letzten Kontrollpunkt. Das zählt als Sturz.
+- **Jeder neue Kontrollpunkt heilt** dich ganz.
+- **Ein Abschuss spart 3 Sekunden.** Einfach vorbeilaufen geht auch.
+- **Abschaltbar** in den Spielregeln. Läufe mit und ohne Gegner haben eigene Bestzeiten und eigene Geister, deine alten bleiben als „Ohne Gegner“ erhalten. Die Medaillenzeiten sind gleich.
+
+![Spielregeln, Bestwerte, Ergebnis](gegner-menue.jpg)
+
+Zwölf simulierte Läufe (beide Wege, drei Tempi, je zwei Zufallsfolgen) mit einem Kletterer, der **nie zurückschießt**: alle im Ziel, keiner ausgeschaltet, kein Sturz. Knapp wird es für ihn nur beim Warten auf den Bauaufzug im Tempo „Gemütlich“ (noch 2 und 14 von 100). Ein Mensch steht öfter still, schießt aber auch zurück.
+
 ## Menü
 
 ![Oben: Startseite vorher (englisch) und jetzt. Unten: Spielregeln und Bestwerte, Zeiten nur als Beispiel](menue.jpg)
@@ -39,7 +56,7 @@ Ein simulierter Kletterer ohne Fehler und ohne Ziele braucht 1:31, 1:08 und 0:56
 - Ganz oben auf der Startseite stehen jetzt die drei Modi: **Deathmatch, Überleben, Klettern**. Die Tasten darunter behalten ihre Reihenfolge.
 - Die Spielregeln zeigen nur noch Zeilen, die im gewählten Modus zählen. Die Zeile „Modus“ ist dort weg.
 - Beim Klettern gibt es keine Arena zu wählen. An dieser Stelle steht die Uhr.
-- Anzeige unterwegs: Zeit, Höhe, Ziele, Fortschritt. In VR am Handgelenk. Lebensanzeige und Punktetafel entfallen.
+- Anzeige unterwegs: Zeit, Höhe, Ziele, Fortschritt, mit Gegnern auch die Gesundheit. In VR am Handgelenk. Die Punktetafel entfällt.
 
 ## Grafik
 
@@ -80,8 +97,13 @@ Es gibt keine Kamerafahrt: Aufzug und Flug bewegen dich, den Blick nie. Die Komf
 | Grafik 1 | Beet auf Kontrollpunkt 4, Pool vor der Treppe (vom Test gefunden) | versetzt, eigener Test |
 | Grafik 2 | Stadt verwaschen, Fluss flimmert | weniger Dunst, ruhigeres Wasser |
 | Grafik 2 | Schlitze in den Containern, Mulde schwebt, Büsche wie Steine | Rückwand, auf den Boden gesetzt, dunkler und unregelmäßig |
+| Gegner 1 | Violette Drohnen gehen vor der Stadt unter und sind zu klein | Magenta, 20 % größer samt Trefferfläche, Auge leuchtet auch in Ruhe |
+| Gegner 1 | Drohne unter dem Nachbardeck zu dicht am Beton (vom Test gefunden) | versetzt |
+| Gegner 2 | Am Bauaufzug wird ausgeschaltet, wer im Tempo Gemütlich wartet und nie schießt | Wachen machen ein Viertel weniger Schaden |
 
 ![Erster Durchlauf links, Ergebnis rechts](durchlaeufe.jpg)
+
+![Drohnen im ersten Durchlauf und jetzt](gegner-durchlauf.jpg)
 
 ## Messwerte
 
@@ -139,11 +161,33 @@ Nach der neuen Grafik (2026-12-26, Basis `6b2ba1e`) wiederholt:
 | Simuliertes VR, 37 Ansichten | aufgenommen, höchstens 23 Programme |
 | Flimmernde Flächen am Turm | keine gefunden |
 
+Mit den Gegnern (2026-12-26, auf `main` bei `7ecdd92`):
+
+| | Grenze | Balanced | Performance | Quality |
+|---|---|---|---|---|
+| Draw Calls, höchstens | 80 | 41 | 41 | 41 |
+| Dreiecke im Bild, höchstens | 150.000 | 62.829 | 50.656 | 62.829 |
+| Shader-Programme, konstant | 24 | 23 | 23 | 23 |
+
+| Prüfung | Ergebnis |
+|---|---|
+| Typprüfung, Build | bestanden |
+| Einheitentests | 1.646 bestanden, 20 nur auf Abruf, 0 Fehler |
+| `highline-perf.mjs`, drei Profile | bestanden, Programme und Texturen konstant |
+| Lichttest `test:lighting`, neun Karten | bestanden, zählt auf dem Turm jetzt 4 Wachen und 6 Drohnen statt keiner Bots |
+| Smoke mit Gefecht und zehn Bots | bestanden |
+| Menü und Spiel mit Maus, Tastatur, simuliertem VR-Zeiger | je 32 Partien bestanden, erster Aufstieg ohne, die anderen mit Gegnern |
+| Balance-Sweep | bestanden |
+| Deathmatch gegen `main`, 96 Partien | Bit für Bit gleich |
+| Überlebensmodus gegen `main`, 2 Läufe auf Mittel | gleiche Ergebnisse |
+
+Ein früherer Menülauf mit der Maus meldete im Kampagnen-Match eine Geometrie mehr als in der Runde davor. In den drei Läufen danach kam das nicht wieder, in der Lobby blieb der Stand immer gleich. Der lange Soak lief nicht noch einmal.
+
 ## Offen
 
 - **Nur auf der Quest 3 prüfbar:** Bildrate mit Blick senkrecht nach unten (dort malt der Shader der Stadt das ganze Bild), ob Höhe, Aufzug und Flug angenehm sind, der Wind nach Gehör, das Flimmern feiner Gitter.
 - **Medaillen:** nach deinen ersten Läufen anpassen.
-- **Gegner:** wie besprochen noch keine.
+- **Gegner:** Ob sie für einen Menschen fair sind, ist nur simuliert. Auf der Quest zu prüfen: Bildrate mit Gegnern, ob man die Drohnen früh genug sieht und hört.
 
 ## Nachstellen
 

@@ -182,22 +182,39 @@ vec3 dusk(vec3 d, vec3 col) {
   return mix(col, plain * (0.86 + 0.28 * dune), smoothstep(-0.02, -0.045, h));
 }
 
-// Clear morning over haze: a warm side towards the sun, thin high cloud, and far below the horizon nothing but bright air.
+// Sunrise above a city: teal overhead, apricot along the horizon, rose on the far side. High combed clouds catch the first light from
+// below, a bank of towering clouds with bright rims stands far out, and under the horizon there is nothing but lit mist.
 vec3 day(vec3 d) {
-  float h = d.y, s = max(0.0, dot(d, uDay)), side = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(uDay.xz));
-  vec3 low = mix(uHorizon * vec3(0.9, 0.98, 1.06), uHorizon * vec3(1.1, 0.99, 0.84), side * side);
-  vec3 col = mix(low, uTop, smoothstep(0.0, 0.75, pow(max(0.0, h), 0.8)));
+  float h = d.y, up = max(0.0, h), s = max(0.0, dot(d, uDay)), side = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(uDay.xz));
+  vec3 low = mix(uHorizon * vec3(0.7, 0.72, 0.98), uHorizon * vec3(1.12, 0.94, 0.76), side * side);
+  vec3 mid = mix(vec3(0.27, 0.4, 0.62), vec3(0.78, 0.62, 0.5), side * side);
+  vec3 col = mix(mix(low, mid, smoothstep(0.0, 0.26, up)), uTop, smoothstep(0.08, 0.72, up));
+  col += vec3(1.0, 0.5, 0.18) * (pow(s, 5.0) * 0.26 + pow(s, 36.0) * 0.5);
   if (h > 0.03) {
     vec2 w = d.xz / (h + 0.12);
-    // Combed streaks, stretched along the wind.
+    // Combed streaks, stretched along the wind; lit from below, so their thick parts are the shaded ones.
     vec2 q = vec2(w.x * 0.5 + w.y * 0.25, w.y * 1.5 - w.x * 0.6) + 0.004 * uTime;
     float streak = vnoise(vec3(q * 1.3, 2.0)) * 0.55 + vnoise(vec3(q * vec2(3.0, 5.0), 5.0)) * 0.3 + vnoise(vec3(q * vec2(7.0, 15.0), 9.0)) * 0.15;
-    float veil = smoothstep(0.46, 0.8, streak) * smoothstep(0.03, 0.2, h);
-    col = mix(col, vec3(1.0, 0.97, 0.92) + vec3(0.25, 0.13, 0.0) * s * s, veil * 0.7);
+    float veil = smoothstep(0.44, 0.74, streak) * smoothstep(0.03, 0.2, h);
+    vec3 lit = mix(vec3(0.86, 0.5, 0.56), vec3(1.5, 0.82, 0.46), side) * (0.85 + 0.6 * s * s);
+    col = mix(col, mix(lit, mix(vec3(0.42, 0.44, 0.62), vec3(0.8, 0.52, 0.5), side), smoothstep(0.62, 0.86, streak)), veil * 0.78);
   }
-  col += vec3(1.0, 0.66, 0.34) * (pow(s, 5.0) * 0.16 + pow(s, 48.0) * 0.4);
-  col = mix(col, vec3(4.0, 3.5, 2.7), smoothstep(0.9992, 0.9995, s));
-  return mix(col, uBottom, smoothstep(0.0, -0.25, h));
+  if (h > -0.12 && h < 0.34) {
+    // Read on a circle, so the bank closes around the horizon.
+    float a = atan(d.x, d.z);
+    vec2 c = vec2(cos(a), sin(a)) * 3.1;
+    float heap = vnoise(vec3(c, 1.0)) * 0.6 + vnoise(vec3(c * 2.7, h * 9.0 + 3.0)) * 0.26 + abs(vnoise(vec3(c * 6.5, h * 22.0 + 5.0)) - 0.5) * 0.3;
+    float top = 0.4 * smoothstep(0.42, 0.86, heap) * (0.55 + 0.45 * vnoise(vec3(c * 0.8, 7.0)));
+    float body = smoothstep(0.03, -0.05, h - top);
+    float rim = smoothstep(0.16, 0.0, top - h) * smoothstep(0.02, 0.09, h);
+    float puff = vnoise(vec3(c * 5.0, h * 26.0));
+    vec3 shade = mix(vec3(0.3, 0.36, 0.55), vec3(0.72, 0.5, 0.48), side) * (0.82 + 0.36 * puff);
+    vec3 glow = mix(vec3(0.85, 0.58, 0.62), vec3(1.7, 1.02, 0.56), side);
+    col = mix(col, mix(mix(low, shade, smoothstep(0.0, 0.1, h)), glow, rim * rim * (0.2 + 0.6 * puff)), body * 0.8);
+  }
+  col = mix(col, vec3(4.6, 3.1, 1.7), smoothstep(0.99895, 0.9992, s));
+  col += vec3(1.4, 0.62, 0.2) * smoothstep(0.986, 0.9988, s) * 0.45;
+  return mix(col, uBottom * mix(vec3(0.72, 0.84, 1.1), vec3(1.15, 0.95, 0.8), side), smoothstep(0.0, -0.2, h));
 }
 
 // Night above the vent: a cool moon behind torn banks of ash, which the lava lights from below. Stars show through the gaps.

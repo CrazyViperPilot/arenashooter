@@ -94,8 +94,9 @@ describe('bot tournaments (headless, seeded)', () => {
     }
   }, 60000);
 
-  it('no weapon dominates: share of kills per weapon, pooled over arenas and seeds', () => {
-    for (const d of DIFFICULTIES) {
+  // One test per difficulty: the first use of `uniformRuns` simulates the matches, too much for a single time limit on a slow CI machine.
+  for (const d of DIFFICULTIES) {
+    it(`no weapon dominates: share of kills per weapon, pooled over arenas and seeds (${d})`, () => {
       const w = emptyWeaponCounts();
       for (const map of ARENAS) for (const r of uniformRuns(d, map)) for (const id of WEAPON_ORDER) w[id] += r.killsByWeapon[id];
       const tot = WEAPON_ORDER.reduce((a, id) => a + w[id], 0);
@@ -108,8 +109,8 @@ describe('bot tournaments (headless, seeded)', () => {
       // the starting pulse rifle used to take 85-96 % of the kills at hard / nightmare
       expect(w.pulse / tot, `${d} pulse`).toBeLessThanOrEqual(0.45);
       log(`[balance] ${d} kills by weapon: ${WEAPON_ORDER.map((id) => `${id} ${(100 * w[id] / tot).toFixed(0)}%`).join(' ')}`);
-    }
-  }, 60000);
+    }, 60000);
+  }
 
   it('item control: mega + heavy armor are taken at least once a minute on average', () => {
     for (const d of DIFFICULTIES) {

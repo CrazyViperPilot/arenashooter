@@ -25,3 +25,6 @@ Ausgangslage auf `31a9467`: `npm run typecheck` grün, `npm test` 1583 grün, 20
 
 ## Offen
 Alles, was ein Headset braucht (Bericht, letzter Abschnitt). Die Schwierigkeit stammt aus simulierten Läufen.
+
+## Nachtrag 2026-12-26: Balance-Test aufgeteilt
+Die Kampagne ist seit `6b2ba1e` in `main`. Der erste CI-Lauf brach ab: „no weapon dominates“ in `tests/balance/balance.test.ts` brauchte 64 s bei einem Limit von 60 s, weil der CI-Rechner insgesamt rund 30 % langsamer war (Lauf davor 50 s, Wiederholung 38 s). Mit Zustimmung des Eigentümers ist daraus ein Test je Schwierigkeit geworden. Simulierte Matches, Grenzwerte und Limit je Test sind unverändert, die ausgegebenen Messwerte gleich.

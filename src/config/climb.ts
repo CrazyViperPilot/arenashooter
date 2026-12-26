@@ -15,7 +15,7 @@ export const TARGET_BONUS = 2; // s off the clock per target
 export const GUARDS = 4; // bots a climb with enemies needs: one per guard of the course
 export const KILL_BONUS = 3; // s off the clock per enemy, about what the fight costs
 export const DOWN_TIME = 1.6; // s on the ground before the climber is back at the checkpoint
-export const GUARD_HEALTH = 60, GUARD_DAMAGE = 0.8;
+export const GUARD_HEALTH = 60, GUARD_DAMAGE = 0.6;
 export const GUARD_LEASH = 2.5; // m a guard moves away from its post
 export const CLIMB_SHOOTERS = 1; // guards that shoot at the same time
 export const DRONE = {

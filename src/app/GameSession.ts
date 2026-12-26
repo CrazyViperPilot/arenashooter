@@ -117,7 +117,7 @@ export function buildMapAssets(mapId: MapId, variant: VariantId): MapAssets {
   const map = MAPS[mapId];
   const col = new CollisionWorld(buildColliders(map));
   const t0 = performance.now();
-  const nav = map.course === undefined ? generateNavGraph(map, col, { variant }) : new NavGraph([], []); // nobody else finds a way up the course
+  const nav = map.course === undefined ? generateNavGraph(map, col, { variant }) : new NavGraph([], []); // nobody walks the course: guards keep their posts, drones fly
   return { mapId, gravity: VARIANTS[variant].gravity, col, nav, navMs: performance.now() - t0 };
 }
 

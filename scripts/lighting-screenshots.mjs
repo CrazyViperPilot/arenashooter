@@ -203,6 +203,37 @@ const shots = {
     fightDown: [[1.8,16,18.6],[4,7,4], [[3.4,7.2,3.8],[5,7.2,-1],[9.4,7.2,-9.6],[1.4,18,2.8],[16,10.8,6],[12,0,2.6],[-1.6,7.2,6.8],[2.6,3.6,13.4],[-1,0,10.8],[15.2,10.8,-1]],true],
     contrast: [[15.6,1.6,2],[11,0.6,3], [[11.4,0,1.6]],true,true],
   },
+  canyon: {
+    // Spawns and ways of the north bend, then the river, the long views and the pad apexes.
+    shelf: [[19.4,5.2,-11.4],[4,5,-2],[],true],
+    ruin: [[10.6,5.2,-10.4],[15,4.6,-15],[],true],
+    rim: [[8,9.4,-19.4],[-12,7,-14],[],true],
+    rimSouth: [[-1.4,9.4,-18.8],[0.6,7.4,2],[],true],
+    skywalk: [[-9.4,9.4,-13.1],[-15.4,6.6,-16.6],[],true],
+    skywalkOut: [[-14.6,9.4,-13.4],[-13,1.5,-30],[],true],
+    neck: [[1.6,9.4,-13.4],[-0.4,8.4,0],[],true],
+    archTop: [[0.8,9.4,2.6],[-16,2,-14],[],true],
+    ford: [[0.6,1.6,-3.8],[0,3.4,6],[],true],
+    fordOut: [[0,1.6,0],[-9,2.4,-3.4],[],true],
+    bank: [[7.8,1.6,-4.6],[-3,5.4,1],[],true],
+    bankWest: [[-4.8,1.6,-5],[8,4,-9],[],true],
+    cave: [[5.2,1.6,-11],[-3,1.6,-11],[],true],
+    gully: [[7.8,1.6,-13.6],[2,4.6,-4],[],true],
+    beach: [[19.2,1.6,19.6],[6,5,3],[],true],
+    beachUp: [[17,1.6,15.8],[19,5,-4],[],true],
+    strip: [[18.8,5.2,6.6],[4,6,-6],[],true],
+    stripRiver: [[16.8,5.2,2.6],[2,1,0],[],true],
+    bridge: [[-17.4,5.2,-3.4],[-6,5,-4],[],true],
+    south: [[14.8,9.4,17.4],[14,2,40],[],true],
+    bird: [[-11,20,17],[1,2,-3],[],true],
+    plan: [[0.01,46,1],[0,0,0],[],false],
+    apexStrip: [[18.6,9.2,10],[16,4,-8],[],true],
+    apexRim: [[13.2,13.7,-11],[2,6,-10],[],true],
+    apexBeach: [[-12.4,12.3,-19.9],[-19,0,-14],[],true],
+    fight: [[3.6,1.6,-3.9],[-4,2,-7], [[-1,0,-5.2],[-3.4,0,-6.4],[0.8,0,-7.4],[-5.6,0,-4.4],[2.4,0,-8.8],[-2,0,-9],[-8.6,3.6,-4],[0,7.8,-3],[-5.6,0,-9.6],[4.4,0,-9.6]],true],
+    fightFar: [[18.4,5.2,3],[-6,5,-6], [[0,7.8,-2],[-8.6,3.6,-4],[1,7.8,3],[8.4,3.6,4],[-3.4,0,-6.4],[3.4,0,-6],[-6,7.8,-16],[6,7.8,-17],[12,3.6,-11],[-13,3.6,-4]],true],
+    contrast: [[-2.6,1.6,-6],[-6.4,1,-8], [[-5.6,0,-7.6]],true,true],
+  },
   meridian: {
     // Courts, station, ice, ramparts; then the drum, the long views and the pad apexes.
     south: [[10.6,1.6,15.4],[1,5.6,0],[],true],
@@ -421,7 +452,7 @@ try {
         items.sync({ map: level.map, pickups, time: 2, powerup: { slot: -1, changeAt: 0 } },1);
         glow.begin();
         discs.begin(2);
-        if (level.map.id === 'spire' || level.map.id === 'temple' || level.map.id === 'district' || level.map.id === 'archive' || level.map.id === 'caravan' || level.map.id === 'caldera' || level.map.id === 'meridian') {
+        if (level.map.id === 'spire' || level.map.id === 'temple' || level.map.id === 'district' || level.map.id === 'archive' || level.map.id === 'caravan' || level.map.id === 'caldera' || level.map.id === 'meridian' || level.map.id === 'canyon') {
           const pads = new JumpPadViews(particles,new EventBus());
           pads.sync({ map: level.map, pads: createPadStates(level.map) },1);
           pads.update(2);

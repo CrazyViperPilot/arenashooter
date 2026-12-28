@@ -59,6 +59,11 @@ const CAMERAS = {
     { name: 'terrace', at: [19.4, 5.4, -18.6], look: [2, 7, 0] },
     { name: 'cave', at: [12.6, -4.2, 1.8], look: [0, -3, 0] },
   ],
+  canyon: [
+    { name: 'bank', at: [7.6, 0, -4.8], look: [-3, 5.4, 1] },
+    { name: 'shelf', at: [19.4, 3.6, -11.4], look: [4, 5, -2] },
+    { name: 'arch', at: [0.8, 7.8, 2.6], look: [-16, 2, -14] },
+  ],
 };
 
 const log = (...a) => console.log('[screenshots]', ...a);

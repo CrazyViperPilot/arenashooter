@@ -26,6 +26,7 @@ const SHOTS = {
   caravan: { eye: [-17.6, 6.4, 17.2], at: [-0.6, 6.6, 0], fov: 66 }, // broken freighter, wind wheel, torn engine
   meridian: { eye: [11.6, 1.7, 16.2], at: [1.2, 6.2, 0], fov: 76 }, // courtyard, observatory with the telescope, northern lights
   caldera: { eye: [7.2, 5.4, 13.2], at: [0.5, 7, 0], fov: 76 }, // rock needle with the lava fall, six levels around the shaft
+  canyon: { eye: [15.6, 9.4, 13.2], at: [0, 5.4, -2.5], fov: 74 }, // rock arch over the turquoise river, skywalk, table mountains
   highline: { eye: [-14, 45.7, 12.5], at: [3, 45.5, -4], fov: 72 }, // roof, beam over the abyss, crane, city
 };
 const candidates = value('try');

@@ -24,7 +24,9 @@ import type { PanelSurface } from './Panel';
 import { formatClock, formatTime } from './theme';
 import type { Widget } from './widgets';
 
-const CELLS_X = 330, CELL_H = 64, ROWS_Y = [116, 184, 252] as const, HEAD_Y = 342, TABLE_Y = 352, PITCH = 50;
+const CELLS_X = 330, CELL_H = 64, ROWS_Y = [116, 184, 252] as const, HEAD_Y = 342, TABLE_Y = 352;
+/** Height of a table row: ten arenas have to end above the button. */
+const pitchOf = (rows: number): number => Math.min(50, Math.floor(450 / rows));
 /** Right edges of the number columns; the weapon stands at the end. */
 interface Column { head: MessageKey; right: number; w: number }
 const COLUMNS: readonly Column[] = [
@@ -178,15 +180,15 @@ export class RecordsScreen extends MenuScreen {
   }
 
   private drawRow(ctx: CanvasRenderingContext2D, id: MapId, i: number): void {
-    const C = MENU_COLORS, y = TABLE_Y + i * PITCH, base = y + PITCH / 2 + 7;
+    const C = MENU_COLORS, pitch = pitchOf(this.mode === 'campaign' ? LAST_CHAPTER : MENU_MAPS.length), y = TABLE_Y + i * pitch, base = y + pitch / 2 + 7;
     const scope = { mapId: id, difficulty: this.difficulty, variant: this.variant }, survival = this.mode === 'survival', chapter = this.mode === 'campaign' ? i + 1 : 0;
     const texts = chapter > 0 ? this.chapterTexts(chapter) : survival ? this.runTexts(survivalRecordOf(this.runs, scope)) : this.matchTexts(recordOf(this.book, scope)), played = texts !== null;
     if (i % 2 === 0) {
       ctx.fillStyle = rgba(C.steel, 0.07);
-      ctx.fillRect(PAD, y, MENU.w - PAD * 2, PITCH - 2);
+      ctx.fillRect(PAD, y, MENU.w - PAD * 2, pitch - 2);
     }
     ctx.fillStyle = ARENA_COLOR[id];
-    ctx.fillRect(PAD, y, 5, PITCH - 2);
+    ctx.fillRect(PAD, y, 5, pitch - 2);
     if (chapter > 0) drawText(ctx, String(chapter), PAD + 20, base, 20, C.inkDim, { lean: LEAN, weight: 0.17 });
     label(ctx, chapter > 0 ? chapterTitle(chapter) : MAPS[id].name, chapter > 0 ? PAD + 60 : PAD + 20, base, 20, chapter > 0 ? 620 : 400, played ? C.ink : C.inkDim, { weight: 0.18 });
     (chapter > 0 ? CAMPAIGN_COLUMNS : survival ? SURVIVAL_COLUMNS : COLUMNS).forEach((c, k) => {

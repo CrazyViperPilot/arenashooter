@@ -72,4 +72,16 @@ export const ARENA_SCENES: Partial<Record<ThemeId, ArenaScene>> = {
       { id: 'arena_groan', at: [[0, 13, 4], [0, 13, -4]], level: -5, every: [18, 33], rate: 1.12 }, // dome in the wind
     ],
   },
+  canyon: {
+    machines: [
+      { id: 'arena_waterfall', at: [-13, 2, -26], level: 2, ref: 7, range: 40 }, // north, where the river comes out of the cliff
+      { id: 'arena_rapids', at: [-3.5, -0.8, 0], level: 0, ref: 3, range: 20 }, // on both sides of the ford under the arch
+      { id: 'arena_rapids', at: [3.5, -0.8, 0], level: 0, ref: 3, range: 20, rate: 0.93 },
+      { id: 'arena_rapids', at: [13, -0.8, 14], level: -3, ref: 3.5, range: 18, rate: 0.86 }, // the river leaves
+    ],
+    events: [
+      { id: 'arena_cry', at: [[17, 26, 0], [-17, 34, 8], [0, 40, -24]], level: -1, every: [14, 30] }, // condors above the canyon
+      { id: 'arena_rockfall', at: [[24, 6, -14], [-24, 6, 14], [-6, 5, -27]], level: -2, every: [17, 34] },
+    ],
+  },
 };

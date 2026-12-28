@@ -47,6 +47,10 @@ const OLIVINE_PAD = {
 const ROSE_PAD = {
   disc: [1.2, 0.62, -1.6], column: [1, 0.66, 0.06], burst: [1, 0.9, 0.5], ring: [1, 0.74, 0.16], streak: [1, 0.76, 0.22], dot: [1, 0.92, 0.6],
 } as const;
+/** Cactus blossom: between the ion violet and the magenta of the spire; the negative green keeps the whitened disc orchid in full daylight. */
+const BLOSSOM_PAD = {
+  disc: [0.85, -1.1, 1.1], column: [0.9, 0.12, 1], burst: [1, 0.62, 1], ring: [0.96, 0.3, 1], streak: [0.96, 0.36, 1], dot: [1, 0.76, 1],
+} as const;
 const COLUMN_HEIGHT = 2.4;
 const ROLL90 = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
 
@@ -57,7 +61,7 @@ export class JumpPadViews {
   private time = 0;
   private world: World | null = null;
 
-  private colors: typeof DEFAULT_PAD | typeof FORGE_PAD | typeof JADE_PAD | typeof NEON_PAD | typeof SEA_PAD | typeof ION_PAD | typeof OLIVINE_PAD | typeof ROSE_PAD = DEFAULT_PAD;
+  private colors: typeof DEFAULT_PAD | typeof FORGE_PAD | typeof JADE_PAD | typeof NEON_PAD | typeof SEA_PAD | typeof ION_PAD | typeof OLIVINE_PAD | typeof ROSE_PAD | typeof BLOSSOM_PAD = DEFAULT_PAD;
 
   private readonly m = new Matrix4();
   private readonly p = new Vector3();
@@ -89,7 +93,7 @@ export class JumpPadViews {
 
   sync(world: World, _alpha: number): void {
     this.world = world;
-    this.colors = world.map.id === 'spire' ? FORGE_PAD : world.map.id === 'temple' ? JADE_PAD : world.map.id === 'district' ? NEON_PAD : world.map.id === 'archive' ? SEA_PAD : world.map.id === 'caravan' ? ION_PAD : world.map.id === 'caldera' ? OLIVINE_PAD : world.map.id === 'meridian' ? ROSE_PAD : DEFAULT_PAD;
+    this.colors = world.map.id === 'spire' ? FORGE_PAD : world.map.id === 'temple' ? JADE_PAD : world.map.id === 'district' ? NEON_PAD : world.map.id === 'archive' ? SEA_PAD : world.map.id === 'caravan' ? ION_PAD : world.map.id === 'caldera' ? OLIVINE_PAD : world.map.id === 'canyon' ? BLOSSOM_PAD : world.map.id === 'meridian' ? ROSE_PAD : DEFAULT_PAD;
   }
 
   /** Render-clock update: particle stream + timers. */

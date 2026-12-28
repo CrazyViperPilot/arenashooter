@@ -28,6 +28,6 @@ export const MIX: Readonly<Partial<Record<SfxId, Entry>>> = {
   impact_metal: ['detail', -24.5], impact_ceramic: ['detail', -25], impact_stone: ['detail', -24.5], impact_wood: ['detail', -24.5],
   land: ['body', -18.5], land_grate: ['body', -18.5], land_stone: ['body', -18.5], jump: ['body', -24.5],
   footstep_metal: ['body', -21.5], footstep_grate: ['body', -21.5], footstep_concrete: ['body', -21.5], footstep_ceramic: ['body', -21.5], footstep_wood: ['body', -21.5],
-  arena_furnace: ['arena', -20], arena_slag: ['arena', -20], arena_fan: ['arena', -20], arena_coolant: ['arena', -20], arena_core: ['arena', -20], arena_transformer: ['arena', -20], arena_coil: ['arena', -20], arena_beam: ['arena', -20], arena_lavafall: ['arena', -20], arena_pump: ['arena', -20], arena_clockwork: ['arena', -20],
-  arena_press: ['arena', -18], arena_groan: ['arena', -18], arena_steam: ['arena', -18], arena_arc: ['arena', -18], arena_relay: ['arena', -18], arena_surge: ['arena', -18], arena_ice: ['arena', -18],
+  arena_furnace: ['arena', -20], arena_slag: ['arena', -20], arena_fan: ['arena', -20], arena_coolant: ['arena', -20], arena_core: ['arena', -20], arena_transformer: ['arena', -20], arena_coil: ['arena', -20], arena_beam: ['arena', -20], arena_lavafall: ['arena', -20], arena_pump: ['arena', -20], arena_rapids: ['arena', -20], arena_waterfall: ['arena', -20], arena_clockwork: ['arena', -20],
+  arena_press: ['arena', -18], arena_groan: ['arena', -18], arena_steam: ['arena', -18], arena_arc: ['arena', -18], arena_relay: ['arena', -18], arena_surge: ['arena', -18], arena_ice: ['arena', -18], arena_cry: ['arena', -18], arena_rockfall: ['arena', -18],
 };

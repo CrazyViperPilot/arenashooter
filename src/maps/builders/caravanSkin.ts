@@ -38,7 +38,6 @@ export function noise(x: number, y = 0, z = 0): number {
 
 /** Direction towards the sun. */
 export const KEY: Point = unit(scale([...SUN] as Point, -1));
-const AZIMUTH: Point = unit([KEY[0], 0, KEY[2]]);
 const REACH = 60;
 
 interface Plane { u: Point; v: Point; n: Point; d: number; su: number; sv: number; levels: number; states: Map<string, number>; splits: Map<string, boolean> }
@@ -114,19 +113,21 @@ export class Skin {
   private readonly planes = new Map<string, Plane>();
 
   /**
+   * `key`: direction towards the sun of the arena.
    * `cull` = false keeps the buried pieces of walls for comparison. Buried level pieces are left out in any case: they lie under steep
    * rock and tent sides. That no hole opens is tested against the colliders (`tests/maps/caravanDetails.test.ts`).
    */
-  constructor(readonly emit: Face, readonly fine: boolean, readonly solid: CollisionWorld, readonly cull = true) {}
+  constructor(readonly emit: Face, readonly fine: boolean, readonly solid: CollisionWorld, readonly cull = true, readonly key: Point = KEY) {}
 
   buried(p: Point, n: Point, off = 0.025): boolean {
     return this.solid.testBox(this.a.set(p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off), this.speck);
   }
 
   lit(p: Point, n: Point): boolean {
-    if (dot(n, KEY) < 0.02) return false;
+    const key = this.key;
+    if (dot(n, key) < 0.02) return false;
     this.a.set(p[0] + n[0] * 0.03, p[1] + n[1] * 0.03, p[2] + n[2] * 0.03);
-    this.b.set(this.a.x + KEY[0] * REACH, this.a.y + KEY[1] * REACH, this.a.z + KEY[2] * REACH);
+    this.b.set(this.a.x + key[0] * REACH, this.a.y + key[1] * REACH, this.a.z + key[2] * REACH);
     this.solid.traceRay(this.a, this.b, this.tr);
     return this.tr.fraction === 1;
   }
@@ -136,7 +137,8 @@ export class Skin {
     const key = [...n, d, ...style.cell, levels].map((v) => v.toFixed(3)).join();
     let p = this.planes.get(key);
     if (p === undefined) {
-      const u = Math.abs(n[1]) > 0.7 ? unit(add(AZIMUTH, n, -dot(AZIMUTH, n))) : unit(cross([0, 1, 0], n));
+      const azimuth: Point = unit([this.key[0], 0, this.key[2]]);
+      const u = Math.abs(n[1]) > 0.7 ? unit(add(azimuth, n, -dot(azimuth, n))) : unit(cross([0, 1, 0], n));
       p = { u, v: cross(n, u), n, d, su: style.cell[0] * k, sv: style.cell[1] * k, levels, states: new Map(), splits: new Map() };
       this.planes.set(key, p);
     }

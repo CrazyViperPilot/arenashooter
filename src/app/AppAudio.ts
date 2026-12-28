@@ -26,6 +26,7 @@ const CHRISTMAS_MUSIC: Record<ThemeId, readonly SongId[]> = {
   caravan: ['jingle-bells', 'deck-the-halls', 'we-wish-you'],
   caldera: ['deck-the-halls', 'we-wish-you', 'jingle-bells'],
   meridian: ['we-wish-you', 'deck-the-halls', 'jingle-bells'],
+  canyon: ['jingle-bells', 'we-wish-you', 'deck-the-halls'],
   highline: ['we-wish-you', 'jingle-bells', 'deck-the-halls'],
   grey: ['jingle-bells'],
 };

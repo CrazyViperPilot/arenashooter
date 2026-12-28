@@ -5,13 +5,13 @@ import type { SurfaceKind, ThemeId, Vec3T } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
 
 export type TexturePattern = 'alloy' | 'ashlar' | 'asphalt' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid' | 'wood' | 'books';
-/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring, wet neon, caustics, ion engine, lava crust, falling snow. */
-export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon' | 'sea' | 'ion' | 'lava' | 'snow';
+/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring, wet neon, caustics, ion engine, lava crust, falling snow, river and condors. */
+export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon' | 'sea' | 'ion' | 'lava' | 'snow' | 'river';
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
 export interface Theme {
   id: ThemeId;
   /** `dome`: draw the sky sphere (false for enclosed halls: saves a full-screen pass). `glow`: strength of the horizon band / nebula. `planet`: distant ringed gas giant. `city`: far towers above a sea of clouds. `sea`: deep water with light shafts. `dusk`: direction of a low sun over table mountains. `day`: direction of a morning sun over haze. `ash`: ash clouds lit from below, a vent in the middle open to the stars. */
-  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; aurora?: boolean; day?: Vec3T };
+  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; aurora?: boolean; day?: Vec3T; noon?: Vec3T };
   /** How far the camera sees in metres (CAMERA_FAR without). */
   view?: number;
   fog: { color: number; near: number; far: number };
@@ -304,6 +304,35 @@ const meridian: Theme = {
   },
 };
 
+/** CONDOR CANYON: a gorge in bright afternoon light. The beds of rock tell the height: dark schist at the river, green shale at the shelf, red walls, a pale rim. */
+const canyon: Theme = {
+  id: 'canyon',
+  // `noon`: direction towards the sun, the same as the key below.
+  sky: { top: 0x1f5fb4, horizon: 0xa9cdea, bottom: 0x9a7f74, stars: false, dome: true, glow: 0, noon: [-0.52, 0.7, 0.49] },
+  view: 420,
+  fog: { color: 0xa9c4dc, near: 26, far: 250 },
+  hemi: { sky: 0xc4dcff, ground: 0xd8a884, intensity: 0.66 },
+  sun: { color: 0xfff0d6, intensity: 1.5, dir: [0.52, -0.7, -0.49] },
+  bake: { base: [1.34, 1.28, 1.18], ao: 0.55, reach: 40, shade: 0.5, spread: 0.02, gain: 1.1, cool: [0.84, 0.98, 1.3], away: 0.36, ceiling: 1.0 },
+  accent: 0xf43cff, secondary: 0xffd9a0, padColor: 0xf43cff,
+  exposure: 1.0,
+  envIntensity: 0.28,
+  anim: 'river',
+  surfaces: { ...SURFACES, metal: 'metal', dark: 'metal', grate: 'grate' },
+  materials: {
+    floor: { color: 0xd8c4a4, roughness: 0.92, metalness: 0.0, pattern: 'asphalt' }, // sand, soil and the pale beds
+    grate: { color: 0x9aa3a8, roughness: 0.5, metalness: 0.45, pattern: 'grate' },
+    wall: { color: 0x94705c, roughness: 0.9, metalness: 0.0, pattern: 'asphalt' }, // the dark, green and red beds
+    metal: { color: 0xc4c8c8, roughness: 0.42, metalness: 0.45, pattern: 'panels' },
+    dark: { color: 0x4a5058, roughness: 0.55, metalness: 0.45, pattern: 'alloy' },
+    trim: { color: 0xb49670, roughness: 0.5, metalness: 0.0, emissive: 0xb49670, emissiveIntensity: 1.0, pattern: 'plain' }, // dark enough for the condors, times 2.5 for the lamps
+    accent: { color: 0xf43cff, roughness: 0.5, metalness: 0.0, emissive: 0xf43cff, emissiveIntensity: 1.0, pattern: 'plain' },
+    hazard: { color: 0x808080, roughness: 0.85, metalness: 0.0, pattern: 'plain' },
+    // Not a pad: the river and its fall (builders/canyonRiver.ts), moved by the branch of the level animation.
+    pad: { color: 0x64bcbc, roughness: 0.5, metalness: 0.0, emissive: 0x64bcbc, emissiveIntensity: 1.0, pattern: 'plain' },
+  },
+};
+
 /** Lobby: ready room of dark metal, lit by its own fixtures (baked), cyan light lines, stars behind the windows. */
 const lobby: Theme = {
   id: 'lobby',
@@ -357,4 +386,4 @@ const highline: Theme = {
   },
 };
 
-export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, caravan, caldera, meridian, highline, lobby };
+export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, caravan, caldera, meridian, canyon, highline, lobby };

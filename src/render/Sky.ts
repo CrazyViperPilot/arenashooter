@@ -28,6 +28,7 @@ uniform float uAsh;
 uniform float uAurora;
 uniform vec3 uSun;
 uniform vec3 uDay;
+uniform vec3 uNoon;
 uniform float uTime;
 varying vec3 vDir;
 
@@ -218,6 +219,27 @@ vec3 day(vec3 d) {
   return mix(col, uBottom * mix(vec3(0.72, 0.84, 1.1), vec3(1.15, 0.95, 0.8), side), smoothstep(0.0, -0.2, h));
 }
 
+// Afternoon over a great canyon: deep blue overhead, loose white heaps of cloud with a shaded side, haze above the
+// horizon. The table mountains below are geometry (maps/builders/canyonVista.ts).
+vec3 noon(vec3 d) {
+  float h = d.y, up = max(0.0, h), s = max(0.0, dot(d, uNoon));
+  vec3 col = mix(uHorizon, uTop, smoothstep(0.0, 0.8, pow(up, 0.62)));
+  col += vec3(1.0, 0.92, 0.76) * (pow(s, 7.0) * 0.1 + pow(s, 80.0) * 0.4);
+  if (h > 0.05) {
+    // Loose heaps overhead, on a level plane; the step towards the sun gives them a bright and a shaded side.
+    vec2 w = d.xz / (h + 0.22) * 1.15 + 0.006 * uTime, k = w + uNoon.xz * 0.16;
+    float fine = vnoise(vec3(w * 5.3, 3.0)) * 0.17 + vnoise(vec3(w * 12.1, 7.0)) * 0.08;
+    float n = vnoise(vec3(w, 1.0)) * 0.5 + vnoise(vec3(w * 2.3, 5.0)) * 0.27 + fine;
+    float n2 = vnoise(vec3(k, 1.0)) * 0.5 + vnoise(vec3(k * 2.3, 5.0)) * 0.27 + fine * 0.5 + 0.06;
+    float cover = smoothstep(0.53, 0.68, n) * smoothstep(0.05, 0.2, h), light = clamp(0.66 + (n - n2) * 2.4, 0.0, 1.0);
+    col = mix(col, mix(vec3(0.5, 0.6, 0.76), vec3(1.5, 1.48, 1.42), light), cover * 0.94);
+  }
+  float disc = acos(clamp(s, 0.0, 1.0));
+  col += vec3(1.6, 1.4, 1.0) * smoothstep(0.16, 0.03, disc) * 0.5;
+  col = mix(col, vec3(4.5, 4.2, 3.6), smoothstep(0.034, 0.028, disc));
+  return mix(col, mix(uHorizon * 0.85, uBottom, smoothstep(0.0, -0.4, h)), smoothstep(-0.03, -0.09, h));
+}
+
 // Night above the vent: a cool moon behind torn banks of ash, which the lava lights from below. Stars show through the gaps.
 vec3 ash(vec3 d, vec3 col) {
   float h = max(d.y, 0.0);
@@ -313,6 +335,7 @@ void main() {
   if (uAsh > 0.5) col = ash(d, col);
   if (uAurora > 0.5) col = aurora(d, col);
   if (dot(uDay, uDay) > 0.0) col = day(d);
+  if (dot(uNoon, uNoon) > 0.0) col = noon(d);
   if (dot(uSun, uSun) > 0.0) col = dusk(d, col);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -322,7 +345,7 @@ void main() {
 /** Behind all solid meshes (0..100), before the laser dot (1000), the one opaque mesh that ignores depth. Transparent ones come later anyway. */
 export const SKY_ORDER = 900;
 
-export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; aurora?: boolean; day?: Vec3T }
+export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; aurora?: boolean; day?: Vec3T; noon?: Vec3T }
 
 export class Sky {
   readonly mesh: Mesh;
@@ -347,6 +370,7 @@ export class Sky {
         uAurora: { value: 0 },
         uSun: { value: new Vector3() },
         uDay: { value: new Vector3() },
+        uNoon: { value: new Vector3() },
         uTime: LEVEL_TIME,
         uTint: { value: new Color(0x6a2aa8) },
       },
@@ -381,6 +405,8 @@ export class Sky {
     if (p.dusk) (u.uSun!.value as Vector3).normalize();
     (u.uDay!.value as Vector3).set(...(p.day ?? [0, 0, 0]));
     if (p.day) (u.uDay!.value as Vector3).normalize();
+    (u.uNoon!.value as Vector3).set(...(p.noon ?? [0, 0, 0]));
+    if (p.noon) (u.uNoon!.value as Vector3).normalize();
     this.mesh.visible = p.dome === true;
   }
 

@@ -18,6 +18,7 @@ const THEME_SFX: Record<ThemeId, SfxId> = {
   caravan: 'ambience_caravan',
   caldera: 'ambience_caldera',
   meridian: 'ambience_meridian',
+  canyon: 'ambience_canyon',
   highline: 'ambience_highline',
   lobby: 'ambience_lobby',
   grey: 'ambience_lobby',
@@ -34,6 +35,7 @@ const THEME_MOD: Record<string, { fMin: number; fMax: number; gMin: number }> = 
   ambience_caravan: { fMin: 700, fMax: 4400, gMin: 0.62 },
   ambience_caldera: { fMin: 380, fMax: 3400, gMin: 0.7 },
   ambience_meridian: { fMin: 600, fMax: 5000, gMin: 0.66 },
+  ambience_canyon: { fMin: 900, fMax: 6200, gMin: 0.72 },
   ambience_highline: { fMin: 700, fMax: 5200, gMin: 0.72 },
   ambience_lobby: { fMin: 1500, fMax: 3500, gMin: 0.85 },
 };

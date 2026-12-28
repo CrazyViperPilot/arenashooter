@@ -22,13 +22,45 @@ export function setLevelTime(seconds: number): void {
   LEVEL_TIME.value = seconds;
 }
 
-const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4, neon: 6, sea: 8, ion: 12, lava: 14, snow: 18 };
+const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4, neon: 6, sea: 8, ion: 12, lava: 14, snow: 18, river: 20 };
 
 // One shared GLSL function for all themes (the style is a per-material uniform) so every theme reuses one
 // glow program instead of compiling one variant per arena.
 const ANIM_GLSL = `
 uniform float uLvlKind;
+float riverNoise(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 h = fract(sin(vec4(dot(i, vec2(12.99, 78.23)), dot(i + vec2(1.0, 0.0), vec2(12.99, 78.23)), dot(i + vec2(0.0, 1.0), vec2(12.99, 78.23)), dot(i + 1.0, vec2(12.99, 78.23)))) * 4375.85);
+  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
 float levelAnim(vec3 p) {
+  if (uLvlKind > 21.5) {
+    // Canyon: the river. Foam runs with the current: down the north branch, around the bastion, under the arch, around the second bend
+    // and out to the south. s counts metres along the river, t across it; both run on around the bends, so no line ever breaks.
+    if (p.z < -26.3 && p.y > -0.72) {
+      float veil = riverNoise(vec2(p.x * 3.1, p.y * 0.42 + uLvlTime * 2.6)) * 0.6 + riverNoise(vec2(p.x * 7.3, p.y * 0.9 + uLvlTime * 4.1)) * 0.4;
+      return 0.62 + 1.25 * smoothstep(0.34, 0.8, veil);
+    }
+    float s, t;
+    if (p.x + p.z < 0.0 ? p.x < -10.0 : p.x < 10.0) {
+      vec2 d = p.xz + vec2(10.0, 3.0);
+      if (p.x > -10.0) { s = 5.5 + d.x; t = d.y; }
+      else if (d.y < 0.0) { s = d.y; t = -d.x; }
+      else { s = 3.5 * atan(d.y, -d.x); t = length(d); }
+    } else if (p.x < 10.0) { s = 15.5 + p.x; t = p.z + 3.0; }
+    else {
+      vec2 d = p.xz - vec2(10.0, 3.0);
+      if (d.y > 0.0) { s = 31.0 + d.y; t = 6.0 - d.x; }
+      else { s = 25.5 + 3.5 * atan(d.x, -d.y); t = 6.0 - length(d); }
+    }
+    float rush = 0.35 + 0.65 * smoothstep(7.0, 1.5, abs(p.x)) * step(abs(p.z), 4.0);
+    float run = uLvlTime * 1.5;
+    vec2 q = vec2(s * 0.42 - run * 0.42, t * 1.35 + 0.35 * sin(s * 0.7 - run * 0.5));
+    float streak = riverNoise(q) * 0.6 + riverNoise(q * vec2(2.3, 2.9) + vec2(-0.35 * run, 4.0)) * 0.4;
+    float glint = riverNoise(vec2(s * 1.9 - run * 1.2, t * 3.6 + sin(s * 1.3)));
+    return 0.8 + 0.28 * streak + 0.35 * smoothstep(0.72, 0.95, glint) + 1.7 * rush * smoothstep(0.6, 0.78, streak);
+  }
   if (uLvlKind < 0.5 || uLvlKind > 17.5) return 1.0;
   if (uLvlKind > 13.5) {
     // Caldera: olivine and lamps are steady, only the lava moves. Plates of dark crust, whose edges wander slowly, float on it;
@@ -145,6 +177,21 @@ uniform float uLvlTime;
 uniform float uLvlKind;
 vec3 levelSpin(vec3 p) {
   if (uLvlKind < 3.5) return p;
+  if (uLvlKind > 19.5) {
+    if (uLvlKind > 21.5) {
+      // Low waves on the river, steeper in the rapids under the arch; they stay 15 cm below the banks.
+      if (p.y < -0.6 && p.z > -26.0) p.y += (0.03 + 0.05 * smoothstep(8.0, 2.0, abs(p.x))) * (sin(p.x * 1.7 + p.z * 0.6 - uLvlTime * 2.1) + sin(p.z * 1.9 - p.x * 0.5 - uLvlTime * 1.6));
+      return p;
+    }
+    // Condors above the canyon, each in a storey of its own of 8 m from 24 m up: they circle the arch, bank into the turn and
+    // lift the tips of their wings now and then. Nothing else of the warm slot is that high.
+    if (uLvlKind < 20.5 || p.y < 24.0) return p;
+    float storey = floor((p.y - 24.0) / 8.0), way = mod(storey, 2.0) * 2.0 - 1.0;
+    float turn = way * uLvlTime * (0.085 - 0.012 * storey) + storey * 2.1;
+    float tip = max(0.0, abs(length(p.xz) - 17.0 - 8.0 * storey) - 0.6);
+    p.y += tip * tip * 0.05 * sin(uLvlTime * 1.7 + storey) * smoothstep(0.35, 0.75, sin(uLvlTime * 0.31 + storey * 1.9)) + 0.8 * sin(uLvlTime * 0.17 + storey);
+    return vec3(p.x * cos(turn) - p.z * sin(turn), p.y, p.x * sin(turn) + p.z * cos(turn));
+  }
   if (uLvlKind > 17.5) {
     // Falling snow of the meridian: every flake is drawn around a point of a half-metre lattice between 30 and 42 m, far above all
     // other lamps. Here it falls through the 12 m over the courts; all its corners share the lattice point, so it never tears.
@@ -200,7 +247,7 @@ vec3 levelSpin(vec3 p) {
 
 /** Patches a material so its glow is multiplied by `levelAnim(worldPos)`. */
 function applyAnim(m: Material, anim: LevelAnim, warm = false, still = false): void {
-  const kind = { value: ANIM_KIND[anim] + (warm && (anim === 'wind' || anim === 'neon' || anim === 'sea' || anim === 'ion' || anim === 'lava') ? 1 : 0) + (still ? 2 : 0) };
+  const kind = { value: ANIM_KIND[anim] + (warm && (anim === 'wind' || anim === 'neon' || anim === 'sea' || anim === 'ion' || anim === 'lava' || anim === 'river') ? 1 : 0) + (still ? 2 : 0) };
   m.customProgramCacheKey = (): string => 'lvl:diffuse';
   m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms): void => {
     shader.uniforms.uLvlTime = LEVEL_TIME;
@@ -228,7 +275,7 @@ function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality, anim:
   // Glow slots and pad discs are unlit; the emissive intensity is baked into the colour (> 1 burns to white under ACES).
   if (slot === 'trim' || slot === 'pad' || slot === 'accent') {
     const m = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.emissiveIntensity ?? 1), vertexColors: true });
-    applyAnim(m, slot === 'pad' && anim !== 'sea' && anim !== 'lava' ? 'none' : anim, slot === 'trim', slot === 'pad' && (anim === 'sea' || anim === 'lava'));
+    applyAnim(m, slot === 'pad' && anim !== 'sea' && anim !== 'lava' && anim !== 'river' ? 'none' : anim, slot === 'trim', slot === 'pad' && (anim === 'sea' || anim === 'lava' || anim === 'river'));
     return m;
   }
   const wide = slot === 'wall' || slot === 'dark' || slot === 'floor';

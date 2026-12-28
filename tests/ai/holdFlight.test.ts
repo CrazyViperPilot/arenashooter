@@ -62,6 +62,6 @@ it('without it they steer off the line', () => {
   expect(free.bent).toBeGreaterThanOrEqual(4 * SEEDS.length);
 });
 
-it('no older arena asks for it: their bots move as before', () => {
-  for (const map of Object.values(MAPS)) expect(map.nav?.holdFlight === true, map.id).toBe(map.id === 'caldera');
+it('only DEEP CALDERA and CONDOR CANYON, whose pads throw over a deadly gap, ask for it: elsewhere bots move as before', () => {
+  for (const map of Object.values(MAPS)) expect(map.nav?.holdFlight === true, map.id).toBe(map.id === 'caldera' || map.id === 'canyon');
 });

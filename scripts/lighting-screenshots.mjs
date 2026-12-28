@@ -203,6 +203,48 @@ const shots = {
     fightDown: [[1.8,16,18.6],[4,7,4], [[3.4,7.2,3.8],[5,7.2,-1],[9.4,7.2,-9.6],[1.4,18,2.8],[16,10.8,6],[12,0,2.6],[-1.6,7.2,6.8],[2.6,3.6,13.4],[-1,0,10.8],[15.2,10.8,-1]],true],
     contrast: [[15.6,1.6,2],[11,0.6,3], [[11.4,0,1.6]],true,true],
   },
+  meridian: {
+    // Courts, station, ice, ramparts; then the drum, the long views and the pad apexes.
+    south: [[10.6,1.6,15.4],[1,5.6,0],[],true],
+    north: [[13.4,1.6,-9.2],[-1,5.4,-3],[],true],
+    west: [[-10.6,1.6,-15.4],[-1,5.6,0],[],true],
+    gate: [[7.6,1.6,14.4],[-6,2.2,13.4],[],true],
+    hall: [[19.4,1.6,-19.6],[10,2,-12.6],[],true],
+    stairs: [[18.4,1.6,-3.4],[17.6,4.6,-14],[],true],
+    yard: [[8.4,1.6,-15.4],[15,3.6,-15.4],[],true],
+    crag: [[9.4,1.6,19.4],[17.6,3.4,15],[],true],
+    cragTop: [[19.6,4.3,19.4],[4,5,2],[],true],
+    bridge: [[19.4,1.6,6.6],[16,1.6,-6],[],true],
+    cleft: [[13.6,-2.6,2.6],[2,-2.4,-0.6],[],true],
+    cleftOut: [[6.6,-2.6,1.4],[20,-1.6,-1],[],true],
+    cave: [[4.6,-2.6,3.6],[-1,-2.8,-0.6],[],true],
+    caveUp: [[2.8,-2.6,2.4],[-0.8,6,-1.6],[],true],
+    trench: [[13.3,-2.4,3.4],[13.3,-0.4,14],[],true],
+    abyss: [[18.9,1.6,3.2],[17.4,-6,-2],[],true],
+    drum: [[5.6,1.6,4.6],[-3,3.2,-3],[],true],
+    drumUp: [[-5.4,1.6,4.4],[1.4,9.4,-3],[],true],
+    gallery: [[5.4,7,-3.4],[-3,7.4,2],[],true],
+    galleryUp: [[-5.2,7,-3.2],[1,12.4,2],[],true],
+    rampart: [[1.2,7,-9.6],[-0.6,5.8,-21],[],true],
+    rampartDrum: [[0.6,7,17.2],[-0.4,8.4,0],[],true],
+    terrace: [[19.4,7,-19.2],[3,7,-2],[],true],
+    walkway: [[2.6,7,-19.8],[14,6,-17],[],true],
+    balcony: [[10.6,7,1.8],[18,3,14],[],true],
+    lights: [[10.2,7,-1.4],[-9,17,-26],[],true],
+    lightsSouth: [[12,1.6,8.4],[3,13,30],[],true],
+    apexCave: [[0.4,8.6,0],[-6,5.6,0],[],true],
+    apexBalcony: [[14.4,8.2,0],[7,5.8,0],[],true],
+    apexGate: [[3,8.4,10.6],[-1,5.4,10.4],[],true],
+    fight: [[12.6,1.6,14.2],[3.4,1.8,8.6], [[8.4,0,9.4],[6.6,0,12.6],[4.2,0,10.2],[3.4,0,14.4],[8.9,0,6.4],[5.2,0,17.2],[0,5.4,10],[10.4,0,11],[9.8,5.4,1.4],[2.6,0,12]],true],
+    fightYard: [[4.4,1.6,-9.8],[12,1.6,-14.4], [[7.4,0,-12.2],[9,0,-14.8],[10.8,0,-10.2],[12.6,0,-15.6],[14.6,0,-12.4],[8.4,0,-17.4],[13.4,5.4,-12.2],[16,0,-9],[19.2,0,-6],[11.4,5.4,-14.2]],true],
+    fightCave: [[8.2,-2.6,0.6],[-1.6,-2.8,-0.6], [[5.4,-4.2,-1.8],[4,-4.2,1.6],[2.2,-4.2,-0.8],[1.2,-4.2,2.6],[-0.8,-4.2,-2.4],[-2.4,-4.2,0.8],[-4.4,-4.2,-1.4]],true],
+    fightDrum: [[6.4,1.6,1.2],[-3,2.6,-1], [[3.6,0,-3],[0.6,0,-5.4],[-2.6,0,-4.6],[-5,0,-1.6],[-4.6,0,2.4],[-1.6,0,5.2],[2.4,0,4.8],[-5.6,5.4,-1.6],[0.4,5.4,-5.6],[-3.8,5.4,4.2]],true],
+    ego: [[10.6,1.6,15.4],[1,4.6,0],[],true,false,'ego'],
+    bot: [[9.6,1.6,14.2],[7,1,13],[[7,0,13]],true],
+    overview: [[23,24,24],[0,1,-1],[],true],
+    overviewNorth: [[-20,21,-25],[0,2,0],[],true],
+    plan: [[0.1,46,0.4],[0,0,0],[],true],
+  },
   caravan: {
     // Four areas from the ground, then level by level.
     market: [[13.6,1.6,-15.2],[7,3.4,-5.5],[],true],
@@ -355,7 +397,7 @@ try {
       const actors = positions.map(([x,y,z], i) => {
         const pos = { x,y,z };
         return {
-          kind: 'bot', id: i+1, alive: true, pos, prevPos: pos, vel: { x:0, y:0, z:0 },
+          kind: 'bot', id: i+1, alive: true, scale: 1, orb: 0, pos, prevPos: pos, vel: { x:0, y:0, z:0 },
           weapon: WEAPON_ORDER[i%5], color: originalColours ? BOT_ROSTER[i+3].color : botColor(positions.length === 1 ? 3 : i),
           viewYaw: Math.atan2(x-eye[0],z-eye[2]), viewPitch: 0,
         };
@@ -376,10 +418,10 @@ try {
         const pickups = createPickupStates(level.map);
         for (const item of pickups) item.available = true;
         items.update(2);
-        items.sync({ map: level.map, pickups, time: 2 },1);
+        items.sync({ map: level.map, pickups, time: 2, powerup: { slot: -1, changeAt: 0 } },1);
         glow.begin();
         discs.begin(2);
-        if (level.map.id === 'spire' || level.map.id === 'temple' || level.map.id === 'district' || level.map.id === 'archive' || level.map.id === 'caravan' || level.map.id === 'caldera') {
+        if (level.map.id === 'spire' || level.map.id === 'temple' || level.map.id === 'district' || level.map.id === 'archive' || level.map.id === 'caravan' || level.map.id === 'caldera' || level.map.id === 'meridian') {
           const pads = new JumpPadViews(particles,new EventBus());
           pads.sync({ map: level.map, pads: createPadStates(level.map) },1);
           pads.update(2);

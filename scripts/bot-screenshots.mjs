@@ -20,7 +20,7 @@ const shots = [
   })),
   { name: 'palette', count: 7, angle: 12, distance: 6.4, fov: 41, patterns: true },
 ];
-for (const map of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera']) {
+for (const map of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian']) {
   shots.push({ name: map, map, count: 5, angle: 24, distance: 4.7, fov: 43 });
   for (const distance of [2, 5, 10, 15, 25]) {
     shots.push({ name: map + '-' + distance, map, count: 3, distance, fov: 75, range: true });
@@ -81,12 +81,13 @@ try {
         archive: range ? [0, 9, -12] : [9.6, 0, -1.2],
         caravan: range ? [19, 4.5, -5] : [1.6, 0, 7.2],
         caldera: range ? [-9, 0, -9] : [-12.6, 0, 0],
+        meridian: range ? [9.4, 0, -10.4] : [10, 0, 14.2],
       }[map];
       setBotPalette(patterns ? 'colorblind' : 'standard', map);
       const actors = Array.from({ length: count }, (_, i) => {
         const pos = { x: x + (i - (count - 1) / 2) * (range ? 1.21 : 0.99), y, z };
         return {
-          kind: 'bot', id: i + 1, alive: true, pos, prevPos: pos, vel: { x: 0, y: 0, z: 0 },
+          kind: 'bot', id: i + 1, alive: true, scale: 1, orb: 0, pos, prevPos: pos, vel: { x: 0, y: 0, z: 0 },
           weapon: WEAPON_ORDER[i % 5], color: botColor(i),
           viewYaw: Math.PI + (range ? i * 90 : angle) * rad, viewPitch: pitch * rad,
         };

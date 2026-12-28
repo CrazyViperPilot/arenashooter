@@ -54,6 +54,11 @@ const CAMERAS = {
     { name: 'needle', at: [-1.4, 7.2, 5.2], look: [-12, 8.6, 14] },
     { name: 'crown', at: [-2.6, 18, -1.2], look: [12, 10, 6] },
   ],
+  meridian: [
+    { name: 'court', at: [10, 0, 14], look: [0, 6, 0] },
+    { name: 'terrace', at: [19.4, 5.4, -18.6], look: [2, 7, 0] },
+    { name: 'cave', at: [12.6, -4.2, 1.8], look: [0, -3, 0] },
+  ],
 };
 
 const log = (...a) => console.log('[screenshots]', ...a);

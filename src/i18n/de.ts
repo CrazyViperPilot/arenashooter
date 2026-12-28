@@ -73,6 +73,7 @@ export const DE = {
   'Book canyons under the sea.': 'Bücherschluchten im Meer.',
   'A broken freighter at dusk.': 'Frachterwrack im Abendrot.',
   'Six levels over boiling lava.': 'Sechs Ebenen über Lava.',
+  'An observatory in the snow.': 'Sternwarte im Schnee.',
   'Greybox test arena: ramp, stairs, steps, a pillar, a tower and two jump pads.': 'Graue Testarena: Rampe, Treppe, Stufen, Säule, Turm und zwei Sprungpads.',
   'Smelting hall: a slag pit under a high bridge, a catwalk ring, ramps and jump pads.': 'Schmelzhalle: Schlackegrube unter hoher Brücke, Laufstege ringsum, Rampen und Sprungpads.',
   'Octagonal reactor hall: a coolant trench around a glowing core, a balcony ring and a core cap reached by bridge-ramps or jump pads.':
@@ -87,6 +88,8 @@ export const DE = {
     'Wüstenschlucht bei Sonnenuntergang: zerbrochener Frachter, Handelsposten im Wrack, Seilbrücken und ein pulsierender Antrieb.',
   'Research station in the vent of a volcano: six levels on a double helix around a rock needle, and lava that nobody survives.':
     'Forschungsstation im Vulkanschlot: sechs Ebenen als Doppelhelix um eine Felsnadel und Lava, die niemand überlebt.',
+  'Polar observatory on a summit under northern lights: ramparts above, an ice cave below, and a crevasse that ends in the open sky.':
+    'Polare Sternwarte auf einem Gipfel unter Nordlicht: oben Wehrgänge, unten eine Eishöhle, dazwischen eine Gletscherspalte.',
 
   // Match rules
   'Deathmatch, everyone for themselves.': 'Deathmatch, jeder gegen jeden.',

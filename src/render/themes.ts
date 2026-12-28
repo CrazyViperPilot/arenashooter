@@ -5,13 +5,13 @@ import type { SurfaceKind, ThemeId, Vec3T } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
 
 export type TexturePattern = 'alloy' | 'ashlar' | 'asphalt' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid' | 'wood' | 'books';
-/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring, wet neon, caustics, ion engine, lava crust. */
-export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon' | 'sea' | 'ion' | 'lava';
+/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring, wet neon, caustics, ion engine, lava crust, falling snow. */
+export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon' | 'sea' | 'ion' | 'lava' | 'snow';
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
 export interface Theme {
   id: ThemeId;
   /** `dome`: draw the sky sphere (false for enclosed halls: saves a full-screen pass). `glow`: strength of the horizon band / nebula. `planet`: distant ringed gas giant. `city`: far towers above a sea of clouds. `sea`: deep water with light shafts. `dusk`: direction of a low sun over table mountains. `day`: direction of a morning sun over haze. `ash`: ash clouds lit from below, a vent in the middle open to the stars. */
-  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; day?: Vec3T };
+  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; aurora?: boolean; day?: Vec3T };
   /** How far the camera sees in metres (CAMERA_FAR without). */
   view?: number;
   fog: { color: number; near: number; far: number };
@@ -278,6 +278,32 @@ const caldera: Theme = {
   },
 };
 
+/** FROST MERIDIAN: moonlit snow, dark granite, blue ice, copper with patina. Warm lamps show the shelters, gold the pads and edges. */
+const meridian: Theme = {
+  id: 'meridian',
+  sky: { top: 0x050c22, horizon: 0x1d3a5c, bottom: 0x0d1c33, stars: true, dome: true, glow: 0, aurora: true },
+  fog: { color: 0x1c3350, near: 16, far: 110 },
+  hemi: { sky: 0xc6e2ff, ground: 0x8fa6c8, intensity: 0.62 },
+  sun: { color: 0xbcd6ff, intensity: 0.62, dir: [0.5, -0.72, -0.48] },
+  bake: { base: [0.6, 0.74, 0.92], ao: 0.72, reach: 16, shade: 0.5, spread: 0.1, gain: 1.15, cool: [0.72, 0.92, 1.1], away: 0.75, ceiling: 0.74 },
+  accent: 0xffde26, secondary: 0xffbe78, padColor: 0xffde26,
+  exposure: 1.05,
+  envIntensity: 0.3,
+  anim: 'snow',
+  surfaces: { ...SURFACES, metal: 'metal', dark: 'metal', grate: 'concrete' },
+  materials: {
+    floor: { color: 0xc4cfdc, roughness: 0.86, metalness: 0.0, pattern: 'asphalt' }, // snow; with a dark tint bare rock
+    grate: { color: 0x7fb6dc, roughness: 0.24, metalness: 0.05, pattern: 'asphalt' }, // ice
+    wall: { color: 0x7a828e, roughness: 0.78, metalness: 0.04, pattern: 'ashlar' },
+    metal: { color: 0xa8a49c, roughness: 0.5, metalness: 0.45, pattern: 'panels' },
+    dark: { color: 0x545a66, roughness: 0.55, metalness: 0.45, pattern: 'alloy' },
+    trim: { color: 0xffe0b8, roughness: 0.5, metalness: 0.0, emissive: 0xffe0b8, emissiveIntensity: 0.9, pattern: 'plain' },
+    accent: { color: 0xffde26, roughness: 0.5, metalness: 0.0, emissive: 0xffde26, emissiveIntensity: 1.0, pattern: 'plain' },
+    hazard: { color: 0x808080, roughness: 0.85, metalness: 0.0, pattern: 'plain' },
+    pad: { color: 0xffde26, roughness: 0.5, metalness: 0.0, emissive: 0xffde26, emissiveIntensity: 1.0, pattern: 'plain' },
+  },
+};
+
 /** Lobby: ready room of dark metal, lit by its own fixtures (baked), cyan light lines, stars behind the windows. */
 const lobby: Theme = {
   id: 'lobby',
@@ -331,4 +357,4 @@ const highline: Theme = {
   },
 };
 
-export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, caravan, caldera, highline, lobby };
+export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, caravan, caldera, meridian, highline, lobby };

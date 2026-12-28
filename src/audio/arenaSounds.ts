@@ -65,4 +65,11 @@ export const ARENA_SCENES: Partial<Record<ThemeId, ArenaScene>> = {
       { id: 'arena_steam', at: [[5, 0, -14.3], [-5, 0, 14.3], [-20, 3, 8], [20, 3, -8]], level: -4, every: [9, 19], rate: 0.8 }, // gas from the shore
     ],
   },
+  meridian: {
+    machines: [{ id: 'arena_clockwork', at: [0, 9.6, 0], level: 0, ref: 4, range: 24 }], // drive of the telescope, in the dome
+    events: [
+      { id: 'arena_ice', at: [[12.5, -4, 0], [-12.5, -4, 0], [0, -4.5, 0]], level: 0, every: [11, 22] }, // the crevasse works
+      { id: 'arena_groan', at: [[0, 13, 4], [0, 13, -4]], level: -5, every: [18, 33], rate: 1.12 }, // dome in the wind
+    ],
+  },
 };

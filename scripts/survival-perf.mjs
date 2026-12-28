@@ -9,7 +9,7 @@ import { installCaptureClock } from './lib/fakeXr.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const value = (name, fallback) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
-const MAPS = value('maps', 'foundry,reactor,spire,temple,district,archive,caravan,caldera').split(',');
+const MAPS = value('maps', 'foundry,reactor,spire,temple,district,archive,caravan,caldera,meridian').split(',');
 const QUALITY = value('quality', 'balanced');
 
 async function measure({ mapId, quality }) {

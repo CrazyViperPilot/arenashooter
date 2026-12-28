@@ -22,14 +22,14 @@ export function setLevelTime(seconds: number): void {
   LEVEL_TIME.value = seconds;
 }
 
-const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4, neon: 6, sea: 8, ion: 12, lava: 14 };
+const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4, neon: 6, sea: 8, ion: 12, lava: 14, snow: 18 };
 
 // One shared GLSL function for all themes (the style is a per-material uniform) so every theme reuses one
 // glow program instead of compiling one variant per arena.
 const ANIM_GLSL = `
 uniform float uLvlKind;
 float levelAnim(vec3 p) {
-  if (uLvlKind < 0.5) return 1.0;
+  if (uLvlKind < 0.5 || uLvlKind > 17.5) return 1.0;
   if (uLvlKind > 13.5) {
     // Caldera: olivine and lamps are steady, only the lava moves. Plates of dark crust, whose edges wander slowly, float on it;
     // the bright line runs along the borders of a Voronoi diagram. The fall on the needle is the same pattern, stretched and streaming.
@@ -145,6 +145,15 @@ uniform float uLvlTime;
 uniform float uLvlKind;
 vec3 levelSpin(vec3 p) {
   if (uLvlKind < 3.5) return p;
+  if (uLvlKind > 17.5) {
+    // Falling snow of the meridian: every flake is drawn around a point of a half-metre lattice between 30 and 42 m, far above all
+    // other lamps. Here it falls through the 12 m over the courts; all its corners share the lattice point, so it never tears.
+    if (p.y < 29.0) return p;
+    vec3 c = floor(p * 2.0 + 0.5) * 0.5, h = fract(sin(vec3(dot(c, vec3(12.99, 78.23, 37.72)), dot(c, vec3(39.35, 11.14, 83.16)), dot(c, vec3(73.16, 52.24, 9.15)))) * 4375.85);
+    float fall = mod(c.y - 30.0 + h.y * 0.5 - uLvlTime * (0.55 + 0.35 * h.x), 12.0) - 1.0;
+    vec2 drift = 0.35 * vec2(sin(uLvlTime * (0.4 + 0.3 * h.z) + 6.28 * h.x), cos(uLvlTime * (0.35 + 0.3 * h.x) + 6.28 * h.z));
+    return vec3(c.x + (h.x - 0.5) * 0.45 + drift.x, fall, c.z + (h.z - 0.5) * 0.45 + drift.y) + (p - c);
+  }
   if (uLvlKind > 13.5) {
     // Slow swell of the lava lake; it ends at the walls and stays 13 cm above the depth at which a body dies.
     if (uLvlKind > 15.5 && p.y < -1.1) p.y += 0.035 * (sin(p.x * 0.8 + uLvlTime * 0.5) + sin(p.z * 0.7 - uLvlTime * 0.42));

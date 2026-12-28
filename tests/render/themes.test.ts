@@ -103,7 +103,7 @@ describe('themes', () => {
   });
 
   it('no near-black structure: lit-surface albedos stay above a floor', () => {
-    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'lobby'] as const) {
+    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian', 'lobby'] as const) {
       for (const slot of ['floor', 'grate', 'wall', 'metal', 'dark', 'hazard'] as const) {
         expect(luminance(THEMES[id].materials[slot].color)).toBeGreaterThan(0.025);
       }
@@ -112,14 +112,14 @@ describe('themes', () => {
 
   it('arena palettes are distinct (accent hue and fog colour)', () => {
     const hue = (hex: number): number => new Color(hex).getHSL({ h: 0, s: 0, l: 0 }).h;
-    const accents = (['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera'] as const).map((id) => hue(THEMES[id].accent));
+    const accents = (['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian'] as const).map((id) => hue(THEMES[id].accent));
     for (let i = 0; i < accents.length; i++) {
       for (let j = i + 1; j < accents.length; j++) {
         const d = Math.abs((accents[i] as number) - (accents[j] as number));
         expect(Math.min(d, 1 - d)).toBeGreaterThan(0.08);
       }
     }
-    expect(new Set(['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera'].map((id) => THEMES[id as 'foundry'].fog.color)).size).toBe(8);
+    expect(new Set(['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian'].map((id) => THEMES[id as 'foundry'].fog.color)).size).toBe(9);
   });
 
   it('sky dome only where the sky is visible; spire and lobby have stars, the temple a day sky, the district a city, the archive the sea, the caravan a low sun, the caldera ash clouds', () => {

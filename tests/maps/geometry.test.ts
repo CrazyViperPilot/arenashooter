@@ -141,7 +141,7 @@ describe('proto and registry', () => {
       expect(MAPS[id].id).toBe(id);
       expect(MAPS[id].spawns.length).toBeGreaterThanOrEqual(MAPS[id].course === undefined ? 4 : 1); // a course has one climber
     }
-    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'highline'] as const) {
+    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian', 'highline'] as const) {
       expect(MAPS[id].prims).not.toBe(MAPS.proto.prims);
       expect(MAPS[id].theme).toBe(id);
     }

@@ -24,6 +24,7 @@ const SHOTS = {
   district: { eye: [17, 5.6, 1.8], at: [0, 6, -0.6], fov: 75 }, // neon street, footbridge, hologram fish
   archive: { eye: [9.4, 9.4, -9.4], at: [0, 4.9, 0], fov: 78 }, // globe over the flooded reading room, dome
   caravan: { eye: [-17.6, 6.4, 17.2], at: [-0.6, 6.6, 0], fov: 66 }, // broken freighter, wind wheel, torn engine
+  meridian: { eye: [11.6, 1.7, 16.2], at: [1.2, 6.2, 0], fov: 76 }, // courtyard, observatory with the telescope, northern lights
   caldera: { eye: [7.2, 5.4, 13.2], at: [0.5, 7, 0], fov: 76 }, // rock needle with the lava fall, six levels around the shaft
   highline: { eye: [-14, 45.7, 12.5], at: [3, 45.5, -4], fov: 72 }, // roof, beam over the abyss, crane, city
 };
@@ -99,7 +100,7 @@ try {
       const pickups = createPickupStates(level.map);
       for (const p of pickups) p.available = true;
       items.update(time);
-      items.sync({ map: level.map, pickups, time }, 1);
+      items.sync({ map: level.map, pickups, time, powerup: { slot: -1, changeAt: 0 } }, 1);
       pads.sync({ map: level.map, pads: createPadStates(level.map) }, 1);
       pads.update(time);
       glow.begin();

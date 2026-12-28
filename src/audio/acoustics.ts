@@ -23,6 +23,7 @@ const THEME: Partial<Record<ThemeId, Slots>> = {
   archive: { ...STONE, grate: 'wood', dark: 'wood' }, // ashlar, book walls, panelling
   caravan: { ...STONE, grate: 'wood' }, // sand and rock, wagon planks
   caldera: STONE, // basalt, station decks of metal and grating
+  meridian: { ...STONE, grate: 'ceramic', hazard: 'wood' }, // snow and granite, ice, larch and iron
   grey: STONE,
 };
 export function materialOf(theme: ThemeId, slot: MatSlot): Material {

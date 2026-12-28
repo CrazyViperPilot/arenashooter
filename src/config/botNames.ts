@@ -31,7 +31,7 @@ export const BOT_ROSTER: readonly BotIdentity[] = [
 ];
 
 export type BotPaletteId = 'standard' | 'colorblind';
-export type BotPaletteTheme = 'default' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera';
+export type BotPaletteTheme = 'default' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera' | 'meridian';
 /** One colour per roster entry. */
 type Ten = readonly [number, number, number, number, number, number, number, number, number, number];
 
@@ -55,6 +55,8 @@ export const BOT_PALETTES: Readonly<Record<BotPaletteId, Readonly<Record<BotPale
     caravan: [0xff3fc0, 0x1fd8a8, 0x74dcff, 0xf4f8ff, 0xffa8dc, 0x2f8cff, 0x54e040, 0xff2a78, 0xa0ffe0, 0xdcff5a],
     // black basalt, red-orange lava, olivine green: blues, violets, pinks and pale tones, no reds, oranges, ambers or yellow-greens
     caldera: [0xff48c4, 0xa86cff, 0x1fd8c4, 0xf4f8ff, 0x3f8cff, 0x8fe4ff, 0xffb0e4, 0xe020ff, 0x5a5cff, 0xf6ffa8],
+    // snow, blue ice, amber lamps, golden pads: crimson, greens, blues and violets, nothing between orange and lime
+    meridian: [0xff2a55, 0x9a5cff, 0x18d8b8, 0xf4f8ff, 0x2f6bff, 0x5ad0ff, 0x3ecb3a, 0xd83cff, 0xb4ffb8, 0xc4aaff],
   },
   colorblind: {
     default: [0xe69f00, 0x56b4e9, 0x00c896, 0xf0e442, 0xcc79a7, 0x3a86ff, 0xf4f4ff, 0xd55e00, 0xff335c, 0xa3ff8c],
@@ -66,6 +68,7 @@ export const BOT_PALETTES: Readonly<Record<BotPaletteId, Readonly<Record<BotPale
     archive: [0xc8f060, 0x9a50ff, 0x00c896, 0xf4f4ff, 0xe089c0, 0xb8ffd8, 0x2a9a48, 0xd8286e, 0x60ff40, 0xff2040],
     caravan: [0x56b4e9, 0x00c896, 0xf4f4ff, 0xe089c0, 0xb8ffd8, 0x1f6fd0, 0xd8f060, 0xd8286e, 0x60ff40, 0x1c8a6a],
     caldera: [0x56b4e9, 0x3a6bff, 0x00c8b4, 0xf4f4ff, 0xe089c0, 0xa89cff, 0xb8fff0, 0xd8286e, 0xf4ffa0, 0x8a3cff],
+    meridian: [0x56b4e9, 0x2a48e0, 0x00c896, 0xf4f4ff, 0xb08cff, 0xb8ffd8, 0xff3060, 0x5a1fa0, 0x60ff40, 0x1c8a6a],
   },
 };
 
@@ -82,7 +85,7 @@ function rebuildPatterns(): void {
 /** Selects the identity colours for the next bots: palette (settings) and map theme id (`MapDef.theme`, unknown = default). */
 export function setBotPalette(palette: BotPaletteId, themeId: string): void {
   activePalette = palette;
-  activeTheme = themeId === 'foundry' || themeId === 'reactor' || themeId === 'spire' || themeId === 'temple' || themeId === 'district' || themeId === 'archive' || themeId === 'caravan' || themeId === 'caldera' ? themeId : 'default';
+  activeTheme = themeId === 'foundry' || themeId === 'reactor' || themeId === 'spire' || themeId === 'temple' || themeId === 'district' || themeId === 'archive' || themeId === 'caravan' || themeId === 'caldera' || themeId === 'meridian' ? themeId : 'default';
   rebuildPatterns();
 }
 

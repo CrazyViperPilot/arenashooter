@@ -74,6 +74,7 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
   'Book canyons under the sea.': 'Wąwozy książek w głębinie.',
   'A broken freighter at dusk.': 'Wrak frachtowca o zmierzchu.',
   'Six levels over boiling lava.': 'Sześć poziomów nad lawą.',
+  'An observatory in the snow.': 'Obserwatorium w śniegu.',
   'Greybox test arena: ramp, stairs, steps, a pillar, a tower and two jump pads.': 'Szara arena testowa: rampa, schody, stopnie, filar, wieża i dwie wyrzutnie.',
   'Smelting hall: a slag pit under a high bridge, a catwalk ring, ramps and jump pads.': 'Hala hutnicza: dół z żużlem pod wysokim mostem, pierścień pomostów, rampy i wyrzutnie.',
   'Octagonal reactor hall: a coolant trench around a glowing core, a balcony ring and a core cap reached by bridge-ramps or jump pads.':
@@ -88,6 +89,8 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
     'Pustynny kanion o zachodzie słońca: przełamany frachtowiec, faktoria we wraku, mosty linowe i pulsujący silnik.',
   'Research station in the vent of a volcano: six levels on a double helix around a rock needle, and lava that nobody survives.':
     'Stacja badawcza w kominie wulkanu: sześć poziomów wokół skalnej iglicy i lawa, której nikt nie przeżyje.',
+  'Polar observatory on a summit under northern lights: ramparts above, an ice cave below, and a crevasse that ends in the open sky.':
+    'Polarne obserwatorium na szczycie pod zorzą: u góry mury, na dole lodowa jaskinia, a między nimi szczelina lodowca.',
 
   // Match rules
   'Deathmatch, everyone for themselves.': 'Deathmatch, każdy przeciw każdemu.',

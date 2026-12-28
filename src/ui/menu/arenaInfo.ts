@@ -16,6 +16,7 @@ export const TAGLINES: Readonly<Record<MapId, MessageKey>> = {
   archive: 'Book canyons under the sea.',
   caravan: 'A broken freighter at dusk.',
   caldera: 'Six levels over boiling lava.',
+  meridian: 'An observatory in the snow.',
   highline: 'A tower above the clouds.',
 };
 
@@ -52,5 +53,5 @@ export function factList(id: MapId): readonly ArenaFact[] {
 
 /** Signature colour of an arena in the menus (the light that carries it), readable on dark plates. */
 export const ARENA_COLOR: Readonly<Record<MapId, string>> = {
-  proto: '#35d6ff', foundry: '#ff8a3c', reactor: '#8fe0ff', spire: '#f07be0', temple: '#e9c877', district: '#c79bff', archive: '#7db4ff', caravan: '#ffa25e', caldera: '#ff5a3c', highline: '#ffc21f',
+  proto: '#35d6ff', foundry: '#ff8a3c', reactor: '#8fe0ff', spire: '#f07be0', temple: '#e9c877', district: '#c79bff', archive: '#7db4ff', caravan: '#ffa25e', caldera: '#ff5a3c', meridian: '#9fd8ff', highline: '#ffc21f',
 };

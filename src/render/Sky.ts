@@ -25,6 +25,7 @@ uniform float uPlanet;
 uniform float uCity;
 uniform float uSea;
 uniform float uAsh;
+uniform float uAurora;
 uniform vec3 uSun;
 uniform vec3 uDay;
 uniform float uTime;
@@ -236,6 +237,60 @@ vec3 ash(vec3 d, vec3 col) {
   return mix(col, bank, cover * 0.94);
 }
 
+// Polar night: curtains of northern light that wander slowly, a small moon, three ridges of snowy peaks and, under the horizon, a sea
+// of moonlit clouds. The curtains stand on a lower edge that winds with the azimuth; fine rays rise from it and fade upwards.
+vec3 aurora(vec3 d, vec3 col) {
+  float h = d.y, a = atan(d.x, d.z);
+  vec2 c = vec2(cos(a), sin(a));
+  if (h > 0.02) {
+    vec3 light = vec3(0.0);
+    for (int i = 0; i < 3; i++) {
+      float k = float(i), t = uTime * (0.018 + 0.006 * k);
+      // Folds: the azimuth itself is bent, so the curtain doubles back on itself.
+      vec2 q = c * (1.5 + 0.7 * k) + vec2(t, 3.1 * k);
+      float fold = vnoise(vec3(q * 1.7, 0.4 * t + 5.0 * k));
+      float foot = 0.1 + 0.17 * k + 0.3 * (fold - 0.35) + 0.05 * sin(a * (5.0 + 2.0 * k) + 9.0 * fold + 2.0 * t);
+      float e = h - foot;
+      if (e < -0.03) continue;
+      float ray = vnoise(vec3(c * (26.0 + 12.0 * k) + 7.0 * fold, 6.0 * t + k)) * 0.65 + vnoise(vec3(c * 80.0 + 16.0 * fold, 9.0 * t)) * 0.35;
+      float veil = smoothstep(0.36, 0.68, vnoise(vec3(q * 0.9 + 4.0, 1.7 * k)));
+      float tall = 0.16 + 0.3 * ray * (1.0 + 0.4 * k);
+      float body = smoothstep(-0.03, 0.02, e) * exp(-max(0.0, e) / tall) * (0.35 + 0.95 * ray * ray);
+      float up = clamp(e / (tall * 2.1), 0.0, 1.0);
+      vec3 hue = mix(vec3(0.1, 1.0, 0.5), vec3(0.12, 0.62, 0.86), smoothstep(0.05, 0.5, up));
+      hue = mix(hue, vec3(0.62, 0.24, 0.9), smoothstep(0.42, 1.0, up));
+      light += hue * body * veil * (1.0 - 0.22 * k);
+    }
+    col += light * 0.42 * smoothstep(0.02, 0.12, h);
+  }
+  vec3 m = normalize(vec3(-0.5, 0.52, 0.62));
+  float s = max(0.0, dot(d, m));
+  col += vec3(0.42, 0.52, 0.8) * (pow(s, 30.0) * 0.12 + pow(s, 260.0) * 0.4);
+  col = mix(col, vec3(1.2, 1.25, 1.35), smoothstep(0.99925, 0.99945, s));
+  if (h < 0.24) {
+    float side = 0.5 + 0.5 * dot(c.yx, normalize(m.xz));
+    for (int i = 0; i < 3; i++) {
+      float k = float(i), n = 3.4 - 0.7 * k;
+      vec2 q = c * n + 11.0 * k;
+      float r = 1.0 - abs(2.0 * vnoise(vec3(q, 2.0)) - 1.0), f = 1.0 - abs(2.0 * vnoise(vec3(q * 3.1, 5.0)) - 1.0), g = vnoise(vec3(q * 9.0, 8.0));
+      float top = 0.17 * r * r + 0.055 * f + 0.018 * g - 0.035 - 0.05 * k;
+      float below = top - h;
+      if (below < -0.004) continue;
+      // Snow on the faces towards the moon, bare rock in the steep parts below.
+      float face = vnoise(vec3(q * 15.0 + 38.0 * h, 3.0)) * 0.55 + vnoise(vec3(q * 34.0 - 60.0 * h, 6.0)) * 0.45;
+      float snow = smoothstep(0.42, 0.56, face + 0.12 * side - below * 1.1);
+      vec3 body = mix(vec3(0.03, 0.045, 0.085), vec3(0.16, 0.24, 0.4) * (0.55 + 0.75 * side), snow);
+      body = mix(body, uHorizon, 0.52 - 0.2 * k);
+      col = mix(col, body, smoothstep(-0.004, 0.002, below));
+    }
+  }
+  float drift = 0.0;
+  vec2 w = d.xz / max(0.1, 0.16 - h);
+  drift = vnoise(vec3(w * 1.6 + 0.01 * uTime, 2.0)) * 0.55 + vnoise(vec3(w * 4.4, 0.01 * uTime)) * 0.3 + vnoise(vec3(w * 11.0, 7.0)) * 0.15;
+  vec3 cloud = mix(uBottom, vec3(0.2, 0.3, 0.46), smoothstep(0.28, 0.8, drift)) + vec3(0.01, 0.06, 0.045);
+  return mix(col, mix(uHorizon, cloud, smoothstep(0.0, -0.16, h)), smoothstep(0.012, -0.03, h + 0.03 * (drift - 0.5)));
+}
+
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -256,6 +311,7 @@ void main() {
   if (uCity > 0.5) col = city(d, col);
   if (uSea > 0.5) col = sea(d);
   if (uAsh > 0.5) col = ash(d, col);
+  if (uAurora > 0.5) col = aurora(d, col);
   if (dot(uDay, uDay) > 0.0) col = day(d);
   if (dot(uSun, uSun) > 0.0) col = dusk(d, col);
   gl_FragColor = vec4(col, 1.0);
@@ -266,7 +322,7 @@ void main() {
 /** Behind all solid meshes (0..100), before the laser dot (1000), the one opaque mesh that ignores depth. Transparent ones come later anyway. */
 export const SKY_ORDER = 900;
 
-export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; day?: Vec3T }
+export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; aurora?: boolean; day?: Vec3T }
 
 export class Sky {
   readonly mesh: Mesh;
@@ -288,6 +344,7 @@ export class Sky {
         uCity: { value: 0 },
         uSea: { value: 0 },
         uAsh: { value: 0 },
+        uAurora: { value: 0 },
         uSun: { value: new Vector3() },
         uDay: { value: new Vector3() },
         uTime: LEVEL_TIME,
@@ -319,6 +376,7 @@ export class Sky {
     u.uCity!.value = p.city === true ? 1 : 0;
     u.uSea!.value = p.sea === true ? 1 : 0;
     u.uAsh!.value = p.ash === true ? 1 : 0;
+    u.uAurora!.value = p.aurora === true ? 1 : 0;
     (u.uSun!.value as Vector3).set(...(p.dusk ?? [0, 0, 0]));
     if (p.dusk) (u.uSun!.value as Vector3).normalize();
     (u.uDay!.value as Vector3).set(...(p.day ?? [0, 0, 0]));

@@ -5,7 +5,8 @@ import { MODE_IDS } from '../../src/config/survival';
 import { DEFAULT_MATCH, validateMatchConfig, type MatchConfig } from '../../src/config/match';
 import { DEFAULT_SETTINGS, validateSettings, type Settings } from '../../src/config/settings';
 import { createInputActions, type InputActions } from '../../src/input/InputActions';
-import { MAPS } from '../../src/maps/registry';
+import { LAST_CHAPTER } from '../../src/config/campaign';
+import { MAPS, MENU_MAPS } from '../../src/maps/registry';
 import { buildMinimap, minimapTransform, worldToMinimap } from '../../src/ui/minimap';
 import { createPointerHit, rayPanelHit, yawOfForward } from '../../src/ui/Pointer';
 import { angleBetweenYaws, stepClamped, stepOption, UiManager, type UiSoundId, type UiSpace } from '../../src/ui/UiManager';
@@ -18,7 +19,7 @@ import {
   calibratedHeightOffset, SETTINGS_ROWS, SETTINGS_TABS, setSetting, settingsLayout, SettingsMenu, stepSetting, type SettingsTab,
 } from '../../src/ui/SettingsMenu';
 import { CONFIRM_SECONDS, PAUSE_FRAME, pauseLayout, PauseMenu } from '../../src/ui/PauseMenu';
-import { recordsLayout } from '../../src/ui/RecordsScreen';
+import { recordsBottom, recordsLayout } from '../../src/ui/RecordsScreen';
 import type { Widget } from '../../src/ui/widgets';
 import { documentStub } from './canvasStub';
 
@@ -344,6 +345,7 @@ describe('layouts (VR hit areas)', () => {
     for (const mode of MODE_IDS) {
       const l = recordsLayout(mode);
       both([...l.modes, ...l.difficulties, ...l.variants, l.back]);
+      for (const rows of [MENU_MAPS.length, LAST_CHAPTER]) expect(recordsBottom(rows), 'table above the button').toBeLessThanOrEqual(l.back.y);
     }
   });
   it('settings: six groups, at most eight rows', () => {

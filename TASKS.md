@@ -428,6 +428,13 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [ ] On Quest 3, check frame rate with ten bots on the terraces, brightness of the snow, the view down from the landings into the crevasse, comfort of the pad through the eye of the observatory, gold pads against yellow armor shards, falling snow close to the eyes, and the ambience.
 - [ ] Idea: a chapter of the campaign in this arena.
 
+## Arena 10 — CONDOR CANYON
+
+- [x] Research classic arena levels and the rock of the Grand Canyon, then design a level for height and speed: three heights around an arch over a deadly river, four crossings, six pads that lead once around the canyon. Verify symmetry, ways on foot, flights centred and off centre, head clearance, navigation and bot usage with tests.
+- [x] Add rock strata, river and waterfall, glass skywalks, bridges, ruin, far canyon, midday sky, condors, ambience and bot palettes within 55,000 / 35,000 static triangles, nine draw calls and the shared programs, without a new texture. The records table fits ten arenas.
+- [x] Visual passes in all presets. Record [captures, measurements and bot usage](docs/condor-canyon/README.md).
+- [ ] On Quest 3, check frame rate with ten bots on the rim and the arch, sense of height on the glass skywalks, comfort of three flights in a row, brightness of the pale rim, orchid pads against Mega Health, thin railings and ropes in the distance, and the ambience.
+
 ## Up to ten bots
 
 - [x] Raise the limit from seven to ten bots in every arena (`MAX_BOTS`): twelve spawns per arena, ten names, colours and stripe patterns, menu, tests, soak and budgets with ten bots. The owner reports that RAIN DISTRICT runs smoothly with seven bots.

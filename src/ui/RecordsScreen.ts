@@ -24,9 +24,11 @@ import type { PanelSurface } from './Panel';
 import { formatClock, formatTime } from './theme';
 import type { Widget } from './widgets';
 
-const CELLS_X = 330, CELL_H = 64, ROWS_Y = [116, 184, 252] as const, HEAD_Y = 342, TABLE_Y = 352;
+const CELLS_X = 330, CELL_H = 64, ROWS_Y = [116, 184, 252] as const, HEAD_Y = 342, TABLE_Y = 352, BACK_Y = 768;
 /** Height of a table row: ten arenas have to end above the button. */
-const pitchOf = (rows: number): number => Math.min(50, Math.floor(450 / rows));
+const pitchOf = (rows: number): number => Math.min(50, Math.floor((BACK_Y - 8 - TABLE_Y) / rows));
+/** Lower edge of the table. */
+export const recordsBottom = (rows: number): number => TABLE_Y + rows * pitchOf(rows);
 /** Right edges of the number columns; the weapon stands at the end. */
 interface Column { head: MessageKey; right: number; w: number }
 const COLUMNS: readonly Column[] = [
@@ -61,7 +63,7 @@ export function recordsLayout(mode: ModeId = 'deathmatch'): { modes: Widget[]; d
     difficulties: mode === 'climb' ? [] : cells('difficulty', DIFFICULTY_IDS, ROWS_Y[1]),
     variants: mode === 'climb' || mode === 'campaign' ? [] : cells('variant', variantsOf(mode), ROWS_Y[2]),
     enemies: mode === 'climb' ? cells('enemies', ['on', 'off'], ROWS_Y[1]) : [],
-    back: { id: 'back', x: PAD, y: 768, w: 280, h: 92 },
+    back: { id: 'back', x: PAD, y: BACK_Y, w: 280, h: 92 },
   };
 }
 

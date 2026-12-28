@@ -3,7 +3,7 @@
 - **Branch:** `claude/nifty-meitner-yitg3v`
 - **Basis:** `8b7a107`
 - **Stand vom:** 2026-12-28
-- **Status:** in Arbeit
+- **Status:** bereit zur Integration
 
 ## Ziel
 
@@ -17,10 +17,24 @@ Der Eigentümer möchte eine neue, eigenständige Arena, angeregt durch Beschrei
 
 ## Änderungen an gemeinsam genutzten Dateien
 
-Nur additive Einträge für die neue Arena: `src/core/types.ts`, `src/maps/registry.ts`, `src/render/{themes,materials}.ts`, `src/maps/builders/{geometry,bake,steelwork}.ts`, Kartenlisten in `scripts/` und Tests.
+- Nur additive Einträge für die neue Arena: `src/core/types.ts`, `src/maps/registry.ts`, `src/render/{themes,materials}.ts` (Animation `snow`, neue `ANIM_KIND` 18), `src/maps/builders/{geometry,bake,steelwork}.ts`, Kartenlisten in `scripts/` und Tests.
+- `src/ui/ArenaSelect.ts`: fünf statt vier Karten je Reihe, Kurztext zweizeilig. Platz für zehn Arenen auf einer Seite.
+- `tests/balance/harness.ts` (`ARENAS`): Die neue Arena läuft in allen arenaübergreifenden Tests mit.
+- `tests/campaign/campaign.test.ts`: nennt `meridian` ausdrücklich als einzige Arena ohne Kapitel, die Geschichte bleibt bei acht.
+- `scripts/{lighting-screenshots,arena-previews,bot-screenshots}.mjs`: übergeben jetzt `powerup`, `scale` und `orb`. Ohne diese Felder fehlten die Bots auf den Aufnahmen aller Arenen.
 
-## Ergebnis
+## Ergebnis und Hinweise für andere
+
+Bericht mit Bildern und Messwerten: [`docs/frost-meridian/README.md`](../frost-meridian/README.md). Architektur: §9.13.
+
+- Kein neues Shader-Programm, keine neue Textur. Der Himmel ist ein Zweig der Kuppel, der Schnee ein Zweig des Glühprogramms.
+- Rot scheidet als Akzentfarbe aus, wenn Heavy Armor und rote Bots im Bild sind. Der Theme-Test verlangt außerdem genug Farbabstand zu den Nachbar-Themes.
+- Navigation: Links, die eine Innenecke über einem Abgrund knapp schneiden, halten Bots mit Kantenschutz fest. Abhilfe ohne Eingriff in die KI: Rasterknoten dort ausschließen und Wegpunkte setzen.
 
 ## Prüfungen
 
+Siehe Abschnitt 9 des Berichts.
+
 ## Offen
+
+Alles, was nur auf einer Quest 3 prüfbar ist, siehe Abschnitt 10 des Berichts.

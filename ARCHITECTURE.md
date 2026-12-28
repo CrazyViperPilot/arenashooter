@@ -5,7 +5,7 @@ A fast, single-player VR arena shooter (deathmatch vs. bots) for **Meta Quest 3*
 
 Working rules for agents are in `AGENTS.md`, the current state in `docs/HANDOFF.md`.
 
-**Status: this document reflects the code as of 2026-12-20** (M1–M5 implemented), **with the module layout and §9 updated for graphics packages 1–8, GALE TEMPLE (2026-12-22), RAIN DISTRICT, SUNKEN ARCHIVE, LAST CARAVAN (2026-12-23) and DEEP CALDERA (2026-12-24)** (file names, signatures and numbers were checked against `src/`). `docs/INTEGRATION_NOTES.md` is the per-task change log: it records, task by task, why and when something deviated from the original design; its content is folded in below, so read it only for history and rationale. Where the two differ, the code wins. Areas the bug-bash task (T5.4) may still change (explosion and glow comfort caps, SFX loudness, audio / visibility handling in XR) are described generically; check the code for exact numbers there. Nothing has been tested on a real Quest 3 yet; all "feel" values (aim offset, haptics, loudness, vignette, explosion brightness) are guesses.
+**Status: this document reflects the code as of 2026-12-20** (M1–M5 implemented), **with the module layout and §9 updated for graphics packages 1–8, GALE TEMPLE (2026-12-22), RAIN DISTRICT, SUNKEN ARCHIVE, LAST CARAVAN (2026-12-23), DEEP CALDERA (2026-12-24) and FROST MERIDIAN (2026-12-28)** (file names, signatures and numbers were checked against `src/`). `docs/INTEGRATION_NOTES.md` is the per-task change log: it records, task by task, why and when something deviated from the original design; its content is folded in below, so read it only for history and rationale. Where the two differ, the code wins. Areas the bug-bash task (T5.4) may still change (explosion and glow comfort caps, SFX loudness, audio / visibility handling in XR) are described generically; check the code for exact numbers there. Nothing has been tested on a real Quest 3 yet; all "feel" values (aim offset, haptics, loudness, vignette, explosion brightness) are guesses.
 
 Originally this document was the contract for all implementation agents: file names, type names, function signatures and numbers in here are binding, and a contract change goes into this file in the same commit as the code change.
 
@@ -19,7 +19,7 @@ Conventions used below: units are **metres, seconds, radians** (degrees only whe
 - Deathmatch vs. 1–10 bots on 8 original arenas (plus a greybox test map), difficulty Easy / Medium / Hard / Nightmare, frag limit and/or time limit, rematch.
 - Survival: the player alone against waves of bots, with lives instead of limits (§4.9b).
 - Climb: a course of its own (HIGHLINE), against the clock or without one, with guards and drones or alone (§4.9c).
-- Campaign: eight chapters with a story through the eight arenas, the last one against the Core (§4.9d).
+- Campaign: eight chapters with a story through eight of the arenas, the last one against the Core (§4.9d).
 - 5 weapons (Pulse Rifle, Shotgun, Plasma Gun, Rocket Launcher, Railgun), pickups (health, mega health, 3 armor tiers, weapons, ammo) with respawn timers, jump pads, multi-level arenas.
 - Bots with nav-graph pathfinding, item seeking, strafing, skill-scaled aim.
 - VR comfort: snap/smooth turn (snap blink), comfort vignette, seated mode with height calibration, left-handed mode, selectable locomotion speed, reduced knockback by default, colour-blind bot palette.
@@ -238,6 +238,7 @@ src/
     archive.ts               Arena "SUNKEN ARCHIVE".
     caravan.ts               Arena "LAST CARAVAN".
     caldera.ts               Arena "DEEP CALDERA".
+    meridian.ts              Arena "FROST MERIDIAN".
     highline.ts              Course "HIGHLINE" of the climb: decks, railings, checkpoints, targets as tables.
     validate.ts              validateMap(map, col): structural checks used by tests and ?debug.
     builders/colliders.ts    MapDef → Brush[].
@@ -256,6 +257,7 @@ src/
     builders/archive*.ts     SUNKEN ARCHIVE visuals: Details (entry, railings, pedestals), Hall (floors, walls, studies, dome, sea), Shelves, Globe (with bridges and tables), Parts.
     builders/caravan*.ts     LAST CARAVAN visuals: Details (entry), Rock (canyon, cliffs, grass), Wreck (hulls, spine, engine, cockpit), Post (market, towers, bridges, pads), Skin (rock strata, shadow-aligned grid), Parts.
     builders/caldera*.ts     DEEP CALDERA visuals: Details (entry), Rock (vent, islands, needle), Skin (basalt columns, hexagonal paving), Lava (lake and fall), Station (shields, girders, pumps, laboratory, crystals), Parts (railings, pads, numerals, signs).
+    builders/meridian*.ts    FROST MERIDIAN visuals: Details (entry), Snow (snow, rock, ice, lake, flakes), Masonry (drum, arms, terraces, bridges, props), Dome (shell, telescope), Parts (lamps, windows, railings, pads).
     builders/highline*.ts    HIGHLINE visuals: Details (tower, roofs, decks, railings, cranes), Parts (bars, lattice, slabs, rings).
   render/
     Renderer.ts              GameRenderer: WebGLRenderer, scene, camera, quality, stats, precompile.
@@ -263,7 +265,7 @@ src/
     materials.ts             Shared material library per theme & quality.
     textures.ts              Procedural DataTextures built from greyscale buffers, no canvas needed (panels, grate, hazard, tiles, grid, plain, noise, glow).
     environment.ts           Lights, fog, shared PMREM env map (from three's RoomEnvironment), per theme; exposure.
-    Sky.ts                   Gradient sky dome ShaderMaterial (+ stars, nebula, ringed planet for spire, city skyline for the district, light shafts and surface for the archive, low sun and mesas for the caravan, moon behind ash clouds for the caldera; no dome in the roofed arenas).
+    Sky.ts                   Gradient sky dome ShaderMaterial (+ stars, nebula, ringed planet for spire, city skyline for the district, light shafts and surface for the archive, low sun and mesas for the caravan, moon behind ash clouds for the caldera, northern lights and snowy ridges for the meridian; no dome in the roofed arenas).
     LevelView.ts             Builds / disposes the arena meshes from MapDef + theme.
     course/SkylineView.ts    City below HIGHLINE: one mesh, one shader without textures (§9.12).
     course/landmarks.ts      What stands and moves in that city: crowns, neon, three towers, bridge, wheel, airship, birds. Pure geometry.
@@ -415,8 +417,8 @@ app, debug                     →  anything
 ```ts
 export type Vec3T = readonly [number, number, number];
 export type ActorId = number;                       // index into World.actors; -1 = none / world
-export type MapId = 'proto' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera';
-export type ThemeId = 'grey' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera' | 'lobby';
+export type MapId = 'proto' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera' | 'meridian';
+export type ThemeId = 'grey' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera' | 'meridian' | 'lobby';
 export type WeaponId = 'pulse' | 'shotgun' | 'plasma' | 'rocket' | 'rail';
 export const WEAPON_ORDER: readonly WeaponId[] = ['pulse', 'shotgun', 'plasma', 'rocket', 'rail']; // slots 1..5
 export type DifficultyId = 'easy' | 'medium' | 'hard' | 'nightmare';
@@ -963,7 +965,7 @@ export interface PrimBase {
   mat: MatSlot;
   collide?: boolean;        // default true
   visible?: boolean;        // default true; false = invisible clip brush (railings, smoothing)
-  bare?: boolean;           // collides, casts baked shade and carries bots, but geometry.ts draws nothing: a detail builder draws the surface (SUNKEN ARCHIVE, LAST CARAVAN, DEEP CALDERA)
+  bare?: boolean;           // collides, casts baked shade and carries bots, but geometry.ts draws nothing: a detail builder draws the surface (SUNKEN ARCHIVE, LAST CARAVAN, DEEP CALDERA, FROST MERIDIAN)
   glow?: number;           // linear multiplier on merged trim / accent vertices
   edgeGlow?: boolean;       // builder adds emissive 'trim' strips along the top outer edges
   uvScale?: number;         // texture metres per repeat, default 2
@@ -1591,7 +1593,7 @@ Industrial science fiction with a clear order of emphasis. Actors, effects and p
 - **Procedural textures** in `render/textures.ts` use seeded, wrapping 512² albedo data with sRGB decoding. The patterns cover painted panels, rolled alloy, non-slip deck, ceramic tiles, dressed masonry (`ashlar`, 256², 2 m bond on every slot), wet asphalt (`asphalt`: dark areas are smooth instead of dull, relief at 128²), oak boards (`wood`, 128², no relief) with the same pixels repeated finer across book spines (`books`), grating and hazard stripes. Normal XYZ and roughness modulation A share a linear RGBA8 texture and one lookup on selected Standard surfaces. Three supplies the derivative tangent frame. Wide albedo clones share a Source and sample every 4 m. The relief and albedo transforms match. The existing grid, plain, noise and glow textures and FX atlas remain available.
 - **Geometry builder** in `maps/builders/geometry.ts` emits one indexed mesh per occupied slot. Face culling and compaction preserve the authored linear glow multipliers. `separate.ts` then lifts surfaces that lie flush in one plane 3 mm apart, the smaller connected surface on top and always as a whole (at most 15 mm, picture only): builders may place parts flush, they no longer flicker. Two marks on one spot should still get their own heights where the order matters. Planar UVs are projected in world coordinates. Cylinders close on a whole number of repeats after the wide transform. Cell size is 1 m or 2 m in Performance. A prim can coarsen its own light grid by a factor (`Prim.cell`), meant for large quiet faces such as high ceilings. The builder adds trim around marked box edges and a pedestal with a brighter trim ring under each pickup.
 - **Bake** in `maps/builders/bake.ts` traces each distinct (position, normal) once per arena and reuses the light for its duplicates (`bakeCache.ts`, 31 % of the vertices in LAST CARAVAN), so light may depend on nothing else: a term per slot or material belongs behind the cache, next to the paint. `bakeRays.ts` presorts solids and lamps per block of space and gives exactly the results of `CollisionWorld.traceRay` (`tests/maps/bakeRays.test.ts`). The bake uses one normal ray and eight fixed oblique rays with continuous distance weights. Three more rays towards the theme key attenuate ambient fill under cover. Local lights use linear tints, a smooth radial falloff and visibility rays to their actual positions. The vertex multiplier combines AO, sheltered fill, world-space variation and local energy with a soft shoulder below 2.5. A 0.30 minimum preserves dark surfaces. A theme's bake profile can add `cool` (tint of full shade), `away` (shade of faces turned from the sun) and `ceiling` (brightness of ceilings, default 0.72). Only the daylit GALE TEMPLE sets them. Only visible solids occlude. The original dynamic bot contacts remain separate.
-- **Sky** (`render/Sky.ts`): inside-out sphere dome (24×12 segments) with a gradient ShaderMaterial (`depthWrite: false`, on the far plane, drawn after all solid meshes (`SKY_ORDER`) so that the depth test rejects the hidden part before its shader runs; only opaque objects without depth test may come later); `stars` adds hashed stars, `glow` a horizon band / nebula, `planet` the ringed planet of the spire, `city` two rows of lit towers in a sea of clouds (RAIN DISTRICT), `sea` light shafts, a caustic surface overhead and darkness below (SUNKEN ARCHIVE, moves with `LEVEL_TIME`), `dusk` a low sun in the direction of the theme's key light, layered clouds and rows of mesas (LAST CARAVAN), `ash` a moon behind drifting ash clouds with a red lower edge (DEEP CALDERA). Not drawn (`dome: false`) in the roofed arenas.
+- **Sky** (`render/Sky.ts`): inside-out sphere dome (24×12 segments) with a gradient ShaderMaterial (`depthWrite: false`, on the far plane, drawn after all solid meshes (`SKY_ORDER`) so that the depth test rejects the hidden part before its shader runs; only opaque objects without depth test may come later); `stars` adds hashed stars, `glow` a horizon band / nebula, `planet` the ringed planet of the spire, `city` two rows of lit towers in a sea of clouds (RAIN DISTRICT), `sea` light shafts, a caustic surface overhead and darkness below (SUNKEN ARCHIVE, moves with `LEVEL_TIME`), `dusk` a low sun in the direction of the theme's key light, layered clouds and rows of mesas (LAST CARAVAN), `ash` a moon behind drifting ash clouds with a red lower edge (DEEP CALDERA), `aurora` curtains of northern light, a small moon, ridges of snowy peaks and clouds below them (FROST MERIDIAN). Not drawn (`dome: false`) in the roofed arenas.
 - **Materials per slot** use the theme and preset cache in `render/materials.ts`. Floors, grates, walls, metal, dark support steel and hazard stripes use the preset's lit path. The `trim`, `accent` and `pad` slots share the existing unlit glow program with weapon glow. Only the first two animate with the shared `LEVEL_TIME` clock. The `wind` style of GALE TEMPLE also turns the rotor and four wall fans in the vertex stage of the same program, the `neon` style of RAIN DISTRICT lets the hologram fish swim and two blade signs dip slowly, the `sea` style of SUNKEN ARCHIVE pulses the globe, paints the caustics on the water and moves two whales, the `ion` style of LAST CARAVAN pulses the core of the engine and turns the wind wheel, the `lava` style of DEEP CALDERA draws crust and cracks on the `pad` slot (§9.11). The freed program slot covers packed relief. The single RoomEnvironment PMREM, fixed ACES exposure, hemisphere, sun and linear fog use the values in `render/themes.ts`.
 - **Bots** (`render/BotViews.ts`) use five shared `InstancedMesh` batches for torso, helmet, optical slit, arms and articulated legs. The last two use two instances per actor. Five weapon batches and one contact batch bring the total to **11 calls per eye**. The body costs 898 triangles, up to 1,138 with a weapon. Each visible foot contact adds two triangles. See [animation captures and measurements](docs/enemy-animation/README.md) and the [armour redesign](docs/enemy-redesign/README.md).
   - `botArmor.ts` and `botSurface.ts` build indexed flat faces, occlusion gradients, bevels and a 512 × 256 mipmapped single-channel atlas. The Lambert patch uses three normalized `finish` bytes for paint, grazing highlight and rigid segment. The visor stays unlit. Flash and darkening share an instance pair repeated twice on the limbs. Two extra per-leg quaternions rotate shin and boot positions and normals about their authored pivots before the thigh instance matrix. Rigid vertices skip both rotations.
@@ -1822,6 +1824,33 @@ SW [L3]==/R2 B/===== L2 south ======[L2] SE
 - `CourseView` shares the level materials. Panes and ghost use the parameters of the fader (no fog, no tone curve, normals present), so they add no program. 23 programs in all, one more than an arena.
 - The baked light of moving parts is a constant (`LIT`).
 - **Drones** (`course/DroneView.ts`, `course/droneShape.ts`): hulls, rotors and lamps, three instanced draw calls with twins of the robots' materials, so the climb stays at 23 programs. Magenta, because nothing in the city has that colour. About as large as the ball that is hit.
+
+### 9.13 Arena 9 — FROST MERIDIAN (`meridian`, theme `meridian`)
+
+A polar observatory on the summit of a mountain, under northern lights. A crevasse splits the summit and ends in the open sky; under the observatory it widens to an ice cave. North is −Z. The meridian of the instrument is laid in brass over the wall that runs through the building.
+
+```
+     N   terrace 5.4 ____________            Four heights: 1 ice -4.2, 2 courts 0, 3 outcrop 2.7, 4 ramparts 5.4.
+outcrop  |  arm  |walkway|terrace|           The meridian wall runs north - south through the round observatory; a gate leads
+ 2.7     | (gate)|  yard |  hall |stairs     through each of its arms. The crevasse cuts the summit east - west. A trench climbs
+---------+--\ ___|__ /---+  court |          out of it on each side, the outer bridges cross its open ends.
+bridge  crevasse( DRUM )landing   | bridge
+---------+-- /------\ ---+-trench-+          The west half is the east half turned by 180 degrees.
+ stairs  | court | (gate)| field  | outcrop
+ terrace |  yard |  arm  |        |  2.7
+```
+
+- Bounds ±22 m, 180° symmetric collision except for the telescope under the dome, which no body can reach. 200 prims, 14 spawns, 53 pickups, 8 pads, 41 bake lights, 382 generated nodes at `spacing` 2.8. Recommended bot count 6–10.
+- **Observatory**: an octagon of 16 m with an eye of 6.4 m in both floors, so that cave, court and gallery see each other. Mega Health lies on the ice below the eye, in sight from everywhere and with no cover above. Rockets lie on the gallery, one railgun in the middle of each arm of the meridian wall, Heavy Armor and a third railgun on the two outcrops.
+- **Every place can be reached on foot**, without a pad, a jump or a drop, and closing any single node of the graph separates no spawn, item or pad (tested). The long stairs and the snow slopes need way points of their own (`nav.links`), the grid of nodes misses them. Two spots are kept free of grid nodes (`nav.exclude`): the gallery doors, which have a way point in their middle, and the court beside the crevasse, where a link would cut the corner and pin a bot with ledge safety.
+- **Abyss**: only the ends of the crevasse beyond the ice are deadly (`killY` −9.6). Whoever falls from a landing or an inner bridge lands on the ice.
+- **Pads**: two each from the cave through the eye to the gallery, from the outer bridges over the crevasse to the balconies, from the fields to the meridian wall and from the ice to the court. Head room of 2.12 m is clear of decoration, centred and from eight points of the rim (tested). Pads are compass roses in brass and gold; gold is kept for pads, the meridian and edges.
+- **Surfaces** come from `builders/meridian*.ts`, all solids are `bare`. Snow, trodden snow, scree and ice are facets of folded faces over the collider (`cliff`, at most 10 cm in reach). `grain()` puts each facet into one clean patch of the existing `asphalt` and `grate` patterns, so the arena needs no texture of its own.
+- **Snow drifts** hide the edges between ground and wall. They are lower than 0.3 m and do not collide.
+- **Sky**: a branch of the dome shader (`aurora`): curtains of light, a small moon, three ridges of snowy peaks and a sea of clouds below the horizon. The base light is a cold blue from the north, lamps and windows are warm and mark the shelters.
+- **Falling snow** is a branch of the glow program (`LevelAnim` `snow`) on the `pad` slot. The vertex stage moves each flake on a lattice of its own; flakes start far above the heads and take no draw call. In the baked mesh they lie 30 to 42 m high, which is why the bounds of the mesh exceed the arena.
+- The arena menu shows five cards per row since this arena (`ArenaSelect.ts`), taglines take two lines.
+- Eight static draws. Balanced and Quality use 40,726 triangles, Performance 21,632. See the [report](docs/frost-meridian/README.md) for captures, bot usage and open points.
 
 ---
 

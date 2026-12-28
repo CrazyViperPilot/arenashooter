@@ -420,6 +420,14 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Six visual passes, arena menu with two rows of four cards. Record [captures, measurements and bot usage](docs/deep-caldera/README.md).
 - [ ] On Quest 3, check frame rate with ten bots when looking up and down the shaft, sense of height on ring and crown, brightness of the lava, dark basalt floors, comfort of the pad to the crown (9.1 m/s), olivine against health pickups, and the ambience.
 
+## Arena 9 — FROST MERIDIAN
+
+- [x] Read descriptions of classic arena shooter levels and design an arena of its own from what makes them work: a polar observatory on a summit with four heights, an ice cave under the open eye of the building, a crevasse that ends in the sky, prizes at the bottom and in the open. Verify symmetry, ways on foot without dead ends, flights centred and off centre, head clearance, navigation, falls and bot usage with tests.
+- [x] Add snow, folded rock and ice, masonry, dome with telescope, northern lights, falling snow, ambience and bot palettes within 55,000 / 35,000 static triangles, eight draw calls and the 24 shared programs, without a new texture.
+- [x] Four visual passes, arena menu with five cards per row. Record [captures, measurements and bot usage](docs/frost-meridian/README.md).
+- [ ] On Quest 3, check frame rate with ten bots on the terraces, brightness of the snow, the view down from the landings into the crevasse, comfort of the pad through the eye of the observatory, gold pads against yellow armor shards, falling snow close to the eyes, and the ambience.
+- [ ] Idea: a chapter of the campaign in this arena.
+
 ## Up to ten bots
 
 - [x] Raise the limit from seven to ten bots in every arena (`MAX_BOTS`): twelve spawns per arena, ten names, colours and stripe patterns, menu, tests, soak and budgets with ten bots. The owner reports that RAIN DISTRICT runs smoothly with seven bots.

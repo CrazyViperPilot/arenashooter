@@ -132,17 +132,46 @@ Je Schwierigkeit 24 Matches von 120 s.
 
 Auf Nightmare mit sieben Bots verteilen sich die Kills auf Pulse Rifle 36 %, Plasma 19 %, Shotgun 18 %, Raketenwerfer 16 % und Railgun 12 %.
 
-**Balance-Sweep:** @@SWEEP@@
+**Balance-Sweep:** bestanden. Medium gegen Easy 76 %, Hard gegen Medium 65 %, Nightmare gegen Hard 64 % der Frags, im Mittel aller Arenen 76, 66 und 64 %.
 
-**Langer Soak:** 12 Läufe zu 30 Minuten auf Nightmare, Seeds 1 bis 3 mit sieben und 4 bis 6 mit zehn Bots, je fortlaufend und verkettet: @@SOAK@@
+**Langer Soak:** 12 Läufe zu 30 Minuten auf Nightmare, Seeds 1 bis 3 mit sieben und 4 bis 6 mit zehn Bots, je fortlaufend und verkettet: **alle sauber**. Längster Stillstand 2,22 s, erlaubt sind 4,5 s.
 
 ## 8 · Messwerte
 
-@@BUDGET@@
+| Budget | CONDOR CANYON | Eigenes Ziel | Hartes Limit |
+| --- | ---: | ---: | ---: |
+| Statische Dreiecke, Balanced und Quality | 52.743 | 55.000 | 60.000 |
+| Statische Dreiecke, Performance | 18.653 | 35.000 | 38.000 |
+| Statische Draw Calls | 9 | 10 | 10 |
+| Draw Calls im Match mit zehn Bots, Spitze | 38 | – | 80 |
+| Dreiecke im Match mit zehn Bots, Balanced / Performance | 72.857 / 38.763 | – | 150.000 |
+| Shader-Programme, alle Profile | 22, konstant | keine neuen | 24 |
+| Texturdaten, Spitze | 33,7 MB | – | 48 MB |
+| Additive / normale Partikel, Spitze mit zehn Nightmare-Bots | 370 / 51, nichts verworfen | – | 512 / 64 |
+| Laden (Desktop, Software-Renderer) | 0,8–1,2 s | – | 5 s |
+| Navigationsknoten | 298 | 420 | – |
+
+Es kamen keine neue Textur und kein neues Shader-Programm dazu.
 
 ## 9 · Prüfungen
 
-@@CHECKS@@
+| Prüfung | Ergebnis |
+| --- | --- |
+| `npm run typecheck`, `npm run build` | bestanden |
+| `npm test` | 1.747 bestanden, 24 übersprungen (Sweep, Soak und andere Langläufer; Sweep und Soak separat gelaufen) |
+| `npm run smoke -- --firefight --perf` | bestanden, zehn Arenen je 90 s und je 60 s mit zehn Nightmare-Bots, dazu das Firefight |
+| `npm run test:lighting` | bestanden, alle Arenen und Profile mit zehn Bots |
+| `menu-flow.mjs` mit Maus, Tastatur und simuliertem XR-Laser | bestanden, je 32 Matches ohne Lecks |
+| `audio-lifecycle.mjs` | bestanden |
+| `final-audit/leaks.mjs` | bestanden, 33 Wechsel |
+| `final-audit/coplanar.mjs --maps=canyon` | keine flackernden Flächen |
+| `lighting-benchmark.mjs … --check-layout` | Kollision, Navigation und Sichtlinien der neun alten Arenen unverändert |
+| Balance-Sweep, langer Soak | siehe Abschnitt 7 |
+| Langer Soak, alte Arenen | nicht wiederholt, an Simulation und KI wurde nichts geändert |
+
+Im Smoke-Lauf brauchte die Simulation in DEEP CALDERA und FROST MERIDIAN einmalig 389 und 230 ms je Spielsekunde statt rund 15. Eine Wiederholung im Browser ergab 15,8 und 18,8 ms, in Node sind Branch und `main` gleich schnell. Die Ursache des Ausreißers ist nicht geklärt, vermutlich war es Last auf dem Rechner.
+
+Geänderte Tests: Der Test zu `nav.holdFlight` und der Kampagnentest nennen CONDOR CANYON jetzt ausdrücklich. Grenzwerte blieben unverändert.
 
 **Aufnahmen wiederholen**
 

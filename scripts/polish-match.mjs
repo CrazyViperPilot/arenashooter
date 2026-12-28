@@ -49,6 +49,7 @@ try {
       if (mapId === 'archive') game.teleport(9.4, 0.01, 0.4);
       if (mapId === 'caravan') game.teleport(1.6, 0.01, 8.4);
       if (mapId === 'caldera') game.teleport(-11.6, 0.01, 0.4);
+      if (mapId === 'meridian') game.teleport(6, 0.01, 12.4);
       if (mapId === 'meridian') game.teleport(11, 0.01, -8.6);
       let yaw;
       function faceNearest() {

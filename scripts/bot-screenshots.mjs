@@ -29,6 +29,7 @@ for (const map of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive
 shots.push({ name: 'district-colorblind', map: 'district', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 shots.push({ name: 'caravan-colorblind', map: 'caravan', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 shots.push({ name: 'caldera-colorblind', map: 'caldera', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
+shots.push({ name: 'meridian-colorblind', map: 'meridian', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 shots.push({ name: 'archive-colorblind', map: 'archive', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 shots.push({ name: 'temple-colorblind', map: 'temple', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 

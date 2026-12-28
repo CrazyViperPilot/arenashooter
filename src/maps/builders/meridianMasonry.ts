@@ -43,12 +43,12 @@ function drum(skin: Skin, f: Frame): void {
     out.box('graniteDeep', 0, DRUM.top - 0.42, 0.06, side * 2 + 0.06, 0.2, 0.12, true);
     if (k !== 2) out.box('granitePale', 0, RAMPART_Y - 0.42, 0.04, side * 2, 0.26, 0.09, true);
     const frame = (y: number): void => {
-      for (const s of signs) out.box('granitePale', s * (DRUM.door + 0.17), y + DRUM.doorH / 2, 0.03, 0.34, DRUM.doorH, 0.1, false);
-      out.box('granitePale', 0, y + DRUM.doorH + 0.2, 0.05, DRUM.door * 2 + 1, 0.4, 0.14, true);
+      for (const s of signs) out.box('granitePale', s * (DRUM.door + 0.176), y + DRUM.doorH / 2, 0.03, 0.34, DRUM.doorH, 0.1, false);
+      out.box('granitePale', 0, y + DRUM.doorH + 0.206, 0.05, DRUM.door * 2 + 1, 0.4, 0.14, true);
       out.box('brassOld', 0, y + DRUM.doorH + 0.2, 0.125, 0.5, 0.26, 0.03, false);
       const inner = flatFrame(f, k + 4, -DRUM.inner);
-      for (const s of signs) inner.box('granitePale', s * (DRUM.door + 0.14), y + DRUM.doorH / 2, 0.02, 0.28, DRUM.doorH, 0.08, false);
-      inner.box('granitePale', 0, y + DRUM.doorH + 0.16, 0.03, DRUM.door * 2 + 0.8, 0.32, 0.1, true);
+      for (const s of signs) inner.box('granitePale', s * (DRUM.door + 0.146), y + DRUM.doorH / 2, 0.02, 0.28, DRUM.doorH, 0.08, false);
+      inner.box('granitePale', 0, y + DRUM.doorH + 0.166, 0.03, DRUM.door * 2 + 0.8, 0.32, 0.1, true);
       for (const s of signs) if (y === COURT_Y || k !== 2) lantern(out, s * (DRUM.door + 0.66), y + 2.75, 0.42, 0.4);
     };
     if (court) frame(COURT_Y);

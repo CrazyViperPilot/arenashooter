@@ -257,7 +257,7 @@ function props(skin: Skin, f: Frame): void {
     g.box('whitewash', 0, HUT.h - 0.08, e + 0.02, l, 0.16, 0.05, false);
     if (q % 2 === 0) { g.box('whitewash', 0, 1.35, e + 0.03, 0.72, 0.62, 0.04, false); g.box('stormLampDim', 0, 1.35, e + 0.055, 0.56, 0.46, 0, false); g.box('whitewash', 0, 1.35, e + 0.06, 0.05, 0.5, 0.02, false); }
   }
-  cushion(new Proxied(skin, f).skin, [[hx0 - 0.08, hz0 - 0.08], [hx1 + 0.08, hz0 - 0.08], [hx1 + 0.08, hz1 + 0.08], [hx0 - 0.08, hz1 + 0.08]], top, 0.24, 0.3);
+  cushion(new Proxied(skin, f).skin, [[hx0 - 0.08, hz0 - 0.08], [hx1 + 0.08, hz0 - 0.08], [hx1 + 0.08, hz1 + 0.08], [hx0 - 0.08, hz1 + 0.08]], top, 0.095, 0.2);
   cord(f, 'ironwork', [cx, top, cz], [cx, top + 4.4, cz], 0.045, f.fine ? 6 : 3);
   for (const [y, l, a] of [[4.4, 0.55, 0.4], [3.7, 0.42, 1.7]] as const) for (let i = 0; i < 3; i++) {
     const t = a + (i * 2 * Math.PI) / 3, e: Point = [cx + l * Math.cos(t), top + y, cz + l * Math.sin(t)];

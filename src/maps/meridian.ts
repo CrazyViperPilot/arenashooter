@@ -234,8 +234,8 @@ add('mega', [0, ICE_Y, 0]);
 add('armorHeavy', [18.2, CRAG_Y, 17.6]);
 add('weaponRocket', ...pair([15.2, RAMPART_Y, -18.8]), ...pair([4.1, RAMPART_Y, 4.1]));
 add('weaponRail', [-18.2, CRAG_Y, -17.6], ...pair([0, RAMPART_Y, -14.4]));
-add('weaponPlasma', ...pair([16.6, COURT_Y, -18.8]), ...pair([10.8, ICE_Y, 0]));
-add('weaponShotgun', ...pair([8.2, COURT_Y, -10.6]), ...pair([13.2, COURT_Y, 16]));
+add('weaponPlasma', ...pair([17.8, COURT_Y, -18.8]), ...pair([10.8, ICE_Y, 0]));
+add('weaponShotgun', ...pair([8.8, COURT_Y, -10.6]), ...pair([13.9, COURT_Y, 16]));
 add('armorLight', ...pair([19.4, COURT_Y, -5.6]), ...pair([8.5, RAMPART_Y, 0]));
 add('health', ...pair([5, COURT_Y, -19.2]), ...pair([5.4, COURT_Y, 0]), ...pair([19.4, CRAG_Y, 19.6]), ...pair([10.4, COURT_Y, 9.6]));
 for (const x of [4, 6, 8]) add('armorShard', ...pair([x, RAMPART_Y, -19.3]));
@@ -272,7 +272,9 @@ const onStairs = (z: number): Vec3T => [19.3, RAMPART_Y * Math.min(1, Math.max(0
 const onSlope = (z: number): Vec3T => [18.6, CRAG_Y * Math.min(1, Math.max(0, (z - CRAG.slope) / (CRAG.z[0] - CRAG.slope))), z];
 const chain = (points: readonly Vec3T[]): { from: Vec3T; to: Vec3T; kind: 'walk' }[] => points.slice(1).flatMap((b, i) =>
   pair(points[i]!).flatMap((from, k) => { const to = pair(b)[k]!; return [{ from, to, kind: 'walk' as const }, { from: to, to: from, kind: 'walk' as const }]; }));
-const climb = [...chain([-7, -9.4, -11.9, -14.4, -17].map(onStairs)), ...chain([2.6, 4.4, 6.8, 9.2, 11.6].map(onSlope))];
+/** Through the middle of the gallery doors onto the meridian wall; the grid would lead along the jambs. */
+const doorway: readonly Vec3T[] = [[0, RAMPART_Y, 5.7], [0, RAMPART_Y, 8.4], [0, RAMPART_Y, 10.4]];
+const climb = [...chain(doorway), ...chain([-7, -9.4, -11.9, -14.4, -17].map(onStairs)), ...chain([2.6, 4.4, 6.8, 9.2, 11.6].map(onSlope))];
 
 export const meridian: MapDef = {
   id: 'meridian',
@@ -293,12 +295,17 @@ export const meridian: MapDef = {
       ...BOULDERS.flatMap(([x, z, , y, h]) => pair([x, y + h, z])),
       ...CRATES.flatMap(([a, b]) => pair([(a[0] + b[0]) / 2, b[1], (a[2] + b[2]) / 2])),
       ...pair([(HUT.x[0] + HUT.x[1]) / 2, CRAG_Y + HUT.h, (HUT.z[0] + HUT.z[1]) / 2]),
-    ].map(([x, y, z]) => ({ min: [x - 0.9, y - 0.2, z - 0.9] as Vec3T, max: [x + 0.9, y + 0.4, z + 0.9] as Vec3T })).concat([
-      // Tops of the outer walls, the dome and the drum.
-      { min: [-OUT, 0, -OUT], max: [OUT, TOP, -WALL] }, { min: [-OUT, 0, WALL], max: [OUT, TOP, OUT] },
-      { min: [-OUT, 0, -OUT], max: [-WALL, TOP, OUT] }, { min: [WALL, 0, -OUT], max: [OUT, TOP, OUT] },
-      { min: [-OUT, 6.2, -OUT], max: [OUT, TOP, OUT] },
-    ]),
+    ].map(([x, y, z]) => ({ min: [x - 0.9, y - 0.2, z - 0.9] as Vec3T, max: [x + 0.9, y + 0.4, z + 0.9] as Vec3T })).concat(
+      // Nodes the grid sets badly: beside the gallery doors, and where the way to the landing would cut the corner of the crevasse.
+      pair([0, RAMPART_Y, 7.3]).map(([x, y, z]) => ({ min: [x - 2, y - 0.2, z - 2] as Vec3T, max: [x + 2, y + 0.4, z + 2] as Vec3T })),
+      pair([13.9, COURT_Y, -5.3]).map(([x, y, z]) => ({ min: [x - 1.5, y - 0.2, z - 1.2] as Vec3T, max: [x + 1.5, y + 0.4, z + 1.2] as Vec3T })),
+      [
+        // Tops of the outer walls, the dome and the drum.
+        { min: [-OUT, 0, -OUT], max: [OUT, TOP, -WALL] }, { min: [-OUT, 0, WALL], max: [OUT, TOP, OUT] },
+        { min: [-OUT, 0, -OUT], max: [-WALL, TOP, OUT] }, { min: [WALL, 0, -OUT], max: [OUT, TOP, OUT] },
+        { min: [-OUT, 6.2, -OUT], max: [OUT, TOP, OUT] },
+      ],
+    ),
   },
   recommendedBots: [6, 10],
 };

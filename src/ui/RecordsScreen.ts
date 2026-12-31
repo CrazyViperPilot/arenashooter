@@ -25,7 +25,7 @@ import { formatClock, formatTime } from './theme';
 import type { Widget } from './widgets';
 
 const CELLS_X = 330, CELL_H = 64, ROWS_Y = [116, 184, 252] as const, HEAD_Y = 342, TABLE_Y = 352, BACK_Y = 768;
-/** Height of a table row: ten arenas have to end above the button. */
+/** Height of a table row: eleven arenas have to end above the button. */
 const pitchOf = (rows: number): number => Math.min(50, Math.floor((BACK_Y - 8 - TABLE_Y) / rows));
 /** Lower edge of the table. */
 export const recordsBottom = (rows: number): number => TABLE_Y + rows * pitchOf(rows);

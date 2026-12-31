@@ -14,14 +14,14 @@ import { blade } from './hud/shapes';
 import { rgba } from './hud/tokens';
 import type { Widget } from './widgets';
 
-export const ARENA_COLUMNS = 5;
+export const ARENA_COLUMNS = 6;
 const GAP = 16, TOP = 122, CARD_H = 248, CARD_W = (MENU.w - PAD * 2 - GAP * (ARENA_COLUMNS - 1)) / ARENA_COLUMNS;
 const IMAGE_H = 150, CUT = 24;
 const INFO_Y = TOP + 2 * CARD_H + GAP + 14, INFO_H = 108;
 
 export interface ArenaSelectLayout { cards: (Widget & { mapId: MapId })[]; info: Widget; back: Widget; start: Widget; proto: Widget | null }
 
-/** Two rows of up to five cards, below them the details of the chosen one. The greybox of `?debug=1` is a plain button in the foot row. */
+/** Two rows of up to six cards, below them the details of the chosen one. The greybox of `?debug=1` is a plain button in the foot row. */
 export function arenaSelectLayout(debug: boolean): ArenaSelectLayout {
   const cell = (i: number): Omit<Widget, 'id'> => ({ x: PAD + (i % ARENA_COLUMNS) * (CARD_W + GAP), y: TOP + Math.floor(i / ARENA_COLUMNS) * (CARD_H + GAP), w: CARD_W, h: CARD_H });
   const cards = menuMaps(false).map((mapId, i) => ({ id: `map:${mapId}`, mapId, ...cell(i) }));
@@ -105,8 +105,8 @@ export class ArenaSelect extends MenuScreen {
       blade(ctx, x + cw - 68, y + IMAGE_H - 40, 46, 40, C.self);
       drawMenuIcon(ctx, 'check', x + cw - 53, y + IMAGE_H - 33, 26, C.inkDark);
     }
-    label(ctx, MAPS[id].name, x + 22, y + IMAGE_H + 38, 24, cw - 40, ink, { weight: 0.18 });
-    body(ctx, t(TAGLINES[id]), x + (on ? 26 : 22), y + IMAGE_H + 62, 15, cw - 40, dim, 2);
+    label(ctx, MAPS[id].name, x + 18, y + IMAGE_H + 38, 24, cw - 32, ink, { weight: 0.18 });
+    body(ctx, t(TAGLINES[id]), x + (on ? 24 : 18), y + IMAGE_H + 62, 15, cw - 34, dim, 2);
     if (look.hover || look.focus) {
       outline(look.focus ? 5 : 3);
       ctx.lineWidth = look.focus ? 5 : 2;

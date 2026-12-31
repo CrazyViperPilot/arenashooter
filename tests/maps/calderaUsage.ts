@@ -7,9 +7,9 @@ import { runTournament, uniform, type TournamentResult } from '../balance/harnes
 
 export const LEVELS = 6;
 /** Level 1 to 6 as 0 to 5: the floor a body stands on or has last passed. Ramps belong to the level they leave until half way. */
-export function levelOf(y: number): number {
+export function levelOf(y: number, heights: readonly number[] = LEVEL_Y): number {
   let l = 0;
-  while (l < LEVELS - 1 && y > LEVEL_Y[l + 1]! - 1.8) l++;
+  while (l < heights.length - 1 && y > heights[l + 1]! - 1.8) l++;
   return l;
 }
 
@@ -26,8 +26,8 @@ export interface Usage {
   minutes: number; // bot minutes alive
 }
 
-/** Works for every arena as far as pads, deaths and frags go; levels only mean something in the caldera. */
-export function measureUsage(d: DifficultyId, seconds: number, seed: number, bots = 7, map: MapId = 'caldera'): Usage {
+/** Works for every arena as far as pads, deaths and frags go; levels need the floor heights of the arena (at most six). */
+export function measureUsage(d: DifficultyId, seconds: number, seed: number, bots = 7, map: MapId = 'caldera', heights: readonly number[] = LEVEL_Y): Usage {
   const u = { pads: new Array<number>(MAPS[map].jumpPads.length).fill(0), levels: new Array<number>(LEVELS).fill(0), drops: {} as Record<string, number>, crownMax: 0, ownFaults: 0, minutes: 0 };
   const pad = new Map<number, number>(), ground = new Map<number, number>(), crown = new Map<number, number>(), attacked = new Map<number, number>(), alive = new Map<number, boolean>();
   const result = runTournament(map, uniform(d, bots), seconds, seed, undefined, (world, _bots, actors) => {
@@ -41,16 +41,16 @@ export function measureUsage(d: DifficultyId, seconds: number, seed: number, bot
       }
       alive.set(a.id, true);
       attacked.set(a.id, a.lastAttacker >= 0 && a.lastAttacker !== a.id ? a.lastAttackerTime : -Infinity);
-      const level = levelOf(a.pos.y);
+      const level = levelOf(a.pos.y, heights);
       u.levels[level]! += SIM_DT;
       u.minutes += SIM_DT / 60;
-      const stay = level === LEVELS - 1 ? (crown.get(a.id) ?? 0) + SIM_DT : 0;
+      const stay = level === heights.length - 1 ? (crown.get(a.id) ?? 0) + SIM_DT : 0;
       crown.set(a.id, stay);
       u.crownMax = Math.max(u.crownMax, stay);
       if (a.grounded) {
         const from = ground.get(a.id);
         if (from !== undefined && from - a.pos.y >= 1.4) {
-          const key = `${levelOf(from) + 1} > ${level + 1}`;
+          const key = `${levelOf(from, heights) + 1} > ${level + 1}`;
           u.drops[key] = (u.drops[key] ?? 0) + 1;
         }
         ground.set(a.id, a.pos.y);

@@ -25,6 +25,7 @@ const THEME: Partial<Record<ThemeId, Slots>> = {
   caldera: STONE, // basalt, station decks of metal and grating
   meridian: { ...STONE, grate: 'ceramic', hazard: 'wood' }, // snow and granite, ice, larch and iron
   canyon: { ...STONE, hazard: 'wood' }, // rock and sand, steel and glass skywalks, timber
+  academy: { ...STONE, grate: 'wood', dark: 'wood' }, // ashlar and flags, books, oak
   grey: STONE,
 };
 export function materialOf(theme: ThemeId, slot: MatSlot): Material {

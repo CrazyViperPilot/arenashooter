@@ -31,7 +31,7 @@ export const BOT_ROSTER: readonly BotIdentity[] = [
 ];
 
 export type BotPaletteId = 'standard' | 'colorblind';
-export type BotPaletteTheme = 'default' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera' | 'meridian' | 'canyon';
+export type BotPaletteTheme = 'default' | 'foundry' | 'reactor' | 'spire' | 'temple' | 'district' | 'archive' | 'caravan' | 'caldera' | 'meridian' | 'canyon' | 'academy';
 /** One colour per roster entry. */
 type Ten = readonly [number, number, number, number, number, number, number, number, number, number];
 
@@ -59,6 +59,8 @@ export const BOT_PALETTES: Readonly<Record<BotPaletteId, Readonly<Record<BotPale
     meridian: [0xff2a55, 0x9a5cff, 0x18d8b8, 0xf4f8ff, 0x2f6bff, 0x5ad0ff, 0x3ecb3a, 0xd83cff, 0xb4ffb8, 0xc4aaff],
     // red, orange and cream rock, green shale, turquoise water, blue sky: strong blues, violet, crimson and pink, white, lime, no reds, oranges, browns or teals
     canyon: [0x1f68ff, 0x7a4cff, 0xb4ff2e, 0xf4f8ff, 0xff8fb0, 0x00b4ff, 0x18e05a, 0xff1f50, 0xb8b0ff, 0x2a1ea8],
+    // honey stone, brown oak, amber candles, violet night, white pads: strong cool colours, greens, pinks and one crimson, no ambers, browns or whites
+    academy: [0x2f8cff, 0xff3fb4, 0x18e0c0, 0xb8f02e, 0xc050ff, 0x7ee0ff, 0x2ccc48, 0xff2450, 0xffa0d8, 0x4848ff],
   },
   colorblind: {
     default: [0xe69f00, 0x56b4e9, 0x00c896, 0xf0e442, 0xcc79a7, 0x3a86ff, 0xf4f4ff, 0xd55e00, 0xff335c, 0xa3ff8c],
@@ -72,6 +74,7 @@ export const BOT_PALETTES: Readonly<Record<BotPaletteId, Readonly<Record<BotPale
     caldera: [0x56b4e9, 0x3a6bff, 0x00c8b4, 0xf4f4ff, 0xe089c0, 0xa89cff, 0xb8fff0, 0xd8286e, 0xf4ffa0, 0x8a3cff],
     meridian: [0x56b4e9, 0x2a48e0, 0x00c896, 0xf4f4ff, 0xb08cff, 0xb8ffd8, 0xff3060, 0x5a1fa0, 0x60ff40, 0x1c8a6a],
     canyon: [0x2f6fff, 0x1a2f9c, 0x8ad8ff, 0xf4f4ff, 0xd8ff50, 0x6a3cff, 0xb8ffd8, 0xe0204a, 0x40ff60, 0xb0a8ff],
+    academy: [0x3f9cff, 0x2a3ce0, 0x00c896, 0xc8f060, 0xe880c0, 0x8ad8ff, 0xa8ffd0, 0xd8204c, 0x50ff40, 0x9656ff],
   },
 };
 
@@ -88,7 +91,7 @@ function rebuildPatterns(): void {
 /** Selects the identity colours for the next bots: palette (settings) and map theme id (`MapDef.theme`, unknown = default). */
 export function setBotPalette(palette: BotPaletteId, themeId: string): void {
   activePalette = palette;
-  activeTheme = themeId === 'foundry' || themeId === 'reactor' || themeId === 'spire' || themeId === 'temple' || themeId === 'district' || themeId === 'archive' || themeId === 'caravan' || themeId === 'caldera' || themeId === 'meridian' || themeId === 'canyon' ? themeId : 'default';
+  activeTheme = themeId === 'foundry' || themeId === 'reactor' || themeId === 'spire' || themeId === 'temple' || themeId === 'district' || themeId === 'archive' || themeId === 'caravan' || themeId === 'caldera' || themeId === 'meridian' || themeId === 'canyon' || themeId === 'academy' ? themeId : 'default';
   rebuildPatterns();
 }
 

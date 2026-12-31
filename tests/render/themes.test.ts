@@ -103,7 +103,7 @@ describe('themes', () => {
   });
 
   it('no near-black structure: lit-surface albedos stay above a floor', () => {
-    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian', 'canyon', 'lobby'] as const) {
+    for (const id of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian', 'canyon', 'academy', 'lobby'] as const) {
       for (const slot of ['floor', 'grate', 'wall', 'metal', 'dark', 'hazard'] as const) {
         expect(luminance(THEMES[id].materials[slot].color)).toBeGreaterThan(0.025);
       }
@@ -119,10 +119,23 @@ describe('themes', () => {
         expect(Math.min(d, 1 - d)).toBeGreaterThan(0.08);
       }
     }
-    expect(new Set(['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian', 'canyon'].map((id) => THEMES[id as 'foundry'].fog.color)).size).toBe(10);
+    expect(new Set(['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian', 'canyon', 'academy'].map((id) => THEMES[id as 'foundry'].fog.color)).size).toBe(11);
   });
 
-  it('sky dome only where the sky is visible; spire and lobby have stars, the temple a day sky, the district a city, the archive the sea, the caravan a low sun, the caldera ash clouds, the canyon a high sun', () => {
+  it('the moonlight of the school, which has hardly any hue, is as far from every other accent as those are from each other (Lab dE)', () => {
+    const lab = (hex: number): readonly [number, number, number] => {
+      const { r, g, b } = new Color(hex), f = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+      const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+      return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+    };
+    const far = (a: number, b: number): number => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+    const others = (['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian', 'canyon'] as const).map((id) => THEMES[id].accent);
+    const closest = Math.min(...others.flatMap((a, i) => others.slice(i + 1).map((b) => far(a, b))));
+    expect(closest).toBeGreaterThan(20);
+    for (const a of others) expect(far(THEMES.academy.accent, a)).toBeGreaterThanOrEqual(closest);
+  });
+
+  it('sky dome only where the sky is visible; spire and lobby have stars, the temple a day sky, the district a city, the archive the sea, the caravan a low sun, the caldera ash clouds, the canyon a high sun, the school a moon', () => {
     expect(THEMES.foundry.sky.dome).toBe(false);
     expect(THEMES.reactor.sky.dome).toBe(false);
     expect(THEMES.spire.sky.dome).toBe(true);
@@ -139,6 +152,8 @@ describe('themes', () => {
     expect(THEMES.caldera.sky.ash).toBe(true);
     expect(THEMES.canyon.sky.dome).toBe(true);
     expect(THEMES.canyon.sky.noon).toBeDefined();
+    expect(THEMES.academy.sky.dome).toBe(true);
+    expect(THEMES.academy.sky.moon).toBeDefined();
     expect(THEMES.lobby.sky.stars).toBe(true);
   });
 
@@ -151,5 +166,6 @@ describe('themes', () => {
     expect(THEMES.archive.anim).toBe('sea');
     expect(THEMES.caravan.anim).toBe('ion');
     expect(THEMES.caldera.anim).toBe('lava');
+    expect(THEMES.academy.anim).toBe('candle');
   });
 });

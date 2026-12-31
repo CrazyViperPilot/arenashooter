@@ -84,4 +84,17 @@ export const ARENA_SCENES: Partial<Record<ThemeId, ArenaScene>> = {
       { id: 'arena_rockfall', at: [[24, 6, -14], [-24, 6, 14], [-6, 5, -27]], level: -2, every: [17, 34] },
     ],
   },
+  academy: {
+    machines: [
+      { id: 'arena_cauldron', at: [2.2, -3.6, 0], level: 0, ref: 3, range: 20 }, // both cauldrons under the well
+      { id: 'arena_cauldron', at: [-2.2, -3.6, 0], level: 0, ref: 3, range: 20, rate: 0.88 },
+      { id: 'arena_hearth', at: [0, 1.6, -20.6], level: 0, ref: 3.5, range: 22 }, // fireplaces behind the high tables
+      { id: 'arena_hearth', at: [0, 1.6, 20.6], level: 0, ref: 3.5, range: 22, rate: 0.93 },
+    ],
+    events: [
+      { id: 'arena_owl', at: [[20, 13, -18], [-20, 13, 18], [0, 17, -26]], level: -1, every: [13, 27] }, // owls on the battlements
+      { id: 'arena_towerbell', at: [[-34, 26, -30]], level: -1, every: [38, 62] }, // clock tower across the court
+      { id: 'arena_charm', at: [[17, 6, 0], [-17, 6, 0], [0, 12, 0]], level: -2, every: [12, 25] }, // stairs that settle, a spell gone astray
+    ],
+  },
 };

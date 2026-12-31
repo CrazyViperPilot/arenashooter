@@ -22,7 +22,7 @@ export function setLevelTime(seconds: number): void {
   LEVEL_TIME.value = seconds;
 }
 
-const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4, neon: 6, sea: 8, ion: 12, lava: 14, snow: 18, river: 20 };
+const ANIM_KIND: Record<LevelAnim, number> = { none: 0, slag: 1, core: 2, pulse: 3, wind: 4, neon: 6, sea: 8, ion: 12, lava: 14, snow: 18, river: 20, candle: 24 };
 
 // One shared GLSL function for all themes (the style is a per-material uniform) so every theme reuses one
 // glow program instead of compiling one variant per arena.
@@ -35,6 +35,19 @@ float riverNoise(vec2 p) {
   return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
 float levelAnim(vec3 p) {
+  if (uLvlKind > 23.5) {
+    // Academy. Every flame flickers on its own (one phase per metre of the lattice that also carries the floating candles), the brew in
+    // the cellar turns slowly around its cauldron, moonlight and glass are steady.
+    if (uLvlKind > 25.5) {
+      if (p.y > -2.4 || abs(p.z) > 3.0) return 1.0;
+      vec2 d = vec2(abs(p.x) - 2.2, p.z);
+      float r = length(d), swirl = sin(3.0 * atan(d.y, d.x) + r * 7.0 - uLvlTime * 1.6);
+      return 0.8 + 0.3 * swirl + 0.5 * smoothstep(0.7, 0.95, riverNoise(d * 5.0 + vec2(0.0, uLvlTime * 0.9)));
+    }
+    if (uLvlKind < 24.5) return 1.0;
+    float seat = dot(floor(p), vec3(3.7, 1.3, 5.9));
+    return 0.93 + 0.05 * sin(uLvlTime * 5.3 + seat) + 0.04 * sin(uLvlTime * 8.9 + seat * 1.7);
+  }
   if (uLvlKind > 21.5) {
     // Canyon: the river. Foam runs with the current: down the north branch, around the bastion, under the arch, around the second bend
     // and out to the south. s counts metres along the river, t across it; both run on around the bends, so no line ever breaks.
@@ -177,6 +190,13 @@ uniform float uLvlTime;
 uniform float uLvlKind;
 vec3 levelSpin(vec3 p) {
   if (uLvlKind < 3.5) return p;
+  if (uLvlKind > 23.5) {
+    // Floating candles of the academy: each stands in the middle of a cell of a one-metre lattice, so all its corners share one phase.
+    // Nothing else of the warm slot is in the air of the great hall between 4.9 and 7.7 m and above 11 m.
+    if (uLvlKind < 24.5 || uLvlKind > 25.5 || abs(p.x) > 7.6 || abs(p.z) > 15.9 || p.y < 4.9 || (p.y > 7.7 && p.y < 11.0) || p.y > 16.0) return p;
+    float seat = dot(floor(p), vec3(2.1, 4.3, 1.7));
+    return p + vec3(0.05 * sin(uLvlTime * 0.43 + seat), 0.13 * sin(uLvlTime * 0.7 + seat * 1.3), 0.05 * cos(uLvlTime * 0.37 + seat));
+  }
   if (uLvlKind > 19.5) {
     if (uLvlKind > 21.5) {
       // Low waves on the river, steeper in the rapids under the arch; they stay 15 cm below the banks.
@@ -247,7 +267,7 @@ vec3 levelSpin(vec3 p) {
 
 /** Patches a material so its glow is multiplied by `levelAnim(worldPos)`. */
 function applyAnim(m: Material, anim: LevelAnim, warm = false, still = false): void {
-  const kind = { value: ANIM_KIND[anim] + (warm && (anim === 'wind' || anim === 'neon' || anim === 'sea' || anim === 'ion' || anim === 'lava' || anim === 'river') ? 1 : 0) + (still ? 2 : 0) };
+  const kind = { value: ANIM_KIND[anim] + (warm && (anim === 'wind' || anim === 'neon' || anim === 'sea' || anim === 'ion' || anim === 'lava' || anim === 'river' || anim === 'candle') ? 1 : 0) + (still ? 2 : 0) };
   m.customProgramCacheKey = (): string => 'lvl:diffuse';
   m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms): void => {
     shader.uniforms.uLvlTime = LEVEL_TIME;
@@ -275,7 +295,7 @@ function makeMaterial(slot: MatSlot, spec: MaterialSpec, quality: Quality, anim:
   // Glow slots and pad discs are unlit; the emissive intensity is baked into the colour (> 1 burns to white under ACES).
   if (slot === 'trim' || slot === 'pad' || slot === 'accent') {
     const m = new MeshBasicMaterial({ color: new Color(spec.color).multiplyScalar(spec.emissiveIntensity ?? 1), vertexColors: true });
-    applyAnim(m, slot === 'pad' && anim !== 'sea' && anim !== 'lava' && anim !== 'river' ? 'none' : anim, slot === 'trim', slot === 'pad' && (anim === 'sea' || anim === 'lava' || anim === 'river'));
+    applyAnim(m, slot === 'pad' && anim !== 'sea' && anim !== 'lava' && anim !== 'river' && anim !== 'candle' ? 'none' : anim, slot === 'trim', slot === 'pad' && (anim === 'sea' || anim === 'lava' || anim === 'river' || anim === 'candle'));
     return m;
   }
   const wide = slot === 'wall' || slot === 'dark' || slot === 'floor';

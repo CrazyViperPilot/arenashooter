@@ -29,6 +29,7 @@ uniform float uAurora;
 uniform vec3 uSun;
 uniform vec3 uDay;
 uniform vec3 uNoon;
+uniform vec3 uMoon;
 uniform float uTime;
 varying vec3 vDir;
 
@@ -313,6 +314,43 @@ vec3 aurora(vec3 d, vec3 col) {
   return mix(col, mix(uHorizon, cloud, smoothstep(0.0, -0.16, h)), smoothstep(0.012, -0.03, h + 0.03 * (drift - 0.5)));
 }
 
+// Night over a castle: a big moon with a halo, a river of violet nebula across the sky, thin lit veils of cloud, and wooded hills around a
+// lake that carries the glitter of the moon. The towers of the castle are geometry (maps/builders/academyCastle.ts).
+vec3 moonlit(vec3 d, vec3 col) {
+  float h = d.y, s = max(0.0, dot(d, uMoon));
+  // The river of stars lies on a great circle beside the moon.
+  vec3 pole = normalize(vec3(0.62, 0.42, -0.66));
+  float across = dot(d, pole) + 0.16 * (vnoise(d * 2.6 + 3.0) - 0.5);
+  float dust = vnoise(d * 5.0 + 9.0) * 0.6 + vnoise(d * 13.0) * 0.4;
+  float river = exp(-across * across * 13.0) * smoothstep(-0.05, 0.4, h);
+  col += mix(vec3(0.2, 0.12, 0.5), vec3(0.5, 0.2, 0.46), smoothstep(0.35, 0.75, vnoise(d * 3.1 + 21.0))) * river * (0.2 + 1.2 * dust * dust);
+  col += vec3(0.8, 0.82, 1.0) * river * starLayer(d, 190.0, 0.42, 0.2) * 0.55;
+  col += vec3(0.42, 0.46, 0.85) * (pow(s, 14.0) * 0.16 + pow(s, 150.0) * 0.42);
+  float disc = acos(clamp(s, 0.0, 1.0));
+  if (disc < 0.075) {
+    vec3 e1 = normalize(cross(vec3(0.0, 1.0, 0.0), uMoon)), e2 = cross(uMoon, e1);
+    vec2 q = vec2(dot(d, e1), dot(d, e2)) / 0.07;
+    float seas = smoothstep(0.42, 0.7, vnoise(vec3(q * 1.7, 4.0)) * 0.7 + vnoise(vec3(q * 4.6, 8.0)) * 0.3);
+    col = mix(col, vec3(1.36, 1.32, 1.22) * (1.0 - 0.34 * seas) * (1.0 - 0.22 * dot(q, q)), smoothstep(0.071, 0.0685, disc));
+  }
+  if (h > 0.04) {
+    vec2 w = d.xz / (h + 0.2) * 1.1 + 0.005 * uTime;
+    float veil = vnoise(vec3(w * vec2(0.8, 2.1), 1.0)) * 0.6 + vnoise(vec3(w * vec2(2.3, 5.2), 5.0)) * 0.4;
+    col = mix(col, vec3(0.2, 0.17, 0.4) + vec3(0.6, 0.6, 0.8) * pow(s, 9.0), smoothstep(0.56, 0.86, veil) * smoothstep(0.04, 0.22, h) * 0.5);
+  }
+  float a = atan(d.x, d.z);
+  vec2 c = vec2(cos(a), sin(a));
+  for (int i = 0; i < 3; i++) {
+    float k = float(i);
+    float top = 0.15 * vnoise(vec3(c * (3.2 - 0.6 * k), 2.0 + 5.0 * k)) + 0.03 * vnoise(vec3(c * 11.0, 7.0 + k)) + 0.012 * vnoise(vec3(c * 70.0, k)) * k - 0.035 - 0.035 * k;
+    col = mix(col, mix(uHorizon * 0.62, uBottom * 0.7, 0.32 + 0.34 * k), smoothstep(0.003, -0.003, h - top));
+  }
+  float glade = pow(max(0.0, dot(c.yx, normalize(uMoon.xz))), 24.0);
+  float glint = step(0.62, vnoise(vec3(d.xz / max(0.05, -h) * 7.0, 0.5 * uTime)));
+  vec3 lake = mix(uHorizon * 0.5, uBottom, smoothstep(-0.05, -0.5, h)) + vec3(0.7, 0.72, 0.9) * glade * glint * 0.35;
+  return mix(col, lake, smoothstep(-0.05, -0.056, h));
+}
+
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -334,6 +372,7 @@ void main() {
   if (uSea > 0.5) col = sea(d);
   if (uAsh > 0.5) col = ash(d, col);
   if (uAurora > 0.5) col = aurora(d, col);
+  if (dot(uMoon, uMoon) > 0.0) col = moonlit(d, col);
   if (dot(uDay, uDay) > 0.0) col = day(d);
   if (dot(uNoon, uNoon) > 0.0) col = noon(d);
   if (dot(uSun, uSun) > 0.0) col = dusk(d, col);
@@ -345,7 +384,7 @@ void main() {
 /** Behind all solid meshes (0..100), before the laser dot (1000), the one opaque mesh that ignores depth. Transparent ones come later anyway. */
 export const SKY_ORDER = 900;
 
-export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; aurora?: boolean; day?: Vec3T; noon?: Vec3T }
+export interface SkyParams { top: number; horizon: number; bottom?: number; stars?: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; aurora?: boolean; day?: Vec3T; noon?: Vec3T; moon?: Vec3T }
 
 export class Sky {
   readonly mesh: Mesh;
@@ -371,6 +410,7 @@ export class Sky {
         uSun: { value: new Vector3() },
         uDay: { value: new Vector3() },
         uNoon: { value: new Vector3() },
+        uMoon: { value: new Vector3() },
         uTime: LEVEL_TIME,
         uTint: { value: new Color(0x6a2aa8) },
       },
@@ -407,6 +447,8 @@ export class Sky {
     if (p.day) (u.uDay!.value as Vector3).normalize();
     (u.uNoon!.value as Vector3).set(...(p.noon ?? [0, 0, 0]));
     if (p.noon) (u.uNoon!.value as Vector3).normalize();
+    (u.uMoon!.value as Vector3).set(...(p.moon ?? [0, 0, 0]));
+    if (p.moon) (u.uMoon!.value as Vector3).normalize();
     this.mesh.visible = p.dome === true;
   }
 

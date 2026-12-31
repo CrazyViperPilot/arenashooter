@@ -74,6 +74,7 @@ export const DE = {
   'A broken freighter at dusk.': 'Frachterwrack im Abendrot.',
   'Six levels over boiling lava.': 'Sechs Ebenen über Lava.',
   'An observatory in the snow.': 'Sternwarte im Schnee.',
+  'Magic school under the stars.': 'Zauberschule unter Sternen.',
   'Skywalks over a deep gorge.': 'Glasstege über der Schlucht.',
   'Greybox test arena: ramp, stairs, steps, a pillar, a tower and two jump pads.': 'Graue Testarena: Rampe, Treppe, Stufen, Säule, Turm und zwei Sprungpads.',
   'Smelting hall: a slag pit under a high bridge, a catwalk ring, ramps and jump pads.': 'Schmelzhalle: Schlackegrube unter hoher Brücke, Laufstege ringsum, Rampen und Sprungpads.',
@@ -85,6 +86,8 @@ export const DE = {
   'Neon block above the clouds: a deep street, four houses to fight through and roofs to drop from.': 'Neonviertel über den Wolken: eine tiefe Straße, vier umkämpfte Häuser und Dächer zum Abspringen.',
   'Round library under a dome in the deep sea: canyons of shelves, a flooded reading room and bridges over a brass globe.':
     'Runde Bibliothek unter einer Kuppel in der Tiefsee: Regalschluchten, ein gefluteter Lesesaal, Brücken über einem Globus.',
+  'A school of magic at night: candles float under the stars, stairs hang over a shaft, and a cauldron throws you through the floor.':
+    'Zauberschule bei Nacht: Kerzen schweben unter den Sternen, Treppen hängen über einem Schacht, und ein Kessel wirft dich durch den Boden.',
   'Desert canyon at sunset: a freighter broken in two, a trading post in its wreck, rope bridges and a torn, pulsing engine.':
     'Wüstenschlucht bei Sonnenuntergang: zerbrochener Frachter, Handelsposten im Wrack, Seilbrücken und ein pulsierender Antrieb.',
   'Research station in the vent of a volcano: six levels on a double helix around a rock needle, and lava that nobody survives.':

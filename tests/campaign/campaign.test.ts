@@ -21,8 +21,8 @@ function start(c: Partial<MatchConfig> = {}): { w: World; step: (seconds: number
 }
 
 describe('chapters', () => {
-  it('lead through eight arenas, each once, and end in the volcano; FROST MERIDIAN and CONDOR CANYON, built after the story, have no chapter', () => {
-    expect(CHAPTERS.map((c) => c.map).sort()).toEqual(ARENAS.filter((id) => id !== 'meridian' && id !== 'canyon').sort());
+  it('lead through eight arenas, each once, and end in the volcano; FROST MERIDIAN, CONDOR CANYON and SPELLWICK HALL, built after the story, have no chapter', () => {
+    expect(CHAPTERS.map((c) => c.map).sort()).toEqual(ARENAS.filter((id) => id !== 'meridian' && id !== 'canyon' && id !== 'academy').sort());
     expect(CHAPTERS[LAST_CHAPTER - 1]).toMatchObject({ map: 'caldera', commander: null });
     expect(CHAPTERS.filter((c) => c.commander === null)).toHaveLength(1);
   });

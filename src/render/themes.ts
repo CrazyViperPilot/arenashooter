@@ -5,13 +5,13 @@ import type { SurfaceKind, ThemeId, Vec3T } from '../core/types';
 import type { MatSlot } from '../maps/MapDef';
 
 export type TexturePattern = 'alloy' | 'ashlar' | 'asphalt' | 'deck' | 'plain' | 'panels' | 'grate' | 'hazard' | 'tiles' | 'grid' | 'wood' | 'books';
-/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring, wet neon, caustics, ion engine, lava crust, falling snow, river and condors. */
-export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon' | 'sea' | 'ion' | 'lava' | 'snow' | 'river';
+/** Animated emissive style (shared uniforms, see `materials.ts`): slag flicker, rising core bands, slow pulse, wind along the ring, wet neon, caustics, ion engine, lava crust, falling snow, river and condors, floating candles. */
+export type LevelAnim = 'none' | 'slag' | 'core' | 'pulse' | 'wind' | 'neon' | 'sea' | 'ion' | 'lava' | 'snow' | 'river' | 'candle';
 export interface MaterialSpec { color: number; roughness: number; metalness: number; emissive?: number; emissiveIntensity?: number; pattern: TexturePattern }
 export interface Theme {
   id: ThemeId;
-  /** `dome`: draw the sky sphere (false for enclosed halls: saves a full-screen pass). `glow`: strength of the horizon band / nebula. `planet`: distant ringed gas giant. `city`: far towers above a sea of clouds. `sea`: deep water with light shafts. `dusk`: direction of a low sun over table mountains. `day`: direction of a morning sun over haze. `ash`: ash clouds lit from below, a vent in the middle open to the stars. */
-  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; aurora?: boolean; day?: Vec3T; noon?: Vec3T };
+  /** `dome`: draw the sky sphere (false for enclosed halls: saves a full-screen pass). `glow`: strength of the horizon band / nebula. `planet`: distant ringed gas giant. `city`: far towers above a sea of clouds. `sea`: deep water with light shafts. `dusk`: direction of a low sun over table mountains. `day`: direction of a morning sun over haze. `ash`: ash clouds lit from below, a vent in the middle open to the stars. `moon`: direction of a large moon among nebulae, over the roofs of a castle. */
+  sky: { top: number; horizon: number; bottom: number; stars: boolean; dome?: boolean; glow?: number; planet?: boolean; city?: boolean; sea?: boolean; dusk?: Vec3T; ash?: boolean; aurora?: boolean; day?: Vec3T; noon?: Vec3T; moon?: Vec3T };
   /** How far the camera sees in metres (CAMERA_FAR without). */
   view?: number;
   fog: { color: number; near: number; far: number };
@@ -333,6 +333,34 @@ const canyon: Theme = {
   },
 };
 
+/** SPELLWICK HALL: honey-coloured stone and dark oak in candlelight below a violet night sky. White moonlight marks pads and edges only. */
+const academy: Theme = {
+  id: 'academy',
+  // `moon`: direction towards the moon, the same as the key below.
+  sky: { top: 0x0a0b2c, horizon: 0x33296a, bottom: 0x0b0c22, stars: true, dome: true, glow: 0, moon: [-0.32, 0.6, -0.733] },
+  fog: { color: 0x241f48, near: 18, far: 120 },
+  hemi: { sky: 0xd2d0ff, ground: 0xb89a88, intensity: 0.62 },
+  sun: { color: 0xc4ccff, intensity: 0.7, dir: [0.32, -0.6, 0.733] },
+  bake: { base: [0.5, 0.5, 0.68], ao: 0.7, reach: 16, shade: 0.5, spread: 0.12, gain: 1.7, cool: [0.86, 0.86, 1.12], away: 0.72, ceiling: 0.7 },
+  accent: 0xe6e2ff, secondary: 0xffb45c, padColor: 0xe6e2ff,
+  exposure: 1.05,
+  envIntensity: 0.28,
+  anim: 'candle',
+  surfaces: { ...SURFACES, dark: 'concrete', grate: 'concrete', hazard: 'concrete' },
+  materials: {
+    floor: { color: 0x928e88, roughness: 0.74, metalness: 0.02, pattern: 'ashlar' },
+    grate: { color: 0x8c8c8c, roughness: 0.8, metalness: 0.0, pattern: 'books' },
+    wall: { color: 0xb2a482, roughness: 0.88, metalness: 0.0, pattern: 'ashlar' },
+    metal: { color: 0xa88c5c, roughness: 0.42, metalness: 0.55, pattern: 'alloy' },
+    dark: { color: 0x7c553a, roughness: 0.64, metalness: 0.02, pattern: 'wood' },
+    trim: { color: 0xc89a6c, roughness: 0.5, metalness: 0.0, emissive: 0xc89a6c, emissiveIntensity: 1.0, pattern: 'plain' }, // dark enough for wax, times 2.5 for the flames
+    accent: { color: 0xe6e2ff, roughness: 0.5, metalness: 0.0, emissive: 0xe6e2ff, emissiveIntensity: 1.0, pattern: 'plain' },
+    hazard: { color: 0x787878, roughness: 0.85, metalness: 0.0, pattern: 'plain' },
+    // Not a pad: stained glass and brew, which take their colour from the vertices.
+    pad: { color: 0x8a8a9a, roughness: 0.5, metalness: 0.0, emissive: 0x8a8a9a, emissiveIntensity: 1.0, pattern: 'plain' },
+  },
+};
+
 /** Lobby: ready room of dark metal, lit by its own fixtures (baked), cyan light lines, stars behind the windows. */
 const lobby: Theme = {
   id: 'lobby',
@@ -386,4 +414,4 @@ const highline: Theme = {
   },
 };
 
-export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, caravan, caldera, meridian, canyon, highline, lobby };
+export const THEMES: Readonly<Record<ThemeId, Theme>> = { grey, foundry, reactor, spire, temple, district, archive, caravan, caldera, meridian, canyon, academy, highline, lobby };

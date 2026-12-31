@@ -50,7 +50,7 @@ describe('levels of all arenas across presets', () => {
     disposeTextures();
   });
   for (const [round, quality] of (['performance', 'balanced', 'quality', 'performance'] as const).entries()) describe(`round ${round + 1}, ${quality}`, () => {
-    it.each([MAPS.foundry, MAPS.reactor, MAPS.spire, MAPS.temple, MAPS.district, MAPS.archive, MAPS.caravan, MAPS.caldera, MAPS.meridian, MAPS.canyon])('$name reuses materials and frees its geometry', (map) => {
+    it.each([MAPS.foundry, MAPS.reactor, MAPS.spire, MAPS.temple, MAPS.district, MAPS.archive, MAPS.caravan, MAPS.caldera, MAPS.meridian, MAPS.canyon, MAPS.academy])('$name reuses materials and frees its geometry', (map) => {
       const level = new LevelView(map, quality);
       const mats = getLevelMaterials(map.theme, quality);
       expect(mats).toBe(getLevelMaterials(map.theme, quality));

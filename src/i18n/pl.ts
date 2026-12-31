@@ -75,6 +75,7 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
   'A broken freighter at dusk.': 'Wrak frachtowca o zmierzchu.',
   'Six levels over boiling lava.': 'Sześć poziomów nad lawą.',
   'An observatory in the snow.': 'Obserwatorium w śniegu.',
+  'Magic school under the stars.': 'Szkoła magii pod gwiazdami.',
   'Skywalks over a deep gorge.': 'Szklane kładki nad wąwozem.',
   'Greybox test arena: ramp, stairs, steps, a pillar, a tower and two jump pads.': 'Szara arena testowa: rampa, schody, stopnie, filar, wieża i dwie wyrzutnie.',
   'Smelting hall: a slag pit under a high bridge, a catwalk ring, ramps and jump pads.': 'Hala hutnicza: dół z żużlem pod wysokim mostem, pierścień pomostów, rampy i wyrzutnie.',
@@ -86,6 +87,8 @@ export const PL: Readonly<Record<keyof typeof DE, string>> = {
   'Neon block above the clouds: a deep street, four houses to fight through and roofs to drop from.': 'Neonowa dzielnica nad chmurami: głęboka ulica, cztery domy do zdobycia i dachy, z których można skakać.',
   'Round library under a dome in the deep sea: canyons of shelves, a flooded reading room and bridges over a brass globe.':
     'Okrągła biblioteka pod kopułą w głębinie: wąwozy regałów, zalana czytelnia i mosty nad mosiężnym globusem.',
+  'A school of magic at night: candles float under the stars, stairs hang over a shaft, and a cauldron throws you through the floor.':
+    'Szkoła magii nocą: świece unoszą się pod gwiazdami, schody wiszą nad szybem, a kocioł wyrzuca cię przez podłogę.',
   'Desert canyon at sunset: a freighter broken in two, a trading post in its wreck, rope bridges and a torn, pulsing engine.':
     'Pustynny kanion o zachodzie słońca: przełamany frachtowiec, faktoria we wraku, mosty linowe i pulsujący silnik.',
   'Research station in the vent of a volcano: six levels on a double helix around a rock needle, and lava that nobody survives.':

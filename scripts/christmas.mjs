@@ -25,6 +25,7 @@ async function capture([mapId, christmas]) {
     caldera: { pos: [-15.4, 0.01, 0], yaw: -Math.PI / 2 },
     meridian: { pos: [10, 0.01, 14.2], yaw: Math.PI / 2 },
     canyon: { pos: [7.6, 0.01, -5.4], yaw: Math.PI / 2 },
+    academy: { pos: [2.4, 0.01, 11.4], yaw: 0 },
   }[mapId];
   game.setGod(true);
   const images = {}, stats = [];
@@ -97,7 +98,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(server.resolvedUrls.local[0] + '?autotest=1');
   await page.waitForFunction(() => window.__game?.ready);
-  for (const mapId of (process.argv[2] ?? 'foundry,reactor,spire,temple,district,archive,caravan,caldera,meridian,canyon').split(',')) {
+  for (const mapId of (process.argv[2] ?? 'foundry,reactor,spire,temple,district,archive,caravan,caldera,meridian,canyon,academy').split(',')) {
     for (const christmas of process.argv[3] === 'on' ? [true] : [false, true]) {
       const { images, stats } = await page.evaluate(capture, [mapId, christmas]);
       if (errors.length) throw Error(errors.join('\n'));

@@ -20,7 +20,7 @@ const shots = [
   })),
   { name: 'palette', count: 7, angle: 12, distance: 6.4, fov: 41, patterns: true },
 ];
-for (const map of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian', 'canyon']) {
+for (const map of ['foundry', 'reactor', 'spire', 'temple', 'district', 'archive', 'caravan', 'caldera', 'meridian', 'canyon', 'academy']) {
   shots.push({ name: map, map, count: 5, angle: 24, distance: 4.7, fov: 43 });
   for (const distance of [2, 5, 10, 15, 25]) {
     shots.push({ name: map + '-' + distance, map, count: 3, distance, fov: 75, range: true });
@@ -31,6 +31,7 @@ shots.push({ name: 'caravan-colorblind', map: 'caravan', count: 5, angle: 24, di
 shots.push({ name: 'caldera-colorblind', map: 'caldera', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 shots.push({ name: 'meridian-colorblind', map: 'meridian', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 shots.push({ name: 'canyon-colorblind', map: 'canyon', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
+shots.push({ name: 'academy-colorblind', map: 'academy', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 shots.push({ name: 'archive-colorblind', map: 'archive', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 shots.push({ name: 'temple-colorblind', map: 'temple', count: 5, angle: 24, distance: 4.7, fov: 43, patterns: true });
 
@@ -85,6 +86,7 @@ try {
         caldera: range ? [-9, 0, -9] : [-12.6, 0, 0],
         meridian: range ? [9.4, 0, -10.4] : [10, 0, 14.2],
         canyon: range ? [18.6, 3.6, -8] : [3, 7.8, -17.4],
+        academy: range ? [0, 0, -5] : [10.6, 4.2, 2.6],
       }[map];
       setBotPalette(patterns ? 'colorblind' : 'standard', map);
       const actors = Array.from({ length: count }, (_, i) => {

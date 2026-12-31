@@ -1,5 +1,5 @@
 // Time-resolved combat effect plates from the production build (graphics package 8).
-//   npm run build && node scripts/combat-fx.mjs <label> [--diag] [--quality=balanced] [--maps=foundry,reactor,spire,temple,district,archive,caravan,caldera,meridian,canyon] [--scenes=regexp]
+//   npm run build && node scripts/combat-fx.mjs <label> [--diag] [--quality=balanced] [--maps=foundry,reactor,spire,temple,district,archive,caravan,caldera,meridian,canyon,academy] [--scenes=regexp]
 // Runs unchanged against older checkouts (copy it into the worktree): it only uses window.__game and window.__fx.
 //
 // Every scene is stepped one 60 Hz tick at a time inside ONE browser task, so the desktop RAF cannot advance anything in
@@ -19,7 +19,7 @@ const label = args.find((a) => !a.startsWith('--')) ?? 'current';
 if (!/^[\w-]+$/.test(label)) throw Error('Expected a simple output label');
 const diag = args.includes('--diag');
 const quality = opt('quality', 'balanced');
-const maps = opt('maps', 'foundry,reactor,spire,temple,district,archive,caravan,caldera,meridian,canyon').split(',');
+const maps = opt('maps', 'foundry,reactor,spire,temple,district,archive,caravan,caldera,meridian,canyon,academy').split(',');
 const sceneFilter = opt('scenes', '.');
 const port = Number(opt('port', '4215'));
 const dir = 'test-results/combat-fx/' + label;
@@ -44,6 +44,7 @@ async function captureArena([mapId, quality, sceneFilter, diag]) {
     caldera: { pos: [-15.4, 0.01, 0], yaw: -Math.PI / 2 },
     meridian: { pos: [10, 0.01, 14.2], yaw: Math.PI / 2 },
     canyon: { pos: [7.6, 0.01, -5.4], yaw: Math.PI / 2 },
+    academy: { pos: [2.4, 0.01, 11.4], yaw: 0 },
   }[mapId];
   const initial = (game.renderFrame(), game.getState().programs);
   game.step(7); // countdown and announcements are over
@@ -378,6 +379,7 @@ async function captureMatch([mapId, quality]) {
   if (mapId === 'caldera') game.teleport(-11.6, 0.01, 0.4);
   if (mapId === 'meridian') game.teleport(11, 0.01, -8.6);
   if (mapId === 'canyon') game.teleport(7.6, 0.01, -5.4);
+  if (mapId === 'academy') game.teleport(2.4, 0.01, 9);
   game.setGod(true);
   function faceNearest() {
     const { actors } = game.getState();

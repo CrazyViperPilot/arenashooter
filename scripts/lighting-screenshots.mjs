@@ -203,6 +203,42 @@ const shots = {
     fightDown: [[1.8,16,18.6],[4,7,4], [[3.4,7.2,3.8],[5,7.2,-1],[9.4,7.2,-9.6],[1.4,18,2.8],[16,10.8,6],[12,0,2.6],[-1.6,7.2,6.8],[2.6,3.6,13.4],[-1,0,10.8],[15.2,10.8,-1]],true],
     contrast: [[15.6,1.6,2],[11,0.6,3], [[11.4,0,1.6]],true,true],
   },
+  academy: {
+    // The hall from its ends and its galleries, the wings, the cellar; then the long views and the pad apexes.
+    hall: [[1.6,1.6,13.4],[-0.6,5.4,-8],[],true],
+    hallUp: [[-2.6,1.6,9.6],[1,12,-6],[],true],
+    dais: [[0,2.4,-16.4],[1,5,6],[],true],
+    fire: [[2.4,1.6,-11.4],[-0.6,3.6,-21],[],true],
+    table: [[7,1.6,-6],[2.4,1.6,-13.6],[],true],
+    aisle: [[10.6,1.6,-1.2],[10.9,2.4,-14],[],true],
+    well: [[4.8,1.6,3.6],[-1.6,-1.4,-1],[],true],
+    gallery: [[10.4,5.8,13.2],[1.4,6.6,-6],[],true],
+    galleryWall: [[8.9,5.8,-6],[13,6.6,-11.6],[],true],
+    loft: [[-6,5.8,-18.6],[4,6.6,4],[],true],
+    bridge: [[0.4,10,4.6],[2,10.6,-14],[],true],
+    bridgeArm: [[3,10,7.2],[17,10.2,7],[],true],
+    tower: [[15.4,5.8,-3.6],[18.4,6.8,8],[],true],
+    towerDown: [[14.8,10,7],[18.6,3.4,-3],[],true],
+    stairs: [[15.4,1.6,-13.6],[19,3.6,-4],[],true],
+    court: [[15.2,1.6,-13.6],[19,5.4,-21],[],true],
+    courtUp: [[19.6,1.6,-19.4],[14,9,-8],[],true],
+    workshop: [[14.6,1.6,13.4],[18.6,1.8,21],[],true],
+    library: [[14.6,5.8,13.4],[19,7,21],[],true],
+    cellar: [[14.6,-2.4,2.6],[0,-2.9,-0.8],[],true],
+    cellarPads: [[-5.4,-2.4,-2.8],[1.4,-3.4,0.6],[],true],
+    cellarWall: [[12.6,-2.4,1.6],[15,-2.6,-5],[],true],
+    cellarStairs: [[14.4,-2.4,-3],[19.6,-1.4,8],[],true],
+    west: [[-10.6,1.6,1.2],[-10.9,2.4,14],[],true],
+    bird: [[-10,34,31],[1,2,-2],[],true],
+    plan: [[0.01,48,1],[0,0,0],[],false],
+    clock: [[-9,14,2],[-34,20,-30],[],true],
+    apexHall: [[-2.4,11.9,-9],[0,6,6],[],true],
+    apexCellar: [[-7.6,7.8,0],[6,4,-6],[],true],
+    fight: [[3.2,1.6,13.2],[-1,1.8,-4], [[0.8,0,7.8],[-1.6,0,5.6],[2.6,0,4.4],[-6.8,0,4],[-3.6,0,0.6],[6.8,0,-1.6],[-1,0,-5.4],[1.8,0,-10],[-9.4,4.2,-3],[0.6,8.4,1.6]],true],
+    fightDown: [[1.2,10,-6.6],[-1,0.8,6], [[-6.8,0,1],[-1.2,0,4.6],[2.2,0,6.4],[-2.4,0,9.6],[7,0,3],[0.4,0,11.6],[-9.4,4.2,3],[9.4,4.2,6],[2,4.2,17.4],[-0.6,8.4,3.2]],true],
+    fightCellar: [[13,-2.4,0.4],[0,-3,0], [[8.8,-4,1.8],[5.6,-4,-1.4],[4.2,-4,3.2],[0,-4,-3.4],[-4.6,-4,0.8],[-6,-4,-3.6],[-10,-4,2],[9.6,-4,-3],[2,-4,3.8],[-12,-4,-2]],true],
+    contrast: [[-2.6,1.6,-10],[-6.4,1,-13], [[-2,0,-13]],true,true],
+  },
   canyon: {
     // Spawns and ways of the north bend, then the river, the long views and the pad apexes.
     shelf: [[19.4,5.2,-11.4],[4,5,-2],[],true],
@@ -452,7 +488,7 @@ try {
         items.sync({ map: level.map, pickups, time: 2, powerup: { slot: -1, changeAt: 0 } },1);
         glow.begin();
         discs.begin(2);
-        if (level.map.id === 'spire' || level.map.id === 'temple' || level.map.id === 'district' || level.map.id === 'archive' || level.map.id === 'caravan' || level.map.id === 'caldera' || level.map.id === 'meridian' || level.map.id === 'canyon') {
+        if (level.map.id === 'spire' || level.map.id === 'temple' || level.map.id === 'district' || level.map.id === 'archive' || level.map.id === 'caravan' || level.map.id === 'caldera' || level.map.id === 'meridian' || level.map.id === 'canyon' || level.map.id === 'academy') {
           const pads = new JumpPadViews(particles,new EventBus());
           pads.sync({ map: level.map, pads: createPadStates(level.map) },1);
           pads.update(2);

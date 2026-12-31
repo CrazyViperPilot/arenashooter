@@ -27,6 +27,7 @@ const SHOTS = {
   meridian: { eye: [11.6, 1.7, 16.2], at: [1.2, 6.2, 0], fov: 76 }, // courtyard, observatory with the telescope, northern lights
   caldera: { eye: [7.2, 5.4, 13.2], at: [0.5, 7, 0], fov: 76 }, // rock needle with the lava fall, six levels around the shaft
   canyon: { eye: [15.6, 9.4, 13.2], at: [0, 5.4, -2.5], fov: 74 }, // rock arch over the turquoise river, skywalk, table mountains
+  academy: { eye: [4.6, 2.6, 13.4], at: [-0.8, 6, -6], fov: 78 }, // great hall under candles and stars, high bridge, moon
   highline: { eye: [-14, 45.7, 12.5], at: [3, 45.5, -4], fov: 72 }, // roof, beam over the abyss, crane, city
 };
 const candidates = value('try');

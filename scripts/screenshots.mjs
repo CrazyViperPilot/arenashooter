@@ -64,6 +64,11 @@ const CAMERAS = {
     { name: 'shelf', at: [19.4, 3.6, -11.4], look: [4, 5, -2] },
     { name: 'arch', at: [0.8, 7.8, 2.6], look: [-16, 2, -14] },
   ],
+  academy: [
+    { name: 'hall', at: [1.6, 0, 13.4], look: [-0.6, 5.4, -8] },
+    { name: 'loft', at: [-6, 4.2, -18.6], look: [4, 6.6, 4] },
+    { name: 'cellar', at: [14.6, -4, 2.6], look: [0, -2.9, -0.8] },
+  ],
 };
 
 const log = (...a) => console.log('[screenshots]', ...a);

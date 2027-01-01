@@ -86,7 +86,7 @@ try {
         caldera: range ? [-9, 0, -9] : [-12.6, 0, 0],
         meridian: range ? [9.4, 0, -10.4] : [10, 0, 14.2],
         canyon: range ? [18.6, 3.6, -8] : [3, 7.8, -17.4],
-        academy: range ? [0, 0, -5] : [10.6, 4.2, 2.6],
+        academy: range ? [10.6, 4.2, -11] : [10.6, 4.2, 2.6],
       }[map];
       setBotPalette(patterns ? 'colorblind' : 'standard', map);
       const actors = Array.from({ length: count }, (_, i) => {

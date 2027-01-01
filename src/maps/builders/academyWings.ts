@@ -67,7 +67,7 @@ function freeFlight(f: Frame): void {
 function ivy(f: Frame, x: number, y: number, h: number, w: number, seed: number): void {
   const n = Math.round(h * w * (f.fine ? 11 : 4));
   for (let i = 0; i < n; i++) {
-    const v = hash(seed, i) ** 1.4, u = (hash(seed, i, 2) - 0.5) * w * (1 - 0.6 * v) + 0.25 * Math.sin(v * 7 + seed), s = 0.12 + 0.1 * hash(seed, i, 3), z = 0.03 + 0.06 * hash(seed, i, 4);
+    const v = hash(seed, i) ** 1.4, u = (hash(seed, i, 2) - 0.5) * w * (1 - 0.6 * v) + 0.25 * Math.sin(v * 7 + seed), s = 0.12 + 0.1 * hash(seed, i, 3), z = 0.03 + (0.08 * ((i * 7) % n)) / n;
     const cx = x + u, cy = y + v * h;
     f.face(i % 3 ? 'ivy' : 'ivyPale', [cx, cy - s, z + 0.03], [cx + s * 0.8, cy, z], [cx, cy + s * 0.7, z + 0.02], [cx - s * 0.8, cy, z]);
   }

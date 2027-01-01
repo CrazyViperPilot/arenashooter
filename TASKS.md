@@ -435,6 +435,13 @@ Goal: stable 72 Hz (90 Hz in performance preset), balanced weapons and bots, com
 - [x] Visual passes in all presets. Record [captures, measurements and bot usage](docs/condor-canyon/README.md).
 - [ ] On Quest 3, check frame rate with ten bots on the rim and the arch, sense of height on the glass skywalks, comfort of three flights in a row, brightness of the pale rim, orchid pads against Mega Health, thin railings and ropes in the distance, and the ambience.
 
+## Arena 11 — SPELLWICK HALL
+
+- [x] Design a school of magic of our own, inspired by the owner's wish and free of protected names, crests, colours and layouts: a great hall under the stars with galleries and a high bridge, two stair towers over a shaft, a cauldron cellar, six pads. Verify symmetry, ways on foot, flights centred and off centre, head clearance, navigation and bot usage with tests.
+- [x] Add floating candles, fireplaces, stained glass, library, potion shelves, portraits, castle towers, moonlit sky, ambience and bot palettes within 55,000 / 35,000 static triangles, nine draw calls and the shared programs, without a new texture. Arena menu with six cards per row.
+- [x] Visual passes in all presets. Record [captures, measurements and bot usage](docs/spellwick-hall/README.md).
+- [ ] On Quest 3, check frame rate with ten bots along the hall, floating candles close to the eyes, shimmer of roof tiles and thin handrails, brightness of flames and windows, the flight through the well, sense of height on the bridge, and the ambience.
+
 ## Up to ten bots
 
 - [x] Raise the limit from seven to ten bots in every arena (`MAX_BOTS`): twelve spawns per arena, ten names, colours and stripe patterns, menu, tests, soak and budgets with ten bots. The owner reports that RAIN DISTRICT runs smoothly with seven bots.

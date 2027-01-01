@@ -153,20 +153,19 @@ describe('arena geometry budgets (balanced preset: culling + 1 m cells + bake)',
 });
 
 describe('hidden-face culling', () => {
-  it('drops buried faces but keeps every visible top surface', () => {
-    for (const id of ARENAS) {
-      const map = MAPS[id];
-      const world = buildSolidWorld(map);
-      const full = buildMapGeometry(map, { cell: 1 });
-      const culled = buildMapGeometry(map, { cell: 1, cull: true, world });
-      expect(countTriangles(culled)).toBeLessThan(countTriangles(full));
-      // Top-down height map of all up-facing triangles: culling must not open holes (thin parapets may fall between samples).
-      let mismatches = 0;
-      const a = heightMap(full);
-      const b = heightMap(culled);
-      for (let k = 0; k < a.length; k++) if (Math.abs((a[k] as number) - (b[k] as number)) > 0.05) mismatches++;
-      expect(mismatches).toBeLessThanOrEqual(id === 'spire' ? 150 : 0);
-    }
+  // One test per arena: together the eleven arenas would take nearly the whole time limit of a single test.
+  it.each([...ARENAS])('drops buried faces but keeps every visible top surface: %s', (id) => {
+    const map = MAPS[id];
+    const world = buildSolidWorld(map);
+    const full = buildMapGeometry(map, { cell: 1 });
+    const culled = buildMapGeometry(map, { cell: 1, cull: true, world });
+    expect(countTriangles(culled)).toBeLessThan(countTriangles(full));
+    // Top-down height map of all up-facing triangles: culling must not open holes (thin parapets may fall between samples).
+    let mismatches = 0;
+    const a = heightMap(full);
+    const b = heightMap(culled);
+    for (let k = 0; k < a.length; k++) if (Math.abs((a[k] as number) - (b[k] as number)) > 0.05) mismatches++;
+    expect(mismatches).toBeLessThanOrEqual(id === 'spire' ? 150 : 0);
   });
 
   it('a standing cylinder keeps its side faces and loses only the floor under it', () => {
